@@ -45,6 +45,11 @@
     #controls {
       margin-top: 12px;
     }
+
+    #callHelp {
+      color: #ffeb3b;
+      font-weight: bold;
+    }
   </style>
 </head>
 <body>
@@ -80,6 +85,8 @@
         <button onclick="passTo(2)">Pass to Receiver 2</button>
         <p>Press SPACE to start the play.</p>
       </div>
+
+      <p id="callHelp"></p>
       <p id="moveHelp">Move with W, A, S, D or the arrow keys.</p>
     </div>
   </div>
@@ -94,15 +101,18 @@ const roleArea = document.getElementById("roleArea");
 const roleStatus = document.getElementById("roleStatus");
 const statusText = document.getElementById("status");
 const qbControls = document.getElementById("qbControls");
+const callHelp = document.getElementById("callHelp");
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
 let roomCode = "";
 let myRole = "unselected";
+let myReceiverNumber = null;
 let players = [];
 let playStarted = false;
 let ball = null;
 let ballCaught = false;
+let activeCalls = {};
 
 const LINE = 100;
 const speed = 2.8;
@@ -143,8 +153,11 @@ socket.on("roomUpdate", data => {
   playStarted = data.playStarted;
 
   const me = players.find(p => p.id === socket.id);
+
   if (me) {
     myRole = me.role;
+    myReceiverNumber = me.receiverNumber;
+
     if (myRole !== "unselected") {
       lobby.style.display = "none";
       gameScreen.style.display = "block";
@@ -152,6 +165,13 @@ socket.on("roomUpdate", data => {
   }
 
   qbControls.style.display = myRole === "qb" ? "block" : "none";
+
+  if (myRole === "offense" && myReceiverNumber) {
+    callHelp.textContent =
+      "Press " + myReceiverNumber + " to call for the ball!";
+  } else {
+    callHelp.textContent = "";
+  }
 
   if (playStarted) {
     statusText.textContent = "PLAY STARTED!";
@@ -182,8 +202,36 @@ socket.on("playerMoved", data => {
   }
 });
 
+socket.on("receiverCalling", data => {
+  if (data.calling) {
+    activeCalls[data.playerId] = data.receiverNumber;
+
+    if (myRole === "qb") {
+      statusText.textContent =
+        "RECEIVER " + data.receiverNumber + " IS CALLING FOR THE BALL!";
+    }
+  } else {
+    delete activeCalls[data.playerId];
+  }
+
+  drawField();
+});
+
+socket.on("callCooldown", () => {
+  if (myRole === "offense") {
+    callHelp.textContent = "Wait a moment before calling again!";
+  }
+});
+
 socket.on("passThrown", data => {
-  ball = { x: 45, y: 250, targetX: data.x, targetY: data.y, progress: 0 };
+  ball = {
+    x: 45,
+    y: 250,
+    targetX: data.x,
+    targetY: data.y,
+    progress: 0
+  };
+
   ballCaught = false;
   statusText.textContent = "PASS IN THE AIR!";
   animateBall();
@@ -208,6 +256,13 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     startPlay();
     return;
+  }
+
+  if (!event.repeat && playStarted && myRole === "offense") {
+    if (key === String(myReceiverNumber)) {
+      socket.emit("callForPass");
+      return;
+    }
   }
 
   keys[key] = true;
@@ -290,6 +345,7 @@ function drawField() {
 
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
+  ctx.textAlign = "left";
   ctx.fillText("LINE OF SCRIMMAGE - 10 YARD LINE", LINE + 10, 22);
 
   players.forEach(player => {
@@ -312,15 +368,22 @@ function drawField() {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "white";
+    ctx.fillStyle = player.role === "qb" ? "black" : "white";
     ctx.font = "bold 12px Arial";
     ctx.textAlign = "center";
+
     ctx.fillText(
-      player.role === "offense" ? "WR" :
+      player.role === "offense" ? "WR" + player.receiverNumber :
       player.role === "defense" ? "CB" : "QB",
       player.x,
       player.y + 4
     );
+
+    if (activeCalls[player.id]) {
+      ctx.fillStyle = "#ffeb3b";
+      ctx.font = "bold 16px Arial";
+      ctx.fillText("CALLING!", player.x, player.y - 27);
+    }
   });
 
   if (ball) {
