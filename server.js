@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -9,6 +10,7 @@ const io = new Server(server);
 app.use(express.static("public"));
 
 const rooms = {};
+const LINE_OF_SCRIMMAGE = 450;
 
 function makeCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -18,7 +20,8 @@ function roomInfo(room) {
   return {
     code: room.code,
     players: Object.values(room.players),
-    automaticQB: !Object.values(room.players).some(p => p.role === "qb")
+    automaticQB: !Object.values(room.players).some(p => p.role === "qb"),
+    playStarted: room.playStarted
   };
 }
 
@@ -48,7 +51,12 @@ io.on("connection", socket => {
       code = makeCode();
     } while (rooms[code]);
 
-    rooms[code] = { code, players: {} };
+    rooms[code] = {
+      code,
+      players: {},
+      playStarted: false
+    };
+
     socket.join(code);
     socket.data.room = code;
 
@@ -89,6 +97,7 @@ io.on("connection", socket => {
     const code = socket.data.room;
     const room = rooms[code];
     if (!room || !room.players[socket.id]) return;
+    if (room.playStarted) return;
 
     if (!["offense", "defense", "qb"].includes(role)) return;
 
@@ -112,6 +121,19 @@ io.on("connection", socket => {
     updateRoom(code);
   });
 
+  socket.on("startPlay", () => {
+    const code = socket.data.room;
+    const room = rooms[code];
+    if (!room || room.playStarted) return;
+
+    const player = room.players[socket.id];
+    if (!player || player.role !== "qb") return;
+
+    room.playStarted = true;
+    io.to(code).emit("playStarted");
+    updateRoom(code);
+  });
+
   socket.on("playerMove", position => {
     const code = socket.data.room;
     const room = rooms[code];
@@ -122,8 +144,19 @@ io.on("connection", socket => {
     if (player.role !== "offense" && player.role !== "defense") return;
     if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
 
-    player.x = Math.max(18, Math.min(882, position.x));
-    player.y = Math.max(18, Math.min(482, position.y));
+    let x = Math.max(18, Math.min(882, position.x));
+    const y = Math.max(18, Math.min(482, position.y));
+
+    if (!room.playStarted) {
+      if (player.role === "offense") {
+        x = Math.min(x, LINE_OF_SCRIMMAGE - 18);
+      } else {
+        x = Math.max(x, LINE_OF_SCRIMMAGE + 18);
+      }
+    }
+
+    player.x = x;
+    player.y = y;
 
     socket.to(code).emit("playerMoved", {
       id: socket.id,
@@ -136,7 +169,7 @@ io.on("connection", socket => {
   socket.on("pass", receiver => {
     const code = socket.data.room;
     const room = rooms[code];
-    if (!room) return;
+    if (!room || !room.playStarted) return;
 
     const player = room.players[socket.id];
     if (!player || player.role !== "qb") return;
