@@ -111,8 +111,8 @@ let myRole = "unselected";
 let myReceiverNumber = null;
 let players = [];
 let playStarted = false;
+let playEnded = false;
 let ball = null;
-let ballCaught = false;
 let activeCalls = {};
 let countdownNumber = null;
 
@@ -153,6 +153,7 @@ function chooseRole(role) {
 socket.on("roomUpdate", data => {
   players = data.players;
   playStarted = data.playStarted;
+  playEnded = !!data.playEnded;
 
   const me = players.find(p => p.id === socket.id);
 
@@ -175,7 +176,9 @@ socket.on("roomUpdate", data => {
     callHelp.textContent = "";
   }
 
-  if (playStarted) {
+  if (playEnded) {
+    statusText.textContent = "PLAY OVER!";
+  } else if (playStarted) {
     statusText.textContent = "PLAY STARTED!";
   } else if (countdownNumber === null) {
     statusText.textContent = "Waiting for the QB to start the play.";
@@ -243,20 +246,25 @@ socket.on("passThrown", data => {
     progress: 0
   };
 
-  ballCaught = false;
   statusText.textContent = "PASS IN THE AIR!";
   animateBall();
 });
 
 socket.on("ballCaught", data => {
   ball = null;
-  ballCaught = true;
   statusText.textContent = "CATCH!";
   drawField();
 });
 
+socket.on("playEnded", data => {
+  playEnded = true;
+  ball = null;
+  statusText.textContent = "TACKLED! PLAY OVER!";
+  drawField();
+});
+
 function startPlay() {
-  if (myRole !== "qb" || playStarted) return;
+  if (myRole !== "qb" || playStarted || playEnded) return;
   socket.emit("startPlay");
 }
 
@@ -273,7 +281,7 @@ document.addEventListener("keydown", event => {
     return;
   }
 
-  if (!event.repeat && playStarted && myRole === "offense") {
+  if (!event.repeat && playStarted && !playEnded && myRole === "offense") {
     if (key === String(myReceiverNumber)) {
       socket.emit("callForPass");
       return;
@@ -288,6 +296,7 @@ document.addEventListener("keyup", event => {
 });
 
 function movePlayers() {
+  if (playEnded) return;
   if (myRole !== "offense" && myRole !== "defense") return;
 
   const me = players.find(p => p.id === socket.id);
@@ -322,7 +331,7 @@ function movePlayers() {
 }
 
 function passTo(receiver) {
-  if (myRole !== "qb" || !playStarted) return;
+  if (myRole !== "qb" || !playStarted || playEnded) return;
   socket.emit("pass", receiver);
 }
 
@@ -422,7 +431,6 @@ function drawField() {
 function animateBall() {
   if (!ball) return;
 
-  // Slower flight with a gentle arc.
   ball.progress += 0.0125;
 
   const p = Math.min(ball.progress, 1);
