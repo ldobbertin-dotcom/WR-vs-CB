@@ -10,7 +10,7 @@ const io = new Server(server);
 app.use(express.static("public"));
 
 const rooms = {};
-const LINE_OF_SCRIMMAGE = 450;
+const LINE_OF_SCRIMMAGE = 100;
 
 function makeCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -31,14 +31,14 @@ function updateRoom(code) {
 }
 
 function startingPosition(role, number) {
-  if (role === "qb") return { x: 100, y: 250 };
+  if (role === "qb") return { x: 45, y: 250 };
 
   if (role === "offense") {
-    return { x: 250, y: number === 1 ? 150 : 350 };
+    return { x: 82, y: number === 1 ? 150 : 350 };
   }
 
   if (role === "defense") {
-    return { x: 650, y: number === 1 ? 150 : 350 };
+    return { x: 140, y: number === 1 ? 150 : 350 };
   }
 
   return { x: 450, y: 250 };
