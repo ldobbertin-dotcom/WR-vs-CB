@@ -11,6 +11,8 @@ app.use(express.static("public"));
 
 const rooms = {};
 const LINE_OF_SCRIMMAGE = 100;
+const CALL_COOLDOWN = 2000;
+const CALL_DISPLAY_TIME = 1500;
 
 function makeCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -64,7 +66,10 @@ io.on("connection", socket => {
       id: socket.id,
       role: "unselected",
       x: 450,
-      y: 250
+      y: 250,
+      receiverNumber: null,
+      calling: false,
+      lastCallAt: 0
     };
 
     callback({ success: true, code });
@@ -86,7 +91,10 @@ io.on("connection", socket => {
       id: socket.id,
       role: "unselected",
       x: 450,
-      y: 250
+      y: 250,
+      receiverNumber: null,
+      calling: false,
+      lastCallAt: 0
     };
 
     callback({ success: true, code });
@@ -113,10 +121,14 @@ io.on("connection", socket => {
 
     const number = count + 1;
     const position = startingPosition(role, number);
+    const player = room.players[socket.id];
 
-    room.players[socket.id].role = role;
-    room.players[socket.id].x = position.x;
-    room.players[socket.id].y = position.y;
+    player.role = role;
+    player.x = position.x;
+    player.y = position.y;
+    player.receiverNumber = role === "offense" ? number : null;
+    player.calling = false;
+    player.lastCallAt = 0;
 
     updateRoom(code);
   });
@@ -166,6 +178,46 @@ io.on("connection", socket => {
     });
   });
 
+  socket.on("callForPass", () => {
+    const code = socket.data.room;
+    const room = rooms[code];
+    if (!room || !room.playStarted) return;
+
+    const player = room.players[socket.id];
+    if (!player || player.role !== "offense") return;
+
+    const now = Date.now();
+
+    if (now - player.lastCallAt < CALL_COOLDOWN) {
+      socket.emit("callCooldown");
+      return;
+    }
+
+    player.lastCallAt = now;
+    player.calling = true;
+
+    io.to(code).emit("receiverCalling", {
+      playerId: player.id,
+      receiverNumber: player.receiverNumber,
+      calling: true
+    });
+
+    setTimeout(() => {
+      const currentRoom = rooms[code];
+      const currentPlayer = currentRoom?.players[socket.id];
+
+      if (currentPlayer) {
+        currentPlayer.calling = false;
+
+        io.to(code).emit("receiverCalling", {
+          playerId: currentPlayer.id,
+          receiverNumber: currentPlayer.receiverNumber,
+          calling: false
+        });
+      }
+    }, CALL_DISPLAY_TIME);
+  });
+
   socket.on("pass", receiver => {
     const code = socket.data.room;
     const room = rooms[code];
@@ -175,10 +227,9 @@ io.on("connection", socket => {
     if (!player || player.role !== "qb") return;
     if (![1, 2].includes(receiver)) return;
 
-    const receivers = Object.values(room.players)
-      .filter(p => p.role === "offense");
+    const target = Object.values(room.players)
+      .find(p => p.role === "offense" && p.receiverNumber === receiver);
 
-    const target = receivers[receiver - 1];
     if (!target) {
       socket.emit("roleError", "That receiver is not in the game.");
       return;
