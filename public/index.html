@@ -104,7 +104,7 @@ let playStarted = false;
 let ball = null;
 let ballCaught = false;
 
-const LINE = 450;
+const LINE = 100;
 const speed = 3.5;
 const keys = {};
 
@@ -183,7 +183,7 @@ socket.on("playerMoved", data => {
 });
 
 socket.on("passThrown", data => {
-  ball = { x: 100, y: 250, targetX: data.x, targetY: data.y, progress: 0 };
+  ball = { x: 45, y: 250, targetX: data.x, targetY: data.y, progress: 0 };
   ballCaught = false;
   statusText.textContent = "PASS IN THE AIR!";
   animateBall();
@@ -290,7 +290,7 @@ function drawField() {
 
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
-  ctx.fillText("LINE OF SCRIMMAGE", LINE - 85, 22);
+  ctx.fillText("LINE OF SCRIMMAGE - 10 YARD LINE", LINE + 10, 22);
 
   players.forEach(player => {
     if (player.role === "unselected") return;
@@ -335,7 +335,7 @@ function animateBall() {
   if (!ball) return;
 
   ball.progress += 0.04;
-  ball.x = 100 + (ball.targetX - 100) * ball.progress;
+  ball.x = 45 + (ball.targetX - 45) * ball.progress;
   ball.y = 250 + (ball.targetY - 250) * ball.progress;
 
   drawField();
