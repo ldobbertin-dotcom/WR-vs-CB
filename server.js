@@ -13,6 +13,7 @@ const rooms = {};
 const LINE_OF_SCRIMMAGE = 100;
 const CALL_COOLDOWN = 2000;
 const CALL_DISPLAY_TIME = 1500;
+const TACKLE_DISTANCE = 34;
 
 function makeCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -27,7 +28,8 @@ function roomInfo(room) {
     code: room.code,
     players: Object.values(room.players),
     automaticQB: !hasHumanQB(room),
-    playStarted: room.playStarted
+    playStarted: room.playStarted,
+    playEnded: room.playEnded
   };
 }
 
@@ -91,7 +93,7 @@ function startCountdown(code) {
           latestRoom.autoPassTimer = setTimeout(() => {
             const finalRoom = rooms[code];
 
-            if (!finalRoom || finalRoom.ballThrown) return;
+            if (!finalRoom || finalRoom.ballThrown || finalRoom.playEnded) return;
 
             const available = Object.values(finalRoom.players)
               .filter(p => p.role === "offense");
@@ -120,7 +122,7 @@ function startCountdown(code) {
 
 function throwPass(code, receiver) {
   const room = rooms[code];
-  if (!room || !room.playStarted || room.ballThrown) return;
+  if (!room || !room.playStarted || room.ballThrown || room.playEnded) return;
 
   const target = Object.values(room.players)
     .find(p => p.role === "offense" && p.receiverNumber === receiver);
@@ -143,13 +145,43 @@ function throwPass(code, receiver) {
   setTimeout(() => {
     const currentRoom = rooms[code];
 
-    if (currentRoom && currentRoom.players[target.id]) {
+    if (
+      currentRoom &&
+      currentRoom.players[target.id] &&
+      !currentRoom.playEnded
+    ) {
+      currentRoom.caughtPlayerId = target.id;
+
       io.to(code).emit("ballCaught", {
         receiver,
         playerId: target.id
       });
     }
   }, 1600);
+}
+
+function checkForTackle(code, defender) {
+  const room = rooms[code];
+  if (!room || !room.caughtPlayerId || room.playEnded) return;
+
+  const receiver = room.players[room.caughtPlayerId];
+
+  if (!receiver || defender.role !== "defense") return;
+
+  const dx = defender.x - receiver.x;
+  const dy = defender.y - receiver.y;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+
+  if (distance <= TACKLE_DISTANCE) {
+    room.playEnded = true;
+
+    io.to(code).emit("playEnded", {
+      tacklerId: defender.id,
+      receiverId: receiver.id
+    });
+
+    updateRoom(code);
+  }
 }
 
 io.on("connection", socket => {
@@ -163,6 +195,8 @@ io.on("connection", socket => {
       code,
       players: {},
       playStarted: false,
+      playEnded: false,
+      caughtPlayerId: null,
       countdownRunning: false,
       ballThrown: false,
       autoStartTimer: null,
@@ -273,7 +307,7 @@ io.on("connection", socket => {
   socket.on("playerMove", position => {
     const code = socket.data.room;
     const room = rooms[code];
-    if (!room || !room.players[socket.id]) return;
+    if (!room || !room.players[socket.id] || room.playEnded) return;
 
     const player = room.players[socket.id];
 
@@ -300,12 +334,16 @@ io.on("connection", socket => {
       x: player.x,
       y: player.y
     });
+
+    if (room.caughtPlayerId && player.role === "defense") {
+      checkForTackle(code, player);
+    }
   });
 
   socket.on("callForPass", () => {
     const code = socket.data.room;
     const room = rooms[code];
-    if (!room || !room.playStarted || room.ballThrown) return;
+    if (!room || !room.playStarted || room.ballThrown || room.playEnded) return;
 
     const player = room.players[socket.id];
     if (!player || player.role !== "offense") return;
@@ -349,7 +387,7 @@ io.on("connection", socket => {
       room.autoPassTimer = setTimeout(() => {
         const currentRoom = rooms[code];
 
-        if (currentRoom && !hasHumanQB(currentRoom)) {
+        if (currentRoom && !hasHumanQB(currentRoom) && !currentRoom.playEnded) {
           throwPass(code, player.receiverNumber);
         }
       }, 700);
@@ -359,7 +397,7 @@ io.on("connection", socket => {
   socket.on("pass", receiver => {
     const code = socket.data.room;
     const room = rooms[code];
-    if (!room || !room.playStarted || room.ballThrown) return;
+    if (!room || !room.playStarted || room.ballThrown || room.playEnded) return;
 
     const player = room.players[socket.id];
     if (!player || player.role !== "qb") return;
