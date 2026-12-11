@@ -25,12 +25,28 @@ function hasHumanQB(room) {
 }
 
 function roomInfo(room) {
+  const players = Object.values(room.players);
+
+  // Display a computer-controlled QB whenever no human QB exists.
+  if (!hasHumanQB(room)) {
+    players.push({
+      id: "AUTO_QB_" + room.code,
+      role: "qb",
+      x: 45,
+      y: 250,
+      receiverNumber: null,
+      calling: false,
+      isAutomatic: true
+    });
+  }
+
   return {
     code: room.code,
-    players: Object.values(room.players),
+    players,
     automaticQB: !hasHumanQB(room),
     playStarted: room.playStarted,
-    playEnded: room.playEnded
+    playEnded: room.playEnded,
+    endReason: room.endReason
   };
 }
 
@@ -51,6 +67,83 @@ function startingPosition(role, number) {
   }
 
   return { x: 450, y: 250 };
+}
+
+function endPlay(code, reason, extraData = {}) {
+  const room = rooms[code];
+  if (!room || room.playEnded) return;
+
+  room.playEnded = true;
+  room.endReason = reason;
+
+  if (room.autoPassTimer) {
+    clearTimeout(room.autoPassTimer);
+    room.autoPassTimer = null;
+  }
+
+  if (room.ballFlightTimer) {
+    clearInterval(room.ballFlightTimer);
+    room.ballFlightTimer = null;
+  }
+
+  // Send the room update first so it cannot overwrite the detailed message.
+  updateRoom(code);
+
+  io.to(code).emit("playEnded", {
+    reason,
+    ...extraData
+  });
+}
+
+function scheduleAutomaticPass(code, receiverNumber = null, minDelay = 2200, maxDelay = 5500) {
+  const room = rooms[code];
+
+  if (!room || hasHumanQB(room) || room.ballThrown || room.playEnded) return;
+
+  if (room.autoPassTimer) {
+    clearTimeout(room.autoPassTimer);
+  }
+
+  const delay = Math.floor(
+    minDelay + Math.random() * (maxDelay - minDelay + 1)
+  );
+
+  room.autoPassTimer = setTimeout(() => {
+    const currentRoom = rooms[code];
+
+    if (
+      !currentRoom ||
+      hasHumanQB(currentRoom) ||
+      currentRoom.ballThrown ||
+      currentRoom.playEnded
+    ) return;
+
+    currentRoom.autoPassTimer = null;
+
+    const available = Object.values(currentRoom.players)
+      .filter(p => p.role === "offense");
+
+    if (available.length === 0) return;
+
+    let chosen;
+
+    if (receiverNumber !== null) {
+      chosen = available.find(
+        p => p.receiverNumber === receiverNumber
+      );
+    }
+
+    if (!chosen) {
+      const callingPlayers = available.filter(p => p.calling);
+      const choices = callingPlayers.length > 0
+        ? callingPlayers
+        : available;
+
+      chosen = choices[Math.floor(Math.random() * choices.length)];
+    }
+
+    throwPass(code, chosen.receiverNumber);
+  }, delay);
 }
 
 function startCountdown(code) {
@@ -90,23 +183,9 @@ function startCountdown(code) {
         io.to(code).emit("playStarted");
         updateRoom(code);
 
+        // The automatic QB chooses a randomized throwing time.
         if (!hasHumanQB(latestRoom)) {
-          latestRoom.autoPassTimer = setTimeout(() => {
-            const finalRoom = rooms[code];
-
-            if (!finalRoom || finalRoom.ballThrown || finalRoom.playEnded) return;
-
-            const available = Object.values(finalRoom.players)
-              .filter(p => p.role === "offense");
-
-            if (available.length > 0) {
-              const chosen = available[
-                Math.floor(Math.random() * available.length)
-              ];
-
-              throwPass(code, chosen.receiverNumber);
-            }
-          }, 5000);
+          scheduleAutomaticPass(code);
         }
       }, 1000);
 
@@ -154,6 +233,7 @@ function throwPass(code, receiver) {
     const currentRoom = rooms[code];
 
     if (!currentRoom || currentRoom.playEnded) {
+      if (currentRoom) currentRoom.ballFlightTimer = null;
       clearInterval(room.ballFlightTimer);
       return;
     }
@@ -161,10 +241,7 @@ function throwPass(code, receiver) {
     const currentTarget = currentRoom.players[target.id];
 
     if (!currentTarget) {
-      clearInterval(room.ballFlightTimer);
-      currentRoom.playEnded = true;
-      io.to(code).emit("playEnded", { reason: "incomplete" });
-      updateRoom(code);
+      endPlay(code, "incomplete");
       return;
     }
 
@@ -205,13 +282,7 @@ function throwPass(code, receiver) {
           playerId: target.id
         });
       } else {
-        currentRoom.playEnded = true;
-
-        io.to(code).emit("playEnded", {
-          reason: "incomplete"
-        });
-
-        updateRoom(code);
+        endPlay(code, "incomplete");
       }
     }
   }, 50);
@@ -230,15 +301,10 @@ function checkForTackle(code, defender) {
   const distance = Math.sqrt(dx * dx + dy * dy);
 
   if (distance <= TACKLE_DISTANCE) {
-    room.playEnded = true;
-
-    io.to(code).emit("playEnded", {
+    endPlay(code, "tackled", {
       tacklerId: defender.id,
-      receiverId: receiver.id,
-      reason: "tackled"
+      receiverId: receiver.id
     });
-
-    updateRoom(code);
   }
 }
 
@@ -254,6 +320,7 @@ io.on("connection", socket => {
       players: {},
       playStarted: false,
       playEnded: false,
+      endReason: null,
       caughtPlayerId: null,
       countdownRunning: false,
       ballThrown: false,
@@ -342,9 +409,13 @@ io.on("connection", socket => {
     if (role === "offense" && !hasHumanQB(room) && !room.autoStartTimer) {
       room.autoStartTimer = setTimeout(() => {
         const currentRoom = rooms[code];
+
         if (currentRoom) {
           currentRoom.autoStartTimer = null;
-          if (!hasHumanQB(currentRoom)) startCountdown(code);
+
+          if (!hasHumanQB(currentRoom)) {
+            startCountdown(code);
+          }
         }
       }, 2000);
     }
@@ -439,17 +510,13 @@ io.on("connection", socket => {
     }, CALL_DISPLAY_TIME);
 
     if (!hasHumanQB(room) && !room.ballThrown) {
-      if (room.autoPassTimer) {
-        clearTimeout(room.autoPassTimer);
-      }
-
-      room.autoPassTimer = setTimeout(() => {
-        const currentRoom = rooms[code];
-
-        if (currentRoom && !hasHumanQB(currentRoom) && !currentRoom.playEnded) {
-          throwPass(code, player.receiverNumber);
-        }
-      }, 700);
+      // A receiver call can trigger a quicker, but still randomized, pass.
+      scheduleAutomaticPass(
+        code,
+        player.receiverNumber,
+        500,
+        1600
+      );
     }
   });
 
