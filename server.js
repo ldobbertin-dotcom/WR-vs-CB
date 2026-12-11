@@ -14,6 +14,7 @@ const LINE_OF_SCRIMMAGE = 100;
 const CALL_COOLDOWN = 2000;
 const CALL_DISPLAY_TIME = 1500;
 const TACKLE_DISTANCE = 34;
+const CATCH_DISTANCE = 30;
 
 function makeCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -136,28 +137,84 @@ function throwPass(code, receiver) {
     room.autoPassTimer = null;
   }
 
+  const startX = 45;
+  const startY = 250;
+  const initialTargetX = target.x;
+  const initialTargetY = target.y;
+  const flightDuration = 1600;
+  const startTime = Date.now();
+
   io.to(code).emit("passThrown", {
     receiver,
-    x: target.x,
-    y: target.y
+    x: initialTargetX,
+    y: initialTargetY
   });
 
-  setTimeout(() => {
+  room.ballFlightTimer = setInterval(() => {
     const currentRoom = rooms[code];
 
-    if (
-      currentRoom &&
-      currentRoom.players[target.id] &&
-      !currentRoom.playEnded
-    ) {
-      currentRoom.caughtPlayerId = target.id;
-
-      io.to(code).emit("ballCaught", {
-        receiver,
-        playerId: target.id
-      });
+    if (!currentRoom || currentRoom.playEnded) {
+      clearInterval(room.ballFlightTimer);
+      return;
     }
-  }, 1600);
+
+    const currentTarget = currentRoom.players[target.id];
+
+    if (!currentTarget) {
+      clearInterval(room.ballFlightTimer);
+      currentRoom.playEnded = true;
+      io.to(code).emit("playEnded", { reason: "incomplete" });
+      updateRoom(code);
+      return;
+    }
+
+    const progress = Math.min(
+      (Date.now() - startTime) / flightDuration,
+      1
+    );
+
+    // The ball follows some of the receiver's movement.
+    const aimedX = initialTargetX +
+      (currentTarget.x - initialTargetX) * 0.65;
+
+    const aimedY = initialTargetY +
+      (currentTarget.y - initialTargetY) * 0.65;
+
+    const ballX = startX + (aimedX - startX) * progress;
+    const ballY = startY + (aimedY - startY) * progress
+      - Math.sin(progress * Math.PI) * 45;
+
+    io.to(code).emit("ballPosition", {
+      x: ballX,
+      y: ballY
+    });
+
+    if (progress >= 1) {
+      clearInterval(currentRoom.ballFlightTimer);
+      currentRoom.ballFlightTimer = null;
+
+      const dx = ballX - currentTarget.x;
+      const dy = ballY - currentTarget.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+
+      if (distance <= CATCH_DISTANCE) {
+        currentRoom.caughtPlayerId = target.id;
+
+        io.to(code).emit("ballCaught", {
+          receiver,
+          playerId: target.id
+        });
+      } else {
+        currentRoom.playEnded = true;
+
+        io.to(code).emit("playEnded", {
+          reason: "incomplete"
+        });
+
+        updateRoom(code);
+      }
+    }
+  }, 50);
 }
 
 function checkForTackle(code, defender) {
@@ -177,7 +234,8 @@ function checkForTackle(code, defender) {
 
     io.to(code).emit("playEnded", {
       tacklerId: defender.id,
-      receiverId: receiver.id
+      receiverId: receiver.id,
+      reason: "tackled"
     });
 
     updateRoom(code);
@@ -201,7 +259,8 @@ io.on("connection", socket => {
       ballThrown: false,
       autoStartTimer: null,
       countdownTimer: null,
-      autoPassTimer: null
+      autoPassTimer: null,
+      ballFlightTimer: null
     };
 
     socket.join(code);
@@ -417,6 +476,7 @@ io.on("connection", socket => {
       if (room.autoStartTimer) clearTimeout(room.autoStartTimer);
       if (room.countdownTimer) clearTimeout(room.countdownTimer);
       if (room.autoPassTimer) clearTimeout(room.autoPassTimer);
+      if (room.ballFlightTimer) clearInterval(room.ballFlightTimer);
       delete rooms[code];
     } else {
       updateRoom(code);
