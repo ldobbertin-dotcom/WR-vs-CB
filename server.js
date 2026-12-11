@@ -27,6 +27,20 @@ function updateRoom(code) {
   if (room) io.to(code).emit("roomUpdate", roomInfo(room));
 }
 
+function startingPosition(role, number) {
+  if (role === "qb") return { x: 100, y: 250 };
+
+  if (role === "offense") {
+    return { x: 250, y: number === 1 ? 150 : 350 };
+  }
+
+  if (role === "defense") {
+    return { x: 650, y: number === 1 ? 150 : 350 };
+  }
+
+  return { x: 450, y: 250 };
+}
+
 io.on("connection", socket => {
   socket.on("createRoom", callback => {
     let code;
@@ -41,7 +55,7 @@ io.on("connection", socket => {
     rooms[code].players[socket.id] = {
       id: socket.id,
       role: "unselected",
-      x: 220,
+      x: 450,
       y: 250
     };
 
@@ -63,7 +77,7 @@ io.on("connection", socket => {
     room.players[socket.id] = {
       id: socket.id,
       role: "unselected",
-      x: 220,
+      x: 450,
       y: 250
     };
 
@@ -82,12 +96,19 @@ io.on("connection", socket => {
       .filter(p => p.role === role && p.id !== socket.id).length;
 
     const limit = role === "qb" ? 1 : 2;
+
     if (count >= limit) {
       socket.emit("roleError", "That position is full.");
       return;
     }
 
+    const number = count + 1;
+    const position = startingPosition(role, number);
+
     room.players[socket.id].role = role;
+    room.players[socket.id].x = position.x;
+    room.players[socket.id].y = position.y;
+
     updateRoom(code);
   });
 
@@ -96,17 +117,19 @@ io.on("connection", socket => {
     const room = rooms[code];
     if (!room || !room.players[socket.id]) return;
 
-    const role = room.players[socket.id].role;
-    if (role !== "offense" && role !== "defense") return;
+    const player = room.players[socket.id];
 
-    room.players[socket.id].x = position.x;
-    room.players[socket.id].y = position.y;
+    if (player.role !== "offense" && player.role !== "defense") return;
+    if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+
+    player.x = Math.max(18, Math.min(882, position.x));
+    player.y = Math.max(18, Math.min(482, position.y));
 
     socket.to(code).emit("playerMoved", {
       id: socket.id,
-      role,
-      x: position.x,
-      y: position.y
+      role: player.role,
+      x: player.x,
+      y: player.y
     });
   });
 
@@ -123,7 +146,10 @@ io.on("connection", socket => {
       .filter(p => p.role === "offense");
 
     const target = receivers[receiver - 1];
-    if (!target) return;
+    if (!target) {
+      socket.emit("roleError", "That receiver is not in the game.");
+      return;
+    }
 
     io.to(code).emit("passThrown", {
       receiver,
@@ -132,7 +158,7 @@ io.on("connection", socket => {
     });
 
     setTimeout(() => {
-      if (rooms[code]) {
+      if (rooms[code] && rooms[code].players[target.id]) {
         io.to(code).emit("ballCaught", {
           receiver,
           playerId: target.id
