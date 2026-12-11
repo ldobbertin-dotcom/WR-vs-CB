@@ -1,4 +1,3 @@
-
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -38,9 +37,12 @@ io.on("connection", socket => {
     rooms[code] = { code, players: {} };
     socket.join(code);
     socket.data.room = code;
+
     rooms[code].players[socket.id] = {
       id: socket.id,
-      role: "unselected"
+      role: "unselected",
+      x: 220,
+      y: 250
     };
 
     callback({ success: true, code });
@@ -57,9 +59,12 @@ io.on("connection", socket => {
 
     socket.join(code);
     socket.data.room = code;
+
     room.players[socket.id] = {
       id: socket.id,
-      role: "unselected"
+      role: "unselected",
+      x: 220,
+      y: 250
     };
 
     callback({ success: true, code });
@@ -94,6 +99,9 @@ io.on("connection", socket => {
     const role = room.players[socket.id].role;
     if (role !== "offense" && role !== "defense") return;
 
+    room.players[socket.id].x = position.x;
+    room.players[socket.id].y = position.y;
+
     socket.to(code).emit("playerMoved", {
       id: socket.id,
       role,
@@ -111,7 +119,26 @@ io.on("connection", socket => {
     if (!player || player.role !== "qb") return;
     if (![1, 2].includes(receiver)) return;
 
-    io.to(code).emit("passThrown", { receiver });
+    const receivers = Object.values(room.players)
+      .filter(p => p.role === "offense");
+
+    const target = receivers[receiver - 1];
+    if (!target) return;
+
+    io.to(code).emit("passThrown", {
+      receiver,
+      x: target.x,
+      y: target.y
+    });
+
+    setTimeout(() => {
+      if (rooms[code]) {
+        io.to(code).emit("ballCaught", {
+          receiver,
+          playerId: target.id
+        });
+      }
+    }, 900);
   });
 
   socket.on("disconnect", () => {
