@@ -106,7 +106,6 @@ const callHelp = document.getElementById("callHelp");
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
-let roomCode = "";
 let myRole = "unselected";
 let myReceiverNumber = null;
 let players = [];
@@ -117,7 +116,7 @@ let activeCalls = {};
 let countdownNumber = null;
 
 const LINE = 100;
-const speed = 2.8;
+const speed = 2.0;
 const keys = {};
 
 document.getElementById("createButton").onclick = () => {
@@ -140,7 +139,6 @@ document.getElementById("joinButton").onclick = () => {
 };
 
 function enterRoom(code) {
-  roomCode = code;
   roomCodeDisplay.textContent = "Room Code: " + code;
   roleArea.style.display = "block";
   document.getElementById("gameRoom").textContent = "Room: " + code;
@@ -239,15 +237,19 @@ socket.on("passThrown", data => {
   ball = {
     x: 45,
     y: 250,
-    startX: 45,
-    startY: 250,
-    targetX: data.x,
-    targetY: data.y,
     progress: 0
   };
 
   statusText.textContent = "PASS IN THE AIR!";
-  animateBall();
+  drawField();
+});
+
+socket.on("ballPosition", data => {
+  if (!ball) return;
+
+  ball.x = data.x;
+  ball.y = data.y;
+  drawField();
 });
 
 socket.on("ballCaught", data => {
@@ -259,7 +261,13 @@ socket.on("ballCaught", data => {
 socket.on("playEnded", data => {
   playEnded = true;
   ball = null;
-  statusText.textContent = "TACKLED! PLAY OVER!";
+
+  if (data.reason === "incomplete") {
+    statusText.textContent = "INCOMPLETE PASS!";
+  } else {
+    statusText.textContent = "TACKLED! PLAY OVER!";
+  }
+
   drawField();
 });
 
@@ -425,24 +433,6 @@ function drawField() {
     ctx.font = "bold 90px Arial";
     ctx.textAlign = "center";
     ctx.fillText(countdownNumber, 450, 270);
-  }
-}
-
-function animateBall() {
-  if (!ball) return;
-
-  ball.progress += 0.0125;
-
-  const p = Math.min(ball.progress, 1);
-
-  ball.x = ball.startX + (ball.targetX - ball.startX) * p;
-  ball.y = ball.startY + (ball.targetY - ball.startY) * p
-    - Math.sin(p * Math.PI) * 45;
-
-  drawField();
-
-  if (p < 1) {
-    requestAnimationFrame(animateBall);
   }
 }
 
