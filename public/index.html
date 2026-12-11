@@ -252,6 +252,11 @@ function startPlay() {
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
+  // Stop arrow keys from scrolling the webpage.
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+    event.preventDefault();
+  }
+
   if (key === " " || key === "spacebar") {
     event.preventDefault();
     startPlay();
