@@ -18,11 +18,15 @@ function makeCode() {
   return Math.random().toString(36).substring(2, 7).toUpperCase();
 }
 
+function hasHumanQB(room) {
+  return Object.values(room.players).some(p => p.role === "qb");
+}
+
 function roomInfo(room) {
   return {
     code: room.code,
     players: Object.values(room.players),
-    automaticQB: !Object.values(room.players).some(p => p.role === "qb"),
+    automaticQB: !hasHumanQB(room),
     playStarted: room.playStarted
   };
 }
@@ -46,6 +50,70 @@ function startingPosition(role, number) {
   return { x: 450, y: 250 };
 }
 
+function startAutomaticPlay(code) {
+  const room = rooms[code];
+  if (!room || room.playStarted || hasHumanQB(room)) return;
+
+  const receivers = Object.values(room.players)
+    .filter(p => p.role === "offense");
+
+  if (receivers.length === 0) return;
+
+  room.playStarted = true;
+  io.to(code).emit("playStarted");
+  updateRoom(code);
+
+  room.autoPassTimer = setTimeout(() => {
+    const currentRoom = rooms[code];
+    if (!currentRoom || currentRoom.ballThrown || hasHumanQB(currentRoom)) return;
+
+    const availableReceivers = Object.values(currentRoom.players)
+      .filter(p => p.role === "offense");
+
+    if (availableReceivers.length === 0) return;
+
+    const chosen = availableReceivers[
+      Math.floor(Math.random() * availableReceivers.length)
+    ];
+
+    throwPass(code, chosen.receiverNumber);
+  }, 5000);
+}
+
+function throwPass(code, receiver) {
+  const room = rooms[code];
+  if (!room || !room.playStarted || room.ballThrown) return;
+
+  const target = Object.values(room.players)
+    .find(p => p.role === "offense" && p.receiverNumber === receiver);
+
+  if (!target) return;
+
+  room.ballThrown = true;
+
+  if (room.autoPassTimer) {
+    clearTimeout(room.autoPassTimer);
+    room.autoPassTimer = null;
+  }
+
+  io.to(code).emit("passThrown", {
+    receiver,
+    x: target.x,
+    y: target.y
+  });
+
+  setTimeout(() => {
+    const currentRoom = rooms[code];
+
+    if (currentRoom && currentRoom.players[target.id]) {
+      io.to(code).emit("ballCaught", {
+        receiver,
+        playerId: target.id
+      });
+    }
+  }, 900);
+}
+
 io.on("connection", socket => {
   socket.on("createRoom", callback => {
     let code;
@@ -56,7 +124,10 @@ io.on("connection", socket => {
     rooms[code] = {
       code,
       players: {},
-      playStarted: false
+      playStarted: false,
+      ballThrown: false,
+      autoStartTimer: null,
+      autoPassTimer: null
     };
 
     socket.join(code);
@@ -105,9 +176,11 @@ io.on("connection", socket => {
     const code = socket.data.room;
     const room = rooms[code];
     if (!room || !room.players[socket.id]) return;
-    if (room.playStarted) return;
 
     if (!["offense", "defense", "qb"].includes(role)) return;
+
+    // A human QB cannot join after the automatic QB has started.
+    if (room.playStarted && role === "qb") return;
 
     const count = Object.values(room.players)
       .filter(p => p.role === role && p.id !== socket.id).length;
@@ -130,6 +203,25 @@ io.on("connection", socket => {
     player.calling = false;
     player.lastCallAt = 0;
 
+    if (role === "qb") {
+      if (room.autoStartTimer) {
+        clearTimeout(room.autoStartTimer);
+        room.autoStartTimer = null;
+      }
+    }
+
+    if (role === "offense" && !room.playStarted && !hasHumanQB(room)) {
+      if (!room.autoStartTimer) {
+        room.autoStartTimer = setTimeout(() => {
+          const currentRoom = rooms[code];
+          if (currentRoom) {
+            currentRoom.autoStartTimer = null;
+            startAutomaticPlay(code);
+          }
+        }, 10000);
+      }
+    }
+
     updateRoom(code);
   });
 
@@ -140,6 +232,11 @@ io.on("connection", socket => {
 
     const player = room.players[socket.id];
     if (!player || player.role !== "qb") return;
+
+    if (room.autoStartTimer) {
+      clearTimeout(room.autoStartTimer);
+      room.autoStartTimer = null;
+    }
 
     room.playStarted = true;
     io.to(code).emit("playStarted");
@@ -181,7 +278,7 @@ io.on("connection", socket => {
   socket.on("callForPass", () => {
     const code = socket.data.room;
     const room = rooms[code];
-    if (!room || !room.playStarted) return;
+    if (!room || !room.playStarted || room.ballThrown) return;
 
     const player = room.players[socket.id];
     if (!player || player.role !== "offense") return;
@@ -216,39 +313,33 @@ io.on("connection", socket => {
         });
       }
     }, CALL_DISPLAY_TIME);
+
+    // The automatic QB responds to the receiver's call.
+    if (!hasHumanQB(room) && !room.ballThrown) {
+      if (room.autoPassTimer) {
+        clearTimeout(room.autoPassTimer);
+      }
+
+      room.autoPassTimer = setTimeout(() => {
+        const currentRoom = rooms[code];
+
+        if (currentRoom && !hasHumanQB(currentRoom)) {
+          throwPass(code, player.receiverNumber);
+        }
+      }, 700);
+    }
   });
 
   socket.on("pass", receiver => {
     const code = socket.data.room;
     const room = rooms[code];
-    if (!room || !room.playStarted) return;
+    if (!room || !room.playStarted || room.ballThrown) return;
 
     const player = room.players[socket.id];
     if (!player || player.role !== "qb") return;
     if (![1, 2].includes(receiver)) return;
 
-    const target = Object.values(room.players)
-      .find(p => p.role === "offense" && p.receiverNumber === receiver);
-
-    if (!target) {
-      socket.emit("roleError", "That receiver is not in the game.");
-      return;
-    }
-
-    io.to(code).emit("passThrown", {
-      receiver,
-      x: target.x,
-      y: target.y
-    });
-
-    setTimeout(() => {
-      if (rooms[code] && rooms[code].players[target.id]) {
-        io.to(code).emit("ballCaught", {
-          receiver,
-          playerId: target.id
-        });
-      }
-    }, 900);
+    throwPass(code, receiver);
   });
 
   socket.on("disconnect", () => {
@@ -259,6 +350,8 @@ io.on("connection", socket => {
     delete room.players[socket.id];
 
     if (Object.keys(room.players).length === 0) {
+      if (room.autoStartTimer) clearTimeout(room.autoStartTimer);
+      if (room.autoPassTimer) clearTimeout(room.autoPassTimer);
       delete rooms[code];
     } else {
       updateRoom(code);
