@@ -40,6 +40,7 @@
     #status {
       margin: 12px;
       font-size: 18px;
+      min-height: 24px;
     }
 
     #controls {
@@ -113,6 +114,7 @@ let playStarted = false;
 let ball = null;
 let ballCaught = false;
 let activeCalls = {};
+let countdownNumber = null;
 
 const LINE = 100;
 const speed = 2.8;
@@ -175,7 +177,7 @@ socket.on("roomUpdate", data => {
 
   if (playStarted) {
     statusText.textContent = "PLAY STARTED!";
-  } else {
+  } else if (countdownNumber === null) {
     statusText.textContent = "Waiting for the QB to start the play.";
   }
 
@@ -187,8 +189,15 @@ socket.on("roleError", message => {
   alert(message);
 });
 
+socket.on("countdownTick", number => {
+  countdownNumber = number;
+  statusText.textContent = "GET READY... " + number;
+  drawField();
+});
+
 socket.on("playStarted", () => {
   playStarted = true;
+  countdownNumber = null;
   statusText.textContent = "PLAY STARTED!";
   drawField();
 });
@@ -227,6 +236,8 @@ socket.on("passThrown", data => {
   ball = {
     x: 45,
     y: 250,
+    startX: 45,
+    startY: 250,
     targetX: data.x,
     targetY: data.y,
     progress: 0
@@ -252,7 +263,6 @@ function startPlay() {
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  // Stop arrow keys from scrolling the webpage.
   if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
     event.preventDefault();
   }
@@ -397,18 +407,33 @@ function drawField() {
     ctx.fillStyle = "#8b4513";
     ctx.fill();
   }
+
+  if (countdownNumber !== null) {
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(350, 170, 200, 140);
+
+    ctx.fillStyle = "#ffeb3b";
+    ctx.font = "bold 90px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(countdownNumber, 450, 270);
+  }
 }
 
 function animateBall() {
   if (!ball) return;
 
-  ball.progress += 0.04;
-  ball.x = 45 + (ball.targetX - 45) * ball.progress;
-  ball.y = 250 + (ball.targetY - 250) * ball.progress;
+  // Slower flight with a gentle arc.
+  ball.progress += 0.0125;
+
+  const p = Math.min(ball.progress, 1);
+
+  ball.x = ball.startX + (ball.targetX - ball.startX) * p;
+  ball.y = ball.startY + (ball.targetY - ball.startY) * p
+    - Math.sin(p * Math.PI) * 45;
 
   drawField();
 
-  if (ball.progress < 1) {
+  if (p < 1) {
     requestAnimationFrame(animateBall);
   }
 }
