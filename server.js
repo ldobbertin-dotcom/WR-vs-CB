@@ -9,36 +9,38 @@ const io = new Server(server);
 
 app.use(express.static("public"));
 
-const rooms = {};
+const PORT = process.env.PORT || 3000;
+
 const LINE_OF_SCRIMMAGE = 100;
-const CALL_COOLDOWN = 2000;
-const CALL_DISPLAY_TIME = 1500;
+const MAX_PLAYERS = 5;
 const TACKLE_DISTANCE = 34;
 const CATCH_DISTANCE = 30;
-const MAX_PLAYERS = 2;
+const CALL_COOLDOWN = 2000;
+const CALL_DISPLAY_TIME = 1500;
 
-function makeCode() {
-  return Math.random().toString(36).substring(2, 7).toUpperCase();
+const rooms = {};
+
+function makeRoomCode() {
+  return Math.random().toString(36).substring(2, 6).toUpperCase();
 }
 
-function hasHumanQB(room) {
-  return Object.values(room.players).some(p => p.role === "qb");
+function getRoom(code) {
+  return rooms[String(code || "").toUpperCase()];
+}
+
+function getPlayer(room, id) {
+  return room.players[id];
 }
 
 function roomInfo(room) {
-  const players = Object.values(room.players).map(p => ({
-    ...p,
-    ready: !!p.ready
-  }));
+  const players = Object.values(room.players).map(p => ({ ...p }));
 
-  if (!hasHumanQB(room)) {
+  if (!players.some(p => p.role === "qb")) {
     players.push({
-      id: "AUTO_QB_" + room.code,
+      id: "AUTO_QB",
       role: "qb",
       x: 45,
       y: 250,
-      receiverNumber: null,
-      calling: false,
       ready: true,
       isAutomatic: true
     });
@@ -49,529 +51,397 @@ function roomInfo(room) {
     players,
     playerCount: Object.keys(room.players).length,
     readyCount: Object.values(room.players).filter(p => p.ready).length,
-    automaticQB: !hasHumanQB(room),
+    automaticQB: !Object.values(room.players).some(p => p.role === "qb"),
     playStarted: room.playStarted,
-    playEnded: room.playEnded,
-    endReason: room.endReason
+    playEnded: room.playEnded
   };
 }
 
-function updateRoom(code) {
-  const room = rooms[code];
-  if (room) io.to(code).emit("roomUpdate", roomInfo(room));
+function updateRoom(room) {
+  io.to(room.code).emit("roomUpdate", roomInfo(room));
 }
 
-function startingPosition(role, number) {
-  if (role === "qb") return { x: 45, y: 250 };
-
-  if (role === "offense") {
-    return { x: 82, y: number === 1 ? 150 : 350 };
-  }
-
-  if (role === "defense") {
-    return { x: 140, y: number === 1 ? 150 : 350 };
-  }
-
-  return { x: 450, y: 250 };
+function clearRoomTimers(room) {
+  clearTimeout(room.countdownTimer);
+  clearTimeout(room.passTimer);
+  clearTimeout(room.endTimer);
 }
 
-function bothPlayersReady(room) {
+function allPlayersReady(room) {
   const players = Object.values(room.players);
 
   return (
-    players.length === MAX_PLAYERS &&
-    players.every(p => p.role !== "unselected" && p.ready)
+    players.length >= 2 &&
+    players.length <= MAX_PLAYERS &&
+    players.every(p => p.role && p.ready) &&
+    players.some(p => p.role === "wr")
   );
 }
 
-function scheduleAutomaticPass(code, receiverNumber = null, minDelay = 2200, maxDelay = 5500) {
-  const room = rooms[code];
+function endPlay(room, reason) {
+  if (room.playEnded) return;
 
-  if (!room || hasHumanQB(room) || room.ballThrown || room.playEnded) return;
+  room.playEnded = true;
+  room.playStarted = false;
+  room.endReason = reason;
 
-  if (room.autoPassTimer) {
-    clearTimeout(room.autoPassTimer);
-  }
+  clearRoomTimers(room);
 
-  const delay = Math.floor(
-    minDelay + Math.random() * (maxDelay - minDelay + 1)
-  );
-
-  room.autoPassTimer = setTimeout(() => {
-    const currentRoom = rooms[code];
-
-    if (
-      !currentRoom ||
-      hasHumanQB(currentRoom) ||
-      currentRoom.ballThrown ||
-      currentRoom.playEnded
-    ) return;
-
-    currentRoom.autoPassTimer = null;
-
-    const available = Object.values(currentRoom.players)
-      .filter(p => p.role === "offense");
-
-    if (available.length === 0) {
-      scheduleAutomaticPass(code);
-      return;
-    }
-
-    let chosen;
-
-    if (receiverNumber !== null) {
-      chosen = available.find(
-        p => p.receiverNumber === receiverNumber
-      );
-    }
-
-    if (!chosen) {
-      const callingPlayers = available.filter(p => p.calling);
-      const choices = callingPlayers.length > 0 ? callingPlayers : available;
-
-      chosen = choices[Math.floor(Math.random() * choices.length)];
-    }
-
-    throwPass(code, chosen.receiverNumber);
-  }, delay);
+  io.to(room.code).emit("playEnded", { reason });
+  updateRoom(room);
 }
 
-function startCountdown(code) {
-  const room = rooms[code];
+function startCountdown(room) {
+  if (room.countdownStarted || room.playStarted || room.playEnded) return;
+  if (!allPlayersReady(room)) return;
 
-  if (!room || room.playStarted || room.countdownRunning) return;
-  if (!bothPlayersReady(room)) return;
-
-  room.countdownRunning = true;
+  room.countdownStarted = true;
 
   let count = 3;
 
-  function countdownStep() {
-    const currentRoom = rooms[code];
+  io.to(room.code).emit("countdownTick", count);
 
-    if (!currentRoom || currentRoom.playStarted) return;
-
-    io.to(code).emit("countdownTick", count);
-
-    if (count === 1) {
-      currentRoom.countdownTimer = setTimeout(() => {
-        const latestRoom = rooms[code];
-
-        if (!latestRoom || latestRoom.playStarted) return;
-        if (!bothPlayersReady(latestRoom)) {
-          latestRoom.countdownRunning = false;
-          return;
-        }
-
-        latestRoom.countdownRunning = false;
-        latestRoom.playStarted = true;
-
-        io.to(code).emit("playStarted");
-        updateRoom(code);
-
-        if (!hasHumanQB(latestRoom)) {
-          scheduleAutomaticPass(code);
-        }
-      }, 1000);
-
-      return;
-    }
-
+  room.countdownTimer = setInterval(() => {
     count--;
 
-    currentRoom.countdownTimer = setTimeout(countdownStep, 1000);
-  }
-
-  countdownStep();
+    if (count > 0) {
+      io.to(room.code).emit("countdownTick", count);
+    } else {
+      clearInterval(room.countdownTimer);
+      room.countdownStarted = false;
+      startPlay(room);
+    }
+  }, 1000);
 }
 
-function endPlay(code, reason, extraData = {}) {
-  const room = rooms[code];
-  if (!room || room.playEnded) return;
+function startPlay(room) {
+  if (room.playStarted || room.playEnded) return;
+  if (!allPlayersReady(room)) return;
 
-  room.playEnded = true;
-  room.endReason = reason;
+  room.playStarted = true;
 
-  if (room.autoPassTimer) {
-    clearTimeout(room.autoPassTimer);
-    room.autoPassTimer = null;
+  io.to(room.code).emit("playStarted");
+  updateRoom(room);
+
+  if (!Object.values(room.players).some(p => p.role === "qb")) {
+    scheduleAutomaticPass(room);
   }
-
-  if (room.ballFlightTimer) {
-    clearInterval(room.ballFlightTimer);
-    room.ballFlightTimer = null;
-  }
-
-  updateRoom(code);
-
-  io.to(code).emit("playEnded", {
-    reason,
-    ...extraData
-  });
 }
 
-function throwPass(code, receiver) {
-  const room = rooms[code];
-  if (!room || !room.playStarted || room.ballThrown || room.playEnded) return;
+function getReceivers(room) {
+  return Object.values(room.players).filter(p => p.role === "wr");
+}
 
-  const target = Object.values(room.players)
-    .find(p => p.role === "offense" && p.receiverNumber === receiver);
+function scheduleAutomaticPass(room, delay) {
+  clearTimeout(room.passTimer);
 
-  if (!target) return;
+  const wait = delay || (2200 + Math.random() * 3300);
 
-  room.ballThrown = true;
+  room.passTimer = setTimeout(() => {
+    if (!room.playStarted || room.playEnded) return;
 
-  if (room.autoPassTimer) {
-    clearTimeout(room.autoPassTimer);
-    room.autoPassTimer = null;
-  }
+    const receivers = getReceivers(room);
+    if (receivers.length === 0) return;
 
-  const startX = 45;
+    const calling = receivers.filter(p => p.calling);
+    const target = calling.length
+      ? calling[Math.floor(Math.random() * calling.length)]
+      : receivers[Math.floor(Math.random() * receivers.length)];
+
+    throwPass(room, target.id);
+  }, wait);
+}
+
+function throwPass(room, receiverId) {
+  if (!room.playStarted || room.playEnded) return;
+
+  const receiver = getPlayer(room, receiverId);
+  if (!receiver || receiver.role !== "wr") return;
+
+  clearTimeout(room.passTimer);
+
+  const startX = 75;
   const startY = 250;
-  const initialTargetX = target.x;
-  const initialTargetY = target.y;
-  const flightDuration = 1600;
-  const startTime = Date.now();
+  const targetX = receiver.x;
+  const targetY = receiver.y;
 
-  io.to(code).emit("passThrown", {
-    receiver,
-    x: initialTargetX,
-    y: initialTargetY
+  const flightTime = 1600;
+
+  io.to(room.code).emit("passThrown", {
+    receiverId,
+    startX,
+    startY,
+    targetX,
+    targetY,
+    flightTime
   });
 
-  room.ballFlightTimer = setInterval(() => {
-    const currentRoom = rooms[code];
+  const startedAt = Date.now();
 
-    if (!currentRoom || currentRoom.playEnded) {
-      if (currentRoom) currentRoom.ballFlightTimer = null;
-      clearInterval(room.ballFlightTimer);
+  const updateBall = () => {
+    if (!room.playStarted || room.playEnded) return;
+
+    const currentReceiver = getPlayer(room, receiverId);
+    if (!currentReceiver) return;
+
+    const progress = Math.min((Date.now() - startedAt) / flightTime, 1);
+
+    const x = startX + (targetX - startX) * progress;
+    const y = startY + (targetY - startY) * progress;
+
+    io.to(room.code).emit("ballPosition", { x, y });
+
+    if (progress < 1) {
+      room.ballTimer = setTimeout(updateBall, 40);
       return;
     }
 
-    const currentTarget = currentRoom.players[target.id];
-
-    if (!currentTarget) {
-      endPlay(code, "incomplete");
-      return;
-    }
-
-    const progress = Math.min(
-      (Date.now() - startTime) / flightDuration,
-      1
+    const distance = Math.hypot(
+      currentReceiver.x - targetX,
+      currentReceiver.y - targetY
     );
 
-    const aimedX = initialTargetX +
-      (currentTarget.x - initialTargetX) * 0.65;
-
-    const aimedY = initialTargetY +
-      (currentTarget.y - initialTargetY) * 0.65;
-
-    const ballX = startX + (aimedX - startX) * progress;
-    const ballY = startY + (aimedY - startY) * progress
-      - Math.sin(progress * Math.PI) * 45;
-
-    io.to(code).emit("ballPosition", {
-      x: ballX,
-      y: ballY
-    });
-
-    if (progress >= 1) {
-      clearInterval(currentRoom.ballFlightTimer);
-      currentRoom.ballFlightTimer = null;
-
-      const dx = ballX - currentTarget.x;
-      const dy = ballY - currentTarget.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      if (distance <= CATCH_DISTANCE) {
-        currentRoom.caughtPlayerId = target.id;
-
-        io.to(code).emit("ballCaught", {
-          receiver,
-          playerId: target.id
-        });
-      } else {
-        endPlay(code, "incomplete");
-      }
+    if (distance <= CATCH_DISTANCE) {
+      room.hasCaughtBall = true;
+      room.ballCarrier = receiverId;
+      io.to(room.code).emit("ballCaught", { receiverId });
+    } else {
+      endPlay(room, "incomplete");
     }
-  }, 50);
+  };
+
+  updateBall();
 }
 
-function checkForTackle(code, defender) {
-  const room = rooms[code];
-  if (!room || !room.caughtPlayerId || room.playEnded) return;
+function checkForTackle(room) {
+  if (!room.hasCaughtBall || room.playEnded) return;
 
-  const receiver = room.players[room.caughtPlayerId];
+  const carrier = getPlayer(room, room.ballCarrier);
+  if (!carrier) return;
 
-  if (!receiver || defender.role !== "defense") return;
+  const defenders = Object.values(room.players).filter(p => p.role === "cb");
 
-  const dx = defender.x - receiver.x;
-  const dy = defender.y - receiver.y;
-  const distance = Math.sqrt(dx * dx + dy * dy);
+  for (const defender of defenders) {
+    const distance = Math.hypot(
+      carrier.x - defender.x,
+      carrier.y - defender.y
+    );
 
-  if (distance <= TACKLE_DISTANCE) {
-    endPlay(code, "tackled", {
-      tacklerId: defender.id,
-      receiverId: receiver.id
-    });
+    if (distance <= TACKLE_DISTANCE) {
+      endPlay(room, "tackled");
+      return;
+    }
   }
 }
 
 io.on("connection", socket => {
   socket.on("createRoom", callback => {
-    let code;
+    let code = makeRoomCode();
 
-    do {
-      code = makeCode();
-    } while (rooms[code]);
+    while (rooms[code]) {
+      code = makeRoomCode();
+    }
 
     rooms[code] = {
       code,
       players: {},
       playStarted: false,
       playEnded: false,
-      endReason: null,
-      caughtPlayerId: null,
-      countdownRunning: false,
-      ballThrown: false,
-      countdownTimer: null,
-      autoPassTimer: null,
-      ballFlightTimer: null
+      countdownStarted: false,
+      hasCaughtBall: false,
+      ballCarrier: null
     };
 
     socket.join(code);
-    socket.data.room = code;
+    socket.data.roomCode = code;
 
-    rooms[code].players[socket.id] = {
-      id: socket.id,
-      role: "unselected",
-      x: 450,
-      y: 250,
-      receiverNumber: null,
-      calling: false,
-      lastCallAt: 0,
-      ready: false
-    };
+    if (typeof callback === "function") callback({ success: true, code });
 
-    callback({ success: true, code });
-    updateRoom(code);
+    socket.emit("roomCreated", { code });
+    updateRoom(rooms[code]);
   });
 
   socket.on("joinRoom", (code, callback) => {
-    code = String(code || "").toUpperCase().trim();
-    const room = rooms[code];
+    const room = getRoom(code);
 
     if (!room) {
-      return callback({ success: false, message: "Room not found." });
+      if (typeof callback === "function") callback({ success: false, message: "Room not found." });
+      socket.emit("joinError", "Room not found.");
+      return;
+    }
+
+    if (room.playStarted || room.countdownStarted) {
+      if (typeof callback === "function") callback({ success: false, message: "The game has already started." });
+      socket.emit("joinError", "The game has already started.");
+      return;
     }
 
     if (Object.keys(room.players).length >= MAX_PLAYERS) {
-      return callback({ success: false, message: "Room is full." });
+      if (typeof callback === "function") callback({ success: false, message: "Room is full." });
+      socket.emit("joinError", "Room is full.");
+      return;
     }
 
-    if (room.playStarted) {
-      return callback({ success: false, message: "Game already started." });
-    }
+    socket.join(room.code);
+    socket.data.roomCode = room.code;
 
-    socket.join(code);
-    socket.data.room = code;
+    if (typeof callback === "function") callback({ success: true, code: room.code });
 
-    room.players[socket.id] = {
-      id: socket.id,
-      role: "unselected",
-      x: 450,
-      y: 250,
-      receiverNumber: null,
-      calling: false,
-      lastCallAt: 0,
-      ready: false
-    };
-
-    callback({ success: true, code });
-    updateRoom(code);
+    socket.emit("roomJoined", { code: room.code });
+    updateRoom(room);
   });
 
   socket.on("selectRole", role => {
-    const code = socket.data.room;
-    const room = rooms[code];
+    const room = getRoom(socket.data.roomCode);
+    if (!room || room.playStarted || room.countdownStarted) return;
 
-    if (!room || !room.players[socket.id]) return;
-    if (room.playStarted || room.countdownRunning) return;
-    if (!["offense", "defense", "qb"].includes(role)) return;
+    if (!["qb", "wr", "cb"].includes(role)) return;
 
-    const count = Object.values(room.players)
-      .filter(p => p.role === role && p.id !== socket.id).length;
+    const player = getPlayer(room, socket.id);
+    if (!player && Object.keys(room.players).length >= MAX_PLAYERS) return;
 
-    const limit = role === "qb" ? 1 : 2;
+    const roleCount = Object.values(room.players).filter(p => p.role === role).length;
+    const roleLimit = role === "qb" ? 1 : 2;
 
-    if (count >= limit) {
+    if (roleCount >= roleLimit && (!player || player.role !== role)) {
       socket.emit("roleError", "That position is full.");
       return;
     }
 
-    const player = room.players[socket.id];
-    const number = count + 1;
-    const position = startingPosition(role, number);
+    const positions = {
+      qb: { x: 45, y: 250 },
+      wr: { x: 160, y: roleCount === 0 ? 180 : 320 },
+      cb: { x: 260, y: roleCount === 0 ? 180 : 320 }
+    };
 
-    player.role = role;
-    player.x = position.x;
-    player.y = position.y;
-    player.receiverNumber = role === "offense" ? number : null;
-    player.calling = false;
-    player.lastCallAt = 0;
-    player.ready = false;
+    room.players[socket.id] = {
+      id: socket.id,
+      role,
+      x: positions[role].x,
+      y: positions[role].y,
+      ready: false,
+      calling: false,
+      lastCall: 0
+    };
 
-    updateRoom(code);
+    updateRoom(room);
   });
 
   socket.on("setReady", ready => {
-    const code = socket.data.room;
-    const room = rooms[code];
+    const room = getRoom(socket.data.roomCode);
+    if (!room || room.playStarted || room.countdownStarted) return;
 
-    if (!room || !room.players[socket.id]) return;
-    if (room.playStarted || room.countdownRunning) return;
+    const player = getPlayer(room, socket.id);
+    if (!player || !player.role) return;
 
-    const player = room.players[socket.id];
+    player.ready = Boolean(ready);
+    updateRoom(room);
 
-    if (player.role === "unselected") {
-      socket.emit("roleError", "Choose a position before getting ready.");
-      return;
-    }
-
-    player.ready = !!ready;
-    updateRoom(code);
-
-    if (bothPlayersReady(room)) {
-      startCountdown(code);
+    if (allPlayersReady(room)) {
+      startCountdown(room);
     }
   });
 
-  socket.on("playerMove", position => {
-    const code = socket.data.room;
-    const room = rooms[code];
+  socket.on("playerMove", data => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !data || room.playEnded) return;
 
-    if (!room || !room.players[socket.id] || room.playEnded) return;
+    const player = getPlayer(room, socket.id);
+    if (!player) return;
 
-    const player = room.players[socket.id];
+    const x = Number(data.x);
+    const y = Number(data.y);
 
-    if (player.role !== "offense" && player.role !== "defense") return;
-    if (!Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    let x = Math.max(18, Math.min(882, position.x));
-    const y = Math.max(18, Math.min(482, position.y));
+    player.x = Math.max(15, Math.min(885, x));
+    player.y = Math.max(20, Math.min(480, y));
 
     if (!room.playStarted) {
-      if (player.role === "offense") {
-        x = Math.min(x, LINE_OF_SCRIMMAGE - 18);
-      } else {
-        x = Math.max(x, LINE_OF_SCRIMMAGE + 18);
-      }
+      if (player.role === "wr") player.x = Math.min(player.x, LINE_OF_SCRIMMAGE - 5);
+      if (player.role === "cb") player.x = Math.max(player.x, LINE_OF_SCRIMMAGE + 5);
     }
 
-    player.x = x;
-    player.y = y;
-
-    socket.to(code).emit("playerMoved", {
-      id: socket.id,
-      role: player.role,
+    io.to(room.code).emit("playerMoved", {
+      id: player.id,
       x: player.x,
       y: player.y
     });
 
-    if (room.caughtPlayerId && player.role === "defense") {
-      checkForTackle(code, player);
-    }
+    checkForTackle(room);
   });
 
   socket.on("callForPass", () => {
-    const code = socket.data.room;
-    const room = rooms[code];
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.playStarted || room.playEnded) return;
 
-    if (!room || !room.playStarted || room.ballThrown || room.playEnded) return;
-
-    const player = room.players[socket.id];
-    if (!player || player.role !== "offense") return;
+    const player = getPlayer(room, socket.id);
+    if (!player || player.role !== "wr") return;
 
     const now = Date.now();
+    if (now - player.lastCall < CALL_COOLDOWN) return;
 
-    if (now - player.lastCallAt < CALL_COOLDOWN) {
-      socket.emit("callCooldown");
-      return;
-    }
-
-    player.lastCallAt = now;
+    player.lastCall = now;
     player.calling = true;
 
-    io.to(code).emit("receiverCalling", {
-      playerId: player.id,
-      receiverNumber: player.receiverNumber,
+    io.to(room.code).emit("receiverCalling", {
+      receiverId: player.id,
       calling: true
     });
 
     setTimeout(() => {
-      const currentRoom = rooms[code];
-      const currentPlayer = currentRoom?.players[socket.id];
-
-      if (currentPlayer) {
-        currentPlayer.calling = false;
-
-        io.to(code).emit("receiverCalling", {
-          playerId: currentPlayer.id,
-          receiverNumber: currentPlayer.receiverNumber,
-          calling: false
-        });
-      }
+      player.calling = false;
+      io.to(room.code).emit("receiverCalling", {
+        receiverId: player.id,
+        calling: false
+      });
     }, CALL_DISPLAY_TIME);
 
-    if (!hasHumanQB(room) && !room.ballThrown) {
-      scheduleAutomaticPass(
-        code,
-        player.receiverNumber,
-        500,
-        1600
-      );
+    if (!Object.values(room.players).some(p => p.role === "qb")) {
+      scheduleAutomaticPass(room, 500 + Math.random() * 1100);
     }
   });
 
-  socket.on("pass", receiver => {
-    const code = socket.data.room;
-    const room = rooms[code];
+  socket.on("passTo", receiverNumber => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.playStarted || room.playEnded) return;
 
-    if (!room || !room.playStarted || room.ballThrown || room.playEnded) return;
-
-    const player = room.players[socket.id];
-
+    const player = getPlayer(room, socket.id);
     if (!player || player.role !== "qb") return;
-    if (![1, 2].includes(receiver)) return;
 
-    throwPass(code, receiver);
+    const receivers = getReceivers(room);
+    const index = Number(receiverNumber) - 1;
+    const receiver = receivers[index];
+
+    if (receiver) throwPass(room, receiver.id);
   });
 
   socket.on("disconnect", () => {
-    const code = socket.data.room;
-    const room = rooms[code];
-
+    const room = getRoom(socket.data.roomCode);
     if (!room) return;
 
     delete room.players[socket.id];
+    clearRoomTimers(room);
 
     if (Object.keys(room.players).length === 0) {
-      if (room.countdownTimer) clearTimeout(room.countdownTimer);
-      if (room.autoPassTimer) clearTimeout(room.autoPassTimer);
-      if (room.ballFlightTimer) clearInterval(room.ballFlightTimer);
-      delete rooms[code];
+      delete rooms[room.code];
     } else {
-      updateRoom(code);
+      room.playStarted = false;
+      room.playEnded = false;
+      room.countdownStarted = false;
+      room.hasCaughtBall = false;
+      room.ballCarrier = null;
+
+      for (const player of Object.values(room.players)) {
+        player.ready = false;
+      }
+
+      io.to(room.code).emit("playerLeft");
+      updateRoom(room);
     }
   });
 });
 
-app.get("/health", (req, res) => {
-  res.send("WR vs CB server is running!");
-});
-
-const PORT = process.env.PORT || 3000;
-
 server.listen(PORT, () => {
-  console.log(`WR vs CB running on port ${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
