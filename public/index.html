@@ -2,205 +2,284 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WR vs CB</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="/socket.io/socket.io.js"></script>
   <style>
+    * { box-sizing: border-box; }
+
     body {
-      font-family: Arial, sans-serif;
-      background: #17202a;
-      color: white;
-      text-align: center;
       margin: 0;
       padding: 20px;
+      background: #17202a;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
     }
 
     button, input {
-      padding: 10px;
+      padding: 10px 15px;
       margin: 5px;
+      border: 0;
+      border-radius: 6px;
       font-size: 16px;
     }
 
     button {
       cursor: pointer;
+      background: #3498db;
+      color: white;
     }
 
-    #gameScreen {
-      display: none;
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
     }
 
-    #field {
-      background: #328447;
-      border: 4px solid white;
-      max-width: 100%;
-      height: auto;
-      touch-action: none;
+    #lobby, #gameScreen {
+      max-width: 1000px;
+      margin: 15px auto;
+    }
+
+    #gameScreen { display: none; }
+
+    #readyButton {
+      background: #27ae60;
+      font-weight: bold;
+      font-size: 19px;
+      padding: 13px 35px;
+    }
+
+    #readyButton.ready {
+      background: #c0392b;
     }
 
     #status {
-      margin: 12px;
+      min-height: 28px;
       font-size: 18px;
-      min-height: 24px;
+      margin: 12px;
     }
 
-    #controls {
-      margin-top: 12px;
+    #field {
+      width: 100%;
+      max-width: 900px;
+      background: #278447;
+      border: 4px solid white;
+      border-radius: 5px;
+      display: block;
+      margin: 15px auto;
+      touch-action: none;
     }
 
-    #callHelp {
-      color: #ffeb3b;
-      font-weight: bold;
+    .controls { margin: 12px; }
+
+    #roomInfo {
+      font-size: 18px;
+      margin: 12px;
     }
+
+    #roleStatus { margin: 10px; }
   </style>
 </head>
 <body>
 
-  <h1>WR vs CB</h1>
+<h1>WR vs CB</h1>
 
-  <div id="lobby">
-    <h2>Join a Game</h2>
-    <button id="createButton">Create Room</button>
-    <br>
-    <input id="roomInput" placeholder="Enter room code">
+<div id="lobby">
+  <h2>Multiplayer Lobby</h2>
+
+  <button id="createButton">Create Room</button>
+
+  <div>
+    <input id="roomInput" placeholder="Enter room code" maxlength="4">
     <button id="joinButton">Join Room</button>
-    <h3 id="roomCode"></h3>
-
-    <div id="roleArea" style="display:none;">
-      <h2>Choose Your Position</h2>
-      <button onclick="chooseRole('offense')">WR</button>
-      <button onclick="chooseRole('defense')">CB</button>
-      <button onclick="chooseRole('qb')">QB</button>
-      <p id="roleStatus"></p>
-      <p>Waiting for everyone to choose a position...</p>
-    </div>
   </div>
 
-  <div id="gameScreen">
-    <h2 id="gameRoom"></h2>
-    <div id="status">Waiting for the QB to start the play.</div>
-    <canvas id="field" width="900" height="500"></canvas>
+  <h2 id="roomCode"></h2>
 
-    <div id="controls">
-      <div id="qbControls" style="display:none;">
-        <button onclick="passTo(1)">Pass to Receiver 1</button>
-        <button onclick="passTo(2)">Pass to Receiver 2</button>
-        <p>Press SPACE to start the play.</p>
-      </div>
+  <div id="roomInfo">Create or join a room.</div>
 
-      <p id="callHelp"></p>
-      <p id="moveHelp">Move with W, A, S, D or the arrow keys.</p>
-    </div>
+  <div id="roleStatus">Choose your position:</div>
+
+  <div>
+    <button class="roleButton" data-role="wr">Wide Receiver</button>
+    <button class="roleButton" data-role="cb">Cornerback</button>
+    <button class="roleButton" data-role="qb">Quarterback</button>
   </div>
 
+  <h2 id="selectedRole">No position selected</h2>
+
+  <button id="readyButton" disabled>READY</button>
+
+  <div id="status">Waiting for players...</div>
+</div>
+
+<div id="gameScreen">
+  <h2>Game</h2>
+  <div id="gameStatus">Waiting...</div>
+
+  <canvas id="field" width="900" height="500"></canvas>
+
+  <div class="controls" id="qbControls" style="display:none">
+    <button id="pass1">Pass to Receiver 1</button>
+    <button id="pass2">Pass to Receiver 2</button>
+  </div>
+
+  <p>Move with WASD or arrow keys.</p>
+  <p>Receiver 1: press 1 to call for the ball. Receiver 2: press 2.</p>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
 <script>
 const socket = io();
 
 const lobby = document.getElementById("lobby");
 const gameScreen = document.getElementById("gameScreen");
-const roomCodeDisplay = document.getElementById("roomCode");
-const roleArea = document.getElementById("roleArea");
-const roleStatus = document.getElementById("roleStatus");
-const statusText = document.getElementById("status");
-const qbControls = document.getElementById("qbControls");
-const callHelp = document.getElementById("callHelp");
+const roomInfo = document.getElementById("roomInfo");
+const status = document.getElementById("status");
+const readyButton = document.getElementById("readyButton");
+const selectedRoleText = document.getElementById("selectedRole");
+const gameStatus = document.getElementById("gameStatus");
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
-let myRole = "unselected";
-let myReceiverNumber = null;
+let roomCode = "";
+let myRole = null;
+let isReady = false;
 let players = [];
 let playStarted = false;
 let playEnded = false;
+let countdown = null;
 let ball = null;
-let activeCalls = {};
-let countdownNumber = null;
+let ballCarrier = null;
+let callingPlayers = {};
+let playEndMessage = "";
+let playEndTimer = null;
 
-const LINE = 100;
-const speed = 1.8;
 const keys = {};
+const speed = 1.7;
+
+socket.on("connect", () => {
+  status.textContent = "Connected.";
+});
 
 document.getElementById("createButton").onclick = () => {
-  socket.emit("createRoom", result => {
-    if (!result.success) return;
-    enterRoom(result.code);
-  });
+  socket.emit("createRoom");
 };
 
 document.getElementById("joinButton").onclick = () => {
   const code = document.getElementById("roomInput").value.trim().toUpperCase();
-
-  socket.emit("joinRoom", code, result => {
-    if (!result.success) {
-      alert(result.message);
-      return;
-    }
-    enterRoom(result.code);
-  });
+  if (!code) {
+    status.textContent = "Enter a room code.";
+    return;
+  }
+  socket.emit("joinRoom", code);
 };
 
-function enterRoom(code) {
-  roomCodeDisplay.textContent = "Room Code: " + code;
-  roleArea.style.display = "block";
-  document.getElementById("gameRoom").textContent = "Room: " + code;
-}
+socket.on("roomCreated", data => {
+  roomCode = data.code;
+  document.getElementById("roomCode").textContent = "Room Code: " + roomCode;
+  status.textContent = "Room created. Waiting for another player.";
+});
 
-function chooseRole(role) {
-  socket.emit("selectRole", role);
-}
+socket.on("roomJoined", data => {
+  roomCode = data.code;
+  document.getElementById("roomCode").textContent = "Room Code: " + roomCode;
+  status.textContent = "Joined room. Choose your position.";
+});
+
+socket.on("joinError", message => {
+  status.textContent = message;
+});
+
+document.querySelectorAll(".roleButton").forEach(button => {
+  button.onclick = () => {
+    if (!roomCode || playStarted) return;
+
+    myRole = button.dataset.role;
+    isReady = false;
+
+    selectedRoleText.textContent =
+      "Selected: " + myRole.toUpperCase();
+
+    readyButton.textContent = "READY";
+    readyButton.classList.remove("ready");
+    readyButton.disabled = false;
+
+    socket.emit("selectRole", myRole);
+  };
+});
+
+readyButton.onclick = () => {
+  if (!myRole || playStarted) return;
+
+  isReady = !isReady;
+
+  socket.emit("setReady", isReady);
+
+  readyButton.textContent = isReady ? "NOT READY" : "READY";
+  readyButton.classList.toggle("ready", isReady);
+};
+
+socket.on("roleError", message => {
+  status.textContent = message;
+  myRole = null;
+  selectedRoleText.textContent = "No position selected";
+  readyButton.disabled = true;
+});
 
 socket.on("roomUpdate", data => {
-  players = data.players;
-  playStarted = data.playStarted;
-  playEnded = !!data.playEnded;
+  players = data.players || [];
+
+  roomInfo.textContent =
+    "Players: " + data.playerCount + "/5 | Ready: " +
+    data.readyCount + "/" + data.playerCount;
 
   const me = players.find(p => p.id === socket.id);
 
   if (me) {
     myRole = me.role;
-    myReceiverNumber = me.receiverNumber;
 
-    if (myRole !== "unselected") {
-      lobby.style.display = "none";
-      gameScreen.style.display = "block";
+    if (me.ready !== isReady) {
+      isReady = me.ready;
+      readyButton.textContent = isReady ? "NOT READY" : "READY";
+      readyButton.classList.toggle("ready", isReady);
     }
+
+    selectedRoleText.textContent =
+      "Selected: " + myRole.toUpperCase();
+    readyButton.disabled = data.playStarted || Boolean(countdown);
   }
 
-  qbControls.style.display = myRole === "qb" ? "block" : "none";
-
-  if (myRole === "offense" && myReceiverNumber) {
-    callHelp.textContent =
-      "Press " + myReceiverNumber + " to call for the ball!";
-  } else {
-    callHelp.textContent = "";
+  if (!data.playStarted && !playStarted && !playEnded) {
+    status.textContent = data.playerCount < 2
+      ? "Waiting for another player..."
+      : "Waiting for everyone to press READY...";
   }
 
-  if (playEnded) {
-    statusText.textContent = "PLAY OVER!";
-  } else if (playStarted) {
-    statusText.textContent = "PLAY STARTED!";
-  } else if (countdownNumber === null) {
-    statusText.textContent = "Waiting for the QB to start the play.";
+  if (data.playStarted) {
+    playStarted = true;
+    lobby.style.display = "none";
+    gameScreen.style.display = "block";
+    readyButton.disabled = true;
+    gameStatus.textContent = "PLAY!";
   }
-
-  drawField();
-});
-
-socket.on("roleError", message => {
-  roleStatus.textContent = message;
-  alert(message);
 });
 
 socket.on("countdownTick", number => {
-  countdownNumber = number;
-  statusText.textContent = "GET READY... " + number;
-  drawField();
+  countdown = number;
+  status.textContent = "Starting in " + number + "...";
+  gameStatus.textContent = "Starting in " + number + "...";
 });
 
 socket.on("playStarted", () => {
   playStarted = true;
-  countdownNumber = null;
-  statusText.textContent = "PLAY STARTED!";
-  drawField();
+  playEnded = false;
+  lobby.style.display = "none";
+  gameScreen.style.display = "block";
+  gameStatus.textContent = "PLAY!";
+  document.getElementById("qbControls").style.display =
+    myRole === "qb" ? "block" : "none";
 });
 
 socket.on("playerMoved", data => {
@@ -208,104 +287,100 @@ socket.on("playerMoved", data => {
   if (player) {
     player.x = data.x;
     player.y = data.y;
-    drawField();
   }
 });
 
 socket.on("receiverCalling", data => {
-  if (data.calling) {
-    activeCalls[data.playerId] = data.receiverNumber;
-
-    if (myRole === "qb") {
-      statusText.textContent =
-        "RECEIVER " + data.receiverNumber + " IS CALLING FOR THE BALL!";
-    }
-  } else {
-    delete activeCalls[data.playerId];
-  }
-
-  drawField();
-});
-
-socket.on("callCooldown", () => {
-  if (myRole === "offense") {
-    callHelp.textContent = "Wait a moment before calling again!";
-  }
+  callingPlayers[data.receiverId] = data.calling;
 });
 
 socket.on("passThrown", data => {
+  ballCarrier = null;
   ball = {
-    x: 45,
-    y: 250,
-    progress: 0
+    x: data.startX,
+    y: data.startY,
+    startX: data.startX,
+    startY: data.startY,
+    targetX: data.targetX,
+    targetY: data.targetY,
+    startedAt: Date.now(),
+    duration: data.flightTime
   };
-
-  statusText.textContent = "PASS IN THE AIR!";
-  drawField();
 });
 
 socket.on("ballPosition", data => {
-  if (!ball) return;
-
-  ball.x = data.x;
-  ball.y = data.y;
-  drawField();
+  if (ball) {
+    ball.x = data.x;
+    ball.y = data.y;
+  }
 });
 
 socket.on("ballCaught", data => {
   ball = null;
-  statusText.textContent = "CATCH!";
-  drawField();
+  ballCarrier = data.receiverId;
+  gameStatus.textContent = "CATCH!";
 });
 
 socket.on("playEnded", data => {
+  playStarted = false;
   playEnded = true;
   ball = null;
 
-  if (data.reason === "incomplete") {
-    statusText.textContent = "INCOMPLETE PASS!";
-  } else {
-    statusText.textContent = "TACKLED! PLAY OVER!";
-  }
+  playEndMessage = data.reason === "incomplete"
+    ? "INCOMPLETE!"
+    : "TACKLED!";
 
-  drawField();
+  gameStatus.textContent = playEndMessage;
+
+  clearTimeout(playEndTimer);
+  playEndTimer = setTimeout(() => {
+    gameStatus.textContent = "PLAY OVER!";
+  }, 2500);
 });
 
-function startPlay() {
-  if (myRole !== "qb" || playStarted || playEnded) return;
-  socket.emit("startPlay");
-}
+socket.on("playerLeft", () => {
+  playStarted = false;
+  playEnded = false;
+  lobby.style.display = "block";
+  gameScreen.style.display = "none";
+  status.textContent = "A player left. Waiting for another player.";
+  readyButton.disabled = !myRole;
+});
+
+document.getElementById("pass1").onclick = () => {
+  socket.emit("passTo", 1);
+};
+
+document.getElementById("pass2").onclick = () => {
+  socket.emit("passTo", 2);
+};
 
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     event.preventDefault();
-  }
-
-  if (key === " " || key === "spacebar") {
-    event.preventDefault();
-    startPlay();
-    return;
-  }
-
-  if (!event.repeat && playStarted && !playEnded && myRole === "offense") {
-    if (key === String(myReceiverNumber)) {
-      socket.emit("callForPass");
-      return;
-    }
   }
 
   keys[key] = true;
+
+  if (!playStarted || playEnded) return;
+
+  if (key === "1" && myRole === "wr") {
+    socket.emit("callForPass");
+  }
+
+  if (key === "2" && myRole === "wr") {
+    socket.emit("callForPass");
+  }
 });
 
 document.addEventListener("keyup", event => {
   keys[event.key.toLowerCase()] = false;
 });
 
-function movePlayers() {
-  if (playEnded) return;
-  if (myRole !== "offense" && myRole !== "defense") return;
+function moveMyPlayer() {
+  if (!playStarted || playEnded) return;
 
   const me = players.find(p => p.id === socket.id);
   if (!me) return;
@@ -318,132 +393,95 @@ function movePlayers() {
   if (keys["arrowleft"] || keys["a"]) dx -= speed;
   if (keys["arrowright"] || keys["d"]) dx += speed;
 
-  if (dx === 0 && dy === 0) return;
+  if (!dx && !dy) return;
 
-  let newX = Math.max(18, Math.min(882, me.x + dx));
-  let newY = Math.max(18, Math.min(482, me.y + dy));
+  me.x += dx;
+  me.y += dy;
 
-  if (!playStarted) {
-    if (myRole === "offense") {
-      newX = Math.min(newX, LINE - 18);
-    } else {
-      newX = Math.max(newX, LINE + 18);
-    }
-  }
+  me.x = Math.max(15, Math.min(885, me.x));
+  me.y = Math.max(20, Math.min(480, me.y));
 
-  me.x = newX;
-  me.y = newY;
-
-  socket.emit("playerMove", { x: newX, y: newY });
-  drawField();
-}
-
-function passTo(receiver) {
-  if (myRole !== "qb" || !playStarted || playEnded) return;
-  socket.emit("pass", receiver);
+  socket.emit("playerMove", { x: me.x, y: me.y });
 }
 
 function drawField() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = "#328447";
+  ctx.fillStyle = "#278447";
   ctx.fillRect(0, 0, 900, 500);
 
-  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
 
-  for (let x = 50; x < 900; x += 50) {
+  for (let x = 100; x < 900; x += 50) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, 500);
     ctx.stroke();
   }
 
-  for (let y = 50; y < 500; y += 50) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(900, y);
-    ctx.stroke();
-  }
-
-  ctx.strokeStyle = "white";
+  ctx.strokeStyle = "#ffeb3b";
   ctx.lineWidth = 4;
-  ctx.setLineDash([10, 8]);
   ctx.beginPath();
-  ctx.moveTo(LINE, 0);
-  ctx.lineTo(LINE, 500);
+  ctx.moveTo(100, 0);
+  ctx.lineTo(100, 500);
   ctx.stroke();
-  ctx.setLineDash([]);
 
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
-  ctx.textAlign = "left";
-  ctx.fillText("LINE OF SCRIMMAGE - 10 YARD LINE", LINE + 10, 22);
+  ctx.fillText("OWN 10", 20, 25);
 
   players.forEach(player => {
-    if (player.role === "unselected") return;
+    let color = player.role === "wr" ? "#3498db" :
+      player.role === "cb" ? "#e74c3c" : "#f1c40f";
 
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(player.x, player.y, 17, 0, Math.PI * 2);
-
-    if (player.role === "offense") {
-      ctx.fillStyle = "#1769ff";
-    } else if (player.role === "defense") {
-      ctx.fillStyle = "#e53935";
-    } else {
-      ctx.fillStyle = "#ffd600";
-    }
-
+    ctx.arc(player.x, player.y, 13, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "white";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = player.role === "qb" ? "black" : "white";
-    ctx.font = "bold 12px Arial";
+    ctx.fillStyle = "white";
+    ctx.font = "12px Arial";
     ctx.textAlign = "center";
-
     ctx.fillText(
-      player.role === "offense" ? "WR" + player.receiverNumber :
-      player.role === "defense" ? "CB" : "QB",
+      player.isAutomatic ? "AUTO QB" : player.role.toUpperCase(),
       player.x,
-      player.y + 4
+      player.y - 20
     );
 
-    if (activeCalls[player.id]) {
+    if (callingPlayers[player.id]) {
       ctx.fillStyle = "#ffeb3b";
-      ctx.font = "bold 16px Arial";
-      ctx.fillText("CALLING!", player.x, player.y - 27);
+      ctx.font = "bold 13px Arial";
+      ctx.fillText("CALLING!", player.x, player.y - 35);
     }
   });
 
   if (ball) {
-    ctx.beginPath();
-    ctx.arc(ball.x, ball.y, 8, 0, Math.PI * 2);
     ctx.fillStyle = "#8b4513";
+    ctx.beginPath();
+    ctx.ellipse(ball.x, ball.y, 10, 6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  if (countdownNumber !== null) {
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.fillRect(350, 170, 200, 140);
-
-    ctx.fillStyle = "#ffeb3b";
-    ctx.font = "bold 90px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText(countdownNumber, 450, 270);
+  if (ballCarrier) {
+    const carrier = players.find(p => p.id === ballCarrier);
+    if (carrier) {
+      ctx.fillStyle = "#ffeb3b";
+      ctx.font = "bold 14px Arial";
+      ctx.fillText("BALL", carrier.x, carrier.y - 35);
+    }
   }
+
+  ctx.textAlign = "left";
 }
 
 function gameLoop() {
-  movePlayers();
+  moveMyPlayer();
+  drawField();
   requestAnimationFrame(gameLoop);
 }
 
 gameLoop();
-drawField();
 </script>
-
 </body>
 </html>
