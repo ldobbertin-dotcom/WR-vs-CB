@@ -120,6 +120,7 @@ let lastMoveSent = 0;
 
 const keys = {};
 const speed = 1.9;
+const cornerbackAfterCatchSpeed = 2.0;
 
 socket.on("connect", () => {
   status.textContent = "Connected.";
@@ -373,13 +374,19 @@ function moveMyPlayer() {
   const me = getMyPlayer();
   if (!me) return;
 
+  // Cornerbacks get the small speed boost only after a catch.
+  const currentSpeed =
+    myRole === "cb" && ballCarrier
+      ? cornerbackAfterCatchSpeed
+      : speed;
+
   let dx = 0;
   let dy = 0;
 
-  if (keys["arrowup"] || keys["w"]) dy -= speed;
-  if (keys["arrowdown"] || keys["s"]) dy += speed;
-  if (keys["arrowleft"] || keys["a"]) dx -= speed;
-  if (keys["arrowright"] || keys["d"]) dx += speed;
+  if (keys["arrowup"] || keys["w"]) dy -= currentSpeed;
+  if (keys["arrowdown"] || keys["s"]) dy += currentSpeed;
+  if (keys["arrowleft"] || keys["a"]) dx -= currentSpeed;
+  if (keys["arrowright"] || keys["d"]) dx += currentSpeed;
 
   if (!dx && !dy) return;
 
@@ -454,7 +461,6 @@ function drawField() {
     }
   });
 
-  // Temporary pass landing marker
   if (landingMarker) {
     if (Date.now() < landingMarker.expiresAt) {
       ctx.save();
