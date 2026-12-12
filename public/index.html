@@ -68,6 +68,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font-size: 20px;
   padding: 14px 25px;
 }
+#restartButton {
+  background: #3498db;
+  font-size: 20px;
+  padding: 14px 25px;
+}
 </style>
 </head>
 <body>
@@ -116,6 +121,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 <div id="endScreen">
   <h1 id="endTitle">DEFENSE WINS!</h1>
   <button id="backButton">BACK TO LOBBY</button>
+  <button id="restartButton">RESTART DRIVE</button>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -132,6 +138,7 @@ const gameStatus = document.getElementById("gameStatus");
 const downInfo = document.getElementById("downInfo");
 const endScreen = document.getElementById("endScreen");
 const endTitle = document.getElementById("endTitle");
+const restartButton = document.getElementById("restartButton");
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
@@ -178,11 +185,12 @@ function updateDownDisplay() {
   }
 }
 
-function showEndScreen(message) {
+function showEndScreen(message, restartText) {
   playStarted = false;
   playEnded = true;
   clearBallVisuals();
   endTitle.textContent = message;
+  restartButton.textContent = restartText;
   endScreen.style.display = "flex";
 }
 
@@ -318,6 +326,7 @@ socket.on("playStarted", () => {
 
   lobby.style.display = "none";
   gameScreen.style.display = "block";
+  endScreen.style.display = "none";
   gameStatus.textContent = "PLAY!";
 
   document.getElementById("qbControls").style.display =
@@ -395,11 +404,17 @@ socket.on("playEnded", data => {
 });
 
 socket.on("defenseWins", data => {
-  showEndScreen(data?.message || "DEFENSE WINS!");
+  showEndScreen(
+    data?.message || "DEFENSE WINS!",
+    "RESTART DRIVE"
+  );
 });
 
 socket.on("touchdown", () => {
-  showEndScreen("TOUCHDOWN!");
+  showEndScreen(
+    "TOUCHDOWN! OFFENSE WINS!",
+    "RESTART FROM THE 10"
+  );
 });
 
 socket.on("playerLeft", () => {
@@ -427,6 +442,13 @@ socket.on("playerLeft", () => {
 document.getElementById("backButton").onclick = () => {
   endScreen.style.display = "none";
   socket.emit("backToLobby");
+};
+
+restartButton.onclick = () => {
+  endScreen.style.display = "none";
+  clearBallVisuals();
+  playEnded = false;
+  socket.emit("restartDrive");
 };
 
 document.getElementById("pass1").onclick = () => {
