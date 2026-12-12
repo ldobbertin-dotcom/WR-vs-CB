@@ -186,7 +186,6 @@ function calculateLeadTarget(receiver, startX, startY) {
   let vx = receiver.vx || 0;
   let vy = receiver.vy || 0;
 
-  // If the receiver has not moved recently, treat them as stopped.
   const timeSinceMovement = Date.now() - (receiver.lastMoveAt || 0);
 
   if (timeSinceMovement > STOP_TIMEOUT) {
@@ -232,6 +231,14 @@ function calculateLeadTarget(receiver, startX, startY) {
 }
 
 function finishDown(room, reason) {
+  // A touchdown ends the drive immediately.
+  if (reason === "touchdown") {
+    room.driveOver = true;
+    io.to(room.code).emit("touchdown");
+    updateRoom(room);
+    return;
+  }
+
   const oldLine = room.lineOfScrimmage;
   let newSpot = oldLine;
 
@@ -647,6 +654,39 @@ io.on("connection", socket => {
     const receiver = receivers[index];
 
     if (receiver) throwPass(room, receiver.id);
+  });
+
+  // Restart the drive after either a defensive stop or touchdown.
+  socket.on("restartDrive", () => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.driveOver) return;
+
+    clearRoomTimers(room);
+
+    room.playStarted = false;
+    room.playEnded = false;
+    room.countdownStarted = false;
+    room.hasCaughtBall = false;
+    room.ballInFlight = false;
+    room.ballCarrier = null;
+    room.ballPosition = null;
+
+    room.down = 1;
+    room.yardsToGo = 40;
+    room.lineOfScrimmage = FIELD_START;
+    room.midfieldReached = false;
+    room.driveOver = false;
+
+    // Keep everyone's selected role and make everyone ready again.
+    for (const player of Object.values(room.players)) {
+      player.ready = Boolean(player.role);
+    }
+
+    resetPositions(room);
+    updateRoom(room);
+
+    // Begin the new drive countdown without returning to the lobby.
+    startCountdown(room);
   });
 
   socket.on("backToLobby", () => {
