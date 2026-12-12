@@ -17,7 +17,9 @@ const CALL_COOLDOWN = 2000;
 const CALL_DISPLAY_TIME = 1500;
 const BALL_SPEED = 8.5;
 const BALL_UPDATE_RATE = 40;
-const BALL_MAX_TIME = 1600;
+const MAX_FLIGHT_TIME = 1600;
+const MAX_LEAD_TIME = 1.5;
+const MAX_PLAYER_SPEED = 350;
 
 const rooms = {};
 
@@ -127,6 +129,45 @@ function startPlay(room) {
   updateRoom(room);
 }
 
+function calculateLeadTarget(receiver) {
+  const startX = 75;
+  const startY = 250;
+
+  const speedPerSecond = BALL_SPEED * 1000 / BALL_UPDATE_RATE;
+
+  let flightTime = Math.hypot(
+    receiver.x - startX,
+    receiver.y - startY
+  ) / speedPerSecond;
+
+  flightTime = Math.min(flightTime, MAX_FLIGHT_TIME / 1000);
+
+  let targetX;
+  let targetY;
+
+  for (let i = 0; i < 3; i++) {
+    const leadTime = Math.min(flightTime, MAX_LEAD_TIME);
+
+    targetX = receiver.x + receiver.vx * leadTime;
+    targetY = receiver.y + receiver.vy * leadTime;
+
+    targetX = Math.max(15, Math.min(885, targetX));
+    targetY = Math.max(20, Math.min(480, targetY));
+
+    const distance = Math.hypot(
+      targetX - startX,
+      targetY - startY
+    );
+
+    flightTime = distance / speedPerSecond;
+  }
+
+  return {
+    x: targetX,
+    y: targetY
+  };
+}
+
 function throwPass(room, receiverId) {
   if (!room.playStarted || room.playEnded || room.ballInFlight) return;
 
@@ -138,15 +179,16 @@ function throwPass(room, receiverId) {
   let ballX = 75;
   let ballY = 250;
 
+  const target = calculateLeadTarget(receiver);
   const startedAt = Date.now();
 
   io.to(room.code).emit("passThrown", {
     receiverId,
     startX: ballX,
     startY: ballY,
-    targetX: receiver.x,
-    targetY: receiver.y,
-    flightTime: BALL_MAX_TIME
+    targetX: target.x,
+    targetY: target.y,
+    flightTime: MAX_FLIGHT_TIME
   });
 
   function updateBall() {
@@ -163,34 +205,45 @@ function throwPass(room, receiverId) {
       return;
     }
 
-    const dx = currentReceiver.x - ballX;
-    const dy = currentReceiver.y - ballY;
+    const dx = target.x - ballX;
+    const dy = target.y - ballY;
     const distance = Math.hypot(dx, dy);
 
-    if (distance <= CATCH_DISTANCE) {
+    if (distance <= BALL_SPEED) {
+      ballX = target.x;
+      ballY = target.y;
+
       room.ballInFlight = false;
-      room.hasCaughtBall = true;
-      room.ballCarrier = receiverId;
 
       io.to(room.code).emit("ballPosition", {
-        x: currentReceiver.x,
-        y: currentReceiver.y
+        x: ballX,
+        y: ballY
       });
 
-      io.to(room.code).emit("ballCaught", { receiverId });
+      const receiverDistance = Math.hypot(
+        currentReceiver.x - ballX,
+        currentReceiver.y - ballY
+      );
+
+      if (receiverDistance <= CATCH_DISTANCE) {
+        room.hasCaughtBall = true;
+        room.ballCarrier = receiverId;
+        io.to(room.code).emit("ballCaught", { receiverId });
+      } else {
+        endPlay(room, "incomplete");
+      }
+
       return;
     }
 
-    if (Date.now() - startedAt >= BALL_MAX_TIME) {
+    if (Date.now() - startedAt >= MAX_FLIGHT_TIME) {
       room.ballInFlight = false;
       endPlay(room, "incomplete");
       return;
     }
 
-    const movement = Math.min(BALL_SPEED, distance);
-
-    ballX += (dx / distance) * movement;
-    ballY += (dy / distance) * movement;
+    ballX += (dx / distance) * BALL_SPEED;
+    ballY += (dy / distance) * BALL_SPEED;
 
     io.to(room.code).emit("ballPosition", {
       x: ballX,
@@ -309,6 +362,9 @@ io.on("connection", socket => {
       role,
       x: positions[role].x,
       y: positions[role].y,
+      vx: 0,
+      vy: 0,
+      lastMoveAt: Date.now(),
       ready: false,
       calling: false,
       lastCall: 0,
@@ -346,8 +402,25 @@ io.on("connection", socket => {
     x = Math.max(15, Math.min(885, x));
     y = Math.max(20, Math.min(480, y));
 
+    const now = Date.now();
+    const elapsed = Math.max(0.016, (now - player.lastMoveAt) / 1000);
+
+    let newVx = (x - player.x) / elapsed;
+    let newVy = (y - player.y) / elapsed;
+
+    const speed = Math.hypot(newVx, newVy);
+
+    if (speed > MAX_PLAYER_SPEED) {
+      newVx = (newVx / speed) * MAX_PLAYER_SPEED;
+      newVy = (newVy / speed) * MAX_PLAYER_SPEED;
+    }
+
+    player.vx = player.vx * 0.35 + newVx * 0.65;
+    player.vy = player.vy * 0.35 + newVy * 0.65;
+
     player.x = x;
     player.y = y;
+    player.lastMoveAt = now;
 
     io.to(room.code).emit("playerMoved", {
       id: player.id,
