@@ -79,7 +79,6 @@ function allPlayersReady(room) {
 
 function clearRoomTimers(room) {
   clearInterval(room.countdownTimer);
-  clearTimeout(room.passTimer);
   clearTimeout(room.ballTimer);
 }
 
@@ -88,7 +87,6 @@ function endPlay(room, reason) {
 
   room.playEnded = true;
   room.playStarted = false;
-  room.endReason = reason;
 
   clearRoomTimers(room);
 
@@ -125,26 +123,6 @@ function startPlay(room) {
   room.playStarted = true;
   io.to(room.code).emit("playStarted");
   updateRoom(room);
-
-  if (!Object.values(room.players).some(p => p.role === "qb")) {
-    scheduleAutomaticPass(room);
-  }
-}
-
-function scheduleAutomaticPass(room, delay) {
-  clearTimeout(room.passTimer);
-
-  room.passTimer = setTimeout(() => {
-    if (!room.playStarted || room.playEnded) return;
-
-    const receivers = getReceivers(room);
-    if (receivers.length === 0) return;
-
-    const calling = receivers.find(p => p.calling);
-    const target = calling || receivers[Math.floor(Math.random() * receivers.length)];
-
-    throwPass(room, target.id);
-  }, delay === undefined ? 2200 + Math.random() * 3300 : delay);
 }
 
 function throwPass(room, receiverId) {
@@ -153,7 +131,6 @@ function throwPass(room, receiverId) {
   const receiver = getPlayer(room, receiverId);
   if (!receiver || receiver.role !== "wr") return;
 
-  clearTimeout(room.passTimer);
   room.ballInFlight = true;
 
   const startX = 75;
@@ -176,12 +153,15 @@ function throwPass(room, receiverId) {
     if (!room.playStarted || room.playEnded) return;
 
     const currentReceiver = getPlayer(room, receiverId);
+
     if (!currentReceiver) {
+      room.ballInFlight = false;
       endPlay(room, "incomplete");
       return;
     }
 
     const progress = Math.min((Date.now() - startedAt) / flightTime, 1);
+
     const x = startX + (targetX - startX) * progress;
     const y = startY + (targetY - startY) * progress;
 
@@ -235,7 +215,6 @@ function checkForTackle(room) {
 io.on("connection", socket => {
   socket.on("createRoom", callback => {
     let code = makeRoomCode();
-
     while (rooms[code]) code = makeRoomCode();
 
     rooms[code] = {
@@ -396,7 +375,7 @@ io.on("connection", socket => {
     const hasHumanQB = Object.values(room.players).some(p => p.role === "qb");
 
     if (!hasHumanQB) {
-      // The automatic QB immediately throws to the receiver who called.
+      // Only throw when a receiver explicitly calls.
       throwPass(room, player.id);
     }
   });
