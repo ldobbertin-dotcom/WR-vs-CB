@@ -20,6 +20,7 @@ const BALL_UPDATE_RATE = 40;
 const MAX_FLIGHT_TIME = 5000;
 const MAX_LEAD_TIME = 1.5;
 const MAX_PLAYER_SPEED = 350;
+const STOP_SPEED = 12;
 
 const FIELD_START = 100;
 const FIELD_END = 885;
@@ -132,7 +133,6 @@ function resetPositions(room) {
     player.calling = false;
   }
 
-  // Clear any leftover ball from the previous play.
   room.ballPosition = null;
   room.ballInFlight = false;
   room.ballCarrier = null;
@@ -182,6 +182,17 @@ function startPlay(room) {
 function calculateLeadTarget(receiver, startX, startY) {
   const speedPerSecond = BALL_SPEED * 1000 / BALL_UPDATE_RATE;
 
+  // Ignore tiny leftover velocity when the receiver has stopped.
+  let vx = receiver.vx || 0;
+  let vy = receiver.vy || 0;
+
+  const movementSpeed = Math.hypot(vx, vy);
+
+  if (movementSpeed < STOP_SPEED) {
+    vx = 0;
+    vy = 0;
+  }
+
   let flightTime = Math.hypot(
     receiver.x - startX,
     receiver.y - startY
@@ -189,14 +200,14 @@ function calculateLeadTarget(receiver, startX, startY) {
 
   flightTime = Math.min(flightTime, MAX_FLIGHT_TIME / 1000);
 
-  let targetX;
-  let targetY;
+  let targetX = receiver.x;
+  let targetY = receiver.y;
 
   for (let i = 0; i < 3; i++) {
     const leadTime = Math.min(flightTime, MAX_LEAD_TIME);
 
-    targetX = receiver.x + receiver.vx * leadTime;
-    targetY = receiver.y + receiver.vy * leadTime;
+    targetX = receiver.x + vx * leadTime;
+    targetY = receiver.y + vy * leadTime;
 
     targetX = Math.max(15, Math.min(885, targetX));
     targetY = Math.max(20, Math.min(480, targetY));
@@ -307,7 +318,6 @@ function throwPass(room, receiverId) {
 
   const qb = getQB(room);
 
-  // Launch the ball from the QB's actual position.
   let ballX = qb.x;
   let ballY = qb.y;
 
@@ -565,6 +575,12 @@ io.on("connection", socket => {
 
     player.vx = player.vx * 0.35 + newVx * 0.65;
     player.vy = player.vy * 0.35 + newVy * 0.65;
+
+    // If the player is barely moving, remove leftover momentum.
+    if (Math.hypot(player.vx, player.vy) < STOP_SPEED) {
+      player.vx = 0;
+      player.vy = 0;
+    }
 
     player.x = x;
     player.y = y;
