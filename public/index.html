@@ -112,6 +112,7 @@ let playStarted = false;
 let playEnded = false;
 let ball = null;
 let ballCarrier = null;
+let landingMarker = null;
 let callingPlayers = {};
 let lastSentX = null;
 let lastSentY = null;
@@ -252,6 +253,7 @@ socket.on("receiverCalling", data => {
 
 socket.on("passThrown", data => {
   ballCarrier = null;
+
   ball = {
     x: data.startX,
     y: data.startY,
@@ -259,6 +261,12 @@ socket.on("passThrown", data => {
     targetY: data.targetY,
     startedAt: Date.now(),
     duration: data.flightTime
+  };
+
+  landingMarker = {
+    x: data.targetX,
+    y: data.targetY,
+    expiresAt: Date.now() + 500
   };
 });
 
@@ -271,6 +279,7 @@ socket.on("ballPosition", data => {
 
 socket.on("ballCaught", data => {
   ball = null;
+  landingMarker = null;
   ballCarrier = data.receiverId;
   gameStatus.textContent = "CATCH!";
 });
@@ -279,6 +288,7 @@ socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
   ball = null;
+  landingMarker = null;
 
   const message = data.reason === "incomplete"
     ? "INCOMPLETE!"
@@ -294,6 +304,9 @@ socket.on("playEnded", data => {
 socket.on("playerLeft", () => {
   playStarted = false;
   playEnded = false;
+  ball = null;
+  landingMarker = null;
+  ballCarrier = null;
   lobby.style.display = "block";
   gameScreen.style.display = "none";
   status.textContent = "A player left. Waiting for another player.";
@@ -440,6 +453,33 @@ function drawField() {
       ctx.fillText("CALLING!", player.x, player.y - 35);
     }
   });
+
+  // Temporary pass landing marker
+  if (landingMarker) {
+    if (Date.now() < landingMarker.expiresAt) {
+      ctx.save();
+
+      ctx.strokeStyle = "#ffeb3b";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+
+      ctx.beginPath();
+      ctx.arc(landingMarker.x, landingMarker.y, 19, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(landingMarker.x - 9, landingMarker.y);
+      ctx.lineTo(landingMarker.x + 9, landingMarker.y);
+      ctx.moveTo(landingMarker.x, landingMarker.y - 9);
+      ctx.lineTo(landingMarker.x, landingMarker.y + 9);
+      ctx.stroke();
+
+      ctx.restore();
+    } else {
+      landingMarker = null;
+    }
+  }
 
   if (ball) {
     ctx.fillStyle = "#8b4513";
