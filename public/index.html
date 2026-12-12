@@ -46,6 +46,28 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .controls { margin: 12px; }
 #roomInfo { font-size: 18px; margin: 12px; }
+#downInfo {
+  font-size: 24px;
+  font-weight: bold;
+  margin: 12px;
+  color: #ffeb3b;
+}
+#endScreen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.85);
+  z-index: 10;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+#endScreen h1 { font-size: 42px; }
+#backButton {
+  background: #27ae60;
+  font-size: 20px;
+  padding: 14px 25px;
+}
 </style>
 </head>
 <body>
@@ -78,6 +100,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
 <div id="gameScreen">
   <h2>Game</h2>
+  <div id="downInfo">1st & 40 TO MIDFIELD</div>
   <div id="gameStatus">Waiting...</div>
   <canvas id="field" width="900" height="500"></canvas>
 
@@ -88,6 +111,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
   <p>Move with WASD or arrow keys.</p>
   <p>WR1: press 1 to call for the ball. WR2: press 2.</p>
+</div>
+
+<div id="endScreen">
+  <h1 id="endTitle">DEFENSE WINS!</h1>
+  <button id="backButton">BACK TO LOBBY</button>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -101,6 +129,9 @@ const status = document.getElementById("status");
 const readyButton = document.getElementById("readyButton");
 const selectedRoleText = document.getElementById("selectedRole");
 const gameStatus = document.getElementById("gameStatus");
+const downInfo = document.getElementById("downInfo");
+const endScreen = document.getElementById("endScreen");
+const endTitle = document.getElementById("endTitle");
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
@@ -118,9 +149,37 @@ let lastSentX = null;
 let lastSentY = null;
 let lastMoveSent = 0;
 
+let currentDown = 1;
+let yardsToGo = 40;
+let lineOfScrimmage = 100;
+let midfieldReached = false;
+
+const MIDFIELD_X = 100 + (785 / 90) * 40;
+const FIELD_END = 885;
+
 const keys = {};
 const speed = 1.9;
 const cornerbackAfterCatchSpeed = 2.0;
+
+function updateDownDisplay() {
+  const downNames = ["1st", "2nd", "3rd", "4th"];
+  const downName = downNames[currentDown - 1] || currentDown + "th";
+
+  if (midfieldReached) {
+    downInfo.textContent = downName + " & " + yardsToGo + " TO TOUCHDOWN";
+  } else {
+    downInfo.textContent = downName + " & " + yardsToGo + " TO MIDFIELD";
+  }
+}
+
+function showEndScreen(message) {
+  playStarted = false;
+  playEnded = true;
+  ball = null;
+  landingMarker = null;
+  endTitle.textContent = message;
+  endScreen.style.display = "flex";
+}
 
 socket.on("connect", () => {
   status.textContent = "Connected.";
@@ -132,10 +191,12 @@ document.getElementById("createButton").onclick = () => {
 
 document.getElementById("joinButton").onclick = () => {
   const code = document.getElementById("roomInput").value.trim().toUpperCase();
+
   if (!code) {
     status.textContent = "Enter a room code.";
     return;
   }
+
   socket.emit("joinRoom", code);
 };
 
@@ -191,6 +252,13 @@ socket.on("roleError", message => {
 socket.on("roomUpdate", data => {
   players = data.players || [];
 
+  currentDown = data.down || 1;
+  yardsToGo = data.yardsToGo ?? 40;
+  lineOfScrimmage = data.lineOfScrimmage ?? 100;
+  midfieldReached = Boolean(data.midfieldReached);
+
+  updateDownDisplay();
+
   roomInfo.textContent =
     "Players: " + data.playerCount + "/5 | Ready: " +
     data.readyCount + "/" + data.playerCount;
@@ -225,6 +293,14 @@ socket.on("roomUpdate", data => {
   }
 });
 
+socket.on("downUpdate", data => {
+  currentDown = data.down;
+  yardsToGo = data.yardsToGo;
+  lineOfScrimmage = data.lineOfScrimmage;
+  midfieldReached = Boolean(data.midfieldReached);
+  updateDownDisplay();
+});
+
 socket.on("countdownTick", number => {
   status.textContent = "Starting in " + number + "...";
   gameStatus.textContent = "Starting in " + number + "...";
@@ -236,12 +312,14 @@ socket.on("playStarted", () => {
   lobby.style.display = "none";
   gameScreen.style.display = "block";
   gameStatus.textContent = "PLAY!";
+
   document.getElementById("qbControls").style.display =
     myRole === "qb" ? "block" : "none";
 });
 
 socket.on("playerMoved", data => {
   const player = players.find(p => p.id === data.id);
+
   if (player && player.id !== socket.id) {
     player.x = data.x;
     player.y = data.y;
@@ -293,13 +371,25 @@ socket.on("playEnded", data => {
 
   const message = data.reason === "incomplete"
     ? "INCOMPLETE!"
-    : "TACKLED!";
+    : data.reason === "touchdown"
+      ? "TOUCHDOWN!"
+      : "TACKLED!";
 
   gameStatus.textContent = message;
 
   setTimeout(() => {
-    if (playEnded) gameStatus.textContent = "PLAY OVER!";
+    if (playEnded && endScreen.style.display !== "flex") {
+      gameStatus.textContent = "PLAY OVER!";
+    }
   }, 2500);
+});
+
+socket.on("defenseWins", data => {
+  showEndScreen(data?.message || "DEFENSE WINS!");
+});
+
+socket.on("touchdown", () => {
+  showEndScreen("TOUCHDOWN!");
 });
 
 socket.on("playerLeft", () => {
@@ -308,14 +398,27 @@ socket.on("playerLeft", () => {
   ball = null;
   landingMarker = null;
   ballCarrier = null;
+
+  endScreen.style.display = "none";
   lobby.style.display = "block";
   gameScreen.style.display = "none";
-  status.textContent = "A player left. Waiting for another player.";
+
+  status.textContent = "Back in the lobby. Choose your position.";
+  myRole = null;
   isReady = false;
+
+  selectedRoleText.textContent = "No position selected";
   readyButton.textContent = "READY";
   readyButton.classList.remove("ready");
-  readyButton.disabled = !myRole;
+  readyButton.disabled = true;
+
+  document.getElementById("qbControls").style.display = "none";
 });
+
+document.getElementById("backButton").onclick = () => {
+  endScreen.style.display = "none";
+  socket.emit("backToLobby");
+};
 
 document.getElementById("pass1").onclick = () => {
   socket.emit("passTo", 1);
@@ -374,7 +477,6 @@ function moveMyPlayer() {
   const me = getMyPlayer();
   if (!me) return;
 
-  // Cornerbacks get the small speed boost only after a catch.
   const currentSpeed =
     myRole === "cb" && ballCarrier
       ? cornerbackAfterCatchSpeed
@@ -417,6 +519,7 @@ function drawField() {
   ctx.fillStyle = "#278447";
   ctx.fillRect(0, 0, 900, 500);
 
+  // Yard lines.
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
 
@@ -427,15 +530,41 @@ function drawField() {
     ctx.stroke();
   }
 
+  // Fixed midfield first-down marker.
+  ctx.save();
+  ctx.strokeStyle = midfieldReached ? "#2ecc71" : "#00d9ff";
+  ctx.lineWidth = 5;
+  ctx.setLineDash([12, 8]);
+
+  ctx.beginPath();
+  ctx.moveTo(MIDFIELD_X, 0);
+  ctx.lineTo(MIDFIELD_X, 500);
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+  ctx.fillStyle = midfieldReached ? "#2ecc71" : "#00d9ff";
+  ctx.font = "bold 15px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    midfieldReached ? "MIDFIELD REACHED" : "FIRST DOWN",
+    MIDFIELD_X,
+    25
+  );
+  ctx.restore();
+
+  // Current line of scrimmage.
+  ctx.save();
   ctx.strokeStyle = "#ffeb3b";
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(100, 0);
-  ctx.lineTo(100, 500);
+  ctx.moveTo(lineOfScrimmage, 0);
+  ctx.lineTo(lineOfScrimmage, 500);
   ctx.stroke();
+  ctx.restore();
 
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
+  ctx.textAlign = "left";
   ctx.fillText("OWN 10", 20, 25);
 
   players.forEach(player => {
@@ -496,6 +625,7 @@ function drawField() {
 
   if (ballCarrier) {
     const carrier = players.find(p => p.id === ballCarrier);
+
     if (carrier) {
       ctx.fillStyle = "#ffeb3b";
       ctx.font = "bold 14px Arial";
