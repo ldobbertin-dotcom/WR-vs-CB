@@ -161,6 +161,12 @@ const keys = {};
 const speed = 1.9;
 const cornerbackAfterCatchSpeed = 2.0;
 
+function clearBallVisuals() {
+  ball = null;
+  ballCarrier = null;
+  landingMarker = null;
+}
+
 function updateDownDisplay() {
   const downNames = ["1st", "2nd", "3rd", "4th"];
   const downName = downNames[currentDown - 1] || currentDown + "th";
@@ -175,8 +181,7 @@ function updateDownDisplay() {
 function showEndScreen(message) {
   playStarted = false;
   playEnded = true;
-  ball = null;
-  landingMarker = null;
+  clearBallVisuals();
   endTitle.textContent = message;
   endScreen.style.display = "flex";
 }
@@ -265,7 +270,7 @@ socket.on("roomUpdate", data => {
 
   const me = players.find(p => p.id === socket.id);
 
-  if (me && !me.isAutomatic) {
+  if (me && !me.isAutomatic && me.role) {
     myRole = me.role;
 
     if (me.ready !== isReady) {
@@ -309,12 +314,18 @@ socket.on("countdownTick", number => {
 socket.on("playStarted", () => {
   playStarted = true;
   playEnded = false;
+  clearBallVisuals();
+
   lobby.style.display = "none";
   gameScreen.style.display = "block";
   gameStatus.textContent = "PLAY!";
 
   document.getElementById("qbControls").style.display =
     myRole === "qb" ? "block" : "none";
+});
+
+socket.on("clearBall", () => {
+  clearBallVisuals();
 });
 
 socket.on("playerMoved", data => {
@@ -350,7 +361,7 @@ socket.on("passThrown", data => {
 });
 
 socket.on("ballPosition", data => {
-  if (ball) {
+  if (ball && playStarted && !playEnded) {
     ball.x = data.x;
     ball.y = data.y;
   }
@@ -366,8 +377,7 @@ socket.on("ballCaught", data => {
 socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
-  ball = null;
-  landingMarker = null;
+  clearBallVisuals();
 
   const message = data.reason === "incomplete"
     ? "INCOMPLETE!"
@@ -395,9 +405,8 @@ socket.on("touchdown", () => {
 socket.on("playerLeft", () => {
   playStarted = false;
   playEnded = false;
-  ball = null;
-  landingMarker = null;
-  ballCarrier = null;
+  clearBallVisuals();
+  callingPlayers = {};
 
   endScreen.style.display = "none";
   lobby.style.display = "block";
@@ -519,7 +528,6 @@ function drawField() {
   ctx.fillStyle = "#278447";
   ctx.fillRect(0, 0, 900, 500);
 
-  // Yard lines.
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
 
@@ -530,7 +538,6 @@ function drawField() {
     ctx.stroke();
   }
 
-  // Fixed midfield first-down marker.
   ctx.save();
   ctx.strokeStyle = midfieldReached ? "#2ecc71" : "#00d9ff";
   ctx.lineWidth = 5;
@@ -552,7 +559,6 @@ function drawField() {
   );
   ctx.restore();
 
-  // Current line of scrimmage.
   ctx.save();
   ctx.strokeStyle = "#ffeb3b";
   ctx.lineWidth = 4;
@@ -593,7 +599,6 @@ function drawField() {
   if (landingMarker) {
     if (Date.now() < landingMarker.expiresAt) {
       ctx.save();
-
       ctx.strokeStyle = "#ffeb3b";
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 4]);
@@ -609,21 +614,20 @@ function drawField() {
       ctx.moveTo(landingMarker.x, landingMarker.y - 9);
       ctx.lineTo(landingMarker.x, landingMarker.y + 9);
       ctx.stroke();
-
       ctx.restore();
     } else {
       landingMarker = null;
     }
   }
 
-  if (ball) {
+  if (ball && playStarted && !playEnded) {
     ctx.fillStyle = "#8b4513";
     ctx.beginPath();
     ctx.ellipse(ball.x, ball.y, 10, 6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  if (ballCarrier) {
+  if (ballCarrier && playStarted && !playEnded) {
     const carrier = players.find(p => p.id === ballCarrier);
 
     if (carrier) {
