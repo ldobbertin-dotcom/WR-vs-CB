@@ -25,8 +25,8 @@ const FIELD_START = 100;
 const FIELD_END = 885;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
-
 const QB_OFFSET = 55;
+
 const rooms = {};
 
 function makeRoomCode() {
@@ -39,6 +39,16 @@ function getRoom(code) {
 
 function getPlayer(room, id) {
   return room.players[id];
+}
+
+function getQB(room) {
+  return Object.values(room.players).find(p => p.role === "qb") || {
+    id: "AUTO_QB",
+    role: "qb",
+    x: Math.max(15, room.lineOfScrimmage - QB_OFFSET),
+    y: 250,
+    isAutomatic: true
+  };
 }
 
 function getReceivers(room) {
@@ -54,7 +64,7 @@ function roomInfo(room) {
     players.push({
       id: "AUTO_QB",
       role: "qb",
-      x: room.lineOfScrimmage - QB_OFFSET,
+      x: Math.max(15, room.lineOfScrimmage - QB_OFFSET),
       y: 250,
       ready: true,
       isAutomatic: true
@@ -121,6 +131,14 @@ function resetPositions(room) {
     player.lastMoveAt = Date.now();
     player.calling = false;
   }
+
+  // Clear any leftover ball from the previous play.
+  room.ballPosition = null;
+  room.ballInFlight = false;
+  room.ballCarrier = null;
+  room.hasCaughtBall = false;
+
+  io.to(room.code).emit("clearBall");
 }
 
 function startCountdown(room) {
@@ -154,14 +172,14 @@ function startPlay(room) {
   room.hasCaughtBall = false;
   room.ballInFlight = false;
   room.ballCarrier = null;
+  room.ballPosition = null;
 
+  io.to(room.code).emit("clearBall");
   io.to(room.code).emit("playStarted");
   updateRoom(room);
 }
 
-function calculateLeadTarget(receiver) {
-  const startX = 75;
-  const startY = 250;
+function calculateLeadTarget(receiver, startX, startY) {
   const speedPerSecond = BALL_SPEED * 1000 / BALL_UPDATE_RATE;
 
   let flightTime = Math.hypot(
@@ -258,10 +276,6 @@ function finishDown(room, reason) {
     if (room.driveOver || Object.keys(room.players).length < 2) return;
 
     room.playEnded = false;
-    room.hasCaughtBall = false;
-    room.ballInFlight = false;
-    room.ballCarrier = null;
-
     resetPositions(room);
     updateRoom(room);
     startCountdown(room);
@@ -291,12 +305,16 @@ function throwPass(room, receiverId) {
   const receiver = getPlayer(room, receiverId);
   if (!receiver || receiver.role !== "wr") return;
 
+  const qb = getQB(room);
+
+  // Launch the ball from the QB's actual position.
+  let ballX = qb.x;
+  let ballY = qb.y;
+
   room.ballInFlight = true;
+  room.ballPosition = { x: ballX, y: ballY };
 
-  let ballX = 75;
-  let ballY = 250;
-
-  const target = calculateLeadTarget(receiver);
+  const target = calculateLeadTarget(receiver, ballX, ballY);
   const startedAt = Date.now();
 
   io.to(room.code).emit("passThrown", {
@@ -330,6 +348,7 @@ function throwPass(room, receiverId) {
       ballX = target.x;
       ballY = target.y;
       room.ballInFlight = false;
+      room.ballPosition = { x: ballX, y: ballY };
 
       io.to(room.code).emit("ballPosition", {
         x: ballX,
@@ -360,6 +379,8 @@ function throwPass(room, receiverId) {
 
     ballX += (dx / distance) * BALL_SPEED;
     ballY += (dy / distance) * BALL_SPEED;
+
+    room.ballPosition = { x: ballX, y: ballY };
 
     io.to(room.code).emit("ballPosition", {
       x: ballX,
@@ -413,6 +434,7 @@ io.on("connection", socket => {
       hasCaughtBall: false,
       ballInFlight: false,
       ballCarrier: null,
+      ballPosition: null,
       down: 1,
       yardsToGo: 40,
       lineOfScrimmage: FIELD_START,
@@ -616,11 +638,14 @@ io.on("connection", socket => {
     room.hasCaughtBall = false;
     room.ballInFlight = false;
     room.ballCarrier = null;
+    room.ballPosition = null;
     room.down = 1;
     room.yardsToGo = 40;
     room.lineOfScrimmage = FIELD_START;
     room.midfieldReached = false;
     room.driveOver = false;
+
+    io.to(room.code).emit("clearBall");
 
     for (const player of Object.values(room.players)) {
       player.role = null;
@@ -651,7 +676,10 @@ io.on("connection", socket => {
       room.hasCaughtBall = false;
       room.ballInFlight = false;
       room.ballCarrier = null;
+      room.ballPosition = null;
       room.driveOver = false;
+
+      io.to(room.code).emit("clearBall");
 
       for (const player of Object.values(room.players)) {
         player.ready = false;
