@@ -24,6 +24,7 @@ const MAX_PLAYER_SPEED = 350;
 const FIELD_START = 100;
 const FIELD_END = 885;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
+const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 
 const rooms = {};
 
@@ -70,6 +71,7 @@ function roomInfo(room) {
     down: room.down,
     yardsToGo: room.yardsToGo,
     lineOfScrimmage: room.lineOfScrimmage,
+    midfieldReached: room.midfieldReached,
     driveOver: room.driveOver
   };
 }
@@ -96,18 +98,18 @@ function clearRoomTimers(room) {
 }
 
 function resetPositions(room) {
+  const receivers = getReceivers(room);
+  const defenders = Object.values(room.players).filter(p => p.role === "cb");
+
   for (const player of Object.values(room.players)) {
     if (player.role === "qb") {
       player.x = 45;
       player.y = 250;
     } else if (player.role === "wr") {
-      const receivers = getReceivers(room);
       const index = receivers.findIndex(p => p.id === player.id);
       player.x = room.lineOfScrimmage - 35;
       player.y = index === 0 ? 180 : 320;
     } else if (player.role === "cb") {
-      const defenders = Object.values(room.players)
-        .filter(p => p.role === "cb");
       const index = defenders.findIndex(p => p.id === player.id);
       player.x = room.lineOfScrimmage + 40;
       player.y = index === 0 ? 180 : 320;
@@ -193,61 +195,62 @@ function calculateLeadTarget(receiver) {
 
 function finishDown(room, reason) {
   const oldLine = room.lineOfScrimmage;
-  let gained = 0;
+  let newSpot = oldLine;
 
   if (reason === "tackled" && room.ballCarrier) {
     const carrier = getPlayer(room, room.ballCarrier);
+
     if (carrier) {
-      gained = Math.max(
-        0,
-        Math.floor((carrier.x - oldLine) / PIXELS_PER_YARD)
-      );
+      newSpot = Math.max(oldLine, carrier.x);
 
       if (carrier.x >= FIELD_END) {
-        reason = "touchdown";
+        room.driveOver = true;
+        io.to(room.code).emit("touchdown");
+        updateRoom(room);
+        return;
       }
     }
   }
 
-  if (reason === "touchdown") {
-    room.driveOver = true;
-    io.to(room.code).emit("touchdown");
-    io.to(room.code).emit("defenseWins", {
-      message: "TOUCHDOWN!"
-    });
-    return;
-  }
+  newSpot = Math.min(FIELD_END, newSpot);
 
-  if (gained >= room.yardsToGo) {
+  // The offense gets its one first down when it reaches midfield.
+  if (!room.midfieldReached && newSpot >= MIDFIELD) {
+    room.midfieldReached = true;
     room.down = 1;
-    room.yardsToGo = 10;
-    room.lineOfScrimmage = Math.min(
-      FIELD_END,
-      oldLine + gained * PIXELS_PER_YARD
+    room.lineOfScrimmage = newSpot;
+    room.yardsToGo = Math.max(
+      1,
+      Math.ceil((FIELD_END - newSpot) / PIXELS_PER_YARD)
     );
   } else {
+    room.lineOfScrimmage = newSpot;
     room.down++;
 
+    room.yardsToGo = Math.max(
+      1,
+      Math.ceil(
+        ((room.midfieldReached ? FIELD_END : MIDFIELD) - newSpot) /
+        PIXELS_PER_YARD
+      )
+    );
+
+    // Four downs to reach midfield, then four downs to score.
     if (room.down > 4) {
       room.driveOver = true;
       io.to(room.code).emit("defenseWins", {
         message: "DEFENSE WINS!"
       });
+      updateRoom(room);
       return;
     }
-
-    room.yardsToGo -= gained;
-    room.lineOfScrimmage = Math.min(
-      FIELD_END,
-      oldLine + gained * PIXELS_PER_YARD
-    );
   }
 
   io.to(room.code).emit("downUpdate", {
     down: room.down,
     yardsToGo: room.yardsToGo,
-    gained,
-    lineOfScrimmage: room.lineOfScrimmage
+    lineOfScrimmage: room.lineOfScrimmage,
+    midfieldReached: room.midfieldReached
   });
 
   updateRoom(room);
@@ -276,7 +279,7 @@ function endPlay(room, reason) {
 
   io.to(room.code).emit("playEnded", { reason });
 
-  if (reason === "incomplete" || reason === "tackled") {
+  if (reason === "incomplete" || reason === "tackled" || reason === "touchdown") {
     finishDown(room, reason);
   }
 
@@ -412,8 +415,9 @@ io.on("connection", socket => {
       ballInFlight: false,
       ballCarrier: null,
       down: 1,
-      yardsToGo: 10,
+      yardsToGo: 40,
       lineOfScrimmage: FIELD_START,
+      midfieldReached: false,
       driveOver: false
     };
 
@@ -458,7 +462,7 @@ io.on("connection", socket => {
 
   socket.on("selectRole", role => {
     const room = getRoom(socket.data.roomCode);
-    if (!room || room.playStarted || room.countdownStarted) return;
+    if (!room || room.playStarted || room.countdownStarted || room.driveOver) return;
     if (!["qb", "wr", "cb"].includes(role)) return;
 
     const player = getPlayer(room, socket.id);
@@ -531,11 +535,11 @@ io.on("connection", socket => {
     let newVx = (x - player.x) / elapsed;
     let newVy = (y - player.y) / elapsed;
 
-    const speed = Math.hypot(newVx, newVy);
+    const playerVelocity = Math.hypot(newVx, newVy);
 
-    if (speed > MAX_PLAYER_SPEED) {
-      newVx = (newVx / speed) * MAX_PLAYER_SPEED;
-      newVy = (newVy / speed) * MAX_PLAYER_SPEED;
+    if (playerVelocity > MAX_PLAYER_SPEED) {
+      newVx = (newVx / playerVelocity) * MAX_PLAYER_SPEED;
+      newVy = (newVy / playerVelocity) * MAX_PLAYER_SPEED;
     }
 
     player.vx = player.vx * 0.35 + newVx * 0.65;
@@ -614,8 +618,9 @@ io.on("connection", socket => {
     room.ballInFlight = false;
     room.ballCarrier = null;
     room.down = 1;
-    room.yardsToGo = 10;
+    room.yardsToGo = 40;
     room.lineOfScrimmage = FIELD_START;
+    room.midfieldReached = false;
     room.driveOver = false;
 
     for (const player of Object.values(room.players)) {
