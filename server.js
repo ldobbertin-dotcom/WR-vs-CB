@@ -10,12 +10,14 @@ const io = new Server(server);
 app.use(express.static("public"));
 
 const PORT = process.env.PORT || 3000;
-const LINE_OF_SCRIMMAGE = 100;
 const MAX_PLAYERS = 5;
 const TACKLE_DISTANCE = 34;
 const CATCH_DISTANCE = 30;
 const CALL_COOLDOWN = 2000;
 const CALL_DISPLAY_TIME = 1500;
+const BALL_SPEED = 8.5;
+const BALL_UPDATE_RATE = 40;
+const BALL_MAX_TIME = 1600;
 
 const rooms = {};
 
@@ -133,24 +135,25 @@ function throwPass(room, receiverId) {
 
   room.ballInFlight = true;
 
-  const startX = 75;
-  const startY = 250;
-  const targetX = receiver.x;
-  const targetY = receiver.y;
-  const flightTime = 1600;
+  let ballX = 75;
+  let ballY = 250;
+
   const startedAt = Date.now();
 
   io.to(room.code).emit("passThrown", {
     receiverId,
-    startX,
-    startY,
-    targetX,
-    targetY,
-    flightTime
+    startX: ballX,
+    startY: ballY,
+    targetX: receiver.x,
+    targetY: receiver.y,
+    flightTime: BALL_MAX_TIME
   });
 
   function updateBall() {
-    if (!room.playStarted || room.playEnded) return;
+    if (!room.playStarted || room.playEnded) {
+      room.ballInFlight = false;
+      return;
+    }
 
     const currentReceiver = getPlayer(room, receiverId);
 
@@ -160,32 +163,41 @@ function throwPass(room, receiverId) {
       return;
     }
 
-    const progress = Math.min((Date.now() - startedAt) / flightTime, 1);
+    const dx = currentReceiver.x - ballX;
+    const dy = currentReceiver.y - ballY;
+    const distance = Math.hypot(dx, dy);
 
-    const x = startX + (targetX - startX) * progress;
-    const y = startY + (targetY - startY) * progress;
+    if (distance <= CATCH_DISTANCE) {
+      room.ballInFlight = false;
+      room.hasCaughtBall = true;
+      room.ballCarrier = receiverId;
 
-    io.to(room.code).emit("ballPosition", { x, y });
+      io.to(room.code).emit("ballPosition", {
+        x: currentReceiver.x,
+        y: currentReceiver.y
+      });
 
-    if (progress < 1) {
-      room.ballTimer = setTimeout(updateBall, 40);
+      io.to(room.code).emit("ballCaught", { receiverId });
       return;
     }
 
-    room.ballInFlight = false;
-
-    const distance = Math.hypot(
-      currentReceiver.x - targetX,
-      currentReceiver.y - targetY
-    );
-
-    if (distance <= CATCH_DISTANCE) {
-      room.hasCaughtBall = true;
-      room.ballCarrier = receiverId;
-      io.to(room.code).emit("ballCaught", { receiverId });
-    } else {
+    if (Date.now() - startedAt >= BALL_MAX_TIME) {
+      room.ballInFlight = false;
       endPlay(room, "incomplete");
+      return;
     }
+
+    const movement = Math.min(BALL_SPEED, distance);
+
+    ballX += (dx / distance) * movement;
+    ballY += (dy / distance) * movement;
+
+    io.to(room.code).emit("ballPosition", {
+      x: ballX,
+      y: ballY
+    });
+
+    room.ballTimer = setTimeout(updateBall, BALL_UPDATE_RATE);
   }
 
   updateBall();
@@ -375,7 +387,6 @@ io.on("connection", socket => {
     const hasHumanQB = Object.values(room.players).some(p => p.role === "qb");
 
     if (!hasHumanQB) {
-      // Only throw when a receiver explicitly calls.
       throwPass(room, player.id);
     }
   });
