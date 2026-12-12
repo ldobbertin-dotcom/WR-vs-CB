@@ -26,6 +26,7 @@ const FIELD_END = 885;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 
+const QB_OFFSET = 55;
 const rooms = {};
 
 function makeRoomCode() {
@@ -53,7 +54,7 @@ function roomInfo(room) {
     players.push({
       id: "AUTO_QB",
       role: "qb",
-      x: 45,
+      x: room.lineOfScrimmage - QB_OFFSET,
       y: 250,
       ready: true,
       isAutomatic: true
@@ -103,15 +104,15 @@ function resetPositions(room) {
 
   for (const player of Object.values(room.players)) {
     if (player.role === "qb") {
-      player.x = 45;
+      player.x = Math.max(15, room.lineOfScrimmage - QB_OFFSET);
       player.y = 250;
     } else if (player.role === "wr") {
       const index = receivers.findIndex(p => p.id === player.id);
-      player.x = room.lineOfScrimmage - 35;
+      player.x = Math.max(15, room.lineOfScrimmage - 35);
       player.y = index === 0 ? 180 : 320;
     } else if (player.role === "cb") {
       const index = defenders.findIndex(p => p.id === player.id);
-      player.x = room.lineOfScrimmage + 40;
+      player.x = Math.min(885, room.lineOfScrimmage + 40);
       player.y = index === 0 ? 180 : 320;
     }
 
@@ -214,7 +215,6 @@ function finishDown(room, reason) {
 
   newSpot = Math.min(FIELD_END, newSpot);
 
-  // The offense gets its one first down when it reaches midfield.
   if (!room.midfieldReached && newSpot >= MIDFIELD) {
     room.midfieldReached = true;
     room.down = 1;
@@ -235,7 +235,6 @@ function finishDown(room, reason) {
       )
     );
 
-    // Four downs to reach midfield, then four downs to score.
     if (room.down > 4) {
       room.driveOver = true;
       io.to(room.code).emit("defenseWins", {
@@ -479,9 +478,9 @@ io.on("connection", socket => {
     const joinOrder = player ? player.joinOrder : room.nextJoinOrder++;
 
     const positions = {
-      qb: { x: 45, y: 250 },
-      wr: { x: 65, y: roleCount === 0 ? 180 : 320 },
-      cb: { x: 140, y: roleCount === 0 ? 180 : 320 }
+      qb: { x: Math.max(15, room.lineOfScrimmage - QB_OFFSET), y: 250 },
+      wr: { x: Math.max(15, room.lineOfScrimmage - 35), y: roleCount === 0 ? 180 : 320 },
+      cb: { x: Math.min(885, room.lineOfScrimmage + 40), y: roleCount === 0 ? 180 : 320 }
     };
 
     room.players[socket.id] = {
