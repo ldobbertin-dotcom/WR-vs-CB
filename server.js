@@ -13,7 +13,7 @@ const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 5;
 const TACKLE_DISTANCE = 34;
 const CATCH_DISTANCE = 30;
-const INTERCEPTION_DISTANCE = 24;
+const INTERCEPTION_DISTANCE = 10;
 const CALL_COOLDOWN = 2000;
 const CALL_DISPLAY_TIME = 1500;
 const BALL_SPEED = 8.5;
@@ -231,7 +231,6 @@ function calculateLeadTarget(receiver, startX, startY) {
   return { x: targetX, y: targetY };
 }
 
-// Check whether a CB is close enough to intercept the flying ball.
 function checkForInterception(room, ballX, ballY) {
   const defenders = Object.values(room.players).filter(p => p.role === "cb");
 
@@ -266,14 +265,13 @@ function finishDown(room, reason) {
     return;
   }
 
-  const oldLine = room.lineOfScrimmage;
-  let newSpot = oldLine;
+  let newSpot = room.lineOfScrimmage;
 
   if (reason === "tackled" && room.ballCarrier) {
     const carrier = getPlayer(room, room.ballCarrier);
 
     if (carrier) {
-      newSpot = Math.max(oldLine, carrier.x);
+      newSpot = Math.max(room.lineOfScrimmage, carrier.x);
 
       if (carrier.x >= FIELD_END) {
         room.driveOver = true;
@@ -397,7 +395,6 @@ function throwPass(room, receiverId) {
       return;
     }
 
-    // Check for an interception before the receiver can catch the ball.
     const interceptor = checkForInterception(room, ballX, ballY);
 
     if (interceptor) {
@@ -432,7 +429,6 @@ function throwPass(room, receiverId) {
         y: ballY
       });
 
-      // Check one final time at the ball's landing spot.
       const finalInterceptor = checkForInterception(room, ballX, ballY);
 
       if (finalInterceptor) {
