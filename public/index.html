@@ -7,6 +7,7 @@
 <title>WR vs CB</title>
 <style>
 * { box-sizing: border-box; }
+
 body {
   margin: 0;
   padding: 20px;
@@ -15,6 +16,7 @@ body {
   font-family: Arial, sans-serif;
   text-align: center;
 }
+
 button, input {
   padding: 10px 15px;
   margin: 5px;
@@ -22,18 +24,40 @@ button, input {
   border-radius: 6px;
   font-size: 16px;
 }
-button { cursor: pointer; background: #3498db; color: white; }
-button:disabled { opacity: .45; cursor: not-allowed; }
-#lobby, #gameScreen { max-width: 1000px; margin: 15px auto; }
+
+button {
+  cursor: pointer;
+  background: #3498db;
+  color: white;
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+#lobby, #gameScreen {
+  max-width: 1000px;
+  margin: 15px auto;
+}
+
 #gameScreen { display: none; }
+
 #readyButton {
   background: #27ae60;
   font-weight: bold;
   font-size: 19px;
   padding: 13px 35px;
 }
+
 #readyButton.ready { background: #c0392b; }
-#status { min-height: 28px; font-size: 18px; margin: 12px; }
+
+#status {
+  min-height: 28px;
+  font-size: 18px;
+  margin: 12px;
+}
+
 #field {
   width: 100%;
   max-width: 900px;
@@ -44,14 +68,21 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   margin: 15px auto;
   touch-action: none;
 }
+
 .controls { margin: 12px; }
-#roomInfo { font-size: 18px; margin: 12px; }
+
+#roomInfo {
+  font-size: 18px;
+  margin: 12px;
+}
+
 #downInfo {
   font-size: 24px;
   font-weight: bold;
   margin: 12px;
   color: #ffeb3b;
 }
+
 #endScreen {
   display: none;
   position: fixed;
@@ -62,16 +93,24 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   justify-content: center;
   flex-direction: column;
 }
+
 #endScreen h1 { font-size: 42px; }
+
 #backButton {
   background: #27ae60;
   font-size: 20px;
   padding: 14px 25px;
 }
+
 #restartButton {
   background: #3498db;
   font-size: 20px;
   padding: 14px 25px;
+}
+
+#aimInfo {
+  color: #ffeb3b;
+  font-weight: bold;
 }
 </style>
 </head>
@@ -109,12 +148,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   <div id="gameStatus">Waiting...</div>
   <canvas id="field" width="900" height="500"></canvas>
 
-  <div class="controls" id="qbControls" style="display:none">
-    <button id="pass1">Pass to Receiver 1</button>
-    <button id="pass2">Pass to Receiver 2</button>
-  </div>
-
+  <div id="aimInfo"></div>
   <p>Move with WASD or arrow keys.</p>
+  <p>QB: Click the field to throw. Double-click for a bullet pass.</p>
   <p>WR1: press 1 to call for the ball. WR2: press 2.</p>
 </div>
 
@@ -139,6 +175,8 @@ const downInfo = document.getElementById("downInfo");
 const endScreen = document.getElementById("endScreen");
 const endTitle = document.getElementById("endTitle");
 const restartButton = document.getElementById("restartButton");
+const aimInfo = document.getElementById("aimInfo");
+
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
@@ -146,12 +184,15 @@ let roomCode = "";
 let myRole = null;
 let isReady = false;
 let players = [];
+
 let playStarted = false;
 let playEnded = false;
+
 let ball = null;
 let ballCarrier = null;
 let landingMarker = null;
 let callingPlayers = {};
+
 let lastSentX = null;
 let lastSentY = null;
 let lastMoveSent = 0;
@@ -160,6 +201,12 @@ let currentDown = 1;
 let yardsToGo = 40;
 let lineOfScrimmage = 100;
 let midfieldReached = false;
+
+let aimMarker = null;
+let lastClickTime = 0;
+let pendingClick = null;
+
+const DOUBLE_CLICK_TIME = 280;
 
 const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
@@ -172,6 +219,7 @@ function clearBallVisuals() {
   ball = null;
   ballCarrier = null;
   landingMarker = null;
+  aimMarker = null;
 }
 
 function updateDownDisplay() {
@@ -189,6 +237,7 @@ function showEndScreen(message, restartText) {
   playStarted = false;
   playEnded = true;
   clearBallVisuals();
+
   endTitle.textContent = message;
   restartButton.textContent = restartText;
   endScreen.style.display = "flex";
@@ -329,8 +378,9 @@ socket.on("playStarted", () => {
   endScreen.style.display = "none";
   gameStatus.textContent = "PLAY!";
 
-  document.getElementById("qbControls").style.display =
-    myRole === "qb" ? "block" : "none";
+  aimInfo.textContent = myRole === "qb"
+    ? "Click to pass. Double-click for a bullet pass."
+    : "";
 });
 
 socket.on("clearBall", () => {
@@ -359,7 +409,8 @@ socket.on("passThrown", data => {
     targetX: data.targetX,
     targetY: data.targetY,
     startedAt: Date.now(),
-    duration: data.flightTime
+    duration: data.flightTime,
+    bullet: Boolean(data.bullet)
   };
 
   landingMarker = {
@@ -367,6 +418,10 @@ socket.on("passThrown", data => {
     y: data.targetY,
     expiresAt: Date.now() + 500
   };
+
+  aimMarker = null;
+
+  gameStatus.textContent = data.bullet ? "BULLET PASS!" : "PASS IN THE AIR!";
 });
 
 socket.on("ballPosition", data => {
@@ -392,7 +447,9 @@ socket.on("playEnded", data => {
     ? "INCOMPLETE!"
     : data.reason === "touchdown"
       ? "TOUCHDOWN!"
-      : "TACKLED!";
+      : data.reason === "interception"
+        ? "INTERCEPTED!"
+        : "TACKLED!";
 
   gameStatus.textContent = message;
 
@@ -451,14 +508,6 @@ restartButton.onclick = () => {
   socket.emit("restartDrive");
 };
 
-document.getElementById("pass1").onclick = () => {
-  socket.emit("passTo", 1);
-};
-
-document.getElementById("pass2").onclick = () => {
-  socket.emit("passTo", 2);
-};
-
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
@@ -472,11 +521,11 @@ document.addEventListener("keydown", event => {
   if (!playStarted || playEnded || myRole !== "wr") return;
 
   if (key === "1" && isReceiverOne()) {
-    socket.emit("callForPass", 1);
+    socket.emit("callForPass");
   }
 
   if (key === "2" && isReceiverTwo()) {
-    socket.emit("callForPass", 2);
+    socket.emit("callForPass");
   }
 });
 
@@ -501,6 +550,60 @@ function isReceiverOne() {
 function isReceiverTwo() {
   return getReceivers()[1]?.id === socket.id;
 }
+
+function getCanvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
+  };
+}
+
+function throwAtPoint(point, bullet) {
+  if (!playStarted || playEnded || myRole !== "qb" || ball) return;
+
+  socket.emit("passToPoint", {
+    x: point.x,
+    y: point.y,
+    bullet
+  });
+
+  aimMarker = {
+    x: point.x,
+    y: point.y,
+    expiresAt: Date.now() + 400
+  };
+
+  gameStatus.textContent = bullet ? "BULLET PASS!" : "PASS!";
+}
+
+canvas.addEventListener("click", event => {
+  if (!playStarted || playEnded || myRole !== "qb") return;
+
+  const point = getCanvasPoint(event);
+  const now = Date.now();
+
+  if (pendingClick) {
+    clearTimeout(pendingClick.timer);
+    pendingClick = null;
+    throwAtPoint(point, true);
+    return;
+  }
+
+  pendingClick = {
+    point,
+    timer: setTimeout(() => {
+      throwAtPoint(pendingClick.point, false);
+      pendingClick = null;
+    }, DOUBLE_CLICK_TIME)
+  };
+});
+
+canvas.addEventListener("dblclick", event => {
+  if (!playStarted || playEnded || myRole !== "qb") return;
+  event.preventDefault();
+});
 
 function moveMyPlayer() {
   if (!playStarted || playEnded) return;
@@ -540,7 +643,10 @@ function moveMyPlayer() {
     lastSentX = me.x;
     lastSentY = me.y;
 
-    socket.emit("playerMove", { x: me.x, y: me.y });
+    socket.emit("playerMove", {
+      x: me.x,
+      y: me.y
+    });
   }
 }
 
@@ -618,28 +724,36 @@ function drawField() {
     }
   });
 
-  if (landingMarker) {
-    if (Date.now() < landingMarker.expiresAt) {
-      ctx.save();
-      ctx.strokeStyle = "#ffeb3b";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
+  if (landingMarker && Date.now() < landingMarker.expiresAt) {
+    ctx.save();
+    ctx.strokeStyle = "#ffeb3b";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
 
-      ctx.beginPath();
-      ctx.arc(landingMarker.x, landingMarker.y, 19, 0, Math.PI * 2);
-      ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(landingMarker.x, landingMarker.y, 19, 0, Math.PI * 2);
+    ctx.stroke();
 
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(landingMarker.x - 9, landingMarker.y);
-      ctx.lineTo(landingMarker.x + 9, landingMarker.y);
-      ctx.moveTo(landingMarker.x, landingMarker.y - 9);
-      ctx.lineTo(landingMarker.x, landingMarker.y + 9);
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      landingMarker = null;
-    }
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(landingMarker.x - 9, landingMarker.y);
+    ctx.lineTo(landingMarker.x + 9, landingMarker.y);
+    ctx.moveTo(landingMarker.x, landingMarker.y - 9);
+    ctx.lineTo(landingMarker.x, landingMarker.y + 9);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (aimMarker && Date.now() < aimMarker.expiresAt) {
+    ctx.save();
+    ctx.strokeStyle = "#ffeb3b";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.arc(aimMarker.x, aimMarker.y, 12, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   if (ball && playStarted && !playEnded) {
