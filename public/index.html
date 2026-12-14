@@ -150,8 +150,8 @@ button:disabled {
 
   <div id="aimInfo"></div>
   <p>Move with WASD or arrow keys.</p>
-  <p>QB: Click the field to throw. Double-click for a bullet pass.</p>
-  <p>WR1: press 1 to call for the ball. WR2: press 2.</p>
+  <p>Human QB: Click the field to throw. Double-click for a bullet pass.</p>
+  <p>Against AI QB: Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.</p>
 </div>
 
 <div id="endScreen">
@@ -203,10 +203,12 @@ let lineOfScrimmage = 100;
 let midfieldReached = false;
 
 let aimMarker = null;
-let lastClickTime = 0;
 let pendingClick = null;
-
 const DOUBLE_CLICK_TIME = 280;
+
+let receiverTapTimers = {};
+let receiverTapCounts = {};
+const RECEIVER_DOUBLE_TAP_TIME = 280;
 
 const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
@@ -220,6 +222,12 @@ function clearBallVisuals() {
   ballCarrier = null;
   landingMarker = null;
   aimMarker = null;
+}
+
+function clearReceiverTapTimers() {
+  Object.values(receiverTapTimers).forEach(timer => clearTimeout(timer));
+  receiverTapTimers = {};
+  receiverTapCounts = {};
 }
 
 function updateDownDisplay() {
@@ -237,6 +245,7 @@ function showEndScreen(message, restartText) {
   playStarted = false;
   playEnded = true;
   clearBallVisuals();
+  clearReceiverTapTimers();
 
   endTitle.textContent = message;
   restartButton.textContent = restartText;
@@ -339,20 +348,6 @@ socket.on("roomUpdate", data => {
     selectedRoleText.textContent = "Selected: " + myRole.toUpperCase();
     readyButton.disabled = data.playStarted;
   }
-
-  if (!data.playStarted && !playStarted && !playEnded) {
-    status.textContent = data.playerCount < 2
-      ? "Waiting for another player..."
-      : "Waiting for everyone to press READY...";
-  }
-
-  if (data.playStarted) {
-    playStarted = true;
-    playEnded = false;
-    lobby.style.display = "none";
-    gameScreen.style.display = "block";
-    readyButton.disabled = true;
-  }
 });
 
 socket.on("downUpdate", data => {
@@ -372,15 +367,22 @@ socket.on("playStarted", () => {
   playStarted = true;
   playEnded = false;
   clearBallVisuals();
+  clearReceiverTapTimers();
 
   lobby.style.display = "none";
   gameScreen.style.display = "block";
   endScreen.style.display = "none";
   gameStatus.textContent = "PLAY!";
 
-  aimInfo.textContent = myRole === "qb"
-    ? "Click to pass. Double-click for a bullet pass."
-    : "";
+  const automaticQB = !players.some(p => p.role === "qb" && !p.isAutomatic);
+
+  if (myRole === "wr" && automaticQB) {
+    aimInfo.textContent = "Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.";
+  } else if (myRole === "qb") {
+    aimInfo.textContent = "Click to pass. Double-click for a bullet pass.";
+  } else {
+    aimInfo.textContent = "";
+  }
 });
 
 socket.on("clearBall", () => {
@@ -442,6 +444,7 @@ socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
   clearBallVisuals();
+  clearReceiverTapTimers();
 
   const message = data.reason === "incomplete"
     ? "INCOMPLETE!"
@@ -478,6 +481,7 @@ socket.on("playerLeft", () => {
   playStarted = false;
   playEnded = false;
   clearBallVisuals();
+  clearReceiverTapTimers();
   callingPlayers = {};
 
   endScreen.style.display = "none";
@@ -492,8 +496,6 @@ socket.on("playerLeft", () => {
   readyButton.textContent = "READY";
   readyButton.classList.remove("ready");
   readyButton.disabled = true;
-
-  document.getElementById("qbControls").style.display = "none";
 });
 
 document.getElementById("backButton").onclick = () => {
@@ -504,9 +506,35 @@ document.getElementById("backButton").onclick = () => {
 restartButton.onclick = () => {
   endScreen.style.display = "none";
   clearBallVisuals();
+  clearReceiverTapTimers();
   playEnded = false;
   socket.emit("restartDrive");
 };
+
+function handleReceiverTap(number) {
+  if (!playStarted || playEnded || myRole !== "wr" || ball) return;
+
+  const receivers = getReceivers();
+  const myIndex = receivers.findIndex(p => p.id === socket.id);
+
+  if (myIndex !== number - 1) return;
+
+  receiverTapCounts[number] = (receiverTapCounts[number] || 0) + 1;
+
+  if (receiverTapCounts[number] === 1) {
+    receiverTapTimers[number] = setTimeout(() => {
+      socket.emit("callForPass", { bullet: false });
+      receiverTapCounts[number] = 0;
+      delete receiverTapTimers[number];
+    }, RECEIVER_DOUBLE_TAP_TIME);
+  } else {
+    clearTimeout(receiverTapTimers[number]);
+    delete receiverTapTimers[number];
+    receiverTapCounts[number] = 0;
+
+    socket.emit("callForPass", { bullet: true });
+  }
+}
 
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
@@ -515,18 +543,11 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
   }
 
+  if (key === "1") handleReceiverTap(1);
+  if (key === "2") handleReceiverTap(2);
+
   if (keys[key]) return;
   keys[key] = true;
-
-  if (!playStarted || playEnded || myRole !== "wr") return;
-
-  if (key === "1" && isReceiverOne()) {
-    socket.emit("callForPass");
-  }
-
-  if (key === "2" && isReceiverTwo()) {
-    socket.emit("callForPass");
-  }
 });
 
 document.addEventListener("keyup", event => {
@@ -541,14 +562,6 @@ function getReceivers() {
   return players
     .filter(p => p.role === "wr")
     .sort((a, b) => a.joinOrder - b.joinOrder);
-}
-
-function isReceiverOne() {
-  return getReceivers()[0]?.id === socket.id;
-}
-
-function isReceiverTwo() {
-  return getReceivers()[1]?.id === socket.id;
 }
 
 function getCanvasPoint(event) {
@@ -582,7 +595,6 @@ canvas.addEventListener("click", event => {
   if (!playStarted || playEnded || myRole !== "qb") return;
 
   const point = getCanvasPoint(event);
-  const now = Date.now();
 
   if (pendingClick) {
     clearTimeout(pendingClick.timer);
@@ -594,8 +606,9 @@ canvas.addEventListener("click", event => {
   pendingClick = {
     point,
     timer: setTimeout(() => {
-      throwAtPoint(pendingClick.point, false);
+      const savedPoint = pendingClick.point;
       pendingClick = null;
+      throwAtPoint(savedPoint, false);
     }, DOUBLE_CLICK_TIME)
   };
 });
