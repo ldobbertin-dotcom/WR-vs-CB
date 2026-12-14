@@ -1,4 +1,3 @@
-
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -581,27 +580,13 @@ function updateAI(room) {
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
     } else {
-      const receivers = getReceivers(room);
+      // Before the pass, keep the AI CB at its defensive starting position.
+      const defensivePosition = room.lineOfScrimmage + 40;
 
-      if (receivers.length) {
-        const receiver = receivers.reduce((closest, current) => {
-          const d1 = Math.hypot(
-            closest.x - aiCornerback.x,
-            closest.y - aiCornerback.y
-          );
-          const d2 = Math.hypot(
-            current.x - aiCornerback.x,
-            current.y - aiCornerback.y
-          );
-          return d2 < d1 ? current : closest;
-        });
+      aiCornerback.x = Math.min(aiCornerback.x, defensivePosition);
 
-        targetX = receiver.x + 22;
-        targetY = receiver.y + (receiver.y < 250 ? 28 : -28);
-      } else {
-        targetX = room.lineOfScrimmage + 55;
-        targetY = 250;
-      }
+      targetX = defensivePosition;
+      targetY = aiCornerback.y;
     }
 
     const moved = moveToward(
