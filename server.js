@@ -13,6 +13,7 @@ const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 5;
 const TACKLE_DISTANCE = 34;
 const CATCH_DISTANCE = 30;
+const INTERCEPTION_DISTANCE = 24;
 const CALL_COOLDOWN = 2000;
 const CALL_DISPLAY_TIME = 1500;
 const BALL_SPEED = 8.5;
@@ -230,11 +231,37 @@ function calculateLeadTarget(receiver, startX, startY) {
   return { x: targetX, y: targetY };
 }
 
+// Check whether a CB is close enough to intercept the flying ball.
+function checkForInterception(room, ballX, ballY) {
+  const defenders = Object.values(room.players).filter(p => p.role === "cb");
+
+  for (const defender of defenders) {
+    const distance = Math.hypot(
+      defender.x - ballX,
+      defender.y - ballY
+    );
+
+    if (distance <= INTERCEPTION_DISTANCE) {
+      return defender;
+    }
+  }
+
+  return null;
+}
+
 function finishDown(room, reason) {
-  // A touchdown ends the drive immediately.
   if (reason === "touchdown") {
     room.driveOver = true;
     io.to(room.code).emit("touchdown");
+    updateRoom(room);
+    return;
+  }
+
+  if (reason === "interception") {
+    room.driveOver = true;
+    io.to(room.code).emit("defenseWins", {
+      message: "INTERCEPTED! DEFENSE WINS!"
+    });
     updateRoom(room);
     return;
   }
@@ -318,7 +345,12 @@ function endPlay(room, reason) {
 
   io.to(room.code).emit("playEnded", { reason });
 
-  if (reason === "incomplete" || reason === "tackled" || reason === "touchdown") {
+  if (
+    reason === "incomplete" ||
+    reason === "tackled" ||
+    reason === "touchdown" ||
+    reason === "interception"
+  ) {
     finishDown(room, reason);
   }
 
@@ -365,6 +397,26 @@ function throwPass(room, receiverId) {
       return;
     }
 
+    // Check for an interception before the receiver can catch the ball.
+    const interceptor = checkForInterception(room, ballX, ballY);
+
+    if (interceptor) {
+      room.ballInFlight = false;
+      room.ballPosition = { x: ballX, y: ballY };
+
+      io.to(room.code).emit("ballPosition", {
+        x: ballX,
+        y: ballY
+      });
+
+      io.to(room.code).emit("ballIntercepted", {
+        defenderId: interceptor.id
+      });
+
+      endPlay(room, "interception");
+      return;
+    }
+
     const dx = target.x - ballX;
     const dy = target.y - ballY;
     const distance = Math.hypot(dx, dy);
@@ -379,6 +431,18 @@ function throwPass(room, receiverId) {
         x: ballX,
         y: ballY
       });
+
+      // Check one final time at the ball's landing spot.
+      const finalInterceptor = checkForInterception(room, ballX, ballY);
+
+      if (finalInterceptor) {
+        io.to(room.code).emit("ballIntercepted", {
+          defenderId: finalInterceptor.id
+        });
+
+        endPlay(room, "interception");
+        return;
+      }
 
       const receiverDistance = Math.hypot(
         currentReceiver.x - ballX,
@@ -656,7 +720,6 @@ io.on("connection", socket => {
     if (receiver) throwPass(room, receiver.id);
   });
 
-  // Restart the drive after either a defensive stop or touchdown.
   socket.on("restartDrive", () => {
     const room = getRoom(socket.data.roomCode);
     if (!room || !room.driveOver) return;
@@ -677,15 +740,12 @@ io.on("connection", socket => {
     room.midfieldReached = false;
     room.driveOver = false;
 
-    // Keep everyone's selected role and make everyone ready again.
     for (const player of Object.values(room.players)) {
       player.ready = Boolean(player.role);
     }
 
     resetPositions(room);
     updateRoom(room);
-
-    // Begin the new drive countdown without returning to the lobby.
     startCountdown(room);
   });
 
