@@ -249,8 +249,8 @@ const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
 
 const keys = {};
-const speed = 1.9;
-const cornerbackAfterCatchSpeed = 2.0;
+const speed = 2.0;
+const cornerbackAfterCatchSpeed = 2.1;
 
 function getAIOptions() {
   return {
@@ -267,6 +267,19 @@ function sendAIOptions() {
 
 aiReceiverToggle.addEventListener("change", sendAIOptions);
 aiCornerbackToggle.addEventListener("change", sendAIOptions);
+
+function clearKeys() {
+  Object.keys(keys).forEach(key => {
+    keys[key] = false;
+  });
+}
+
+function resetMovementTracking() {
+  clearKeys();
+  lastSentX = null;
+  lastSentY = null;
+  lastMoveSent = 0;
+}
 
 function clearBallVisuals() {
   ball = null;
@@ -295,6 +308,7 @@ function updateDownDisplay() {
 function showEndScreen(message, restartText) {
   playStarted = false;
   playEnded = true;
+  resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
 
@@ -305,6 +319,11 @@ function showEndScreen(message, restartText) {
 
 socket.on("connect", () => {
   status.textContent = "Connected.";
+});
+
+socket.on("disconnect", () => {
+  resetMovementTracking();
+  status.textContent = "Disconnected. Reconnecting...";
 });
 
 document.getElementById("createButton").onclick = () => {
@@ -427,6 +446,7 @@ socket.on("countdownTick", number => {
 socket.on("playStarted", () => {
   playStarted = true;
   playEnded = false;
+  resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
 
@@ -453,9 +473,16 @@ socket.on("clearBall", () => {
 socket.on("playerMoved", data => {
   const player = players.find(p => p.id === data.id);
 
-  if (player && player.id !== socket.id) {
-    player.x = data.x;
-    player.y = data.y;
+  if (player) {
+    // Keep other players synchronized.
+    // For our own player, use server corrections when not actively moving.
+    if (player.id !== socket.id) {
+      player.x = data.x;
+      player.y = data.y;
+    } else if (!hasMovementInput()) {
+      player.x = data.x;
+      player.y = data.y;
+    }
   }
 });
 
@@ -504,6 +531,7 @@ socket.on("ballCaught", data => {
 socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
+  resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
 
@@ -541,6 +569,7 @@ socket.on("touchdown", () => {
 socket.on("playerLeft", () => {
   playStarted = false;
   playEnded = false;
+  resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
   callingPlayers = {};
@@ -568,6 +597,7 @@ restartButton.onclick = () => {
   endScreen.style.display = "none";
   clearBallVisuals();
   clearReceiverTapTimers();
+  resetMovementTracking();
   playEnded = false;
   socket.emit("restartDrive");
 };
@@ -597,22 +627,37 @@ function handleReceiverTap(number) {
   }
 }
 
+function hasMovementInput() {
+  return Boolean(
+    keys["w"] || keys["a"] || keys["s"] || keys["d"] ||
+    keys["arrowup"] || keys["arrowdown"] ||
+    keys["arrowleft"] || keys["arrowright"]
+  );
+}
+
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+  if ([
+    "arrowup", "arrowdown", "arrowleft", "arrowright", " "
+  ].includes(key)) {
     event.preventDefault();
   }
 
-  if (key === "1") handleReceiverTap(1);
-  if (key === "2") handleReceiverTap(2);
+  if (key === "1" && !event.repeat) handleReceiverTap(1);
+  if (key === "2" && !event.repeat) handleReceiverTap(2);
 
-  if (keys[key]) return;
   keys[key] = true;
 });
 
 document.addEventListener("keyup", event => {
   keys[event.key.toLowerCase()] = false;
+});
+
+window.addEventListener("blur", resetMovementTracking);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetMovementTracking();
 });
 
 function getMyPlayer() {
@@ -667,6 +712,7 @@ canvas.addEventListener("click", event => {
   pendingClick = {
     point,
     timer: setTimeout(() => {
+      if (!pendingClick) return;
       const savedPoint = pendingClick.point;
       pendingClick = null;
       throwAtPoint(savedPoint, false);
@@ -680,7 +726,7 @@ canvas.addEventListener("dblclick", event => {
 });
 
 function moveMyPlayer() {
-  if (!playStarted || playEnded) return;
+  if (!playStarted || playEnded || !socket.connected) return;
 
   const me = getMyPlayer();
   if (!me) return;
@@ -693,26 +739,25 @@ function moveMyPlayer() {
   let dx = 0;
   let dy = 0;
 
-  if (keys["arrowup"] || keys["w"]) dy -= currentSpeed;
-  if (keys["arrowdown"] || keys["s"]) dy += currentSpeed;
-  if (keys["arrowleft"] || keys["a"]) dx -= currentSpeed;
-  if (keys["arrowright"] || keys["d"]) dx += currentSpeed;
+  if (keys["arrowup"] || keys["w"]) dy -= 1;
+  if (keys["arrowdown"] || keys["s"]) dy += 1;
+  if (keys["arrowleft"] || keys["a"]) dx -= 1;
+  if (keys["arrowright"] || keys["d"]) dx += 1;
 
   if (!dx && !dy) return;
 
-  me.x += dx;
-  me.y += dy;
+  // Normalize diagonal movement so it is not faster.
+  const length = Math.hypot(dx, dy);
+  dx = (dx / length) * currentSpeed;
+  dy = (dy / length) * currentSpeed;
 
-  me.x = Math.max(15, Math.min(885, me.x));
-  me.y = Math.max(20, Math.min(480, me.y));
+  me.x = Math.max(15, Math.min(885, me.x + dx));
+  me.y = Math.max(20, Math.min(480, me.y + dy));
 
   const now = Date.now();
 
-  if (
-    now - lastMoveSent >= 35 ||
-    Math.abs(me.x - lastSentX) >= 2 ||
-    Math.abs(me.y - lastSentY) >= 2
-  ) {
+  // Send movement at a steady rate instead of flooding the server.
+  if (now - lastMoveSent >= 40) {
     lastMoveSent = now;
     lastSentX = me.x;
     lastSentY = me.y;
