@@ -127,6 +127,7 @@ function resetPositions(room) {
     player.vy = 0;
     player.lastMoveAt = Date.now();
     player.calling = false;
+    player.lastCall = 0;
   }
 
   room.ballPosition = null;
@@ -175,8 +176,8 @@ function startPlay(room) {
   updateRoom(room);
 }
 
-function calculateLeadTarget(receiver, startX, startY) {
-  const speedPerSecond = BALL_SPEED * 1000 / BALL_UPDATE_RATE;
+function calculateLeadTarget(receiver, startX, startY, bullet = false) {
+  const speed = (bullet ? BULLET_SPEED : BALL_SPEED) * 1000 / BALL_UPDATE_RATE;
 
   let vx = receiver.vx || 0;
   let vy = receiver.vy || 0;
@@ -189,7 +190,7 @@ function calculateLeadTarget(receiver, startX, startY) {
   let flightTime = Math.hypot(
     receiver.x - startX,
     receiver.y - startY
-  ) / speedPerSecond;
+  ) / speed;
 
   flightTime = Math.min(flightTime, 1.5);
 
@@ -206,7 +207,7 @@ function calculateLeadTarget(receiver, startX, startY) {
     flightTime = Math.hypot(
       targetX - startX,
       targetY - startY
-    ) / speedPerSecond;
+    ) / speed;
   }
 
   return { x: targetX, y: targetY };
@@ -649,6 +650,35 @@ io.on("connection", socket => {
       x: Number(data.x),
       y: Number(data.y)
     }, Boolean(data.bullet));
+  });
+
+  // AI quarterback: receivers call for a pass.
+  // A quick second tap makes the pass a bullet.
+  socket.on("callForPass", data => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.playStarted || room.playEnded || room.ballInFlight) return;
+
+    // This feature is only for the automatic QB.
+    if (Object.values(room.players).some(p => p.role === "qb")) return;
+
+    const receiver = getPlayer(room, socket.id);
+    if (!receiver || receiver.role !== "wr") return;
+
+    const receivers = getReceivers(room);
+    if (!receivers.includes(receiver)) return;
+
+    const now = Date.now();
+    const isBullet = Boolean(data && data.bullet);
+
+    const target = calculateLeadTarget(
+      receiver,
+      getQB(room).x,
+      getQB(room).y,
+      isBullet
+    );
+
+    throwPass(room, target, isBullet);
+    receiver.lastCall = now;
   });
 
   socket.on("restartDrive", () => {
