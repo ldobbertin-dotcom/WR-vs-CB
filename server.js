@@ -101,7 +101,6 @@ function updateRoom(room) {
 
 function allPlayersReady(room) {
   const players = Object.values(room.players);
-
   const hasReceiver = getReceivers(room).length > 0;
 
   return players.length >= 1 &&
@@ -244,8 +243,6 @@ function calculateLeadTarget(receiver, startX, startY, bullet = false) {
   return { x: targetX, y: targetY };
 }
 
-// Interceptions are checked at the landing target, not near the QB
-// or anywhere else along the passing route.
 function checkForInterception(room, target) {
   const defenders = getDefenders(room);
 
@@ -268,6 +265,41 @@ function checkForInterception(room, target) {
   }
 
   return null;
+}
+
+// FIX: Check whether a defender has tackled the ball carrier.
+function checkForTackle(room) {
+  if (
+    !room.playStarted ||
+    room.playEnded ||
+    !room.hasCaughtBall ||
+    !room.ballCarrier
+  ) {
+    return;
+  }
+
+  const carrier = getPlayer(room, room.ballCarrier);
+  if (!carrier) return;
+
+  const defenders = getDefenders(room);
+
+  for (const defender of defenders) {
+    if (defender.id === carrier.id) continue;
+
+    const distance = Math.hypot(
+      defender.x - carrier.x,
+      defender.y - carrier.y
+    );
+
+    if (distance <= TACKLE_DISTANCE) {
+      endPlay(room, "tackled");
+      return;
+    }
+  }
+
+  if (carrier.x >= FIELD_END) {
+    endPlay(room, "touchdown");
+  }
 }
 
 function finishDown(room, reason) {
@@ -457,6 +489,8 @@ function throwPass(room, target, bullet = false) {
         io.to(room.code).emit("ballCaught", {
           receiverId: caughtBy.id
         });
+
+        checkForTackle(room);
       } else {
         endPlay(room, "incomplete");
       }
@@ -511,7 +545,6 @@ function updateAI(room) {
   const aiReceiver = room.aiPlayers.AI_WR;
   const aiCornerback = room.aiPlayers.AI_CB;
 
-  // AI receiver runs a route and keeps moving after catching.
   if (aiReceiver) {
     if (room.ballCarrier === "AI_WR") {
       moveToward(aiReceiver, FIELD_END, 250, 4.3);
@@ -532,7 +565,6 @@ function updateAI(room) {
     }
   }
 
-  // AI cornerback coverage is deliberately imperfect.
   if (aiCornerback && now >= (aiCornerback.aiThinkAt || 0)) {
     aiCornerback.aiThinkAt = now + 180;
 
@@ -547,7 +579,6 @@ function updateAI(room) {
       targetX = carrier.x;
       targetY = carrier.y;
     } else if (room.ballInFlight && room.passTarget) {
-      // The CB tries to reach the landing circle, but may arrive late.
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
     } else {
@@ -566,7 +597,6 @@ function updateAI(room) {
           return d2 < d1 ? current : closest;
         });
 
-        // Offset coverage prevents the CB from perfectly mirroring routes.
         targetX = receiver.x + 22;
         targetY = receiver.y + (receiver.y < 250 ? 28 : -28);
       } else {
@@ -588,8 +618,6 @@ function updateAI(room) {
     }
   }
 
-  // When there is no human receiver, the AI QB throws to the AI receiver.
-  // Human receivers still call for passes themselves.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
