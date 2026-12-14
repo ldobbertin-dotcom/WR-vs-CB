@@ -267,7 +267,6 @@ function checkForInterception(room, target) {
   return null;
 }
 
-// FIX: Check whether a defender has tackled the ball carrier.
 function checkForTackle(room) {
   if (
     !room.playStarted ||
@@ -547,7 +546,7 @@ function updateAI(room) {
 
   if (aiReceiver) {
     if (room.ballCarrier === "AI_WR") {
-      moveToward(aiReceiver, FIELD_END, 250, 4.3);
+      moveToward(aiReceiver, FIELD_END, 250, 5.0);
       broadcastBotMove(room, aiReceiver);
       checkForTackle(room);
     } else if (!room.hasCaughtBall && !room.ballInFlight) {
@@ -558,7 +557,7 @@ function updateAI(room) {
         aiReceiver,
         Math.min(FIELD_END - 10, aiReceiver.x + 12),
         targetY,
-        2.7
+        3.5
       );
 
       if (moved) broadcastBotMove(room, aiReceiver);
@@ -609,7 +608,7 @@ function updateAI(room) {
       aiCornerback,
       targetX,
       targetY,
-      carrier ? 3.7 : 3.0
+      carrier ? 5.0 : 4.8
     );
 
     if (moved) {
@@ -853,9 +852,9 @@ io.on("connection", socket => {
 
     const velocity = Math.hypot(vx, vy);
 
-    if (velocity > 350) {
-      vx = (vx / velocity) * 350;
-      vy = (vy / velocity) * 350;
+    if (velocity > 600) {
+      vx = (vx / velocity) * 600;
+      vy = (vy / velocity) * 600;
     }
 
     player.vx = player.vx * 0.35 + vx * 0.65;
