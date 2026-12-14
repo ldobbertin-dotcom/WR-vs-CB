@@ -605,6 +605,17 @@ function updateAI(room) {
       }
     }
 
+    // Keep the AI CB behind the defensive boundary until the pass.
+    if (!carrier && !room.ballInFlight) {
+      const defensiveLimit = Math.min(885, room.lineOfScrimmage + 40);
+
+      targetX = Math.min(targetX, defensiveLimit);
+
+      if (aiCornerback.x > defensiveLimit) {
+        aiCornerback.x = defensiveLimit;
+      }
+    }
+
     const moved = moveToward(
       aiCornerback,
       targetX,
