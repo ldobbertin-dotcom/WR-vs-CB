@@ -565,7 +565,7 @@ function updateAI(room) {
   }
 
   if (aiCornerback && now >= (aiCornerback.aiThinkAt || 0)) {
-    aiCornerback.aiThinkAt = now + 180;
+    aiCornerback.aiThinkAt = now + 50;
 
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
