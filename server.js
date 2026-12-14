@@ -11,18 +11,15 @@ app.use(express.static("public"));
 
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 5;
+
 const TACKLE_DISTANCE = 34;
 const CATCH_DISTANCE = 30;
 const INTERCEPTION_DISTANCE = 10;
-const CALL_COOLDOWN = 2000;
-const CALL_DISPLAY_TIME = 1500;
+
 const BALL_SPEED = 8.5;
+const BULLET_SPEED = 17;
 const BALL_UPDATE_RATE = 40;
 const MAX_FLIGHT_TIME = 5000;
-const MAX_LEAD_TIME = 1.5;
-const MAX_PLAYER_SPEED = 350;
-const STOP_SPEED = 12;
-const STOP_TIMEOUT = 100;
 
 const FIELD_START = 100;
 const FIELD_END = 885;
@@ -49,8 +46,7 @@ function getQB(room) {
     id: "AUTO_QB",
     role: "qb",
     x: Math.max(15, room.lineOfScrimmage - QB_OFFSET),
-    y: 250,
-    isAutomatic: true
+    y: 250
   };
 }
 
@@ -97,12 +93,10 @@ function updateRoom(room) {
 function allPlayersReady(room) {
   const players = Object.values(room.players);
 
-  return (
-    players.length >= 2 &&
+  return players.length >= 2 &&
     players.length <= MAX_PLAYERS &&
     players.every(p => p.role && p.ready) &&
-    players.some(p => p.role === "wr")
-  );
+    players.some(p => p.role === "wr");
 }
 
 function clearRoomTimers(room) {
@@ -187,16 +181,7 @@ function calculateLeadTarget(receiver, startX, startY) {
   let vx = receiver.vx || 0;
   let vy = receiver.vy || 0;
 
-  const timeSinceMovement = Date.now() - (receiver.lastMoveAt || 0);
-
-  if (timeSinceMovement > STOP_TIMEOUT) {
-    vx = 0;
-    vy = 0;
-  }
-
-  const movementSpeed = Math.hypot(vx, vy);
-
-  if (movementSpeed < STOP_SPEED) {
+  if (Date.now() - (receiver.lastMoveAt || 0) > 100) {
     vx = 0;
     vy = 0;
   }
@@ -206,26 +191,22 @@ function calculateLeadTarget(receiver, startX, startY) {
     receiver.y - startY
   ) / speedPerSecond;
 
-  flightTime = Math.min(flightTime, MAX_FLIGHT_TIME / 1000);
+  flightTime = Math.min(flightTime, 1.5);
 
   let targetX = receiver.x;
   let targetY = receiver.y;
 
   for (let i = 0; i < 3; i++) {
-    const leadTime = Math.min(flightTime, MAX_LEAD_TIME);
-
-    targetX = receiver.x + vx * leadTime;
-    targetY = receiver.y + vy * leadTime;
+    targetX = receiver.x + vx * flightTime;
+    targetY = receiver.y + vy * flightTime;
 
     targetX = Math.max(15, Math.min(885, targetX));
     targetY = Math.max(20, Math.min(480, targetY));
 
-    const distance = Math.hypot(
+    flightTime = Math.hypot(
       targetX - startX,
       targetY - startY
-    );
-
-    flightTime = distance / speedPerSecond;
+    ) / speedPerSecond;
   }
 
   return { x: targetX, y: targetY };
@@ -235,12 +216,7 @@ function checkForInterception(room, ballX, ballY) {
   const defenders = Object.values(room.players).filter(p => p.role === "cb");
 
   for (const defender of defenders) {
-    const distance = Math.hypot(
-      defender.x - ballX,
-      defender.y - ballY
-    );
-
-    if (distance <= INTERCEPTION_DISTANCE) {
+    if (Math.hypot(defender.x - ballX, defender.y - ballY) <= INTERCEPTION_DISTANCE) {
       return defender;
     }
   }
@@ -343,55 +319,54 @@ function endPlay(room, reason) {
 
   io.to(room.code).emit("playEnded", { reason });
 
-  if (
-    reason === "incomplete" ||
-    reason === "tackled" ||
-    reason === "touchdown" ||
-    reason === "interception"
-  ) {
+  if ([
+    "incomplete",
+    "tackled",
+    "touchdown",
+    "interception"
+  ].includes(reason)) {
     finishDown(room, reason);
   }
 
   updateRoom(room);
 }
 
-function throwPass(room, receiverId) {
+function throwPass(room, target, bullet = false) {
   if (!room.playStarted || room.playEnded || room.ballInFlight) return;
-
-  const receiver = getPlayer(room, receiverId);
-  if (!receiver || receiver.role !== "wr") return;
 
   const qb = getQB(room);
 
-  let ballX = qb.x;
-  let ballY = qb.y;
+  const ballStartX = qb.x;
+  const ballStartY = qb.y;
+
+  const passTarget = {
+    x: Math.max(15, Math.min(885, Number(target.x))),
+    y: Math.max(20, Math.min(480, Number(target.y)))
+  };
+
+  if (!Number.isFinite(passTarget.x) || !Number.isFinite(passTarget.y)) return;
+
+  const passSpeed = bullet ? BULLET_SPEED : BALL_SPEED;
+  const startedAt = Date.now();
+
+  let ballX = ballStartX;
+  let ballY = ballStartY;
 
   room.ballInFlight = true;
   room.ballPosition = { x: ballX, y: ballY };
 
-  const target = calculateLeadTarget(receiver, ballX, ballY);
-  const startedAt = Date.now();
-
   io.to(room.code).emit("passThrown", {
-    receiverId,
     startX: ballX,
     startY: ballY,
-    targetX: target.x,
-    targetY: target.y,
-    flightTime: MAX_FLIGHT_TIME
+    targetX: passTarget.x,
+    targetY: passTarget.y,
+    flightTime: MAX_FLIGHT_TIME,
+    bullet
   });
 
   function updateBall() {
     if (!room.playStarted || room.playEnded) {
       room.ballInFlight = false;
-      return;
-    }
-
-    const currentReceiver = getPlayer(room, receiverId);
-
-    if (!currentReceiver) {
-      room.ballInFlight = false;
-      endPlay(room, "incomplete");
       return;
     }
 
@@ -401,11 +376,7 @@ function throwPass(room, receiverId) {
       room.ballInFlight = false;
       room.ballPosition = { x: ballX, y: ballY };
 
-      io.to(room.code).emit("ballPosition", {
-        x: ballX,
-        y: ballY
-      });
-
+      io.to(room.code).emit("ballPosition", { x: ballX, y: ballY });
       io.to(room.code).emit("ballIntercepted", {
         defenderId: interceptor.id
       });
@@ -414,13 +385,14 @@ function throwPass(room, receiverId) {
       return;
     }
 
-    const dx = target.x - ballX;
-    const dy = target.y - ballY;
+    const dx = passTarget.x - ballX;
+    const dy = passTarget.y - ballY;
     const distance = Math.hypot(dx, dy);
 
-    if (distance <= BALL_SPEED) {
-      ballX = target.x;
-      ballY = target.y;
+    if (distance <= passSpeed) {
+      ballX = passTarget.x;
+      ballY = passTarget.y;
+
       room.ballInFlight = false;
       room.ballPosition = { x: ballX, y: ballY };
 
@@ -440,15 +412,19 @@ function throwPass(room, receiverId) {
         return;
       }
 
-      const receiverDistance = Math.hypot(
-        currentReceiver.x - ballX,
-        currentReceiver.y - ballY
+      const receivers = getReceivers(room);
+
+      const caughtBy = receivers.find(receiver =>
+        Math.hypot(receiver.x - ballX, receiver.y - ballY) <= CATCH_DISTANCE
       );
 
-      if (receiverDistance <= CATCH_DISTANCE) {
+      if (caughtBy) {
         room.hasCaughtBall = true;
-        room.ballCarrier = receiverId;
-        io.to(room.code).emit("ballCaught", { receiverId });
+        room.ballCarrier = caughtBy.id;
+
+        io.to(room.code).emit("ballCaught", {
+          receiverId: caughtBy.id
+        });
       } else {
         endPlay(room, "incomplete");
       }
@@ -462,8 +438,8 @@ function throwPass(room, receiverId) {
       return;
     }
 
-    ballX += (dx / distance) * BALL_SPEED;
-    ballY += (dy / distance) * BALL_SPEED;
+    ballX += (dx / distance) * passSpeed;
+    ballY += (dy / distance) * passSpeed;
 
     room.ballPosition = { x: ballX, y: ballY };
 
@@ -492,12 +468,7 @@ function checkForTackle(room) {
   const defenders = Object.values(room.players).filter(p => p.role === "cb");
 
   for (const defender of defenders) {
-    const distance = Math.hypot(
-      carrier.x - defender.x,
-      carrier.y - defender.y
-    );
-
-    if (distance <= TACKLE_DISTANCE) {
+    if (Math.hypot(carrier.x - defender.x, carrier.y - defender.y) <= TACKLE_DISTANCE) {
       endPlay(room, "tackled");
       return;
     }
@@ -638,23 +609,18 @@ io.on("connection", socket => {
     const now = Date.now();
     const elapsed = Math.max(0.016, (now - player.lastMoveAt) / 1000);
 
-    let newVx = (x - player.x) / elapsed;
-    let newVy = (y - player.y) / elapsed;
+    let vx = (x - player.x) / elapsed;
+    let vy = (y - player.y) / elapsed;
 
-    const playerVelocity = Math.hypot(newVx, newVy);
+    const velocity = Math.hypot(vx, vy);
 
-    if (playerVelocity > MAX_PLAYER_SPEED) {
-      newVx = (newVx / playerVelocity) * MAX_PLAYER_SPEED;
-      newVy = (newVy / playerVelocity) * MAX_PLAYER_SPEED;
+    if (velocity > 350) {
+      vx = (vx / velocity) * 350;
+      vy = (vy / velocity) * 350;
     }
 
-    player.vx = player.vx * 0.35 + newVx * 0.65;
-    player.vy = player.vy * 0.35 + newVy * 0.65;
-
-    if (Math.hypot(player.vx, player.vy) < STOP_SPEED) {
-      player.vx = 0;
-      player.vy = 0;
-    }
+    player.vx = player.vx * 0.35 + vx * 0.65;
+    player.vy = player.vy * 0.35 + vy * 0.65;
 
     player.x = x;
     player.y = y;
@@ -669,51 +635,20 @@ io.on("connection", socket => {
     checkForTackle(room);
   });
 
-  socket.on("callForPass", () => {
-    const room = getRoom(socket.data.roomCode);
-    if (!room || !room.playStarted || room.playEnded) return;
-
-    const player = getPlayer(room, socket.id);
-    if (!player || player.role !== "wr") return;
-
-    const now = Date.now();
-    if (now - player.lastCall < CALL_COOLDOWN) return;
-
-    player.lastCall = now;
-    player.calling = true;
-
-    io.to(room.code).emit("receiverCalling", {
-      receiverId: player.id,
-      calling: true
-    });
-
-    setTimeout(() => {
-      player.calling = false;
-      io.to(room.code).emit("receiverCalling", {
-        receiverId: player.id,
-        calling: false
-      });
-    }, CALL_DISPLAY_TIME);
-
-    const hasHumanQB = Object.values(room.players).some(p => p.role === "qb");
-
-    if (!hasHumanQB) {
-      throwPass(room, player.id);
-    }
-  });
-
-  socket.on("passTo", receiverNumber => {
+  socket.on("passToPoint", data => {
     const room = getRoom(socket.data.roomCode);
     if (!room || !room.playStarted || room.playEnded) return;
 
     const player = getPlayer(room, socket.id);
     if (!player || player.role !== "qb") return;
 
-    const receivers = getReceivers(room);
-    const index = Number(receiverNumber) - 1;
-    const receiver = receivers[index];
+    if (!data || !Number.isFinite(Number(data.x)) ||
+        !Number.isFinite(Number(data.y))) return;
 
-    if (receiver) throwPass(room, receiver.id);
+    throwPass(room, {
+      x: Number(data.x),
+      y: Number(data.y)
+    }, Boolean(data.bullet));
   });
 
   socket.on("restartDrive", () => {
