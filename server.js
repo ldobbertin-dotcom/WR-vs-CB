@@ -200,6 +200,9 @@ function startPlay(room) {
   room.passTarget = null;
   room.aiPassAt = Date.now() + 1100;
 
+  // Give the AI cornerback a short reaction delay after the snap.
+  room.aiCornerbackReactUntil = Date.now() + 300;
+
   io.to(room.code).emit("clearBall");
   io.to(room.code).emit("playStarted");
   updateRoom(room);
@@ -543,12 +546,12 @@ function updateAI(room) {
   const aiReceiver = room.aiPlayers.AI_WR;
   const aiCornerback = room.aiPlayers.AI_CB;
 
-  // Move the AI receiver during the play.
+  // AI receiver movement.
   if (aiReceiver) {
     if (room.ballCarrier === "AI_WR") {
       moveToward(aiReceiver, FIELD_END, 250, 5.0);
       broadcastBotMove(room, aiReceiver);
-      checkForTackle(room);
+      checkForTackle();
     } else if (!room.hasCaughtBall && !room.ballInFlight) {
       const phase = now / 650;
       const targetY = 250 + Math.sin(phase) * 95;
@@ -564,14 +567,15 @@ function updateAI(room) {
     }
   }
 
-  // AI cornerback coverage:
-  // - Before the snap, updateAI does not run because playStarted is false.
-  // - After the snap, follow the nearest receiver while staying on the
-  //   defensive side of the line of scrimmage.
-  // - While the ball is in the air, move toward the pass target.
-  // - After a catch, chase the ball carrier.
-  if (aiCornerback && now >= (aiCornerback.aiThinkAt || 0)) {
-    aiCornerback.aiThinkAt = now + 50;
+  // AI cornerback movement.
+  // Reaction delay happens only to the cornerback, not the rest of the AI.
+  if (
+    aiCornerback &&
+    now >= (room.aiCornerbackReactUntil || 0) &&
+    now >= (aiCornerback.aiThinkAt || 0)
+  ) {
+    // Slightly slower reactions to route changes.
+    aiCornerback.aiThinkAt = now + 100;
 
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
@@ -579,17 +583,20 @@ function updateAI(room) {
 
     let targetX;
     let targetY;
-    let speed = 4.4;
+    let speed;
 
     if (carrier) {
+      // Chase the player who caught the ball.
       targetX = carrier.x;
       targetY = carrier.y;
-      speed = 5.0;
+      speed = 7.0;
     } else if (room.ballInFlight && room.passTarget) {
+      // Break toward the ball while it is in the air.
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
-      speed = 4.8;
+      speed = 6.5;
     } else {
+      // Cover the nearest receiver before the pass.
       const receivers = getReceivers(room);
 
       if (receivers.length) {
@@ -598,29 +605,38 @@ function updateAI(room) {
             closest.x - aiCornerback.x,
             closest.y - aiCornerback.y
           );
+
           const d2 = Math.hypot(
             current.x - aiCornerback.x,
             current.y - aiCornerback.y
           );
+
           return d2 < d1 ? current : closest;
         });
 
-        // Shadow the receiver's route instead of staying beside the QB.
-        // In this field, the defense is to the right of the line, so the
-        // CB's x-coordinate must not move left across the line.
-        targetX = Math.max(room.lineOfScrimmage + 12, receiver.x + 18);
+        // Aim slightly ahead of the receiver.
+        targetX = Math.max(
+          room.lineOfScrimmage + 12,
+          receiver.x + 18
+        );
+
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
       } else {
         targetX = room.lineOfScrimmage + 40;
         targetY = 250;
       }
+
+      speed = 6.5;
     }
 
-    const moved = moveToward(aiCornerback, targetX, targetY, speed);
+    const moved = moveToward(
+      aiCornerback,
+      targetX,
+      targetY,
+      speed
+    );
 
-    // Enforce the defensive-side boundary only before the pass is thrown.
-    // There is deliberately no upper x limit, so the CB can run downfield
-    // with the receiver rather than getting stuck near the line or QB.
+    // Keep the CB on the defensive side until the pass is thrown.
     if (!carrier && !room.ballInFlight) {
       aiCornerback.x = Math.max(
         room.lineOfScrimmage + 12,
@@ -634,7 +650,7 @@ function updateAI(room) {
     }
   }
 
-  // If there is no human QB or human receiver, the AI QB throws to AI WR.
+  // Automatic QB passing.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
@@ -726,6 +742,7 @@ io.on("connection", socket => {
       ballPosition: null,
       passTarget: null,
       aiPassAt: 0,
+      aiCornerbackReactUntil: 0,
       down: 1,
       yardsToGo: 40,
       lineOfScrimmage: FIELD_START,
