@@ -543,6 +543,7 @@ function updateAI(room) {
   const aiReceiver = room.aiPlayers.AI_WR;
   const aiCornerback = room.aiPlayers.AI_CB;
 
+  // Move the AI receiver during the play.
   if (aiReceiver) {
     if (room.ballCarrier === "AI_WR") {
       moveToward(aiReceiver, FIELD_END, 250, 5.0);
@@ -563,6 +564,12 @@ function updateAI(room) {
     }
   }
 
+  // AI cornerback coverage:
+  // - Before the snap, updateAI does not run because playStarted is false.
+  // - After the snap, follow the nearest receiver while staying on the
+  //   defensive side of the line of scrimmage.
+  // - While the ball is in the air, move toward the pass target.
+  // - After a catch, chase the ball carrier.
   if (aiCornerback && now >= (aiCornerback.aiThinkAt || 0)) {
     aiCornerback.aiThinkAt = now + 50;
 
@@ -572,13 +579,16 @@ function updateAI(room) {
 
     let targetX;
     let targetY;
+    let speed = 4.4;
 
     if (carrier) {
       targetX = carrier.x;
       targetY = carrier.y;
+      speed = 5.0;
     } else if (room.ballInFlight && room.passTarget) {
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
+      speed = 4.8;
     } else {
       const receivers = getReceivers(room);
 
@@ -588,40 +598,35 @@ function updateAI(room) {
             closest.x - aiCornerback.x,
             closest.y - aiCornerback.y
           );
-
           const d2 = Math.hypot(
             current.x - aiCornerback.x,
             current.y - aiCornerback.y
           );
-
           return d2 < d1 ? current : closest;
         });
 
-        targetX = receiver.x + 22;
-        targetY = receiver.y + (receiver.y < 250 ? 28 : -28);
+        // Shadow the receiver's route instead of staying beside the QB.
+        // In this field, the defense is to the right of the line, so the
+        // CB's x-coordinate must not move left across the line.
+        targetX = Math.max(room.lineOfScrimmage + 12, receiver.x + 18);
+        targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
       } else {
-        targetX = room.lineOfScrimmage + 55;
+        targetX = room.lineOfScrimmage + 40;
         targetY = 250;
       }
     }
 
-    // Keep the AI CB behind the defensive boundary until the pass.
+    const moved = moveToward(aiCornerback, targetX, targetY, speed);
+
+    // Enforce the defensive-side boundary only before the pass is thrown.
+    // There is deliberately no upper x limit, so the CB can run downfield
+    // with the receiver rather than getting stuck near the line or QB.
     if (!carrier && !room.ballInFlight) {
-      const defensiveLimit = Math.min(885, room.lineOfScrimmage + 40);
-
-      targetX = Math.min(targetX, defensiveLimit);
-
-      if (aiCornerback.x > defensiveLimit) {
-        aiCornerback.x = defensiveLimit;
-      }
+      aiCornerback.x = Math.max(
+        room.lineOfScrimmage + 12,
+        aiCornerback.x
+      );
     }
-
-    const moved = moveToward(
-      aiCornerback,
-      targetX,
-      targetY,
-      carrier ? 5.0 : 4.8
-    );
 
     if (moved) {
       broadcastBotMove(room, aiCornerback);
@@ -629,6 +634,7 @@ function updateAI(room) {
     }
   }
 
+  // If there is no human QB or human receiver, the AI QB throws to AI WR.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
