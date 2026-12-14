@@ -249,8 +249,10 @@ const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
 
 const keys = {};
-const speed = 2.0;
-const cornerbackAfterCatchSpeed = 2.1;
+
+// INCREASED PLAYER SPEED
+const speed = 4.5;
+const cornerbackAfterCatchSpeed = 4.8;
 
 function getAIOptions() {
   return {
@@ -474,8 +476,6 @@ socket.on("playerMoved", data => {
   const player = players.find(p => p.id === data.id);
 
   if (player) {
-    // Keep other players synchronized.
-    // For our own player, use server corrections when not actively moving.
     if (player.id !== socket.id) {
       player.x = data.x;
       player.y = data.y;
@@ -746,7 +746,6 @@ function moveMyPlayer() {
 
   if (!dx && !dy) return;
 
-  // Normalize diagonal movement so it is not faster.
   const length = Math.hypot(dx, dy);
   dx = (dx / length) * currentSpeed;
   dy = (dy / length) * currentSpeed;
@@ -756,8 +755,8 @@ function moveMyPlayer() {
 
   const now = Date.now();
 
-  // Send movement at a steady rate instead of flooding the server.
-  if (now - lastMoveSent >= 40) {
+  // Send movement more frequently.
+  if (now - lastMoveSent >= 25) {
     lastMoveSent = now;
     lastSentX = me.x;
     lastSentY = me.y;
