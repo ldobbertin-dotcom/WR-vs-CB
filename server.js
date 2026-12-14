@@ -580,13 +580,29 @@ function updateAI(room) {
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
     } else {
-      // Before the pass, keep the AI CB at its defensive starting position.
-      const defensivePosition = room.lineOfScrimmage + 40;
+      const receivers = getReceivers(room);
 
-      aiCornerback.x = Math.min(aiCornerback.x, defensivePosition);
+      if (receivers.length) {
+        const receiver = receivers.reduce((closest, current) => {
+          const d1 = Math.hypot(
+            closest.x - aiCornerback.x,
+            closest.y - aiCornerback.y
+          );
 
-      targetX = defensivePosition;
-      targetY = aiCornerback.y;
+          const d2 = Math.hypot(
+            current.x - aiCornerback.x,
+            current.y - aiCornerback.y
+          );
+
+          return d2 < d1 ? current : closest;
+        });
+
+        targetX = receiver.x + 22;
+        targetY = receiver.y + (receiver.y < 250 ? 28 : -28);
+      } else {
+        targetX = room.lineOfScrimmage + 55;
+        targetY = 250;
+      }
     }
 
     const moved = moveToward(
