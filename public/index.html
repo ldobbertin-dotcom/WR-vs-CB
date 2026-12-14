@@ -69,8 +69,6 @@ button:disabled {
   touch-action: none;
 }
 
-.controls { margin: 12px; }
-
 #roomInfo {
   font-size: 18px;
   margin: 12px;
@@ -112,6 +110,26 @@ button:disabled {
   color: #ffeb3b;
   font-weight: bold;
 }
+
+.aiOptions {
+  background: #243342;
+  padding: 14px;
+  border-radius: 8px;
+  max-width: 430px;
+  margin: 18px auto;
+}
+
+.aiOptions label {
+  display: block;
+  text-align: left;
+  margin: 10px;
+  font-size: 17px;
+}
+
+.aiOptions input {
+  transform: scale(1.25);
+  margin-right: 10px;
+}
 </style>
 </head>
 <body>
@@ -119,12 +137,26 @@ button:disabled {
 <h1>WR vs CB</h1>
 
 <div id="lobby">
-  <h2>Multiplayer Lobby</h2>
+  <h2>Game Lobby</h2>
+
   <button id="createButton">Create Room</button>
 
   <div>
     <input id="roomInput" placeholder="Enter room code" maxlength="4">
     <button id="joinButton">Join Room</button>
+  </div>
+
+  <div class="aiOptions">
+    <h3>AI Players</h3>
+    <label>
+      <input type="checkbox" id="aiReceiverToggle">
+      AI Receiver
+    </label>
+    <label>
+      <input type="checkbox" id="aiCornerbackToggle">
+      AI Cornerback
+    </label>
+    <p>Choose which AI players you want in your game.</p>
   </div>
 
   <h2 id="roomCode"></h2>
@@ -177,6 +209,9 @@ const endTitle = document.getElementById("endTitle");
 const restartButton = document.getElementById("restartButton");
 const aimInfo = document.getElementById("aimInfo");
 
+const aiReceiverToggle = document.getElementById("aiReceiverToggle");
+const aiCornerbackToggle = document.getElementById("aiCornerbackToggle");
+
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
@@ -216,6 +251,22 @@ const FIELD_END = 885;
 const keys = {};
 const speed = 1.9;
 const cornerbackAfterCatchSpeed = 2.0;
+
+function getAIOptions() {
+  return {
+    aiReceiverEnabled: aiReceiverToggle.checked,
+    aiCornerbackEnabled: aiCornerbackToggle.checked
+  };
+}
+
+function sendAIOptions() {
+  if (roomCode) {
+    socket.emit("setAIOptions", getAIOptions());
+  }
+}
+
+aiReceiverToggle.addEventListener("change", sendAIOptions);
+aiCornerbackToggle.addEventListener("change", sendAIOptions);
 
 function clearBallVisuals() {
   ball = null;
@@ -257,7 +308,7 @@ socket.on("connect", () => {
 });
 
 document.getElementById("createButton").onclick = () => {
-  socket.emit("createRoom");
+  socket.emit("createRoom", getAIOptions());
 };
 
 document.getElementById("joinButton").onclick = () => {
@@ -274,7 +325,7 @@ document.getElementById("joinButton").onclick = () => {
 socket.on("roomCreated", data => {
   roomCode = data.code;
   document.getElementById("roomCode").textContent = "Room Code: " + roomCode;
-  status.textContent = "Room created. Waiting for another player.";
+  status.textContent = "Room created. Choose your position.";
 });
 
 socket.on("roomJoined", data => {
@@ -313,6 +364,13 @@ readyButton.onclick = () => {
   readyButton.classList.toggle("ready", isReady);
 };
 
+socket.on("readyError", message => {
+  isReady = false;
+  readyButton.textContent = "READY";
+  readyButton.classList.remove("ready");
+  status.textContent = message;
+});
+
 socket.on("roleError", message => {
   status.textContent = message;
   myRole = null;
@@ -328,15 +386,18 @@ socket.on("roomUpdate", data => {
   lineOfScrimmage = data.lineOfScrimmage ?? 100;
   midfieldReached = Boolean(data.midfieldReached);
 
+  aiReceiverToggle.checked = Boolean(data.aiReceiverEnabled);
+  aiCornerbackToggle.checked = Boolean(data.aiCornerbackEnabled);
+
   updateDownDisplay();
 
   roomInfo.textContent =
-    "Players: " + data.playerCount + "/5 | Ready: " +
+    "Human players: " + data.playerCount + "/5 | Ready: " +
     data.readyCount + "/" + data.playerCount;
 
   const me = players.find(p => p.id === socket.id);
 
-  if (me && !me.isAutomatic && me.role) {
+  if (me && !me.isAutomatic && !me.isAI && me.role) {
     myRole = me.role;
 
     if (me.ready !== isReady) {
@@ -512,7 +573,7 @@ restartButton.onclick = () => {
 };
 
 function handleReceiverTap(number) {
-  if (!playStarted || playEnded || myRole !== "wr" || ball) return;
+  if (!playStarted || playEnded || myRole !== "wr" || ball || ballCarrier) return;
 
   const receivers = getReceivers();
   const myIndex = receivers.findIndex(p => p.id === socket.id);
@@ -574,7 +635,7 @@ function getCanvasPoint(event) {
 }
 
 function throwAtPoint(point, bullet) {
-  if (!playStarted || playEnded || myRole !== "qb" || ball) return;
+  if (!playStarted || playEnded || myRole !== "qb" || ball || ballCarrier) return;
 
   socket.emit("passToPoint", {
     x: point.x,
@@ -727,7 +788,12 @@ function drawField() {
     ctx.font = "12px Arial";
     ctx.textAlign = "center";
 
-    const label = player.isAutomatic ? "AUTO QB" : player.role.toUpperCase();
+    let label = player.role.toUpperCase();
+
+    if (player.isAutomatic) label = "AUTO QB";
+    if (player.id === "AI_WR") label = "AI WR";
+    if (player.id === "AI_CB") label = "AI CB";
+
     ctx.fillText(label, player.x, player.y - 20);
 
     if (callingPlayers[player.id]) {
