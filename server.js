@@ -26,7 +26,6 @@ const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
 
-// AI speeds are measured per 50ms server update.
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 6.2;
@@ -129,6 +128,18 @@ function broadcastBotMove(room, player) {
   });
 }
 
+// NEW: Explicitly send every player's reset position to every client.
+function broadcastResetPositions(room) {
+  for (const player of [
+    ...Object.values(room.players),
+    ...Object.values(room.aiPlayers)
+  ]) {
+    broadcastBotMove(room, player);
+  }
+
+  updateRoom(room);
+}
+
 function resetPositions(room) {
   const receivers = getReceivers(room);
   const defenders = getDefenders(room);
@@ -169,6 +180,9 @@ function resetPositions(room) {
   room.aiPassAt = Date.now() + 1100;
 
   io.to(room.code).emit("clearBall");
+
+  // Important: send the new coordinates after resetting everyone.
+  broadcastResetPositions(room);
 }
 
 function startCountdown(room) {
@@ -388,7 +402,6 @@ function finishDown(room, reason) {
 
     room.playEnded = false;
     resetPositions(room);
-    updateRoom(room);
     startCountdown(room);
   }, 2500);
 }
@@ -551,7 +564,6 @@ function updateAI(room) {
   const aiReceiver = room.aiPlayers.AI_WR;
   const aiCornerback = room.aiPlayers.AI_CB;
 
-  // AI receiver movement.
   if (aiReceiver) {
     if (room.ballCarrier === "AI_WR") {
       moveToward(
@@ -562,7 +574,7 @@ function updateAI(room) {
       );
 
       broadcastBotMove(room, aiReceiver);
-      checkForTackle(room);
+      checkForTackle();
     } else if (!room.hasCaughtBall && !room.ballInFlight) {
       const phase = now / 650;
       const targetY = 250 + Math.sin(phase) * 95;
@@ -578,7 +590,6 @@ function updateAI(room) {
     }
   }
 
-  // AI cornerback now updates every 50ms, like the AI receiver.
   if (
     aiCornerback &&
     now >= (room.aiCornerbackReactUntil || 0)
@@ -638,7 +649,6 @@ function updateAI(room) {
       speed
     );
 
-    // Keep the CB on the defensive side until the pass is thrown.
     if (!carrier && !room.ballInFlight) {
       aiCornerback.x = Math.max(
         room.lineOfScrimmage + 12,
@@ -652,7 +662,6 @@ function updateAI(room) {
     }
   }
 
-  // Automatic QB passing.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
@@ -977,7 +986,6 @@ io.on("connection", socket => {
     }
 
     resetPositions(room);
-    updateRoom(room);
     startCountdown(room);
   });
 
