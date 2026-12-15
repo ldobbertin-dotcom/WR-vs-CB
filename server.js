@@ -1,4 +1,3 @@
-
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -27,10 +26,11 @@ const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
 
+// AI speeds are measured per 50ms server update.
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
-const AI_CB_COVER_SPEED = 5.8;
-const AI_CB_CHASE_SPEED = 6.4;
+const AI_CB_COVER_SPEED = 6.2;
+const AI_CB_CHASE_SPEED = 6.5;
 
 const rooms = {};
 
@@ -578,14 +578,11 @@ function updateAI(room) {
     }
   }
 
-  // AI cornerback movement.
+  // AI cornerback now updates every 50ms, like the AI receiver.
   if (
     aiCornerback &&
-    now >= (room.aiCornerbackReactUntil || 0) &&
-    now >= (aiCornerback.aiThinkAt || 0)
+    now >= (room.aiCornerbackReactUntil || 0)
   ) {
-    aiCornerback.aiThinkAt = now + 100;
-
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
       : null;
