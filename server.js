@@ -551,7 +551,7 @@ function updateAI(room) {
     if (room.ballCarrier === "AI_WR") {
       moveToward(aiReceiver, FIELD_END, 250, 5.0);
       broadcastBotMove(room, aiReceiver);
-      checkForTackle();
+      checkForTackle(room);
     } else if (!room.hasCaughtBall && !room.ballInFlight) {
       const phase = now / 650;
       const targetY = 250 + Math.sin(phase) * 95;
