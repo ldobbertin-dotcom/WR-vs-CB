@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -25,6 +26,11 @@ const FIELD_END = 885;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
+
+const AI_WR_SPEED = 6.2;
+const AI_WR_CARRY_SPEED = 6.2;
+const AI_CB_COVER_SPEED = 5.8;
+const AI_CB_CHASE_SPEED = 6.4;
 
 const rooms = {};
 
@@ -200,7 +206,6 @@ function startPlay(room) {
   room.passTarget = null;
   room.aiPassAt = Date.now() + 1100;
 
-  // Give the AI cornerback a short reaction delay after the snap.
   room.aiCornerbackReactUntil = Date.now() + 300;
 
   io.to(room.code).emit("clearBall");
@@ -549,7 +554,13 @@ function updateAI(room) {
   // AI receiver movement.
   if (aiReceiver) {
     if (room.ballCarrier === "AI_WR") {
-      moveToward(aiReceiver, FIELD_END, 250, 5.0);
+      moveToward(
+        aiReceiver,
+        FIELD_END,
+        250,
+        AI_WR_CARRY_SPEED
+      );
+
       broadcastBotMove(room, aiReceiver);
       checkForTackle(room);
     } else if (!room.hasCaughtBall && !room.ballInFlight) {
@@ -560,7 +571,7 @@ function updateAI(room) {
         aiReceiver,
         Math.min(FIELD_END - 10, aiReceiver.x + 12),
         targetY,
-        3.5
+        AI_WR_SPEED
       );
 
       if (moved) broadcastBotMove(room, aiReceiver);
@@ -568,13 +579,11 @@ function updateAI(room) {
   }
 
   // AI cornerback movement.
-  // Reaction delay happens only to the cornerback, not the rest of the AI.
   if (
     aiCornerback &&
     now >= (room.aiCornerbackReactUntil || 0) &&
     now >= (aiCornerback.aiThinkAt || 0)
   ) {
-    // Slightly slower reactions to route changes.
     aiCornerback.aiThinkAt = now + 100;
 
     const carrier = room.hasCaughtBall
@@ -586,17 +595,14 @@ function updateAI(room) {
     let speed;
 
     if (carrier) {
-      // Chase the player who caught the ball.
       targetX = carrier.x;
       targetY = carrier.y;
-      speed = 7.0;
+      speed = AI_CB_CHASE_SPEED;
     } else if (room.ballInFlight && room.passTarget) {
-      // Break toward the ball while it is in the air.
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
-      speed = 6.5;
+      speed = AI_CB_COVER_SPEED;
     } else {
-      // Cover the nearest receiver before the pass.
       const receivers = getReceivers(room);
 
       if (receivers.length) {
@@ -614,7 +620,6 @@ function updateAI(room) {
           return d2 < d1 ? current : closest;
         });
 
-        // Aim slightly ahead of the receiver.
         targetX = Math.max(
           room.lineOfScrimmage + 12,
           receiver.x + 18
@@ -626,7 +631,7 @@ function updateAI(room) {
         targetY = 250;
       }
 
-      speed = 6.5;
+      speed = AI_CB_COVER_SPEED;
     }
 
     const moved = moveToward(
