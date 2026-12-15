@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -32,24 +33,23 @@ const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
 
-// Each route is a sequence of [forward distance, vertical position change].
-// Positive vertical values move down the screen; negative values move up.
-const AI_WR_ROUTES = [
-  [[75, 0], [150, 0], [260, 0], [420, 0]],                 // 1. Streak
-  [[55, -65], [130, -95], [230, -95], [380, -95]],         // 2. Slant up
-  [[55, 65], [130, 95], [230, 95], [380, 95]],             // 3. Slant down
-  [[100, 0], [145, -90], [240, -90], [390, -90]],          // 4. Out up
-  [[100, 0], [145, 90], [240, 90], [390, 90]],             // 5. Out down
-  [[90, 0], [155, 0], [195, -75], [310, -75]],             // 6. Post up
-  [[90, 0], [155, 0], [195, 75], [310, 75]],               // 7. Post down
-  [[90, 0], [155, 0], [205, -115], [340, -115]],           // 8. Corner up
-  [[90, 0], [155, 0], [205, 115], [340, 115]],             // 9. Corner down
-  [[100, 0], [155, 0], [155, -15], [235, -15], [340, -15]], // 10. Curl up
-  [[100, 0], [155, 0], [155, 15], [235, 15], [340, 15]],   // 11. Curl down
-  [[65, -65], [145, -65], [205, 35], [310, 35]],           // 12. Deep cross down
-  [[65, 65], [145, 65], [205, -35], [310, -35]],           // 13. Deep cross up
-  [[70, 0], [120, -75], [185, -75], [260, 65], [370, 65]], // 14. Zig cross
-  [[70, 0], [120, 75], [185, 75], [260, -65], [370, -65]]  // 15. Reverse cross
+// Each route contains waypoints relative to the receiver's starting position.
+const AI_ROUTES = [
+  [[65, 0], [150, 0], [260, 0], [360, 0]],
+  [[65, -15], [140, -45], [230, -75], [340, -75]],
+  [[65, 15], [140, 45], [230, 75], [340, 75]],
+  [[75, -25], [160, -75], [250, -115], [360, -115]],
+  [[75, 25], [160, 75], [250, 115], [360, 115]],
+  [[80, 0], [155, 0], [185, -45], [185, -45]],
+  [[70, -10], [150, -10], [210, -10], [170, -10]],
+  [[65, 0], [130, -55], [220, -55], [300, -55]],
+  [[65, 0], [130, 55], [220, 55], [300, 55]],
+  [[65, -20], [145, -20], [220, -20], [300, -20]],
+  [[65, 0], [130, 0], [180, -65], [280, -65]],
+  [[65, 0], [130, 0], [180, 65], [280, 65]],
+  [[70, -30], [150, -65], [230, -30], [330, 0]],
+  [[70, 30], [150, 65], [230, 30], [330, 0]],
+  [[65, 0], [130, -65], [200, 65], [300, 0]]
 ];
 
 const rooms = {};
@@ -160,6 +160,19 @@ function broadcastResetPositions(room) {
   updateRoom(room);
 }
 
+// Selects the next route in the 15-route cycle.
+function assignNextAIRoute(room) {
+  const receiver = room.aiPlayers.AI_WR;
+  if (!receiver) return;
+
+  room.aiRouteIndex = (room.aiRouteIndex + 1) % AI_ROUTES.length;
+
+  receiver.route = AI_ROUTES[room.aiRouteIndex];
+  receiver.routeStep = 0;
+  receiver.routeStartX = receiver.x;
+  receiver.routeStartY = receiver.y;
+}
+
 function resetPositions(room) {
   const receivers = getReceivers(room);
   const defenders = getDefenders(room);
@@ -187,8 +200,10 @@ function resetPositions(room) {
     player.calling = false;
     player.lastCall = 0;
     player.aiThinkAt = 0;
-    player.route = null;
-    player.routeIndex = 0;
+
+    if (player.id === "AI_WR") {
+      player.routeStep = 0;
+    }
   }
 
   room.autoQB.x = Math.max(15, room.lineOfScrimmage - QB_OFFSET);
@@ -203,29 +218,6 @@ function resetPositions(room) {
 
   io.to(room.code).emit("clearBall");
   broadcastResetPositions(room);
-}
-
-// Give the AI receiver a new route at the beginning of every play.
-function assignAIRoute(room) {
-  const receiver = room.aiPlayers.AI_WR;
-  if (!receiver) return;
-
-  const routeNumber = room.aiRouteIndex % AI_WR_ROUTES.length;
-  room.aiRouteIndex++;
-
-  const pattern = AI_WR_ROUTES[routeNumber];
-
-  const startX = receiver.x;
-  const startY = receiver.y;
-
-  receiver.route = pattern.map(([forward, vertical]) => ({
-    x: Math.min(FIELD_END - 8, startX + forward),
-    y: Math.max(35, Math.min(465, startY + vertical))
-  }));
-
-  receiver.routeIndex = 0;
-  receiver.routeNumber = routeNumber + 1;
-  receiver.routeFinished = false;
 }
 
 function startCountdown(room) {
@@ -265,8 +257,8 @@ function startPlay(room) {
 
   room.aiCornerbackReactUntil = Date.now() + 300;
 
-  // Assign the next route in the 15-route cycle.
-  assignAIRoute(room);
+  // Give the AI receiver the next route in the cycle.
+  assignNextAIRoute(room);
 
   io.to(room.code).emit("clearBall");
   io.to(room.code).emit("playStarted");
@@ -587,9 +579,6 @@ function throwPass(room, target, bullet = false) {
 }
 
 function moveToward(player, targetX, targetY, maxStep) {
-  const oldX = player.x;
-  const oldY = player.y;
-
   const dx = targetX - player.x;
   const dy = targetY - player.y;
   const distance = Math.hypot(dx, dy);
@@ -604,48 +593,105 @@ function moveToward(player, targetX, targetY, maxStep) {
   player.x = Math.max(15, Math.min(885, player.x));
   player.y = Math.max(20, Math.min(480, player.y));
 
-  // Track AI movement so passes can lead the receiver properly.
-  player.vx = (player.x - oldX) * 1000 / 50;
-  player.vy = (player.y - oldY) * 1000 / 50;
-  player.lastMoveAt = Date.now();
-
   return true;
 }
 
-function moveAIReceiverOnRoute(receiver) {
-  if (!receiver.route || !receiver.route.length) return false;
+function updateAIReceiver(room, now) {
+  const receiver = room.aiPlayers.AI_WR;
+  if (!receiver) return;
 
-  // Move through each waypoint in order.
-  while (receiver.routeIndex < receiver.route.length) {
-    const waypoint = receiver.route[receiver.routeIndex];
-
-    const distance = Math.hypot(
-      waypoint.x - receiver.x,
-      waypoint.y - receiver.y
-    );
-
-    if (distance <= 7) {
-      receiver.routeIndex++;
-      continue;
-    }
-
-    return moveToward(
+  // After the pass, turn immediately and run toward its landing spot.
+  if (room.ballInFlight && room.passTarget && !room.hasCaughtBall) {
+    const moved = moveToward(
       receiver,
-      waypoint.x,
-      waypoint.y,
+      room.passTarget.x,
+      room.passTarget.y,
       AI_WR_SPEED
     );
+
+    if (moved) broadcastBotMove(room, receiver);
+    return;
   }
 
-  // Once the route is complete, keep running straight downfield.
-  receiver.routeFinished = true;
+  // Run toward the end zone after catching the ball.
+  if (room.ballCarrier === "AI_WR") {
+    moveToward(
+      receiver,
+      FIELD_END,
+      250,
+      AI_WR_CARRY_SPEED
+    );
 
-  return moveToward(
+    broadcastBotMove(room, receiver);
+    checkForTackle(room);
+    return;
+  }
+
+  if (room.hasCaughtBall) return;
+
+  // Follow the current route before the pass is thrown.
+  if (!receiver.route || !receiver.route.length) return;
+
+  let step = receiver.routeStep || 0;
+
+  if (step >= receiver.route.length) {
+    return;
+  }
+
+  const waypoint = receiver.route[step];
+
+  const targetX = Math.min(
+    FIELD_END - 10,
+    receiver.routeStartX + waypoint[0]
+  );
+
+  const targetY = Math.max(
+    25,
+    Math.min(475, receiver.routeStartY + waypoint[1])
+  );
+
+  const distance = Math.hypot(
+    targetX - receiver.x,
+    targetY - receiver.y
+  );
+
+  if (distance <= 12) {
+    receiver.routeStep++;
+
+    if (receiver.routeStep >= receiver.route.length) {
+      return;
+    }
+  }
+
+  const nextWaypoint = receiver.route[receiver.routeStep];
+  if (!nextWaypoint) return;
+
+  const nextX = Math.min(
+    FIELD_END - 10,
+    receiver.routeStartX + nextWaypoint[0]
+  );
+
+  const nextY = Math.max(
+    25,
+    Math.min(475, receiver.routeStartY + nextWaypoint[1])
+  );
+
+  const moved = moveToward(
     receiver,
-    FIELD_END - 5,
-    receiver.y,
+    nextX,
+    nextY,
     AI_WR_SPEED
   );
+
+  if (moved) {
+    receiver.vx = (receiver.x - (receiver.previousX ?? receiver.x)) * 20;
+    receiver.vy = (receiver.y - (receiver.previousY ?? receiver.y)) * 20;
+    receiver.previousX = receiver.x;
+    receiver.previousY = receiver.y;
+    receiver.lastMoveAt = now;
+
+    broadcastBotMove(room, receiver);
+  }
 }
 
 function updateAI(room) {
@@ -656,25 +702,7 @@ function updateAI(room) {
   const aiCornerback = room.aiPlayers.AI_CB;
 
   if (aiReceiver) {
-    if (room.ballCarrier === "AI_WR") {
-      moveToward(
-        aiReceiver,
-        FIELD_END,
-        250,
-        AI_WR_CARRY_SPEED
-      );
-
-      broadcastBotMove(room, aiReceiver);
-      checkForTackle(room);
-    } else if (!room.hasCaughtBall) {
-      // IMPORTANT: The receiver keeps running his route even after a pass
-      // has been thrown. He no longer freezes while the ball is in flight.
-      const moved = moveAIReceiverOnRoute(aiReceiver);
-
-      if (moved) {
-        broadcastBotMove(room, aiReceiver);
-      }
-    }
+    updateAIReceiver(room, now);
   }
 
   if (
@@ -749,6 +777,7 @@ function updateAI(room) {
     }
   }
 
+  // Automatic QB throws to the AI receiver.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
@@ -759,12 +788,10 @@ function updateAI(room) {
   ) {
     room.aiPassAt = now + 5000;
 
-    const qb = getQB(room);
-
     const target = calculateLeadTarget(
       aiReceiver,
-      qb.x,
-      qb.y,
+      getQB(room).x,
+      getQB(room).y,
       false
     );
 
@@ -788,8 +815,9 @@ function createAIPlayers(room) {
       isAI: true,
       lastMoveAt: Date.now(),
       route: null,
-      routeIndex: 0,
-      routeFinished: false
+      routeStep: 0,
+      routeStartX: 0,
+      routeStartY: 0
     };
   }
 
@@ -845,8 +873,8 @@ io.on("connection", socket => {
       ballPosition: null,
       passTarget: null,
       aiPassAt: 0,
+      aiRouteIndex: -1,
       aiCornerbackReactUntil: 0,
-      aiRouteIndex: 0,
       down: 1,
       yardsToGo: 40,
       lineOfScrimmage: FIELD_START,
@@ -1077,7 +1105,6 @@ io.on("connection", socket => {
     room.lineOfScrimmage = FIELD_START;
     room.midfieldReached = false;
     room.driveOver = false;
-    room.aiRouteIndex = 0;
 
     for (const player of Object.values(room.players)) {
       player.ready = Boolean(player.role);
@@ -1108,7 +1135,6 @@ io.on("connection", socket => {
     room.lineOfScrimmage = FIELD_START;
     room.midfieldReached = false;
     room.driveOver = false;
-    room.aiRouteIndex = 0;
 
     io.to(room.code).emit("clearBall");
 
