@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -254,7 +253,6 @@ const keys = {};
 const speed = 2.0;
 const cornerbackAfterCatchSpeed = 2.1;
 
-// QB must stay at least this far behind the line.
 const QB_LINE_GAP = 14;
 
 function getAIOptions() {
@@ -770,7 +768,6 @@ function moveMyPlayer() {
   let newX = me.x + dx;
   const newY = Math.max(20, Math.min(480, me.y + dy));
 
-  // Stop the QB immediately at the line of scrimmage.
   if (myRole === "qb") {
     const qbMaxX = Math.max(15, lineOfScrimmage - QB_LINE_GAP);
     newX = Math.min(newX, qbMaxX);
