@@ -30,10 +30,14 @@ const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
+
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
 
-// Each route contains waypoints relative to the receiver's starting position.
+// Only used when the AI cornerback is covering the AI receiver.
+const AI_CB_VS_AI_WR_SPEED = 4.8;
+const AI_CB_VS_AI_WR_CHASE_SPEED = 5.0;
+
 const AI_ROUTES = [
   [[65, 0], [150, 0], [260, 0], [360, 0]],
   [[65, -15], [140, -45], [230, -75], [340, -75]],
@@ -160,7 +164,6 @@ function broadcastResetPositions(room) {
   updateRoom(room);
 }
 
-// Selects the next route in the 15-route cycle.
 function assignNextAIRoute(room) {
   const receiver = room.aiPlayers.AI_WR;
   if (!receiver) return;
@@ -254,10 +257,8 @@ function startPlay(room) {
   room.ballPosition = null;
   room.passTarget = null;
   room.aiPassAt = Date.now() + 1100;
-
   room.aiCornerbackReactUntil = Date.now() + 300;
 
-  // Give the AI receiver the next route in the cycle.
   assignNextAIRoute(room);
 
   io.to(room.code).emit("clearBall");
@@ -332,18 +333,12 @@ function checkForTackle(room) {
     room.playEnded ||
     !room.hasCaughtBall ||
     !room.ballCarrier
-  ) {
-    return;
-  }
+  ) return;
 
   const carrier = getPlayer(room, room.ballCarrier);
   if (!carrier) return;
 
-  const defenders = getDefenders(room);
-
-  for (const defender of defenders) {
-    if (defender.id === carrier.id) continue;
-
+  for (const defender of getDefenders(room)) {
     const distance = Math.hypot(
       defender.x - carrier.x,
       defender.y - carrier.y
@@ -600,7 +595,6 @@ function updateAIReceiver(room, now) {
   const receiver = room.aiPlayers.AI_WR;
   if (!receiver) return;
 
-  // After the pass, turn immediately and run toward its landing spot.
   if (room.ballInFlight && room.passTarget && !room.hasCaughtBall) {
     const moved = moveToward(
       receiver,
@@ -613,7 +607,6 @@ function updateAIReceiver(room, now) {
     return;
   }
 
-  // Run toward the end zone after catching the ball.
   if (room.ballCarrier === "AI_WR") {
     moveToward(
       receiver,
@@ -628,15 +621,10 @@ function updateAIReceiver(room, now) {
   }
 
   if (room.hasCaughtBall) return;
-
-  // Follow the current route before the pass is thrown.
   if (!receiver.route || !receiver.route.length) return;
 
   let step = receiver.routeStep || 0;
-
-  if (step >= receiver.route.length) {
-    return;
-  }
+  if (step >= receiver.route.length) return;
 
   const waypoint = receiver.route[step];
 
@@ -657,10 +645,7 @@ function updateAIReceiver(room, now) {
 
   if (distance <= 12) {
     receiver.routeStep++;
-
-    if (receiver.routeStep >= receiver.route.length) {
-      return;
-    }
+    if (receiver.routeStep >= receiver.route.length) return;
   }
 
   const nextWaypoint = receiver.route[receiver.routeStep];
@@ -676,6 +661,9 @@ function updateAIReceiver(room, now) {
     Math.min(475, receiver.routeStartY + nextWaypoint[1])
   );
 
+  const oldX = receiver.x;
+  const oldY = receiver.y;
+
   const moved = moveToward(
     receiver,
     nextX,
@@ -684,10 +672,8 @@ function updateAIReceiver(room, now) {
   );
 
   if (moved) {
-    receiver.vx = (receiver.x - (receiver.previousX ?? receiver.x)) * 20;
-    receiver.vy = (receiver.y - (receiver.previousY ?? receiver.y)) * 20;
-    receiver.previousX = receiver.x;
-    receiver.previousY = receiver.y;
+    receiver.vx = (receiver.x - oldX) * 20;
+    receiver.vy = (receiver.y - oldY) * 20;
     receiver.lastMoveAt = now;
 
     broadcastBotMove(room, receiver);
@@ -705,10 +691,7 @@ function updateAI(room) {
     updateAIReceiver(room, now);
   }
 
-  if (
-    aiCornerback &&
-    now >= (room.aiCornerbackReactUntil || 0)
-  ) {
+  if (aiCornerback && now >= (room.aiCornerbackReactUntil || 0)) {
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
       : null;
@@ -720,11 +703,39 @@ function updateAI(room) {
     if (carrier) {
       targetX = carrier.x;
       targetY = carrier.y;
-      speed = AI_CB_CHASE_SPEED;
+
+      // Slower only when chasing the AI receiver.
+      speed = carrier.isAI
+        ? AI_CB_VS_AI_WR_CHASE_SPEED
+        : AI_CB_CHASE_SPEED;
+
     } else if (room.ballInFlight && room.passTarget) {
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
-      speed = AI_CB_COVER_SPEED;
+
+      // Work out which receiver the pass is closest to.
+      const receivers = getReceivers(room);
+
+      const targetReceiver = receivers.reduce((closest, current) => {
+        if (!closest) return current;
+
+        const closestDistance = Math.hypot(
+          closest.x - room.passTarget.x,
+          closest.y - room.passTarget.y
+        );
+
+        const currentDistance = Math.hypot(
+          current.x - room.passTarget.x,
+          current.y - room.passTarget.y
+        );
+
+        return currentDistance < closestDistance ? current : closest;
+      }, null);
+
+      speed = targetReceiver?.isAI
+        ? AI_CB_VS_AI_WR_SPEED
+        : AI_CB_COVER_SPEED;
+
     } else {
       const receivers = getReceivers(room);
 
@@ -749,12 +760,17 @@ function updateAI(room) {
         );
 
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
+
+        // The AI cornerback is weaker only against AI_WR.
+        speed = receiver.isAI
+          ? AI_CB_VS_AI_WR_SPEED
+          : AI_CB_COVER_SPEED;
+
       } else {
         targetX = room.lineOfScrimmage + 40;
         targetY = 250;
+        speed = AI_CB_COVER_SPEED;
       }
-
-      speed = AI_CB_COVER_SPEED;
     }
 
     const moved = moveToward(
@@ -777,7 +793,6 @@ function updateAI(room) {
     }
   }
 
-  // Automatic QB throws to the AI receiver.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
@@ -856,6 +871,7 @@ io.on("connection", socket => {
       aiPlayers: {},
       aiReceiverEnabled: Boolean(settings.aiReceiverEnabled),
       aiCornerbackEnabled: Boolean(settings.aiCornerbackEnabled),
+
       autoQB: {
         id: "AUTO_QB",
         role: "qb",
@@ -863,6 +879,7 @@ io.on("connection", socket => {
         y: 250,
         isAutomatic: true
       },
+
       nextJoinOrder: 0,
       playStarted: false,
       playEnded: false,
@@ -890,7 +907,9 @@ io.on("connection", socket => {
     socket.join(code);
     socket.data.roomCode = code;
 
-    if (typeof callback === "function") callback({ success: true, code });
+    if (typeof callback === "function") {
+      callback({ success: true, code });
+    }
 
     socket.emit("roomCreated", { code });
     updateRoom(room);
@@ -900,19 +919,25 @@ io.on("connection", socket => {
     const room = getRoom(code);
 
     if (!room) {
-      if (typeof callback === "function") callback({ success: false, message: "Room not found." });
+      if (typeof callback === "function") {
+        callback({ success: false, message: "Room not found." });
+      }
       socket.emit("joinError", "Room not found.");
       return;
     }
 
     if (room.playStarted || room.countdownStarted || room.driveOver) {
-      if (typeof callback === "function") callback({ success: false, message: "The game has already started." });
+      if (typeof callback === "function") {
+        callback({ success: false, message: "The game has already started." });
+      }
       socket.emit("joinError", "The game has already started.");
       return;
     }
 
     if (Object.keys(room.players).length >= MAX_PLAYERS) {
-      if (typeof callback === "function") callback({ success: false, message: "Room is full." });
+      if (typeof callback === "function") {
+        callback({ success: false, message: "Room is full." });
+      }
       socket.emit("joinError", "Room is full.");
       return;
     }
@@ -920,7 +945,9 @@ io.on("connection", socket => {
     socket.join(room.code);
     socket.data.roomCode = room.code;
 
-    if (typeof callback === "function") callback({ success: true, code: room.code });
+    if (typeof callback === "function") {
+      callback({ success: true, code: room.code });
+    }
 
     socket.emit("roomJoined", { code: room.code });
     updateRoom(room);
