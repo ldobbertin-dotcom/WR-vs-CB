@@ -25,6 +25,7 @@ const FIELD_END = 885;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
+const QB_LINE_GAP = 13;
 
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
@@ -128,7 +129,6 @@ function broadcastBotMove(room, player) {
   });
 }
 
-// NEW: Explicitly send every player's reset position to every client.
 function broadcastResetPositions(room) {
   for (const player of [
     ...Object.values(room.players),
@@ -181,7 +181,6 @@ function resetPositions(room) {
 
   io.to(room.code).emit("clearBall");
 
-  // Important: send the new coordinates after resetting everyone.
   broadcastResetPositions(room);
 }
 
@@ -574,7 +573,7 @@ function updateAI(room) {
       );
 
       broadcastBotMove(room, aiReceiver);
-      checkForTackle();
+      checkForTackle(room);
     } else if (!room.hasCaughtBall && !room.ballInFlight) {
       const phase = now / 650;
       const targetY = 250 + Math.sin(phase) * 95;
@@ -889,6 +888,13 @@ io.on("connection", socket => {
 
     x = Math.max(15, Math.min(885, x));
     y = Math.max(20, Math.min(480, y));
+
+    // SERVER-SIDE QB RESTRICTION:
+    // The QB's center cannot move beyond the line of scrimmage.
+    if (player.role === "qb") {
+      const qbMaxX = Math.max(15, room.lineOfScrimmage - QB_LINE_GAP);
+      x = Math.min(x, qbMaxX);
+    }
 
     const now = Date.now();
     const elapsed = Math.max(0.016, (now - player.lastMoveAt) / 1000);
