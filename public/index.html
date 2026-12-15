@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -253,8 +254,8 @@ const keys = {};
 const speed = 2.0;
 const cornerbackAfterCatchSpeed = 2.1;
 
-// The QB's center must stay at least 13 pixels behind the line.
-const QB_LINE_GAP = 13;
+// QB must stay at least this far behind the line.
+const QB_LINE_GAP = 14;
 
 function getAIOptions() {
   return {
@@ -766,12 +767,17 @@ function moveMyPlayer() {
   dx = (dx / length) * currentSpeed;
   dy = (dy / length) * currentSpeed;
 
-  const maxX = myRole === "qb"
-    ? Math.max(15, lineOfScrimmage - QB_LINE_GAP)
-    : 885;
+  let newX = me.x + dx;
+  const newY = Math.max(20, Math.min(480, me.y + dy));
 
-  me.x = Math.max(15, Math.min(maxX, me.x + dx));
-  me.y = Math.max(20, Math.min(480, me.y + dy));
+  // Stop the QB immediately at the line of scrimmage.
+  if (myRole === "qb") {
+    const qbMaxX = Math.max(15, lineOfScrimmage - QB_LINE_GAP);
+    newX = Math.min(newX, qbMaxX);
+  }
+
+  me.x = Math.max(15, Math.min(885, newX));
+  me.y = newY;
 
   const now = Date.now();
 
