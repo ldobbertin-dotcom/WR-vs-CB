@@ -265,7 +265,12 @@ function startPlay(room) {
   assignNextAIRoute(room);
 
   io.to(room.code).emit("clearBall");
-  io.to(room.code).emit("playStarted");
+
+  // IMPORTANT: Send the complete player list with the start event.
+  // This means each client gets its player positions immediately.
+  io.to(room.code).emit("playStarted", roomInfo(room));
+
+  // Continue sending regular room updates as before.
   updateRoom(room);
 }
 
@@ -341,7 +346,6 @@ function checkForTackle(room) {
   const carrier = getPlayer(room, room.ballCarrier);
   if (!carrier) return;
 
-  // Check touchdown before checking for a tackle.
   if (carrier.x >= TOUCHDOWN_LINE) {
     endPlay(room, "touchdown");
     return;
@@ -857,6 +861,14 @@ function createAIPlayers(room) {
 }
 
 io.on("connection", socket => {
+  // NEW: Allows a client to request the latest complete room state.
+  socket.on("requestRoomState", () => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room) return;
+
+    socket.emit("roomUpdate", roomInfo(room));
+  });
+
   socket.on("createRoom", (settings, callback) => {
     if (typeof settings === "function") {
       callback = settings;
