@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -255,6 +256,19 @@ const cornerbackAfterCatchSpeed = 2.1;
 
 const QB_LINE_GAP = 14;
 
+// NEW: Replace the entire local player list with an authoritative server list.
+function loadPlayers(incomingPlayers) {
+  if (!Array.isArray(incomingPlayers)) return;
+
+  players = incomingPlayers.map(p => ({
+    ...p,
+    x: Number(p.x) || 0,
+    y: Number(p.y) || 0,
+    targetX: Number(p.x) || 0,
+    targetY: Number(p.y) || 0
+  }));
+}
+
 function getAIOptions() {
   return {
     aiReceiverEnabled: aiReceiverToggle.checked,
@@ -322,6 +336,11 @@ function showEndScreen(message, restartText) {
 
 socket.on("connect", () => {
   status.textContent = "Connected.";
+
+  // If a game is already open, request the current state after reconnecting.
+  if (roomCode) {
+    socket.emit("requestRoomState");
+  }
 });
 
 socket.on("disconnect", () => {
@@ -403,6 +422,7 @@ socket.on("roleError", message => {
 socket.on("roomUpdate", data => {
   const incomingPlayers = data.players || [];
 
+  // Keep smooth positions during normal play updates.
   players = incomingPlayers.map(p => {
     const old = players.find(existing => existing.id === p.id);
 
@@ -458,9 +478,24 @@ socket.on("countdownTick", number => {
   gameStatus.textContent = "Starting in " + number + "...";
 });
 
-socket.on("playStarted", () => {
+// FIXED: Receive the complete player list before displaying the field.
+socket.on("playStarted", data => {
+  if (data && Array.isArray(data.players)) {
+    loadPlayers(data.players);
+
+    currentDown = data.down || 1;
+    yardsToGo = data.yardsToGo ?? 40;
+    lineOfScrimmage = data.lineOfScrimmage ?? 100;
+    midfieldReached = Boolean(data.midfieldReached);
+
+    updateDownDisplay();
+  } else {
+    socket.emit("requestRoomState");
+  }
+
   playStarted = true;
   playEnded = false;
+
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
@@ -468,9 +503,12 @@ socket.on("playStarted", () => {
   lobby.style.display = "none";
   gameScreen.style.display = "block";
   endScreen.style.display = "none";
+
   gameStatus.textContent = "PLAY!";
 
-  const automaticQB = !players.some(p => p.role === "qb" && !p.isAutomatic);
+  const automaticQB = !players.some(
+    p => p.role === "qb" && !p.isAutomatic
+  );
 
   if (myRole === "wr" && automaticQB) {
     aimInfo.textContent = "Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.";
@@ -485,14 +523,21 @@ socket.on("clearBall", () => {
   clearBallVisuals();
 });
 
+// FIXED: If a player is missing locally, request the full current player list.
 socket.on("playerMoved", data => {
-  const player = players.find(p => p.id === data.id);
-  if (!player) return;
+  let player = players.find(p => p.id === data.id);
+
+  if (!player) {
+    socket.emit("requestRoomState");
+    return;
+  }
 
   if (player.id === socket.id) {
     if (!hasMovementInput()) {
       player.x = data.x;
       player.y = data.y;
+      player.targetX = data.x;
+      player.targetY = data.y;
     }
     return;
   }
@@ -875,7 +920,7 @@ function drawField() {
     ctx.font = "12px Arial";
     ctx.textAlign = "center";
 
-    let label = player.role.toUpperCase();
+    let label = (player.role || "PLAYER").toUpperCase();
 
     if (player.isAutomatic) label = "AUTO QB";
     if (player.id === "AI_WR") label = "AI WR";
