@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html>
 <head>
@@ -245,6 +244,9 @@ let receiverTapTimers = {};
 let receiverTapCounts = {};
 const RECEIVER_DOUBLE_TAP_TIME = 280;
 
+// Smooth movement settings for other players.
+const REMOTE_SMOOTHING = 0.30;
+
 const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
 
@@ -398,7 +400,20 @@ socket.on("roleError", message => {
 });
 
 socket.on("roomUpdate", data => {
-  players = data.players || [];
+  const incomingPlayers = data.players || [];
+
+  // Preserve current visual positions while updating server targets.
+  players = incomingPlayers.map(p => {
+    const old = players.find(existing => existing.id === p.id);
+
+    return {
+      ...p,
+      x: old ? old.x : p.x,
+      y: old ? old.y : p.y,
+      targetX: p.x,
+      targetY: p.y
+    };
+  });
 
   currentDown = data.down || 1;
   yardsToGo = data.yardsToGo ?? 40;
@@ -472,18 +487,19 @@ socket.on("clearBall", () => {
 
 socket.on("playerMoved", data => {
   const player = players.find(p => p.id === data.id);
+  if (!player) return;
 
-  if (player) {
-    // Keep other players synchronized.
-    // For our own player, use server corrections when not actively moving.
-    if (player.id !== socket.id) {
-      player.x = data.x;
-      player.y = data.y;
-    } else if (!hasMovementInput()) {
+  if (player.id === socket.id) {
+    if (!hasMovementInput()) {
       player.x = data.x;
       player.y = data.y;
     }
+    return;
   }
+
+  // Set a target instead of instantly teleporting the player.
+  player.targetX = data.x;
+  player.targetY = data.y;
 });
 
 socket.on("receiverCalling", data => {
@@ -769,6 +785,28 @@ function moveMyPlayer() {
   }
 }
 
+function smoothRemotePlayers() {
+  for (const player of players) {
+    if (player.id === socket.id) continue;
+
+    if (player.targetX === undefined || player.targetY === undefined) {
+      continue;
+    }
+
+    player.x += (player.targetX - player.x) * REMOTE_SMOOTHING;
+    player.y += (player.targetY - player.y) * REMOTE_SMOOTHING;
+
+    // Finish tiny remaining differences so players don't drift.
+    if (Math.abs(player.targetX - player.x) < 0.1) {
+      player.x = player.targetX;
+    }
+
+    if (Math.abs(player.targetY - player.y) < 0.1) {
+      player.y = player.targetY;
+    }
+  }
+}
+
 function drawField() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -902,6 +940,7 @@ function drawField() {
 
 function gameLoop() {
   moveMyPlayer();
+  smoothRemotePlayers();
   drawField();
   requestAnimationFrame(gameLoop);
 }
