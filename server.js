@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -25,7 +26,7 @@ const FIELD_END = 885;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
-const QB_LINE_GAP = 13;
+const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
@@ -180,7 +181,6 @@ function resetPositions(room) {
   room.aiPassAt = Date.now() + 1100;
 
   io.to(room.code).emit("clearBall");
-
   broadcastResetPositions(room);
 }
 
@@ -431,6 +431,7 @@ function throwPass(room, target, bullet = false) {
   if (!room.playStarted || room.playEnded || room.ballInFlight || room.hasCaughtBall) return;
 
   const qb = getQB(room);
+  if (!qb) return;
 
   const ballStartX = qb.x;
   const ballStartY = qb.y;
@@ -886,15 +887,13 @@ io.on("connection", socket => {
 
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    x = Math.max(15, Math.min(885, x));
-    y = Math.max(20, Math.min(480, y));
+    // Server-side QB restriction: never allow the QB past the line.
+    const maxX = player.role === "qb"
+      ? Math.max(15, room.lineOfScrimmage - QB_LINE_GAP)
+      : 885;
 
-    // SERVER-SIDE QB RESTRICTION:
-    // The QB's center cannot move beyond the line of scrimmage.
-    if (player.role === "qb") {
-      const qbMaxX = Math.max(15, room.lineOfScrimmage - QB_LINE_GAP);
-      x = Math.min(x, qbMaxX);
-    }
+    x = Math.max(15, Math.min(maxX, x));
+    y = Math.max(20, Math.min(480, y));
 
     const now = Date.now();
     const elapsed = Math.max(0.016, (now - player.lastMoveAt) / 1000);
