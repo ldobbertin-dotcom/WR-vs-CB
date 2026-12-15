@@ -23,6 +23,10 @@ const MAX_FLIGHT_TIME = 5000;
 
 const FIELD_START = 100;
 const FIELD_END = 885;
+const TOUCHDOWN_LINE = FIELD_END;
+const PLAYER_MAX_X = 885;
+const CARRIER_MAX_X = FIELD_END + 35;
+
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
@@ -34,7 +38,6 @@ const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
 
-// Only used when the AI cornerback is covering the AI receiver.
 const AI_CB_VS_AI_WR_SPEED = 4.8;
 const AI_CB_VS_AI_WR_CHASE_SPEED = 5.0;
 
@@ -338,6 +341,12 @@ function checkForTackle(room) {
   const carrier = getPlayer(room, room.ballCarrier);
   if (!carrier) return;
 
+  // Check touchdown before checking for a tackle.
+  if (carrier.x >= TOUCHDOWN_LINE) {
+    endPlay(room, "touchdown");
+    return;
+  }
+
   for (const defender of getDefenders(room)) {
     const distance = Math.hypot(
       defender.x - carrier.x,
@@ -348,10 +357,6 @@ function checkForTackle(room) {
       endPlay(room, "tackled");
       return;
     }
-  }
-
-  if (carrier.x >= FIELD_END) {
-    endPlay(room, "touchdown");
   }
 }
 
@@ -380,7 +385,7 @@ function finishDown(room, reason) {
     if (carrier) {
       newSpot = Math.max(room.lineOfScrimmage, carrier.x);
 
-      if (carrier.x >= FIELD_END) {
+      if (carrier.x >= TOUCHDOWN_LINE) {
         room.driveOver = true;
         io.to(room.code).emit("touchdown");
         updateRoom(room);
@@ -573,7 +578,7 @@ function throwPass(room, target, bullet = false) {
   updateBall();
 }
 
-function moveToward(player, targetX, targetY, maxStep) {
+function moveToward(player, targetX, targetY, maxStep, maxX = PLAYER_MAX_X) {
   const dx = targetX - player.x;
   const dy = targetY - player.y;
   const distance = Math.hypot(dx, dy);
@@ -585,7 +590,7 @@ function moveToward(player, targetX, targetY, maxStep) {
   player.x += (dx / distance) * step;
   player.y += (dy / distance) * step;
 
-  player.x = Math.max(15, Math.min(885, player.x));
+  player.x = Math.max(15, Math.min(maxX, player.x));
   player.y = Math.max(20, Math.min(480, player.y));
 
   return true;
@@ -610,9 +615,10 @@ function updateAIReceiver(room, now) {
   if (room.ballCarrier === "AI_WR") {
     moveToward(
       receiver,
-      FIELD_END,
+      CARRIER_MAX_X,
       250,
-      AI_WR_CARRY_SPEED
+      AI_WR_CARRY_SPEED,
+      CARRIER_MAX_X
     );
 
     broadcastBotMove(room, receiver);
@@ -704,7 +710,6 @@ function updateAI(room) {
       targetX = carrier.x;
       targetY = carrier.y;
 
-      // Slower only when chasing the AI receiver.
       speed = carrier.isAI
         ? AI_CB_VS_AI_WR_CHASE_SPEED
         : AI_CB_CHASE_SPEED;
@@ -713,7 +718,6 @@ function updateAI(room) {
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
 
-      // Work out which receiver the pass is closest to.
       const receivers = getReceivers(room);
 
       const targetReceiver = receivers.reduce((closest, current) => {
@@ -761,7 +765,6 @@ function updateAI(room) {
 
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
 
-        // The AI cornerback is weaker only against AI_WR.
         speed = receiver.isAI
           ? AI_CB_VS_AI_WR_SPEED
           : AI_CB_COVER_SPEED;
@@ -1037,7 +1040,7 @@ io.on("connection", socket => {
 
     const maxX = player.role === "qb"
       ? Math.max(15, room.lineOfScrimmage - QB_LINE_GAP)
-      : 885;
+      : PLAYER_MAX_X;
 
     x = Math.max(15, Math.min(maxX, x));
     y = Math.max(20, Math.min(480, y));
