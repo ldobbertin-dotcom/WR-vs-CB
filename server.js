@@ -724,36 +724,33 @@ function updateAI(room) {
     let speed;
 
     if (carrier) {
-      // Chase the player who caught the ball.
+      // Once someone catches the ball, chase the actual ball carrier.
       targetX = carrier.x;
       targetY = carrier.y;
-
       speed = carrier.isAI
         ? AI_CB_VS_AI_WR_CHASE_SPEED
         : AI_CB_CHASE_SPEED;
-
     } else {
       const receivers = getReceivers(room);
 
       if (receivers.length) {
-        // Find the receiver closest to the cornerback.
-        const receiver = receivers.reduce((closest, current) => {
+        // When an AI receiver is enabled, explicitly cover that receiver.
+        // This prevents the AI cornerback from selecting a different
+        // receiver and appearing to ignore AI_WR.
+        const receiver = aiReceiver || receivers.reduce((closest, current) => {
           const closestDistance = Math.hypot(
             closest.x - aiCornerback.x,
             closest.y - aiCornerback.y
           );
-
           const currentDistance = Math.hypot(
             current.x - aiCornerback.x,
             current.y - aiCornerback.y
           );
-
           return currentDistance < closestDistance ? current : closest;
         });
 
-        // IMPORTANT FIX:
-        // Do not clamp this target to the line of scrimmage.
-        // The cornerback must follow the receiver downfield immediately.
+        // Follow the receiver's current position every AI update.
+        // Keep the cover point slightly ahead and toward the inside.
         targetX = receiver.x + 18;
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
 
@@ -761,14 +758,13 @@ function updateAI(room) {
           ? AI_CB_VS_AI_WR_SPEED
           : AI_CB_COVER_SPEED;
 
-        // While the ball is in flight, move toward its destination
-        // if that destination is closer than the receiver.
+        // During a pass, move toward the pass destination only when
+        // it is closer than the receiver's current position.
         if (room.ballInFlight && room.passTarget) {
           const receiverDistance = Math.hypot(
             receiver.x - aiCornerback.x,
             receiver.y - aiCornerback.y
           );
-
           const ballTargetDistance = Math.hypot(
             room.passTarget.x - aiCornerback.x,
             room.passTarget.y - aiCornerback.y
@@ -779,7 +775,6 @@ function updateAI(room) {
             targetY = room.passTarget.y;
           }
         }
-
       } else {
         targetX = room.lineOfScrimmage + 40;
         targetY = 250;
