@@ -144,7 +144,6 @@ button:disabled {
 
 <div id="lobby">
   <h2>Game Lobby</h2>
-
   <button id="createButton">Create Room</button>
 
   <div>
@@ -186,7 +185,6 @@ button:disabled {
   <div id="gameStatus">Waiting...</div>
   <div id="connectionInfo">Ping: checking... | FPS: checking...</div>
   <canvas id="field" width="900" height="500"></canvas>
-
   <div id="aimInfo"></div>
   <p>Move with WASD or arrow keys.</p>
   <p>Human QB: Click the field to throw. Double-click for a bullet pass.</p>
@@ -236,6 +234,8 @@ let ballCarrier = null;
 let landingMarker = null;
 let callingPlayers = {};
 
+let routePreview = null;
+
 let lastSentX = null;
 let lastSentY = null;
 let lastMoveSent = 0;
@@ -253,57 +253,37 @@ let receiverTapTimers = {};
 let receiverTapCounts = {};
 const RECEIVER_DOUBLE_TAP_TIME = 280;
 
-// Connection and performance tracking
 let currentPing = null;
 let currentFPS = 0;
-
 let lastFrameTime = null;
 let fpsWindowStart = null;
 let fpsFrameCount = 0;
 
 function updateConnectionInfo() {
-  const pingText = currentPing === null
-    ? "--"
-    : currentPing + " ms";
-
-  const fpsText = currentFPS > 0
-    ? currentFPS
-    : "--";
-
-  connectionInfo.textContent =
-    "Ping: " + pingText + " | FPS: " + fpsText;
+  const pingText = currentPing === null ? "--" : currentPing + " ms";
+  const fpsText = currentFPS > 0 ? currentFPS : "--";
+  connectionInfo.textContent = "Ping: " + pingText + " | FPS: " + fpsText;
 }
 
-// Measure network round-trip time.
 socket.on("pingResult", clientTime => {
   if (typeof clientTime === "number") {
-    currentPing = Math.max(
-      0,
-      Math.round(performance.now() - clientTime)
-    );
-
+    currentPing = Math.max(0, Math.round(performance.now() - clientTime));
     updateConnectionInfo();
   }
 });
 
-// Check ping every two seconds.
 setInterval(() => {
-  if (socket.connected) {
-    socket.emit("pingCheck", performance.now());
-  }
+  if (socket.connected) socket.emit("pingCheck", performance.now());
 }, 2000);
 
-// Smooth remote players according to frame time.
 const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
 
 const keys = {};
 const speed = 2.0;
 const cornerbackAfterCatchSpeed = 2.1;
-
 const QB_LINE_GAP = 14;
 
-// Replace the entire local player list with an authoritative server list.
 function loadPlayers(incomingPlayers) {
   if (!Array.isArray(incomingPlayers)) return;
 
@@ -324,18 +304,14 @@ function getAIOptions() {
 }
 
 function sendAIOptions() {
-  if (roomCode) {
-    socket.emit("setAIOptions", getAIOptions());
-  }
+  if (roomCode) socket.emit("setAIOptions", getAIOptions());
 }
 
 aiReceiverToggle.addEventListener("change", sendAIOptions);
 aiCornerbackToggle.addEventListener("change", sendAIOptions);
 
 function clearKeys() {
-  Object.keys(keys).forEach(key => {
-    keys[key] = false;
-  });
+  Object.keys(keys).forEach(key => keys[key] = false);
 }
 
 function resetMovementTracking() {
@@ -362,11 +338,9 @@ function updateDownDisplay() {
   const downNames = ["1st", "2nd", "3rd", "4th"];
   const downName = downNames[currentDown - 1] || currentDown + "th";
 
-  if (midfieldReached) {
-    downInfo.textContent = downName + " & " + yardsToGo + " TO TOUCHDOWN";
-  } else {
-    downInfo.textContent = downName + " & " + yardsToGo + " TO MIDFIELD";
-  }
+  downInfo.textContent = midfieldReached
+    ? downName + " & " + yardsToGo + " TO TOUCHDOWN"
+    : downName + " & " + yardsToGo + " TO MIDFIELD";
 }
 
 function showEndScreen(message, restartText) {
@@ -375,6 +349,7 @@ function showEndScreen(message, restartText) {
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
+  routePreview = null;
 
   endTitle.textContent = message;
   restartButton.textContent = restartText;
@@ -383,10 +358,7 @@ function showEndScreen(message, restartText) {
 
 socket.on("connect", () => {
   status.textContent = "Connected.";
-
-  if (roomCode) {
-    socket.emit("requestRoomState");
-  }
+  if (roomCode) socket.emit("requestRoomState");
 });
 
 socket.on("disconnect", () => {
@@ -402,12 +374,10 @@ document.getElementById("createButton").onclick = () => {
 
 document.getElementById("joinButton").onclick = () => {
   const code = document.getElementById("roomInput").value.trim().toUpperCase();
-
   if (!code) {
     status.textContent = "Enter a room code.";
     return;
   }
-
   socket.emit("joinRoom", code);
 };
 
@@ -423,9 +393,7 @@ socket.on("roomJoined", data => {
   status.textContent = "Joined room. Choose your position.";
 });
 
-socket.on("joinError", message => {
-  status.textContent = message;
-});
+socket.on("joinError", message => status.textContent = message);
 
 document.querySelectorAll(".roleButton").forEach(button => {
   button.onclick = () => {
@@ -472,7 +440,6 @@ socket.on("roomUpdate", data => {
 
   players = incomingPlayers.map(p => {
     const old = players.find(existing => existing.id === p.id);
-
     return {
       ...p,
       x: old ? old.x : p.x,
@@ -481,6 +448,8 @@ socket.on("roomUpdate", data => {
       targetY: p.y
     };
   });
+
+  routePreview = data.routePreview || null;
 
   currentDown = data.down || 1;
   yardsToGo = data.yardsToGo ?? 40;
@@ -525,7 +494,6 @@ socket.on("countdownTick", number => {
   gameStatus.textContent = "Starting in " + number + "...";
 });
 
-// Receive the complete player list before displaying the field.
 socket.on("playStarted", data => {
   if (data && Array.isArray(data.players)) {
     loadPlayers(data.players);
@@ -534,7 +502,6 @@ socket.on("playStarted", data => {
     yardsToGo = data.yardsToGo ?? 40;
     lineOfScrimmage = data.lineOfScrimmage ?? 100;
     midfieldReached = Boolean(data.midfieldReached);
-
     updateDownDisplay();
   } else {
     socket.emit("requestRoomState");
@@ -542,6 +509,7 @@ socket.on("playStarted", data => {
 
   playStarted = true;
   playEnded = false;
+  routePreview = null;
 
   resetMovementTracking();
   clearBallVisuals();
@@ -553,9 +521,7 @@ socket.on("playStarted", data => {
 
   gameStatus.textContent = "PLAY!";
 
-  const automaticQB = !players.some(
-    p => p.role === "qb" && !p.isAutomatic
-  );
+  const automaticQB = !players.some(p => p.role === "qb" && !p.isAutomatic);
 
   if (myRole === "wr" && automaticQB) {
     aimInfo.textContent = "Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.";
@@ -566,11 +532,8 @@ socket.on("playStarted", data => {
   }
 });
 
-socket.on("clearBall", () => {
-  clearBallVisuals();
-});
+socket.on("clearBall", clearBallVisuals);
 
-// If a player is missing locally, request the full current player list.
 socket.on("playerMoved", data => {
   let player = players.find(p => p.id === data.id);
 
@@ -617,7 +580,6 @@ socket.on("passThrown", data => {
   };
 
   aimMarker = null;
-
   gameStatus.textContent = data.bullet ? "BULLET PASS!" : "PASS IN THE AIR!";
 });
 
@@ -638,6 +600,8 @@ socket.on("ballCaught", data => {
 socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
+  routePreview = null;
+
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
@@ -660,22 +624,18 @@ socket.on("playEnded", data => {
 });
 
 socket.on("defenseWins", data => {
-  showEndScreen(
-    data?.message || "DEFENSE WINS!",
-    "RESTART DRIVE"
-  );
+  showEndScreen(data?.message || "DEFENSE WINS!", "RESTART DRIVE");
 });
 
 socket.on("touchdown", () => {
-  showEndScreen(
-    "TOUCHDOWN! OFFENSE WINS!",
-    "RESTART FROM THE 10"
-  );
+  showEndScreen("TOUCHDOWN! OFFENSE WINS!", "RESTART FROM THE 10");
 });
 
 socket.on("playerLeft", () => {
   playStarted = false;
   playEnded = false;
+  routePreview = null;
+
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
@@ -714,7 +674,6 @@ function handleReceiverTap(number) {
 
   const receivers = getReceivers();
   const myIndex = receivers.findIndex(p => p.id === socket.id);
-
   if (myIndex !== number - 1) return;
 
   receiverTapCounts[number] = (receiverTapCounts[number] || 0) + 1;
@@ -729,7 +688,6 @@ function handleReceiverTap(number) {
     clearTimeout(receiverTapTimers[number]);
     delete receiverTapTimers[number];
     receiverTapCounts[number] = 0;
-
     socket.emit("callForPass", { bullet: true });
   }
 }
@@ -745,9 +703,7 @@ function hasMovementInput() {
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  if ([
-    "arrowup", "arrowdown", "arrowleft", "arrowright", " "
-  ].includes(key)) {
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
     event.preventDefault();
   }
 
@@ -777,14 +733,11 @@ function getMyPlayer() {
 }
 
 function getReceivers() {
-  return players
-    .filter(p => p.role === "wr")
-    .sort((a, b) => a.joinOrder - b.joinOrder);
+  return players.filter(p => p.role === "wr").sort((a, b) => a.joinOrder - b.joinOrder);
 }
 
 function getCanvasPoint(event) {
   const rect = canvas.getBoundingClientRect();
-
   return {
     x: (event.clientX - rect.left) * canvas.width / rect.width,
     y: (event.clientY - rect.top) * canvas.height / rect.height
@@ -843,10 +796,9 @@ function moveMyPlayer() {
   const me = getMyPlayer();
   if (!me) return;
 
-  const currentSpeed =
-    myRole === "cb" && ballCarrier
-      ? cornerbackAfterCatchSpeed
-      : speed;
+  const currentSpeed = myRole === "cb" && ballCarrier
+    ? cornerbackAfterCatchSpeed
+    : speed;
 
   let dx = 0;
   let dy = 0;
@@ -880,7 +832,6 @@ function moveMyPlayer() {
     lastSentX = me.x;
     lastSentY = me.y;
 
-    // Volatile updates prevent old movement packets from building up.
     socket.volatile.emit("playerMove", {
       x: me.x,
       y: me.y
@@ -889,29 +840,59 @@ function moveMyPlayer() {
 }
 
 function smoothRemotePlayers(deltaMs) {
-  // Frame-rate-aware smoothing.
-  // The 100ms cap prevents a large jump after a brief pause.
   const safeDelta = Math.min(deltaMs, 100);
   const smoothing = 1 - Math.exp(-safeDelta / 80);
 
   for (const player of players) {
     if (player.id === socket.id) continue;
-
-    if (player.targetX === undefined || player.targetY === undefined) {
-      continue;
-    }
+    if (player.targetX === undefined || player.targetY === undefined) continue;
 
     player.x += (player.targetX - player.x) * smoothing;
     player.y += (player.targetY - player.y) * smoothing;
 
-    if (Math.abs(player.targetX - player.x) < 0.1) {
-      player.x = player.targetX;
-    }
-
-    if (Math.abs(player.targetY - player.y) < 0.1) {
-      player.y = player.targetY;
-    }
+    if (Math.abs(player.targetX - player.x) < 0.1) player.x = player.targetX;
+    if (Math.abs(player.targetY - player.y) < 0.1) player.y = player.targetY;
   }
+}
+
+// Draw the AI receiver's route during the countdown.
+function drawRoutePreview() {
+  if (!routePreview || !routePreview.points || routePreview.points.length < 2) return;
+  if (playStarted || playEnded) return;
+
+  const points = routePreview.points;
+
+  ctx.save();
+
+  ctx.strokeStyle = "#ffeb3b";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([10, 8]);
+
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+
+  ctx.stroke();
+
+  ctx.setLineDash([]);
+
+  // Draw small circles at each route turn.
+  for (let i = 1; i < points.length; i++) {
+    ctx.beginPath();
+    ctx.arc(points[i].x, points[i].y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffeb3b";
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#ffeb3b";
+  ctx.font = "bold 15px Arial";
+  ctx.textAlign = "left";
+  ctx.fillText("AI WR: " + routePreview.name, points[0].x + 12, points[0].y + 35);
+
+  ctx.restore();
 }
 
 function drawField() {
@@ -944,11 +925,7 @@ function drawField() {
   ctx.fillStyle = midfieldReached ? "#2ecc71" : "#00d9ff";
   ctx.font = "bold 15px Arial";
   ctx.textAlign = "center";
-  ctx.fillText(
-    midfieldReached ? "MIDFIELD REACHED" : "FIRST DOWN",
-    MIDFIELD_X,
-    25
-  );
+  ctx.fillText(midfieldReached ? "MIDFIELD REACHED" : "FIRST DOWN", MIDFIELD_X, 25);
   ctx.restore();
 
   ctx.save();
@@ -965,6 +942,9 @@ function drawField() {
   ctx.textAlign = "left";
   ctx.fillText("OWN 10", 20, 25);
 
+  // Draw the route behind the players.
+  drawRoutePreview();
+
   players.forEach(player => {
     const color = player.role === "wr" ? "#3498db" :
       player.role === "cb" ? "#e74c3c" : "#f1c40f";
@@ -979,7 +959,6 @@ function drawField() {
     ctx.textAlign = "center";
 
     let label = (player.role || "PLAYER").toUpperCase();
-
     if (player.isAutomatic) label = "AUTO QB";
     if (player.id === "AI_WR") label = "AI WR";
     if (player.id === "AI_CB") label = "AI CB";
@@ -1017,11 +996,9 @@ function drawField() {
     ctx.save();
     ctx.strokeStyle = "#ffeb3b";
     ctx.lineWidth = 2;
-
     ctx.beginPath();
     ctx.arc(aimMarker.x, aimMarker.y, 12, 0, Math.PI * 2);
     ctx.stroke();
-
     ctx.restore();
   }
 
@@ -1054,17 +1031,12 @@ function gameLoop(timestamp) {
   const deltaMs = timestamp - lastFrameTime;
   lastFrameTime = timestamp;
 
-  // Count frames to estimate local FPS.
   fpsFrameCount++;
 
   if (timestamp - fpsWindowStart >= 500) {
-    currentFPS = Math.round(
-      fpsFrameCount * 1000 / (timestamp - fpsWindowStart)
-    );
-
+    currentFPS = Math.round(fpsFrameCount * 1000 / (timestamp - fpsWindowStart));
     fpsFrameCount = 0;
     fpsWindowStart = timestamp;
-
     updateConnectionInfo();
   }
 
