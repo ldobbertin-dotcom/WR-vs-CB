@@ -282,7 +282,9 @@ function startPlay(room) {
   room.ballPosition = null;
   room.passTarget = null;
   room.aiPassAt = Date.now() + 1100;
-  room.aiCornerbackReactUntil = Date.now() + 300;
+
+  // The AI cornerback now reacts immediately after the snap.
+  room.aiCornerbackReactUntil = 0;
 
   assignNextAIRoute(room);
 
@@ -719,7 +721,9 @@ function updateAI(room) {
     updateAIReceiver(room, now);
   }
 
-  if (aiCornerback && now >= (room.aiCornerbackReactUntil || 0)) {
+  // AI CORNERBACK
+  // Starts reacting immediately after the snap.
+  if (aiCornerback) {
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
       : null;
@@ -736,48 +740,32 @@ function updateAI(room) {
         ? AI_CB_VS_AI_WR_CHASE_SPEED
         : AI_CB_CHASE_SPEED;
 
-    } else if (room.ballInFlight && room.passTarget) {
-      targetX = room.passTarget.x;
-      targetY = room.passTarget.y;
-
-      const receivers = getReceivers(room);
-
-      const targetReceiver = receivers.reduce((closest, current) => {
-        if (!closest) return current;
-
-        const closestDistance = Math.hypot(
-          closest.x - room.passTarget.x,
-          closest.y - room.passTarget.y
-        );
-
-        const currentDistance = Math.hypot(
-          current.x - room.passTarget.x,
-          current.y - room.passTarget.y
-        );
-
-        return currentDistance < closestDistance ? current : closest;
-      }, null);
-
-      speed = targetReceiver?.isAI
-        ? AI_CB_VS_AI_WR_SPEED
-        : AI_CB_COVER_SPEED;
-
     } else {
       const receivers = getReceivers(room);
 
       if (receivers.length) {
+        // Stay matched to the receiver during the route and while the
+        // ball is in the air. This avoids a sudden switch to a fixed
+        // pass destination that can make the cornerback look glitchy.
         const receiver = receivers.reduce((closest, current) => {
-          const d1 = Math.hypot(
-            closest.x - aiCornerback.x,
-            closest.y - aiCornerback.y
+          const referenceX = room.ballInFlight && room.passTarget
+            ? room.passTarget.x
+            : aiCornerback.x;
+          const referenceY = room.ballInFlight && room.passTarget
+            ? room.passTarget.y
+            : aiCornerback.y;
+
+          const closestDistance = Math.hypot(
+            closest.x - referenceX,
+            closest.y - referenceY
           );
 
-          const d2 = Math.hypot(
-            current.x - aiCornerback.x,
-            current.y - aiCornerback.y
+          const currentDistance = Math.hypot(
+            current.x - referenceX,
+            current.y - referenceY
           );
 
-          return d2 < d1 ? current : closest;
+          return currentDistance < closestDistance ? current : closest;
         });
 
         targetX = Math.max(
@@ -805,6 +793,8 @@ function updateAI(room) {
       speed
     );
 
+    // Keep the cornerback on the defensive side of the line
+    // until the ball is thrown or caught.
     if (!carrier && !room.ballInFlight) {
       aiCornerback.x = Math.max(
         room.lineOfScrimmage + 12,
