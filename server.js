@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -43,34 +44,24 @@ const AI_CB_VS_AI_WR_CHASE_SPEED = 5.0;
 const AI_ROUTES = [
   [[65, 0], [150, 0], [250, 0], [360, 0]],
   [[65, -10], [150, -10], [250, -10], [360, -10]],
-
   [[65, 0], [120, 0], [120, -85], [230, -85]],
   [[65, 0], [120, 0], [120, 85], [230, 85]],
-
   [[65, 0], [120, 0], [120, 85], [230, 85]],
   [[65, 0], [120, 0], [120, -85], [230, -85]],
-
   [[60, 0], [115, -15], [185, -75], [300, -135]],
   [[60, 0], [115, 15], [185, 75], [300, 135]],
-
   [[60, 0], [115, -15], [185, 75], [300, 135]],
   [[60, 0], [115, 15], [185, -75], [300, -135]],
-
   [[55, 0], [110, -45], [165, 40], [230, -35], [320, 0]],
   [[55, 0], [110, 45], [165, -40], [230, 35], [320, 0]],
-
   [[55, 0], [120, 65], [185, -65], [250, 65], [340, -65]],
   [[55, 0], [120, -65], [185, 65], [250, -65], [340, 65]],
-
   [[60, 0], [130, -35], [220, -90], [320, -120]],
   [[60, 0], [130, 35], [220, 90], [320, 120]],
-
   [[65, 0], [130, 0], [200, -75], [310, -110]],
   [[65, 0], [130, 0], [200, 75], [310, 110]],
-
   [[60, 0], [120, -55], [180, 0], [240, -80], [340, -100]],
   [[60, 0], [120, 55], [180, 0], [240, 80], [340, 100]],
-
   [[65, 0], [145, 0], [190, -20], [145, -20]],
   [[65, 0], [145, 0], [190, 20], [145, 20]]
 ];
@@ -147,25 +138,10 @@ function updateRoom(room) {
   io.to(room.code).emit("roomUpdate", roomInfo(room));
 }
 
-function allPlayersReady(room) {
-  const players = Object.values(room.players);
-  const hasReceiver = getReceivers(room).length > 0;
-
-  return players.length >= 1 &&
-    players.length <= MAX_PLAYERS &&
-    players.every(p => p.role && p.ready) &&
-    hasReceiver;
-}
-
-function clearRoomTimers(room) {
-  clearInterval(room.countdownTimer);
-  clearInterval(room.aiTimer);
-  clearTimeout(room.ballTimer);
-  clearTimeout(room.nextPlayTimer);
-}
-
+// IMPORTANT: Regular emit instead of volatile.emit.
+// This prevents AI movement updates from being discarded.
 function broadcastBotMove(room, player) {
-  io.to(room.code).volatile.emit("playerMoved", {
+  io.to(room.code).emit("playerMoved", {
     id: player.id,
     x: player.x,
     y: player.y
@@ -262,6 +238,23 @@ function startCountdown(room) {
       startPlay(room);
     }
   }, 1000);
+}
+
+function allPlayersReady(room) {
+  const players = Object.values(room.players);
+  const hasReceiver = getReceivers(room).length > 0;
+
+  return players.length >= 1 &&
+    players.length <= MAX_PLAYERS &&
+    players.every(p => p.role && p.ready) &&
+    hasReceiver;
+}
+
+function clearRoomTimers(room) {
+  clearInterval(room.countdownTimer);
+  clearInterval(room.aiTimer);
+  clearTimeout(room.ballTimer);
+  clearTimeout(room.nextPlayTimer);
 }
 
 function startPlay(room) {
@@ -724,7 +717,6 @@ function updateAI(room) {
     let speed;
 
     if (carrier) {
-      // Once someone catches the ball, chase the actual ball carrier.
       targetX = carrier.x;
       targetY = carrier.y;
       speed = carrier.isAI
@@ -734,23 +726,20 @@ function updateAI(room) {
       const receivers = getReceivers(room);
 
       if (receivers.length) {
-        // When an AI receiver is enabled, explicitly cover that receiver.
-        // This prevents the AI cornerback from selecting a different
-        // receiver and appearing to ignore AI_WR.
         const receiver = aiReceiver || receivers.reduce((closest, current) => {
           const closestDistance = Math.hypot(
             closest.x - aiCornerback.x,
             closest.y - aiCornerback.y
           );
+
           const currentDistance = Math.hypot(
             current.x - aiCornerback.x,
             current.y - aiCornerback.y
           );
+
           return currentDistance < closestDistance ? current : closest;
         });
 
-        // Follow the receiver's current position every AI update.
-        // Keep the cover point slightly ahead and toward the inside.
         targetX = receiver.x + 18;
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
 
@@ -758,13 +747,12 @@ function updateAI(room) {
           ? AI_CB_VS_AI_WR_SPEED
           : AI_CB_COVER_SPEED;
 
-        // During a pass, move toward the pass destination only when
-        // it is closer than the receiver's current position.
         if (room.ballInFlight && room.passTarget) {
           const receiverDistance = Math.hypot(
             receiver.x - aiCornerback.x,
             receiver.y - aiCornerback.y
           );
+
           const ballTargetDistance = Math.hypot(
             room.passTarget.x - aiCornerback.x,
             room.passTarget.y - aiCornerback.y
