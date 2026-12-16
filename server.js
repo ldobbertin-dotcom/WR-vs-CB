@@ -41,22 +41,54 @@ const AI_CB_CHASE_SPEED = 6.5;
 const AI_CB_VS_AI_WR_SPEED = 4.8;
 const AI_CB_VS_AI_WR_CHASE_SPEED = 5.0;
 
+// ROUTES
+// Each point is an offset from the receiver's starting position.
+// Positive Y moves down; negative Y moves up.
+
 const AI_ROUTES = [
-  [[65, 0], [150, 0], [260, 0], [360, 0]],
-  [[65, -15], [140, -45], [230, -75], [340, -75]],
-  [[65, 15], [140, 45], [230, 75], [340, 75]],
-  [[75, -25], [160, -75], [250, -115], [360, -115]],
-  [[75, 25], [160, 75], [250, 115], [360, 115]],
-  [[80, 0], [155, 0], [185, -45], [185, -45]],
-  [[70, -10], [150, -10], [210, -10], [170, -10]],
-  [[65, 0], [130, -55], [220, -55], [300, -55]],
-  [[65, 0], [130, 55], [220, 55], [300, 55]],
-  [[65, -20], [145, -20], [220, -20], [300, -20]],
-  [[65, 0], [130, 0], [180, -65], [280, -65]],
-  [[65, 0], [130, 0], [180, 65], [280, 65]],
-  [[70, -30], [150, -65], [230, -30], [330, 0]],
-  [[70, 30], [150, 65], [230, 30], [330, 0]],
-  [[65, 0], [130, -65], [200, 65], [300, 0]]
+  // Straight go routes
+  [[65, 0], [150, 0], [250, 0], [360, 0]],
+  [[65, -10], [150, -10], [250, -10], [360, -10]],
+
+  // Outs: vertical stem, then sharp outside cut
+  [[65, 0], [120, 0], [120, -85], [230, -85]],
+  [[65, 0], [120, 0], [120, 85], [230, 85]],
+
+  // Ins: vertical stem, then sharp inside cut
+  [[65, 0], [120, 0], [120, 85], [230, 85]],
+  [[65, 0], [120, 0], [120, -85], [230, -85]],
+
+  // Corners: angle toward the outside
+  [[60, 0], [115, -15], [185, -75], [300, -135]],
+  [[60, 0], [115, 15], [185, 75], [300, 135]],
+
+  // Posts: angle toward the middle
+  [[60, 0], [115, -15], [185, 75], [300, 135]],
+  [[60, 0], [115, 15], [185, -75], [300, -135]],
+
+  // Wiggles: several direction changes
+  [[55, 0], [110, -45], [165, 40], [230, -35], [320, 0]],
+  [[55, 0], [110, 45], [165, -40], [230, 35], [320, 0]],
+
+  // Zigs: sharp alternating cuts
+  [[55, 0], [120, 65], [185, -65], [250, 65], [340, -65]],
+  [[55, 0], [120, -65], [185, 65], [250, -65], [340, 65]],
+
+  // Slants
+  [[60, 0], [130, -35], [220, -90], [320, -120]],
+  [[60, 0], [130, 35], [220, 90], [320, 120]],
+
+  // Deep crossing routes
+  [[65, 0], [130, 0], [200, -75], [310, -110]],
+  [[65, 0], [130, 0], [200, 75], [310, 110]],
+
+  // Double moves
+  [[60, 0], [120, -55], [180, 0], [240, -80], [340, -100]],
+  [[60, 0], [120, 55], [180, 0], [240, 80], [340, 100]],
+
+  // Short curls and comebacks (only a few)
+  [[65, 0], [145, 0], [190, -20], [145, -20]],
+  [[65, 0], [145, 0], [190, 20], [145, 20]]
 ];
 
 const rooms = {};
@@ -265,12 +297,8 @@ function startPlay(room) {
   assignNextAIRoute(room);
 
   io.to(room.code).emit("clearBall");
-
-  // IMPORTANT: Send the complete player list with the start event.
-  // This means each client gets its player positions immediately.
   io.to(room.code).emit("playStarted", roomInfo(room));
 
-  // Continue sending regular room updates as before.
   updateRoom(room);
 }
 
@@ -861,7 +889,6 @@ function createAIPlayers(room) {
 }
 
 io.on("connection", socket => {
-  // NEW: Allows a client to request the latest complete room state.
   socket.on("requestRoomState", () => {
     const room = getRoom(socket.data.roomCode);
     if (!room) return;
