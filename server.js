@@ -34,36 +34,38 @@ const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
-
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
-
 const AI_CB_VS_AI_WR_SPEED = 4.8;
 const AI_CB_VS_AI_WR_CHASE_SPEED = 5.0;
 
+// Routes have different lengths and shapes.
+// Some are short comebacks; others are long routes.
 const AI_ROUTES = [
-  [[65, 0], [150, 0], [250, 0], [360, 0]],
-  [[65, -10], [150, -10], [250, -10], [360, -10]],
-  [[65, 0], [120, 0], [120, -85], [230, -85]],
-  [[65, 0], [120, 0], [120, 85], [230, 85]],
-  [[65, 0], [120, 0], [120, 85], [230, 85]],
-  [[65, 0], [120, 0], [120, -85], [230, -85]],
-  [[60, 0], [115, -15], [185, -75], [300, -135]],
-  [[60, 0], [115, 15], [185, 75], [300, 135]],
-  [[60, 0], [115, -15], [185, 75], [300, 135]],
-  [[60, 0], [115, 15], [185, -75], [300, -135]],
-  [[55, 0], [110, -45], [165, 40], [230, -35], [320, 0]],
-  [[55, 0], [110, 45], [165, -40], [230, 35], [320, 0]],
-  [[55, 0], [120, 65], [185, -65], [250, 65], [340, -65]],
-  [[55, 0], [120, -65], [185, 65], [250, -65], [340, 65]],
-  [[60, 0], [130, -35], [220, -90], [320, -120]],
-  [[60, 0], [130, 35], [220, 90], [320, 120]],
-  [[65, 0], [130, 0], [200, -75], [310, -110]],
-  [[65, 0], [130, 0], [200, 75], [310, 110]],
-  [[60, 0], [120, -55], [180, 0], [240, -80], [340, -100]],
-  [[60, 0], [120, 55], [180, 0], [240, 80], [340, 100]],
-  [[65, 0], [145, 0], [190, -20], [145, -20]],
-  [[65, 0], [145, 0], [190, 20], [145, 20]]
+  { name: "SHORT COMEBACK", points: [[55,0],[105,0],[130,0],[105,0]] },
+  { name: "SHORT COMEBACK", points: [[55,0],[105,0],[130,0],[105,0]] },
+  { name: "SHORT COMEBACK", points: [[55,0],[100,-10],[125,-10],[100,-10]] },
+  { name: "SHORT COMEBACK", points: [[55,0],[100,10],[125,10],[100,10]] },
+
+  { name: "QUICK OUT", points: [[70,0],[125,0],[125,-75],[175,-75]] },
+  { name: "QUICK OUT", points: [[70,0],[125,0],[125,75],[175,75]] },
+  { name: "SLANT", points: [[75,0],[145,-45],[230,-90]] },
+  { name: "SLANT", points: [[75,0],[145,45],[230,90]] },
+
+  { name: "CROSSING ROUTE", points: [[100,0],[190,0],[260,70],[350,70],[430,70]] },
+  { name: "CROSSING ROUTE", points: [[100,0],[190,0],[260,-70],[350,-70],[430,-70]] },
+  { name: "POST", points: [[100,0],[200,0],[280,-65],[400,-100],[500,-100]] },
+  { name: "POST", points: [[100,0],[200,0],[280,65],[400,100],[500,100]] },
+  { name: "CORNER", points: [[100,0],[200,0],[280,-85],[420,-135],[520,-135]] },
+  { name: "CORNER", points: [[100,0],[200,0],[280,85],[420,135],[520,135]] },
+
+  { name: "DEEP GO", points: [[100,0],[220,0],[340,0],[460,0],[580,0],[680,0]] },
+  { name: "DEEP GO", points: [[100,0],[220,0],[340,0],[460,0],[580,0],[680,0]] },
+  { name: "DEEP GO", points: [[100,0],[220,0],[340,0],[460,0],[580,0],[680,0]] },
+  { name: "DEEP SLANT", points: [[90,0],[190,-35],[300,-85],[420,-120],[540,-120]] },
+  { name: "DEEP SLANT", points: [[90,0],[190,35],[300,85],[420,120],[540,120]] },
+  { name: "DEEP CROSS", points: [[100,0],[200,0],[300,65],[410,65],[520,65],[620,65]] },
+  { name: "DEEP CROSS", points: [[100,0],[200,0],[300,-65],[410,-65],[520,-65],[620,-65]] }
 ];
 
 const rooms = {};
@@ -102,6 +104,27 @@ function hasHumanQB(room) {
   return Object.values(room.players).some(p => p.role === "qb");
 }
 
+function getRoutePreview(room) {
+  const receiver = room.aiPlayers.AI_WR;
+  if (!receiver || !receiver.route || room.playStarted) return null;
+
+  const points = [
+    { x: receiver.x, y: receiver.y }
+  ];
+
+  for (const waypoint of receiver.route.points) {
+    points.push({
+      x: Math.min(FIELD_END - 10, receiver.routeStartX + waypoint[0]),
+      y: Math.max(25, Math.min(475, receiver.routeStartY + waypoint[1]))
+    });
+  }
+
+  return {
+    name: receiver.route.name,
+    points
+  };
+}
+
 function roomInfo(room) {
   const players = [
     ...Object.values(room.players).map(p => ({ ...p })),
@@ -109,11 +132,7 @@ function roomInfo(room) {
   ];
 
   if (!hasHumanQB(room)) {
-    players.push({
-      ...room.autoQB,
-      ready: true,
-      isAutomatic: true
-    });
+    players.push({ ...room.autoQB, ready: true, isAutomatic: true });
   }
 
   return {
@@ -130,7 +149,8 @@ function roomInfo(room) {
     yardsToGo: room.yardsToGo,
     lineOfScrimmage: room.lineOfScrimmage,
     midfieldReached: room.midfieldReached,
-    driveOver: room.driveOver
+    driveOver: room.driveOver,
+    routePreview: getRoutePreview(room)
   };
 }
 
@@ -138,8 +158,6 @@ function updateRoom(room) {
   io.to(room.code).emit("roomUpdate", roomInfo(room));
 }
 
-// IMPORTANT: Regular emit instead of volatile.emit.
-// This prevents AI movement updates from being discarded.
 function broadcastBotMove(room, player) {
   io.to(room.code).emit("playerMoved", {
     id: player.id,
@@ -155,7 +173,6 @@ function broadcastResetPositions(room) {
   ]) {
     broadcastBotMove(room, player);
   }
-
   updateRoom(room);
 }
 
@@ -163,9 +180,9 @@ function assignNextAIRoute(room) {
   const receiver = room.aiPlayers.AI_WR;
   if (!receiver) return;
 
-  room.aiRouteIndex = (room.aiRouteIndex + 1) % AI_ROUTES.length;
+  const route = AI_ROUTES[Math.floor(Math.random() * AI_ROUTES.length)];
 
-  receiver.route = AI_ROUTES[room.aiRouteIndex];
+  receiver.route = route;
   receiver.routeStep = 0;
   receiver.routeStartX = receiver.x;
   receiver.routeStartY = receiver.y;
@@ -201,6 +218,7 @@ function resetPositions(room) {
 
     if (player.id === "AI_WR") {
       player.routeStep = 0;
+      player.route = null;
     }
   }
 
@@ -218,13 +236,25 @@ function resetPositions(room) {
   broadcastResetPositions(room);
 }
 
+function allPlayersReady(room) {
+  const players = Object.values(room.players);
+  return players.length >= 1 &&
+    players.length <= MAX_PLAYERS &&
+    players.every(p => p.role && p.ready) &&
+    getReceivers(room).length > 0;
+}
+
 function startCountdown(room) {
   if (room.countdownStarted || room.playStarted || room.driveOver) return;
   if (!allPlayersReady(room)) return;
 
-  room.countdownStarted = true;
+  // Pick and display the route BEFORE the play starts.
+  assignNextAIRoute(room);
+  updateRoom(room);
 
+  room.countdownStarted = true;
   let count = 3;
+
   io.to(room.code).emit("countdownTick", count);
 
   room.countdownTimer = setInterval(() => {
@@ -238,16 +268,6 @@ function startCountdown(room) {
       startPlay(room);
     }
   }, 1000);
-}
-
-function allPlayersReady(room) {
-  const players = Object.values(room.players);
-  const hasReceiver = getReceivers(room).length > 0;
-
-  return players.length >= 1 &&
-    players.length <= MAX_PLAYERS &&
-    players.every(p => p.role && p.ready) &&
-    hasReceiver;
 }
 
 function clearRoomTimers(room) {
@@ -269,14 +289,10 @@ function startPlay(room) {
   room.ballPosition = null;
   room.passTarget = null;
   room.aiPassAt = Date.now() + 1100;
-
   room.aiCornerbackReactUntil = 0;
-
-  assignNextAIRoute(room);
 
   io.to(room.code).emit("clearBall");
   io.to(room.code).emit("playStarted", roomInfo(room));
-
   updateRoom(room);
 }
 
@@ -291,11 +307,7 @@ function calculateLeadTarget(receiver, startX, startY, bullet = false) {
     vy = 0;
   }
 
-  let flightTime = Math.hypot(
-    receiver.x - startX,
-    receiver.y - startY
-  ) / speed;
-
+  let flightTime = Math.hypot(receiver.x - startX, receiver.y - startY) / speed;
   flightTime = Math.min(flightTime, 1.5);
 
   let targetX = receiver.x;
@@ -304,50 +316,30 @@ function calculateLeadTarget(receiver, startX, startY, bullet = false) {
   for (let i = 0; i < 3; i++) {
     targetX = receiver.x + vx * flightTime;
     targetY = receiver.y + vy * flightTime;
-
     targetX = Math.max(15, Math.min(885, targetX));
     targetY = Math.max(20, Math.min(480, targetY));
-
-    flightTime = Math.hypot(
-      targetX - startX,
-      targetY - startY
-    ) / speed;
+    flightTime = Math.hypot(targetX - startX, targetY - startY) / speed;
   }
 
   return { x: targetX, y: targetY };
 }
 
 function checkForInterception(room, target) {
-  const defenders = getDefenders(room);
-
-  for (const defender of defenders) {
-    const distance = Math.hypot(
-      defender.x - target.x,
-      defender.y - target.y
-    );
+  for (const defender of getDefenders(room)) {
+    const distance = Math.hypot(defender.x - target.x, defender.y - target.y);
 
     if (distance <= INTERCEPTION_DISTANCE) {
       let chance = 0.35;
-
       if (distance <= 17) chance = 0.65;
       if (distance <= 10) chance = 0.85;
-
-      if (Math.random() < chance) {
-        return defender;
-      }
+      if (Math.random() < chance) return defender;
     }
   }
-
   return null;
 }
 
 function checkForTackle(room) {
-  if (
-    !room.playStarted ||
-    room.playEnded ||
-    !room.hasCaughtBall ||
-    !room.ballCarrier
-  ) return;
+  if (!room.playStarted || room.playEnded || !room.hasCaughtBall || !room.ballCarrier) return;
 
   const carrier = getPlayer(room, room.ballCarrier);
   if (!carrier) return;
@@ -358,12 +350,7 @@ function checkForTackle(room) {
   }
 
   for (const defender of getDefenders(room)) {
-    const distance = Math.hypot(
-      defender.x - carrier.x,
-      defender.y - carrier.y
-    );
-
-    if (distance <= TACKLE_DISTANCE) {
+    if (Math.hypot(defender.x - carrier.x, defender.y - carrier.y) <= TACKLE_DISTANCE) {
       endPlay(room, "tackled");
       return;
     }
@@ -380,9 +367,7 @@ function finishDown(room, reason) {
 
   if (reason === "interception") {
     room.driveOver = true;
-    io.to(room.code).emit("defenseWins", {
-      message: "INTERCEPTED! DEFENSE WINS!"
-    });
+    io.to(room.code).emit("defenseWins", { message: "INTERCEPTED! DEFENSE WINS!" });
     updateRoom(room);
     return;
   }
@@ -391,10 +376,8 @@ function finishDown(room, reason) {
 
   if (reason === "tackled" && room.ballCarrier) {
     const carrier = getPlayer(room, room.ballCarrier);
-
     if (carrier) {
       newSpot = Math.max(room.lineOfScrimmage, carrier.x);
-
       if (carrier.x >= TOUCHDOWN_LINE) {
         room.driveOver = true;
         io.to(room.code).emit("touchdown");
@@ -410,27 +393,17 @@ function finishDown(room, reason) {
     room.midfieldReached = true;
     room.down = 1;
     room.lineOfScrimmage = newSpot;
-    room.yardsToGo = Math.max(
-      1,
-      Math.ceil((FIELD_END - newSpot) / PIXELS_PER_YARD)
-    );
+    room.yardsToGo = Math.max(1, Math.ceil((FIELD_END - newSpot) / PIXELS_PER_YARD));
   } else {
     room.lineOfScrimmage = newSpot;
     room.down++;
-
-    room.yardsToGo = Math.max(
-      1,
-      Math.ceil(
-        ((room.midfieldReached ? FIELD_END : MIDFIELD) - newSpot) /
-        PIXELS_PER_YARD
-      )
-    );
+    room.yardsToGo = Math.max(1, Math.ceil(
+      ((room.midfieldReached ? FIELD_END : MIDFIELD) - newSpot) / PIXELS_PER_YARD
+    ));
 
     if (room.down > 4) {
       room.driveOver = true;
-      io.to(room.code).emit("defenseWins", {
-        message: "DEFENSE WINS!"
-      });
+      io.to(room.code).emit("defenseWins", { message: "DEFENSE WINS!" });
       updateRoom(room);
       return;
     }
@@ -447,7 +420,6 @@ function finishDown(room, reason) {
 
   room.nextPlayTimer = setTimeout(() => {
     if (room.driveOver || Object.keys(room.players).length < 1) return;
-
     room.playEnded = false;
     resetPositions(room);
     startCountdown(room);
@@ -459,17 +431,11 @@ function endPlay(room, reason) {
 
   room.playEnded = true;
   room.playStarted = false;
-
   clearTimeout(room.ballTimer);
 
   io.to(room.code).emit("playEnded", { reason });
 
-  if ([
-    "incomplete",
-    "tackled",
-    "touchdown",
-    "interception"
-  ].includes(reason)) {
+  if (["incomplete", "tackled", "touchdown", "interception"].includes(reason)) {
     finishDown(room, reason);
   }
 
@@ -524,45 +490,31 @@ function throwPass(room, target, bullet = false) {
     if (distance <= passSpeed) {
       ballX = passTarget.x;
       ballY = passTarget.y;
-
       room.ballInFlight = false;
       room.ballPosition = { x: ballX, y: ballY };
 
-      io.to(room.code).emit("ballPosition", {
-        x: ballX,
-        y: ballY
-      });
+      io.to(room.code).emit("ballPosition", { x: ballX, y: ballY });
 
       const interceptor = checkForInterception(room, passTarget);
 
       if (interceptor) {
-        io.to(room.code).emit("ballIntercepted", {
-          defenderId: interceptor.id
-        });
-
+        io.to(room.code).emit("ballIntercepted", { defenderId: interceptor.id });
         endPlay(room, "interception");
         return;
       }
 
-      const receivers = getReceivers(room);
-
-      const caughtBy = receivers.find(receiver =>
+      const caughtBy = getReceivers(room).find(receiver =>
         Math.hypot(receiver.x - ballX, receiver.y - ballY) <= CATCH_DISTANCE
       );
 
       if (caughtBy) {
         room.hasCaughtBall = true;
         room.ballCarrier = caughtBy.id;
-
-        io.to(room.code).emit("ballCaught", {
-          receiverId: caughtBy.id
-        });
-
+        io.to(room.code).emit("ballCaught", { receiverId: caughtBy.id });
         checkForTackle(room);
       } else {
         endPlay(room, "incomplete");
       }
-
       return;
     }
 
@@ -574,14 +526,9 @@ function throwPass(room, target, bullet = false) {
 
     ballX += (dx / distance) * passSpeed;
     ballY += (dy / distance) * passSpeed;
-
     room.ballPosition = { x: ballX, y: ballY };
 
-    io.to(room.code).emit("ballPosition", {
-      x: ballX,
-      y: ballY
-    });
-
+    io.to(room.code).emit("ballPosition", { x: ballX, y: ballY });
     room.ballTimer = setTimeout(updateBall, BALL_UPDATE_RATE);
   }
 
@@ -596,7 +543,6 @@ function moveToward(player, targetX, targetY, maxStep, maxX = PLAYER_MAX_X) {
   if (distance < 1) return false;
 
   const step = Math.min(maxStep, distance);
-
   player.x += (dx / distance) * step;
   player.y += (dy / distance) * step;
 
@@ -611,87 +557,50 @@ function updateAIReceiver(room, now) {
   if (!receiver) return;
 
   if (room.ballInFlight && room.passTarget && !room.hasCaughtBall) {
-    const moved = moveToward(
-      receiver,
-      room.passTarget.x,
-      room.passTarget.y,
-      AI_WR_SPEED
-    );
-
+    const moved = moveToward(receiver, room.passTarget.x, room.passTarget.y, AI_WR_SPEED);
     if (moved) broadcastBotMove(room, receiver);
     return;
   }
 
   if (room.ballCarrier === "AI_WR") {
-    moveToward(
-      receiver,
-      CARRIER_MAX_X,
-      250,
-      AI_WR_CARRY_SPEED,
-      CARRIER_MAX_X
-    );
-
+    moveToward(receiver, CARRIER_MAX_X, 250, AI_WR_CARRY_SPEED, CARRIER_MAX_X);
     broadcastBotMove(room, receiver);
     checkForTackle(room);
     return;
   }
 
-  if (room.hasCaughtBall) return;
-  if (!receiver.route || !receiver.route.length) return;
+  if (room.hasCaughtBall || !receiver.route || !receiver.route.points.length) return;
 
-  let step = receiver.routeStep || 0;
-  if (step >= receiver.route.length) return;
+  const step = receiver.routeStep || 0;
+  if (step >= receiver.route.points.length) return;
 
-  const waypoint = receiver.route[step];
+  const waypoint = receiver.route.points[step];
 
-  const targetX = Math.min(
-    FIELD_END - 10,
-    receiver.routeStartX + waypoint[0]
-  );
+  const targetX = Math.min(FIELD_END - 10, receiver.routeStartX + waypoint[0]);
+  const targetY = Math.max(25, Math.min(475, receiver.routeStartY + waypoint[1]));
 
-  const targetY = Math.max(
-    25,
-    Math.min(475, receiver.routeStartY + waypoint[1])
-  );
-
-  const distance = Math.hypot(
-    targetX - receiver.x,
-    targetY - receiver.y
-  );
+  const distance = Math.hypot(targetX - receiver.x, targetY - receiver.y);
 
   if (distance <= 12) {
     receiver.routeStep++;
-    if (receiver.routeStep >= receiver.route.length) return;
+    if (receiver.routeStep >= receiver.route.points.length) return;
   }
 
-  const nextWaypoint = receiver.route[receiver.routeStep];
-  if (!nextWaypoint) return;
+  const next = receiver.route.points[receiver.routeStep];
+  if (!next) return;
 
-  const nextX = Math.min(
-    FIELD_END - 10,
-    receiver.routeStartX + nextWaypoint[0]
-  );
-
-  const nextY = Math.max(
-    25,
-    Math.min(475, receiver.routeStartY + nextWaypoint[1])
-  );
+  const nextX = Math.min(FIELD_END - 10, receiver.routeStartX + next[0]);
+  const nextY = Math.max(25, Math.min(475, receiver.routeStartY + next[1]));
 
   const oldX = receiver.x;
   const oldY = receiver.y;
 
-  const moved = moveToward(
-    receiver,
-    nextX,
-    nextY,
-    AI_WR_SPEED
-  );
+  const moved = moveToward(receiver, nextX, nextY, AI_WR_SPEED);
 
   if (moved) {
     receiver.vx = (receiver.x - oldX) * 20;
     receiver.vy = (receiver.y - oldY) * 20;
     receiver.lastMoveAt = now;
-
     broadcastBotMove(room, receiver);
   }
 }
@@ -703,14 +612,10 @@ function updateAI(room) {
   const aiReceiver = room.aiPlayers.AI_WR;
   const aiCornerback = room.aiPlayers.AI_CB;
 
-  if (aiReceiver) {
-    updateAIReceiver(room, now);
-  }
+  if (aiReceiver) updateAIReceiver(room, now);
 
   if (aiCornerback) {
-    const carrier = room.hasCaughtBall
-      ? getPlayer(room, room.ballCarrier)
-      : null;
+    const carrier = room.hasCaughtBall ? getPlayer(room, room.ballCarrier) : null;
 
     let targetX;
     let targetY;
@@ -719,46 +624,26 @@ function updateAI(room) {
     if (carrier) {
       targetX = carrier.x;
       targetY = carrier.y;
-      speed = carrier.isAI
-        ? AI_CB_VS_AI_WR_CHASE_SPEED
-        : AI_CB_CHASE_SPEED;
+      speed = carrier.isAI ? AI_CB_VS_AI_WR_CHASE_SPEED : AI_CB_CHASE_SPEED;
     } else {
       const receivers = getReceivers(room);
 
       if (receivers.length) {
         const receiver = aiReceiver || receivers.reduce((closest, current) => {
-          const closestDistance = Math.hypot(
-            closest.x - aiCornerback.x,
-            closest.y - aiCornerback.y
-          );
-
-          const currentDistance = Math.hypot(
-            current.x - aiCornerback.x,
-            current.y - aiCornerback.y
-          );
-
-          return currentDistance < closestDistance ? current : closest;
+          const a = Math.hypot(closest.x - aiCornerback.x, closest.y - aiCornerback.y);
+          const b = Math.hypot(current.x - aiCornerback.x, current.y - aiCornerback.y);
+          return b < a ? current : closest;
         });
 
         targetX = receiver.x + 18;
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
-
-        speed = receiver.isAI
-          ? AI_CB_VS_AI_WR_SPEED
-          : AI_CB_COVER_SPEED;
+        speed = receiver.isAI ? AI_CB_VS_AI_WR_SPEED : AI_CB_COVER_SPEED;
 
         if (room.ballInFlight && room.passTarget) {
-          const receiverDistance = Math.hypot(
-            receiver.x - aiCornerback.x,
-            receiver.y - aiCornerback.y
-          );
+          const receiverDistance = Math.hypot(receiver.x - aiCornerback.x, receiver.y - aiCornerback.y);
+          const ballDistance = Math.hypot(room.passTarget.x - aiCornerback.x, room.passTarget.y - aiCornerback.y);
 
-          const ballTargetDistance = Math.hypot(
-            room.passTarget.x - aiCornerback.x,
-            room.passTarget.y - aiCornerback.y
-          );
-
-          if (ballTargetDistance < receiverDistance) {
+          if (ballDistance < receiverDistance) {
             targetX = room.passTarget.x;
             targetY = room.passTarget.y;
           }
@@ -770,14 +655,7 @@ function updateAI(room) {
       }
     }
 
-    const moved = moveToward(
-      aiCornerback,
-      targetX,
-      targetY,
-      speed
-    );
-
-    if (moved) {
+    if (moveToward(aiCornerback, targetX, targetY, speed)) {
       broadcastBotMove(room, aiCornerback);
       checkForTackle(room);
     }
@@ -793,13 +671,7 @@ function updateAI(room) {
   ) {
     room.aiPassAt = now + 5000;
 
-    const target = calculateLeadTarget(
-      aiReceiver,
-      getQB(room).x,
-      getQB(room).y,
-      false
-    );
-
+    const target = calculateLeadTarget(aiReceiver, getQB(room).x, getQB(room).y, false);
     throwPass(room, target, false);
   }
 }
@@ -846,14 +718,10 @@ function createAIPlayers(room) {
 io.on("connection", socket => {
   socket.on("requestRoomState", () => {
     const room = getRoom(socket.data.roomCode);
-    if (!room) return;
-
-    socket.emit("roomUpdate", roomInfo(room));
+    if (room) socket.emit("roomUpdate", roomInfo(room));
   });
 
-  socket.on("pingCheck", clientTime => {
-    socket.emit("pingResult", clientTime);
-  });
+  socket.on("pingCheck", clientTime => socket.emit("pingResult", clientTime));
 
   socket.on("createRoom", (settings, callback) => {
     if (typeof settings === "function") {
@@ -902,16 +770,12 @@ io.on("connection", socket => {
 
     createAIPlayers(room);
     rooms[code] = room;
-
     room.aiTimer = setInterval(() => updateAI(room), 50);
 
     socket.join(code);
     socket.data.roomCode = code;
 
-    if (typeof callback === "function") {
-      callback({ success: true, code });
-    }
-
+    if (typeof callback === "function") callback({ success: true, code });
     socket.emit("roomCreated", { code });
     updateRoom(room);
   });
@@ -920,25 +784,19 @@ io.on("connection", socket => {
     const room = getRoom(code);
 
     if (!room) {
-      if (typeof callback === "function") {
-        callback({ success: false, message: "Room not found." });
-      }
+      if (typeof callback === "function") callback({ success: false, message: "Room not found." });
       socket.emit("joinError", "Room not found.");
       return;
     }
 
     if (room.playStarted || room.countdownStarted || room.driveOver) {
-      if (typeof callback === "function") {
-        callback({ success: false, message: "The game has already started." });
-      }
+      if (typeof callback === "function") callback({ success: false, message: "The game has already started." });
       socket.emit("joinError", "The game has already started.");
       return;
     }
 
     if (Object.keys(room.players).length >= MAX_PLAYERS) {
-      if (typeof callback === "function") {
-        callback({ success: false, message: "Room is full." });
-      }
+      if (typeof callback === "function") callback({ success: false, message: "Room is full." });
       socket.emit("joinError", "Room is full.");
       return;
     }
@@ -946,10 +804,7 @@ io.on("connection", socket => {
     socket.join(room.code);
     socket.data.roomCode = room.code;
 
-    if (typeof callback === "function") {
-      callback({ success: true, code: room.code });
-    }
-
+    if (typeof callback === "function") callback({ success: true, code: room.code });
     socket.emit("roomJoined", { code: room.code });
     updateRoom(room);
   });
@@ -960,7 +815,6 @@ io.on("connection", socket => {
 
     room.aiReceiverEnabled = Boolean(settings?.aiReceiverEnabled);
     room.aiCornerbackEnabled = Boolean(settings?.aiCornerbackEnabled);
-
     createAIPlayers(room);
     updateRoom(room);
   });
@@ -1020,7 +874,6 @@ io.on("connection", socket => {
 
     player.ready = Boolean(ready);
     updateRoom(room);
-
     if (allPlayersReady(room)) startCountdown(room);
   });
 
@@ -1033,7 +886,6 @@ io.on("connection", socket => {
 
     let x = Number(data.x);
     let y = Number(data.y);
-
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
     const maxX = player.role === "qb"
@@ -1048,7 +900,6 @@ io.on("connection", socket => {
 
     let vx = (x - player.x) / elapsed;
     let vy = (y - player.y) / elapsed;
-
     const velocity = Math.hypot(vx, vy);
 
     if (velocity > 600) {
@@ -1058,7 +909,6 @@ io.on("connection", socket => {
 
     player.vx = player.vx * 0.35 + vx * 0.65;
     player.vy = player.vy * 0.35 + vy * 0.65;
-
     player.x = x;
     player.y = y;
     player.lastMoveAt = now;
@@ -1079,8 +929,7 @@ io.on("connection", socket => {
     const player = getPlayer(room, socket.id);
     if (!player || player.role !== "qb") return;
 
-    if (!data || !Number.isFinite(Number(data.x)) ||
-        !Number.isFinite(Number(data.y))) return;
+    if (!data || !Number.isFinite(Number(data.x)) || !Number.isFinite(Number(data.y))) return;
 
     throwPass(room, {
       x: Number(data.x),
@@ -1090,25 +939,15 @@ io.on("connection", socket => {
 
   socket.on("callForPass", data => {
     const room = getRoom(socket.data.roomCode);
-    if (!room || !room.playStarted || room.playEnded ||
-        room.ballInFlight || room.hasCaughtBall) return;
-
+    if (!room || !room.playStarted || room.playEnded || room.ballInFlight || room.hasCaughtBall) return;
     if (hasHumanQB(room)) return;
 
     const receiver = getPlayer(room, socket.id);
     if (!receiver || receiver.role !== "wr" || receiver.isAI) return;
-
     if (!getReceivers(room).includes(receiver)) return;
 
     const isBullet = Boolean(data && data.bullet);
-
-    const target = calculateLeadTarget(
-      receiver,
-      getQB(room).x,
-      getQB(room).y,
-      isBullet
-    );
-
+    const target = calculateLeadTarget(receiver, getQB(room).x, getQB(room).y, isBullet);
     throwPass(room, target, isBullet);
   });
 
@@ -1176,7 +1015,6 @@ io.on("connection", socket => {
     }
 
     createAIPlayers(room);
-
     io.to(room.code).emit("playerLeft");
     updateRoom(room);
   });
