@@ -111,6 +111,12 @@ button:disabled {
   font-weight: bold;
 }
 
+#connectionInfo {
+  font-size: 14px;
+  color: #bdc3c7;
+  margin: 5px 0 12px;
+}
+
 .aiOptions {
   background: #243342;
   padding: 14px;
@@ -178,6 +184,7 @@ button:disabled {
   <h2>Game</h2>
   <div id="downInfo">1st & 40 TO MIDFIELD</div>
   <div id="gameStatus">Waiting...</div>
+  <div id="connectionInfo">Ping: checking... | FPS: checking...</div>
   <canvas id="field" width="900" height="500"></canvas>
 
   <div id="aimInfo"></div>
@@ -203,6 +210,7 @@ const status = document.getElementById("status");
 const readyButton = document.getElementById("readyButton");
 const selectedRoleText = document.getElementById("selectedRole");
 const gameStatus = document.getElementById("gameStatus");
+const connectionInfo = document.getElementById("connectionInfo");
 const downInfo = document.getElementById("downInfo");
 const endScreen = document.getElementById("endScreen");
 const endTitle = document.getElementById("endTitle");
@@ -245,8 +253,47 @@ let receiverTapTimers = {};
 let receiverTapCounts = {};
 const RECEIVER_DOUBLE_TAP_TIME = 280;
 
-const REMOTE_SMOOTHING = 0.30;
+// Connection and performance tracking
+let currentPing = null;
+let currentFPS = 0;
 
+let lastFrameTime = null;
+let fpsWindowStart = null;
+let fpsFrameCount = 0;
+
+function updateConnectionInfo() {
+  const pingText = currentPing === null
+    ? "--"
+    : currentPing + " ms";
+
+  const fpsText = currentFPS > 0
+    ? currentFPS
+    : "--";
+
+  connectionInfo.textContent =
+    "Ping: " + pingText + " | FPS: " + fpsText;
+}
+
+// Measure network round-trip time.
+socket.on("pingResult", clientTime => {
+  if (typeof clientTime === "number") {
+    currentPing = Math.max(
+      0,
+      Math.round(performance.now() - clientTime)
+    );
+
+    updateConnectionInfo();
+  }
+});
+
+// Check ping every two seconds.
+setInterval(() => {
+  if (socket.connected) {
+    socket.emit("pingCheck", performance.now());
+  }
+}, 2000);
+
+// Smooth remote players according to frame time.
 const MIDFIELD_X = 100 + (785 / 90) * 40;
 const FIELD_END = 885;
 
@@ -256,7 +303,7 @@ const cornerbackAfterCatchSpeed = 2.1;
 
 const QB_LINE_GAP = 14;
 
-// NEW: Replace the entire local player list with an authoritative server list.
+// Replace the entire local player list with an authoritative server list.
 function loadPlayers(incomingPlayers) {
   if (!Array.isArray(incomingPlayers)) return;
 
@@ -337,7 +384,6 @@ function showEndScreen(message, restartText) {
 socket.on("connect", () => {
   status.textContent = "Connected.";
 
-  // If a game is already open, request the current state after reconnecting.
   if (roomCode) {
     socket.emit("requestRoomState");
   }
@@ -345,6 +391,8 @@ socket.on("connect", () => {
 
 socket.on("disconnect", () => {
   resetMovementTracking();
+  currentPing = null;
+  updateConnectionInfo();
   status.textContent = "Disconnected. Reconnecting...";
 });
 
@@ -422,7 +470,6 @@ socket.on("roleError", message => {
 socket.on("roomUpdate", data => {
   const incomingPlayers = data.players || [];
 
-  // Keep smooth positions during normal play updates.
   players = incomingPlayers.map(p => {
     const old = players.find(existing => existing.id === p.id);
 
@@ -478,7 +525,7 @@ socket.on("countdownTick", number => {
   gameStatus.textContent = "Starting in " + number + "...";
 });
 
-// FIXED: Receive the complete player list before displaying the field.
+// Receive the complete player list before displaying the field.
 socket.on("playStarted", data => {
   if (data && Array.isArray(data.players)) {
     loadPlayers(data.players);
@@ -523,7 +570,7 @@ socket.on("clearBall", () => {
   clearBallVisuals();
 });
 
-// FIXED: If a player is missing locally, request the full current player list.
+// If a player is missing locally, request the full current player list.
 socket.on("playerMoved", data => {
   let player = players.find(p => p.id === data.id);
 
@@ -717,7 +764,12 @@ document.addEventListener("keyup", event => {
 window.addEventListener("blur", resetMovementTracking);
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) resetMovementTracking();
+  if (document.hidden) {
+    resetMovementTracking();
+    lastFrameTime = null;
+    fpsWindowStart = null;
+    fpsFrameCount = 0;
+  }
 });
 
 function getMyPlayer() {
@@ -828,14 +880,20 @@ function moveMyPlayer() {
     lastSentX = me.x;
     lastSentY = me.y;
 
-    socket.emit("playerMove", {
+    // Volatile updates prevent old movement packets from building up.
+    socket.volatile.emit("playerMove", {
       x: me.x,
       y: me.y
     });
   }
 }
 
-function smoothRemotePlayers() {
+function smoothRemotePlayers(deltaMs) {
+  // Frame-rate-aware smoothing.
+  // The 100ms cap prevents a large jump after a brief pause.
+  const safeDelta = Math.min(deltaMs, 100);
+  const smoothing = 1 - Math.exp(-safeDelta / 80);
+
   for (const player of players) {
     if (player.id === socket.id) continue;
 
@@ -843,8 +901,8 @@ function smoothRemotePlayers() {
       continue;
     }
 
-    player.x += (player.targetX - player.x) * REMOTE_SMOOTHING;
-    player.y += (player.targetY - player.y) * REMOTE_SMOOTHING;
+    player.x += (player.targetX - player.x) * smoothing;
+    player.y += (player.targetY - player.y) * smoothing;
 
     if (Math.abs(player.targetX - player.x) < 0.1) {
       player.x = player.targetX;
@@ -987,10 +1045,33 @@ function drawField() {
   ctx.textAlign = "left";
 }
 
-function gameLoop() {
+function gameLoop(timestamp) {
+  if (lastFrameTime === null) {
+    lastFrameTime = timestamp;
+    fpsWindowStart = timestamp;
+  }
+
+  const deltaMs = timestamp - lastFrameTime;
+  lastFrameTime = timestamp;
+
+  // Count frames to estimate local FPS.
+  fpsFrameCount++;
+
+  if (timestamp - fpsWindowStart >= 500) {
+    currentFPS = Math.round(
+      fpsFrameCount * 1000 / (timestamp - fpsWindowStart)
+    );
+
+    fpsFrameCount = 0;
+    fpsWindowStart = timestamp;
+
+    updateConnectionInfo();
+  }
+
   moveMyPlayer();
-  smoothRemotePlayers();
+  smoothRemotePlayers(deltaMs);
   drawField();
+
   requestAnimationFrame(gameLoop);
 }
 
