@@ -40,10 +40,6 @@ const AI_CB_CHASE_SPEED = 6.5;
 const AI_CB_VS_AI_WR_SPEED = 4.8;
 const AI_CB_VS_AI_WR_CHASE_SPEED = 5.0;
 
-// ROUTES
-// Each point is an offset from the receiver's starting position.
-// Positive Y moves down; negative Y moves up.
-
 const AI_ROUTES = [
   [[65, 0], [150, 0], [250, 0], [360, 0]],
   [[65, -10], [150, -10], [250, -10], [360, -10]],
@@ -169,8 +165,6 @@ function clearRoomTimers(room) {
 }
 
 function broadcastBotMove(room, player) {
-  // Movement is disposable: if a client is behind, send the newest position
-  // instead of building a queue of old positions.
   io.to(room.code).volatile.emit("playerMoved", {
     id: player.id,
     x: player.x,
@@ -283,7 +277,6 @@ function startPlay(room) {
   room.passTarget = null;
   room.aiPassAt = Date.now() + 1100;
 
-  // The AI cornerback now reacts immediately after the snap.
   room.aiCornerbackReactUntil = 0;
 
   assignNextAIRoute(room);
@@ -721,8 +714,6 @@ function updateAI(room) {
     updateAIReceiver(room, now);
   }
 
-  // AI CORNERBACK
-  // Starts reacting immediately after the snap.
   if (aiCornerback) {
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
@@ -733,6 +724,7 @@ function updateAI(room) {
     let speed;
 
     if (carrier) {
+      // Chase the player who caught the ball.
       targetX = carrier.x;
       targetY = carrier.y;
 
@@ -744,40 +736,49 @@ function updateAI(room) {
       const receivers = getReceivers(room);
 
       if (receivers.length) {
-        // Stay matched to the receiver during the route and while the
-        // ball is in the air. This avoids a sudden switch to a fixed
-        // pass destination that can make the cornerback look glitchy.
+        // Find the receiver closest to the cornerback.
         const receiver = receivers.reduce((closest, current) => {
-          const referenceX = room.ballInFlight && room.passTarget
-            ? room.passTarget.x
-            : aiCornerback.x;
-          const referenceY = room.ballInFlight && room.passTarget
-            ? room.passTarget.y
-            : aiCornerback.y;
-
           const closestDistance = Math.hypot(
-            closest.x - referenceX,
-            closest.y - referenceY
+            closest.x - aiCornerback.x,
+            closest.y - aiCornerback.y
           );
 
           const currentDistance = Math.hypot(
-            current.x - referenceX,
-            current.y - referenceY
+            current.x - aiCornerback.x,
+            current.y - aiCornerback.y
           );
 
           return currentDistance < closestDistance ? current : closest;
         });
 
-        targetX = Math.max(
-          room.lineOfScrimmage + 12,
-          receiver.x + 18
-        );
-
+        // IMPORTANT FIX:
+        // Do not clamp this target to the line of scrimmage.
+        // The cornerback must follow the receiver downfield immediately.
+        targetX = receiver.x + 18;
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
 
         speed = receiver.isAI
           ? AI_CB_VS_AI_WR_SPEED
           : AI_CB_COVER_SPEED;
+
+        // While the ball is in flight, move toward its destination
+        // if that destination is closer than the receiver.
+        if (room.ballInFlight && room.passTarget) {
+          const receiverDistance = Math.hypot(
+            receiver.x - aiCornerback.x,
+            receiver.y - aiCornerback.y
+          );
+
+          const ballTargetDistance = Math.hypot(
+            room.passTarget.x - aiCornerback.x,
+            room.passTarget.y - aiCornerback.y
+          );
+
+          if (ballTargetDistance < receiverDistance) {
+            targetX = room.passTarget.x;
+            targetY = room.passTarget.y;
+          }
+        }
 
       } else {
         targetX = room.lineOfScrimmage + 40;
@@ -792,15 +793,6 @@ function updateAI(room) {
       targetY,
       speed
     );
-
-    // Keep the cornerback on the defensive side of the line
-    // until the ball is thrown or caught.
-    if (!carrier && !room.ballInFlight) {
-      aiCornerback.x = Math.max(
-        room.lineOfScrimmage + 12,
-        aiCornerback.x
-      );
-    }
 
     if (moved) {
       broadcastBotMove(room, aiCornerback);
@@ -876,7 +868,6 @@ io.on("connection", socket => {
     socket.emit("roomUpdate", roomInfo(room));
   });
 
-  // Echo the client's timestamp so it can measure round-trip network latency.
   socket.on("pingCheck", clientTime => {
     socket.emit("pingResult", clientTime);
   });
@@ -1089,7 +1080,6 @@ io.on("connection", socket => {
     player.y = y;
     player.lastMoveAt = now;
 
-    // Do not queue stale movement packets when a connection is congested.
     io.to(room.code).volatile.emit("playerMoved", {
       id: player.id,
       x: player.x,
