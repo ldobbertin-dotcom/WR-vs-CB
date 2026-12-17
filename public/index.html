@@ -738,6 +738,8 @@ let fieldGoalMode = false;
 
 const FIELD_START = 100;
 const FIELD_END = 800;
+const FIELD_MIN_X = FIELD_START - 85;
+const FIELD_MAX_X = FIELD_END + 85;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
 const MIDFIELD_X = (FIELD_START + FIELD_END) / 2;
 
@@ -1352,8 +1354,8 @@ socket.on("roomUpdate", data => {
   allReady = Boolean(data.allPlayersReady);
   humanOffenseCount = data.humanOffenseCount || 0;
 
-  // IMPORTANT: Keep the website's play state synchronized
-  // with the server so the next play can start after a sack.
+  // Keep the browser synchronized with the server's play state.
+  // This also preserves the fix for being stuck after a sack.
   playStarted = Boolean(data.playStarted);
   playEnded = Boolean(data.playEnded);
   countdownStarted = Boolean(data.countdownStarted);
@@ -1433,6 +1435,7 @@ socket.on("roomUpdate", data => {
 
   updateStartPrompt();
 });
+
 socket.on("downUpdate", data => {
   currentDown = data.down;
   yardsToGo = data.yardsToGo;
@@ -1543,6 +1546,8 @@ socket.on("playStarted", data => {
   playStarted = true;
   playEnded = false;
   countdownStarted = false;
+
+  // The following roomUpdate supplies the route preview for everyone.
   routePreview = null;
 
   hideFieldGoalUI();
@@ -1879,11 +1884,9 @@ function hasMovementInput() {
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
 
-  // Space starts the next play after the offense is ready.
   if (event.code === "Space" || key === " ") {
     const tagName = event.target?.tagName?.toLowerCase();
 
-    // Don't start the game when Space is being used in a form control.
     if (
       tagName === "input" ||
       tagName === "textarea" ||
@@ -2090,8 +2093,8 @@ function moveMyPlayer(deltaMs) {
   }
 
   me.x = Math.max(
-    FIELD_START - 85,
-    Math.min(FIELD_END, newX)
+    FIELD_MIN_X,
+    Math.min(FIELD_MAX_X, newX)
   );
 
   me.y = newY;
@@ -2152,7 +2155,8 @@ function drawRoutePreview() {
     routePreview.points.length < 2
   ) return;
 
-  if (playStarted || playEnded) return;
+  // Keep the route visible during the play for both teams.
+  if (playEnded) return;
 
   const points = routePreview.points;
 
