@@ -34,6 +34,7 @@ const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
+const INTERCEPTION_PAUSE_MS = 1800;
 
 const AI_ROUTES = [
   { name: "SHORT COMEBACK", points: [[55,0],[105,0],[130,0],[105,0]] },
@@ -852,9 +853,10 @@ function checkForTackle(room) {
   const carrier = getPlayer(room, room.ballCarrier);
   if (!carrier) return;
 
+  // Keep the entire play frozen while the interception announcement is visible.
   if (
     room.interceptionReturn &&
-    Date.now() - (room.interceptionReturnStartedAt || 0) < 500
+    Date.now() < (room.interceptionPauseUntil || 0)
   ) {
     return;
   }
@@ -921,6 +923,7 @@ function resetDriveAt(room, spot) {
   room.returningTeam = null;
   room.interceptionOffense = null;
   room.interceptionReturnStartedAt = 0;
+  room.interceptionPauseUntil = 0;
   room.fieldGoalDecisionPending = false;
   room.fieldGoalMode = false;
   room.fieldGoalDecisionMade = false;
@@ -1062,6 +1065,7 @@ function finishDown(room, reason) {
     room.returningTeam = null;
     room.interceptionOffense = null;
     room.interceptionReturnStartedAt = 0;
+    room.interceptionPauseUntil = 0;
     room.hasCaughtBall = false;
     room.ballInFlight = false;
     room.ballPosition = null;
@@ -1334,6 +1338,7 @@ function throwPass(room, target, bullet = false) {
         room.returningTeam = returningTeam;
         room.interceptionOffense = originalOffense;
         room.interceptionReturnStartedAt = Date.now();
+        room.interceptionPauseUntil = Date.now() + INTERCEPTION_PAUSE_MS;
 
         // Switch direction and roles immediately so the interceptor runs
         // toward the opposite end zone and the old offense becomes defense.
@@ -1365,7 +1370,8 @@ function throwPass(room, target, bullet = false) {
 
         io.to(room.code).emit("ballIntercepted", {
           defenderId: interceptor.id,
-          returningTeam
+          returningTeam,
+          pauseDuration: INTERCEPTION_PAUSE_MS
         });
 
         updateRoom(room);
@@ -1563,6 +1569,11 @@ function updateAI(room) {
 
   const now = Date.now();
 
+  // AI players stay still during the interception announcement.
+  if (room.interceptionReturn && now < (room.interceptionPauseUntil || 0)) {
+    return;
+  }
+
   // Interception return phase: only move the players who were already
   // involved in the play. The returning team's AI CB may be the carrier;
   // the original offense's AI WR chases it. Do not run normal route/cover
@@ -1601,7 +1612,7 @@ function updateAI(room) {
           formerAIReceiver,
           returnCarrier.x,
           returnCarrier.y,
-          AI_CB_CHASE_SPEED
+          AI_CB_COVER_SPEED
         )
       ) {
         broadcastPlayerMove(room, formerAIReceiver);
@@ -1869,6 +1880,7 @@ io.on("connection", socket => {
       ballPosition: null,
       passTarget: null,
       interceptionSpot: null,
+      interceptionPauseUntil: 0,
       aiPassAt: 0,
 
       down: 1,
@@ -2305,7 +2317,8 @@ io.on("connection", socket => {
       !room ||
       !data ||
       !room.playStarted ||
-      room.playEnded
+      room.playEnded ||
+      Date.now() < (room.interceptionPauseUntil || 0)
     ) return;
 
     const player = room.players[socket.id];
@@ -2379,7 +2392,8 @@ io.on("connection", socket => {
     if (
       !room ||
       !room.playStarted ||
-      room.playEnded
+      room.playEnded ||
+      Date.now() < (room.interceptionPauseUntil || 0)
     ) return;
 
     const player = room.players[socket.id];
@@ -2650,6 +2664,7 @@ io.on("connection", socket => {
       room.returningTeam = null;
       room.interceptionOffense = null;
       room.interceptionReturnStartedAt = 0;
+      room.interceptionPauseUntil = 0;
 
       room.playStarted = false;
       room.playEnded = false;
