@@ -94,6 +94,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   <h2 id="selectedRole">No position selected</h2>
   <button id="readyButton" disabled>READY</button>
   <div id="status">Waiting for players...</div>
+  <p><b>Once everyone is READY, the offense presses SPACE to start.</b></p>
 </div>
 
 <div id="gameScreen">
@@ -135,6 +136,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 
   <div id="aimInfo"></div>
   <p>Move with WASD or arrow keys.</p>
+  <p>Press SPACE on offense to start each play once everyone is ready.</p>
   <p>Human QB: Click the field to throw. Double-click for a bullet pass.</p>
   <p>Against AI QB: Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.</p>
 </div>
@@ -200,6 +202,10 @@ let players = [];
 
 let playStarted = false;
 let playEnded = false;
+let countdownStarted = false;
+let allReady = false;
+let humanOffenseCount = 0;
+
 let ball = null;
 let ballCarrier = null;
 let landingMarker = null;
@@ -250,7 +256,6 @@ const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
 const MIDFIELD_X = (FIELD_START + FIELD_END) / 2;
 const keys = {};
 
-// Human and AI speeds are matched in pixels per 50 milliseconds.
 const speed = 6.2;
 const cornerbackAfterCatchSpeed = 6.5;
 const QB_LINE_GAP = 14;
@@ -342,6 +347,43 @@ function updateDownDisplay() {
     : downName + " & " + yardsToGo + " TO MIDFIELD";
 }
 
+function updateStartPrompt() {
+  if (
+    playStarted ||
+    playEnded ||
+    countdownStarted ||
+    gameOver ||
+    fieldGoalMode ||
+    fieldGoalDecisionPanel.style.display === "block"
+  ) return;
+
+  if (!allReady) {
+    const message = "Waiting for everyone to be READY...";
+    if (gameScreen.style.display === "block") {
+      gameStatus.textContent = message;
+    } else {
+      status.textContent = message;
+    }
+    return;
+  }
+
+  let message;
+
+  if (myTeam === possessionTeam) {
+    message = "EVERYONE READY! PRESS SPACE TO START THE PLAY!";
+  } else if (humanOffenseCount === 0) {
+    message = "EVERYONE READY! PRESS SPACE TO START THE AI OFFENSE!";
+  } else {
+    message = "EVERYONE READY! WAITING FOR THE OFFENSE TO PRESS SPACE.";
+  }
+
+  if (gameScreen.style.display === "block") {
+    gameStatus.textContent = message;
+  } else {
+    status.textContent = message;
+  }
+}
+
 function updateScoreboard(data) {
   if (data.teamAScore !== undefined) teamAScoreElement.textContent = data.teamAScore;
   if (data.teamBScore !== undefined) teamBScoreElement.textContent = data.teamBScore;
@@ -358,6 +400,7 @@ function updateScoreboard(data) {
     const names = ["", "1ST QUARTER", "2ND QUARTER", "3RD QUARTER", "4TH QUARTER"];
     quarterInfo.textContent = names[quarter] || "QUARTER " + quarter;
   }
+
   possessionInfo.textContent = "Team " + possessionTeam + " has possession — attacking " +
     (offenseDirection === 1 ? "right →" : "← left");
 }
@@ -374,12 +417,14 @@ function updateMyRoleFromPlayers() {
     selectedRoleText.textContent = "Team " + me.team + " | Offense: " +
       me.offensiveRole.toUpperCase() + " | Defense: CB";
   }
+
   if (me.ready !== undefined && me.ready !== isReady) {
     isReady = me.ready;
     readyButton.textContent = isReady ? "NOT READY" : "READY";
     readyButton.classList.toggle("ready", isReady);
   }
-  readyButton.disabled = playStarted || gameOver;
+
+  readyButton.disabled = playStarted || countdownStarted || gameOver;
 }
 
 socket.on("connect", () => {
@@ -423,7 +468,8 @@ socket.on("joinError", message => status.textContent = message);
 
 document.querySelectorAll(".teamButton").forEach(button => {
   button.onclick = () => {
-    if (!roomCode || playStarted) return;
+    if (!roomCode || playStarted || countdownStarted) return;
+
     myTeam = button.dataset.team;
     myRole = null;
     myOffensiveRole = null;
@@ -442,7 +488,7 @@ document.querySelectorAll(".teamButton").forEach(button => {
 
 document.querySelectorAll(".roleButton").forEach(button => {
   button.onclick = () => {
-    if (!roomCode || !myTeam || playStarted) {
+    if (!roomCode || !myTeam || playStarted || countdownStarted) {
       if (!myTeam) status.textContent = "Choose a team first.";
       return;
     }
@@ -450,6 +496,7 @@ document.querySelectorAll(".roleButton").forEach(button => {
     myOffensiveRole = button.dataset.role;
     myRole = myOffensiveRole;
     isReady = false;
+
     document.querySelectorAll(".roleButton").forEach(b => b.classList.toggle("selected", b === button));
     selectedRoleText.textContent = "Team " + myTeam + " | Offense: " +
       myOffensiveRole.toUpperCase() + " | Defense: CB";
@@ -461,7 +508,8 @@ document.querySelectorAll(".roleButton").forEach(button => {
 });
 
 readyButton.onclick = () => {
-  if (!myTeam || !myOffensiveRole || playStarted) return;
+  if (!myTeam || !myOffensiveRole || playStarted || countdownStarted) return;
+
   isReady = !isReady;
   socket.emit("setReady", isReady);
   readyButton.textContent = isReady ? "NOT READY" : "READY";
@@ -476,6 +524,14 @@ socket.on("readyError", message => {
 });
 
 socket.on("roleError", message => status.textContent = message);
+
+socket.on("startError", message => {
+  if (gameScreen.style.display === "block") {
+    gameStatus.textContent = message;
+  } else {
+    status.textContent = message;
+  }
+});
 
 socket.on("roomUpdate", data => {
   const incomingPlayers = data.players || [];
@@ -497,6 +553,10 @@ socket.on("roomUpdate", data => {
   midfieldReached = Boolean(data.midfieldReached);
   qbTimeLeft = data.qbTimeLeft ?? qbTimeLeft;
 
+  allReady = Boolean(data.allPlayersReady);
+  humanOffenseCount = data.humanOffenseCount || 0;
+  countdownStarted = Boolean(data.countdownStarted);
+
   aiReceiverAToggle.checked = Boolean(data.aiReceiverAEnabled);
   aiCornerbackAToggle.checked = Boolean(data.aiCornerbackAEnabled);
   aiReceiverBToggle.checked = Boolean(data.aiReceiverBEnabled);
@@ -504,8 +564,10 @@ socket.on("roomUpdate", data => {
 
   updateDownDisplay();
   updateScoreboard(data);
+
   roomInfo.textContent = "Human players: " + data.playerCount + "/5 | Ready: " +
     data.readyCount + "/" + data.playerCount;
+
   updateMyRoleFromPlayers();
 
   if (data.gameOver) gameOver = true;
@@ -532,6 +594,8 @@ socket.on("roomUpdate", data => {
     lobby.style.display = "none";
     gameScreen.style.display = "block";
   }
+
+  updateStartPrompt();
 });
 
 socket.on("downUpdate", data => {
@@ -555,9 +619,11 @@ socket.on("fieldGoalDecision", data => {
   fieldGoalMode = false;
   fieldGoalPanel.style.display = "none";
   fieldGoalDecisionPanel.style.display = "block";
+
   fieldGoalDecisionText.textContent = "Team " + data.possessionTeam +
     " is past midfield on 4th down. Field goal distance: about " +
     data.distance + " yards. Choose an option.";
+
   gameStatus.textContent = "4TH DOWN DECISION";
   kickMessage.textContent = "";
 });
@@ -589,6 +655,7 @@ socket.on("fieldGoalDecisionClosed", () => {
 });
 
 socket.on("countdownTick", number => {
+  countdownStarted = true;
   hideFieldGoalUI();
   lobby.style.display = "none";
   gameScreen.style.display = "block";
@@ -612,11 +679,14 @@ socket.on("playStarted", data => {
 
   playStarted = true;
   playEnded = false;
+  countdownStarted = false;
   routePreview = null;
+
   hideFieldGoalUI();
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
+
   lobby.style.display = "none";
   gameScreen.style.display = "block";
   endScreen.style.display = "none";
@@ -635,6 +705,7 @@ socket.on("clearBall", clearBallVisuals);
 
 socket.on("playerMoved", data => {
   const player = players.find(p => p.id === data.id);
+
   if (!player) {
     socket.emit("requestRoomState");
     return;
@@ -649,6 +720,7 @@ socket.on("playerMoved", data => {
     }
     return;
   }
+
   player.targetX = data.x;
   player.targetY = data.y;
 });
@@ -668,11 +740,13 @@ socket.on("passThrown", data => {
     duration: data.flightTime,
     bullet: Boolean(data.bullet)
   };
+
   landingMarker = {
     x: data.targetX,
     y: data.targetY,
     expiresAt: Date.now() + 500
   };
+
   aimMarker = null;
   gameStatus.textContent = data.bullet ? "BULLET PASS!" : "PASS IN THE AIR!";
 });
@@ -694,7 +768,9 @@ socket.on("ballCaught", data => {
 socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
+  countdownStarted = false;
   routePreview = null;
+
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
@@ -714,6 +790,7 @@ socket.on("playEnded", data => {
     fieldGoalMade: "FIELD GOAL GOOD!",
     fieldGoalMissed: "FIELD GOAL MISSED!"
   };
+
   gameStatus.textContent = messages[data.reason] || "PLAY OVER!";
 });
 
@@ -731,6 +808,7 @@ socket.on("fieldGoalResult", data => {
   kickButton.disabled = true;
   startKickButton.disabled = true;
   fieldGoalPanel.style.display = "none";
+
   kickMessage.textContent = data.made
     ? "FIELD GOAL GOOD! +" + data.points + " POINTS!"
     : "NO GOOD! THE OTHER TEAM GETS THE BALL.";
@@ -741,13 +819,18 @@ socket.on("possessionChange", data => {
   quarter = data.quarter;
   overtime = Boolean(data.overtime);
   overtimeNumber = data.overtimeNumber || 0;
+
   if (data.offenseDirection !== undefined) offenseDirection = data.offenseDirection;
   if (data.lineOfScrimmage !== undefined) lineOfScrimmage = data.lineOfScrimmage;
+
   updateScoreboard(data);
   gameStatus.textContent = "TEAM " + possessionTeam + " TAKES POSSESSION!";
+
   hideFieldGoalUI();
   playStarted = false;
   playEnded = false;
+  countdownStarted = false;
+
   clearBallVisuals();
   resetMovementTracking();
   socket.emit("requestRoomState");
@@ -757,12 +840,16 @@ socket.on("gameOver", data => {
   gameOver = true;
   playStarted = false;
   playEnded = true;
+  countdownStarted = false;
+
   hideFieldGoalUI();
   resetMovementTracking();
   clearBallVisuals();
+
   endTitle.textContent = data.winner === "TIE" ? "TIE GAME!" : "TEAM " + data.winner + " WINS!";
   document.getElementById("finalScore").textContent =
     "FINAL SCORE: " + data.teamAScore + " - " + data.teamBScore;
+
   restartButton.style.display = "none";
   endScreen.style.display = "flex";
 });
@@ -770,24 +857,33 @@ socket.on("gameOver", data => {
 socket.on("playerLeft", () => {
   playStarted = false;
   playEnded = false;
+  countdownStarted = false;
   routePreview = null;
   gameOver = false;
+
   hideFieldGoalUI();
   resetMovementTracking();
   clearBallVisuals();
   clearReceiverTapTimers();
+
   callingPlayers = {};
   endScreen.style.display = "none";
   lobby.style.display = "block";
   gameScreen.style.display = "none";
+
   status.textContent = "Back in the lobby. Choose your team and position.";
+
   myRole = null;
   myOffensiveRole = null;
   myTeam = null;
   isReady = false;
+  allReady = false;
+
   selectedRoleText.textContent = "No position selected";
   document.getElementById("teamStatus").textContent = "No team selected";
+
   document.querySelectorAll(".teamButton, .roleButton").forEach(b => b.classList.remove("selected"));
+
   readyButton.textContent = "READY";
   readyButton.classList.remove("ready");
   readyButton.disabled = true;
@@ -813,11 +909,13 @@ function getReceivers() {
 
 function handleReceiverTap(number) {
   if (!playStarted || playEnded || myRole !== "wr" || ball || ballCarrier) return;
+
   const receivers = getReceivers();
   const myIndex = receivers.findIndex(p => p.id === socket.id);
   if (myIndex !== number - 1) return;
 
   receiverTapCounts[number] = (receiverTapCounts[number] || 0) + 1;
+
   if (receiverTapCounts[number] === 1) {
     receiverTapTimers[number] = setTimeout(() => {
       socket.emit("callForPass", { bullet: false });
@@ -842,11 +940,40 @@ function hasMovementInput() {
 
 document.addEventListener("keydown", event => {
   const key = event.key.toLowerCase();
-  if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+
+  // SPACE requests the next snap. The server checks whether this player
+  // is allowed to start the play and whether everyone is ready.
+  if (event.code === "Space" || key === " ") {
+    const tagName = event.target?.tagName?.toLowerCase();
+
+    if (tagName === "input" || tagName === "textarea" || event.target?.isContentEditable) {
+      return;
+    }
+
+    event.preventDefault();
+
+    if (
+      roomCode &&
+      !playStarted &&
+      !playEnded &&
+      !countdownStarted &&
+      !gameOver &&
+      !fieldGoalMode &&
+      fieldGoalDecisionPanel.style.display !== "block"
+    ) {
+      socket.emit("requestStartPlay");
+    }
+
+    return;
+  }
+
+  if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
     event.preventDefault();
   }
+
   if (key === "1" && !event.repeat) handleReceiverTap(1);
   if (key === "2" && !event.repeat) handleReceiverTap(2);
+
   keys[key] = true;
 });
 
@@ -855,6 +982,7 @@ document.addEventListener("keyup", event => {
 });
 
 window.addEventListener("blur", resetMovementTracking);
+
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     resetMovementTracking();
@@ -870,6 +998,7 @@ function getMyPlayer() {
 
 function getCanvasPoint(event) {
   const rect = canvas.getBoundingClientRect();
+
   return {
     x: (event.clientX - rect.left) * canvas.width / rect.width,
     y: (event.clientY - rect.top) * canvas.height / rect.height
@@ -878,24 +1007,39 @@ function getCanvasPoint(event) {
 
 function throwAtPoint(point, bullet) {
   if (!playStarted || playEnded || myRole !== "qb" || ball || ballCarrier) return;
-  socket.emit("passToPoint", { x: point.x, y: point.y, bullet });
-  aimMarker = { x: point.x, y: point.y, expiresAt: Date.now() + 400 };
+
+  socket.emit("passToPoint", {
+    x: point.x,
+    y: point.y,
+    bullet
+  });
+
+  aimMarker = {
+    x: point.x,
+    y: point.y,
+    expiresAt: Date.now() + 400
+  };
+
   gameStatus.textContent = bullet ? "BULLET PASS!" : "PASS!";
 }
 
 canvas.addEventListener("click", event => {
   if (!playStarted || playEnded || myRole !== "qb") return;
+
   const point = getCanvasPoint(event);
+
   if (pendingClick) {
     clearTimeout(pendingClick.timer);
     pendingClick = null;
     throwAtPoint(point, true);
     return;
   }
+
   pendingClick = {
     point,
     timer: setTimeout(() => {
       if (!pendingClick) return;
+
       const savedPoint = pendingClick.point;
       pendingClick = null;
       throwAtPoint(savedPoint, false);
@@ -910,6 +1054,7 @@ canvas.addEventListener("dblclick", event => {
 
 function moveMyPlayer(deltaMs) {
   if (!playStarted || playEnded || !socket.connected) return;
+
   const me = getMyPlayer();
   if (!me) return;
 
@@ -919,17 +1064,21 @@ function moveMyPlayer(deltaMs) {
 
   let dx = 0;
   let dy = 0;
+
   if (keys["arrowup"] || keys["w"]) dy -= 1;
   if (keys["arrowdown"] || keys["s"]) dy += 1;
   if (keys["arrowleft"] || keys["a"]) dx -= 1;
   if (keys["arrowright"] || keys["d"]) dx += 1;
+
   if (!dx && !dy) return;
 
   const length = Math.hypot(dx, dy);
   const elapsed = Math.min(Math.max(deltaMs || 0, 0), 100);
   const frameSpeed = currentSpeed * (elapsed / 50);
+
   dx = (dx / length) * frameSpeed;
   dy = (dy / length) * frameSpeed;
+
   let newX = me.x + dx;
   const newY = Math.max(20, Math.min(480, me.y + dy));
 
@@ -943,6 +1092,7 @@ function moveMyPlayer(deltaMs) {
 
   me.x = Math.max(FIELD_START - 85, Math.min(FIELD_END, newX));
   me.y = newY;
+
   const now = Date.now();
 
   if (now - lastMoveSent >= 40) {
@@ -956,11 +1106,14 @@ function moveMyPlayer(deltaMs) {
 function smoothRemotePlayers(deltaMs) {
   const safeDelta = Math.min(deltaMs, 100);
   const smoothing = 1 - Math.exp(-safeDelta / 80);
+
   for (const player of players) {
     if (player.id === socket.id) continue;
     if (player.targetX === undefined || player.targetY === undefined) continue;
+
     player.x += (player.targetX - player.x) * smoothing;
     player.y += (player.targetY - player.y) * smoothing;
+
     if (Math.abs(player.targetX - player.x) < 0.1) player.x = player.targetX;
     if (Math.abs(player.targetY - player.y) < 0.1) player.y = player.targetY;
   }
@@ -969,22 +1122,31 @@ function smoothRemotePlayers(deltaMs) {
 function drawRoutePreview() {
   if (!routePreview || !routePreview.points || routePreview.points.length < 2) return;
   if (playStarted || playEnded) return;
+
   const points = routePreview.points;
+
   ctx.save();
   ctx.strokeStyle = "#ffeb3b";
   ctx.lineWidth = 4;
   ctx.setLineDash([10, 8]);
+
   ctx.beginPath();
   ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+
+  for (let i = 1; i < points.length; i++) {
+    ctx.lineTo(points[i].x, points[i].y);
+  }
+
   ctx.stroke();
   ctx.setLineDash([]);
+
   for (let i = 1; i < points.length; i++) {
     ctx.beginPath();
     ctx.arc(points[i].x, points[i].y, 5, 0, Math.PI * 2);
     ctx.fillStyle = "#ffeb3b";
     ctx.fill();
   }
+
   ctx.fillStyle = "#ffeb3b";
   ctx.font = "bold 15px Arial";
   ctx.textAlign = "left";
@@ -997,8 +1159,6 @@ function drawField() {
   ctx.fillStyle = "#278447";
   ctx.fillRect(0, 0, 900, 500);
 
-  // Keep both 10-yard boundaries the same distance from the screen edges.
-  // The darker strips outside them represent the two end-zone areas.
   ctx.fillStyle = "#1f6f3a";
   ctx.fillRect(0, 0, FIELD_START, 500);
   ctx.fillRect(FIELD_END, 0, 900 - FIELD_END, 500);
@@ -1006,9 +1166,9 @@ function drawField() {
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
 
-  // Yard lines are spaced evenly across the 80 yards between the two 10-yard lines.
   for (let yardLine = 0; yardLine <= 8; yardLine++) {
     const x = FIELD_START + PIXELS_PER_YARD * yardLine * 10;
+
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, 500);
@@ -1019,10 +1179,12 @@ function drawField() {
   ctx.strokeStyle = midfieldReached ? "#2ecc71" : "#00d9ff";
   ctx.lineWidth = 5;
   ctx.setLineDash([12, 8]);
+
   ctx.beginPath();
   ctx.moveTo(MIDFIELD_X, 0);
   ctx.lineTo(MIDFIELD_X, 500);
   ctx.stroke();
+
   ctx.setLineDash([]);
   ctx.fillStyle = midfieldReached ? "#2ecc71" : "#00d9ff";
   ctx.font = "bold 15px Arial";
@@ -1033,18 +1195,26 @@ function drawField() {
   ctx.save();
   ctx.strokeStyle = "#ffeb3b";
   ctx.lineWidth = 4;
+
   ctx.beginPath();
   ctx.moveTo(lineOfScrimmage, 0);
   ctx.lineTo(lineOfScrimmage, 500);
   ctx.stroke();
+
   ctx.restore();
 
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
   ctx.textAlign = "left";
   ctx.fillText(offenseDirection === 1 ? "OWN 10" : "OPP 10", FIELD_START / 2, 25);
+
   ctx.textAlign = "right";
-  ctx.fillText(offenseDirection === 1 ? "OPP 10" : "OWN 10", FIELD_END + (900 - FIELD_END) / 2, 25);
+  ctx.fillText(
+    offenseDirection === 1 ? "OPP 10" : "OWN 10",
+    FIELD_END + (900 - FIELD_END) / 2,
+    25
+  );
+
   ctx.textAlign = "center";
   ctx.font = "bold 17px Arial";
   ctx.fillText(offenseDirection === 1 ? "ATTACK →" : "← ATTACK", 450, 475);
@@ -1054,18 +1224,24 @@ function drawField() {
   players.forEach(player => {
     const color = player.role === "wr" ? "#3498db" :
       player.role === "cb" ? "#e74c3c" : "#f1c40f";
+
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(player.x, player.y, 13, 0, Math.PI * 2);
     ctx.fill();
+
     ctx.fillStyle = "white";
     ctx.font = "12px Arial";
     ctx.textAlign = "center";
+
     let label = (player.role || "PLAYER").toUpperCase();
+
     if (player.isAutomatic) label = "AUTO QB";
     if (player.id.startsWith("AI_WR")) label = "AI WR " + player.team;
     if (player.id.startsWith("AI_CB")) label = "AI CB " + player.team;
+
     ctx.fillText(label, player.x, player.y - 20);
+
     if (callingPlayers[player.id]) {
       ctx.fillStyle = "#ffeb3b";
       ctx.font = "bold 13px Arial";
@@ -1078,16 +1254,20 @@ function drawField() {
     ctx.strokeStyle = "#ffeb3b";
     ctx.lineWidth = 3;
     ctx.setLineDash([6, 4]);
+
     ctx.beginPath();
     ctx.arc(landingMarker.x, landingMarker.y, 19, 0, Math.PI * 2);
     ctx.stroke();
+
     ctx.setLineDash([]);
+
     ctx.beginPath();
     ctx.moveTo(landingMarker.x - 9, landingMarker.y);
     ctx.lineTo(landingMarker.x + 9, landingMarker.y);
     ctx.moveTo(landingMarker.x, landingMarker.y - 9);
     ctx.lineTo(landingMarker.x, landingMarker.y + 9);
     ctx.stroke();
+
     ctx.restore();
   }
 
@@ -1110,16 +1290,17 @@ function drawField() {
 
   if (ballCarrier && playStarted && !playEnded) {
     const carrier = players.find(p => p.id === ballCarrier);
+
     if (carrier) {
       ctx.fillStyle = "#ffeb3b";
       ctx.font = "bold 14px Arial";
       ctx.fillText("BALL", carrier.x, carrier.y - 35);
     }
   }
+
   ctx.textAlign = "left";
 }
 
-// FIELD GOAL METER — this runs before a play starts after the 4th-down choice.
 function startFieldGoal() {
   if (!fieldGoalMode || kickActive) return;
 
@@ -1129,11 +1310,16 @@ function startFieldGoal() {
   kickLastTime = performance.now();
 
   const targetEnd = offenseDirection === 1 ? FIELD_END : FIELD_START;
-  const yards = Math.max(0, Math.round(Math.abs(targetEnd - lineOfScrimmage) / PIXELS_PER_YARD));
+  const yards = Math.max(
+    0,
+    Math.round(Math.abs(targetEnd - lineOfScrimmage) / PIXELS_PER_YARD)
+  );
+
   kickDistance.textContent = "Approximate kick distance: " + (yards + 17) + " yards.";
 
   const distanceFactor = Math.max(1, yards / 25);
   kickSpeed = 0.0015 * distanceFactor;
+
   kickTarget.style.left = "46%";
   kickTarget.style.width = "8%";
   kickButton.disabled = false;
@@ -1144,23 +1330,29 @@ function startFieldGoal() {
 
 function animateKick(timestamp) {
   if (!kickActive) return;
+
   const delta = Math.min(50, timestamp - kickLastTime);
   kickLastTime = timestamp;
+
   kickPosition += kickDirection * kickSpeed * delta;
+
   if (kickPosition >= 1) {
     kickPosition = 1;
     kickDirection = -1;
   }
+
   if (kickPosition <= 0) {
     kickPosition = 0;
     kickDirection = 1;
   }
+
   kickPointer.style.left = "calc(" + (kickPosition * 100) + "% - 2px)";
   kickAnimation = requestAnimationFrame(animateKick);
 }
 
 startKickButton.onclick = () => {
   startFieldGoal();
+
   if (kickActive) {
     if (kickAnimation) cancelAnimationFrame(kickAnimation);
     kickAnimation = requestAnimationFrame(animateKick);
@@ -1169,8 +1361,10 @@ startKickButton.onclick = () => {
 
 kickButton.onclick = () => {
   if (!kickActive || !fieldGoalMode) return;
+
   kickActive = false;
   if (kickAnimation) cancelAnimationFrame(kickAnimation);
+
   kickButton.disabled = true;
   kickMessage.textContent = "KICKING...";
   socket.emit("fieldGoal", kickPosition);
@@ -1181,12 +1375,16 @@ function gameLoop(timestamp) {
     lastFrameTime = timestamp;
     fpsWindowStart = timestamp;
   }
+
   const deltaMs = timestamp - lastFrameTime;
   lastFrameTime = timestamp;
   fpsFrameCount++;
 
   if (timestamp - fpsWindowStart >= 500) {
-    currentFPS = Math.round(fpsFrameCount * 1000 / (timestamp - fpsWindowStart));
+    currentFPS = Math.round(
+      fpsFrameCount * 1000 / (timestamp - fpsWindowStart)
+    );
+
     fpsFrameCount = 0;
     fpsWindowStart = timestamp;
     updateConnectionInfo();
@@ -1195,6 +1393,7 @@ function gameLoop(timestamp) {
   moveMyPlayer(deltaMs);
   smoothRemotePlayers(deltaMs);
   drawField();
+
   requestAnimationFrame(gameLoop);
 }
 
