@@ -23,8 +23,8 @@ const QB_CLOCK_SECONDS = 10;
 
 const FIELD_START = 100;
 const FIELD_END = 800;
-const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
-const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
+const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
+const MIDFIELD = (FIELD_START + FIELD_END) / 2;
 const QB_OFFSET = 55;
 const QB_LINE_GAP = 14;
 
@@ -303,8 +303,11 @@ function resetPositions(room) {
     player.lastCall = 0;
 
     if (player.aiType === "receiver") {
+      // Keep the route selected during the countdown, but restart it from
+      // this fresh formation position so the AI WR begins moving on the snap.
       player.routeStep = 0;
-      player.route = null;
+      player.routeStartX = player.x;
+      player.routeStartY = player.y;
     }
   }
 
@@ -798,7 +801,6 @@ function throwPass(room, target, bullet = false) {
   if (!Number.isFinite(passTarget.x) || !Number.isFinite(passTarget.y)) return;
 
   clearQBTimer(room);
-
   const passSpeed = bullet ? BULLET_SPEED : BALL_SPEED;
   const startedAt = Date.now();
   let ballX = ballStartX;
