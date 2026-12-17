@@ -1836,13 +1836,29 @@ function handleReceiverTap(number) {
     ballCarrier
   ) return;
 
-  const receivers = getReceivers();
-
-  const myIndex = receivers.findIndex(
-    p => p.id === socket.id
+  const aiReceiver = players.find(p =>
+    p.isAI &&
+    p.role === "wr" &&
+    p.team === possessionTeam
   );
 
-  if (myIndex !== number - 1) return;
+  let target = "self";
+
+  if (number === 2 && aiReceiver) {
+    target = "ai";
+  } else if (!aiReceiver) {
+    // Preserve the old two-human-receiver controls
+    // when there is no AI receiver.
+    const receivers = getReceivers();
+
+    const myIndex = receivers.findIndex(
+      p => p.id === socket.id
+    );
+
+    if (myIndex !== number - 1) return;
+  } else if (number !== 1) {
+    return;
+  }
 
   receiverTapCounts[number] =
     (receiverTapCounts[number] || 0) + 1;
@@ -1850,7 +1866,8 @@ function handleReceiverTap(number) {
   if (receiverTapCounts[number] === 1) {
     receiverTapTimers[number] = setTimeout(() => {
       socket.emit("callForPass", {
-        bullet: false
+        bullet: false,
+        target
       });
 
       receiverTapCounts[number] = 0;
@@ -1863,11 +1880,11 @@ function handleReceiverTap(number) {
     receiverTapCounts[number] = 0;
 
     socket.emit("callForPass", {
-      bullet: true
+      bullet: true,
+      target
     });
   }
 }
-
 function hasMovementInput() {
   return Boolean(
     keys["w"] ||
