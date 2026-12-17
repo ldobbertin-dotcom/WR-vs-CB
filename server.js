@@ -270,7 +270,7 @@ function getRoutePreview(room) {
   };
 }
 
-function roomInfo(room) {
+function roomInfo(room, viewer = null) {
   syncRoles(room);
 
   const players = [
@@ -286,6 +286,14 @@ function roomInfo(room) {
       team: room.possessionTeam
     });
   }
+
+  const canSeeRoute = Boolean(
+    viewer &&
+    (
+      viewer.team === room.possessionTeam ||
+      viewer.offensiveRole === "alltimeqb"
+    )
+  );
 
   return {
     code: room.code,
@@ -326,7 +334,7 @@ function roomInfo(room) {
     gameWinner: room.gameWinner,
 
     qbTimeLeft: room.qbTimeLeft,
-    routePreview: getRoutePreview(room),
+    routePreview: canSeeRoute ? getRoutePreview(room) : null,
 
     fieldGoalDecisionPending: room.fieldGoalDecisionPending,
     fieldGoalMode: room.fieldGoalMode,
@@ -334,7 +342,6 @@ function roomInfo(room) {
     fieldGoalDecisionMade: room.fieldGoalDecisionMade
   };
 }
-
 function updateRoom(room) {
   io.to(room.code).emit("roomUpdate", roomInfo(room));
 }
