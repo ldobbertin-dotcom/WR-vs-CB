@@ -1039,6 +1039,7 @@ let humanOffenseCount = 0;
 let ball = null;
 let ballCarrier = null;
 let interceptionPopupTimer = null;
+let interceptionPopupActive = false;
 let interceptionReturnActive = false;
 let landingMarker = null;
 let callingPlayers = {};
@@ -1808,6 +1809,25 @@ function resetMovementTracking() {
   lastMoveSent = 0;
 }
 
+function showInterceptionPopup(duration = 1800) {
+  interceptionPopupActive = true;
+  resetMovementTracking();
+
+  if (interceptionPopupTimer) {
+    clearTimeout(interceptionPopupTimer);
+  }
+
+  interceptionPopup.style.display = "flex";
+
+  const safeDuration = Math.max(0, Number(duration) || 1800);
+  interceptionPopupTimer = setTimeout(() => {
+    interceptionPopup.style.display = "none";
+    interceptionPopupTimer = null;
+    interceptionPopupActive = false;
+    resetMovementTracking();
+  }, safeDuration);
+}
+
 function clearBallVisuals() {
   ball = null;
   ballCarrier = null;
@@ -2245,16 +2265,7 @@ socket.on("roomUpdate", data => {
 
   if (justIntercepted) {
     gameStatus.textContent = "INTERCEPTION! RUN!";
-
-    if (interceptionPopupTimer) {
-      clearTimeout(interceptionPopupTimer);
-    }
-
-    interceptionPopup.style.display = "flex";
-    interceptionPopupTimer = setTimeout(() => {
-      interceptionPopup.style.display = "none";
-      interceptionPopupTimer = null;
-    }, 1800);
+    showInterceptionPopup(1800);
   }
 
   roomInfo.textContent =
@@ -2526,16 +2537,7 @@ socket.on("ballIntercepted", data => {
   interceptionReturnActive = true;
 
   gameStatus.textContent = "INTERCEPTION! RUN!";
-
-  if (interceptionPopupTimer) {
-    clearTimeout(interceptionPopupTimer);
-  }
-
-  interceptionPopup.style.display = "flex";
-  interceptionPopupTimer = setTimeout(() => {
-    interceptionPopup.style.display = "none";
-    interceptionPopupTimer = null;
-  }, 1800);
+  showInterceptionPopup(data.pauseDuration || 1800);
 });
 
 socket.on("playEnded", data => {
@@ -2598,6 +2600,7 @@ socket.on("fieldGoalResult", data => {
 
 socket.on("possessionChange", data => {
   interceptionReturnActive = false;
+  interceptionPopupActive = false;
   if (interceptionPopupTimer) {
     clearTimeout(interceptionPopupTimer);
     interceptionPopupTimer = null;
@@ -2951,14 +2954,23 @@ function moveMyPlayer(deltaMs) {
   if (
     !playStarted ||
     playEnded ||
+    interceptionPopupActive ||
     !socket.connected
   ) return;
 
   const me = getMyPlayer();
   if (!me) return;
 
+  const isInterceptionReturner =
+    interceptionReturnActive && me.id === ballCarrier;
+
+  const isNormalPostCatchCornerback =
+    !interceptionReturnActive && myRole === "cb" && Boolean(ballCarrier);
+
+  // During an interception return, the returner gets the speed bonus,
+  // while the former offense's CBs chase at normal speed.
   const currentSpeed =
-    myRole === "cb" && ballCarrier
+    isInterceptionReturner || isNormalPostCatchCornerback
       ? cornerbackAfterCatchSpeed
       : speed;
 
@@ -3029,6 +3041,8 @@ function moveMyPlayer(deltaMs) {
 }
 
 function smoothRemotePlayers(deltaMs) {
+  if (interceptionPopupActive) return;
+
   const safeDelta = Math.min(deltaMs, 100);
 
   const smoothing =
