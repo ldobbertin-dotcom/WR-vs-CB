@@ -520,7 +520,14 @@ button:disabled {
   <div>
     <button class="roleButton" data-role="wr">Wide Receiver</button>
     <button class="roleButton" data-role="qb">Quarterback</button>
+    <button class="roleButton" data-role="alltimeqb">
+      All-Time QB (Both Teams)
+    </button>
   </div>
+
+  <p>
+    The All-Time QB plays quarterback for both teams, regardless of possession.
+  </p>
 
   <p>You automatically become a CB when your team is defending.</p>
 
@@ -604,8 +611,8 @@ button:disabled {
 
   <p>Move with WASD or arrow keys.</p>
   <p>Press SPACE on offense to start each play once everyone is ready.</p>
-  <p>Human QB: Click the field to throw. Double-click for a bullet pass.</p>
-  <p>Against AI QB: Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.</p>
+  <p>Human QB: Click to throw. Double-click for a bullet pass.</p>
+  <p>Against an AI QB: Press 1 for yourself or 2 for the AI receiver. Double-tap for a bullet pass.</p>
 </div>
 
 <div id="endScreen">
@@ -1098,7 +1105,10 @@ function updateStartPrompt() {
 
   let message;
 
-  if (myTeam === possessionTeam) {
+  if (
+    myTeam === possessionTeam ||
+    myOffensiveRole === "alltimeqb"
+  ) {
     message = "EVERYONE READY! PRESS SPACE TO START THE PLAY!";
   } else if (humanOffenseCount === 0) {
     message = "EVERYONE READY! PRESS SPACE TO START THE AI OFFENSE!";
@@ -1122,7 +1132,10 @@ function updateMyRoleFromPlayers() {
   myOffensiveRole = me.offensiveRole || myOffensiveRole;
   myTeam = me.team || myTeam;
 
-  if (me.offensiveRole) {
+  if (me.offensiveRole === "alltimeqb") {
+    selectedRoleText.textContent =
+      "ALL-TIME QB — PLAYS FOR BOTH TEAMS";
+  } else if (me.offensiveRole) {
     selectedRoleText.textContent =
       "Team " + me.team +
       " | Offense: " + me.offensiveRole.toUpperCase() +
@@ -1287,17 +1300,25 @@ document.querySelectorAll(".roleButton").forEach(button => {
     }
 
     myOffensiveRole = button.dataset.role;
-    myRole = myOffensiveRole;
+    myRole = myOffensiveRole === "alltimeqb"
+      ? "qb"
+      : myOffensiveRole;
+
     isReady = false;
 
     document.querySelectorAll(".roleButton").forEach(b => {
       b.classList.toggle("selected", b === button);
     });
 
-    selectedRoleText.textContent =
-      "Team " + myTeam +
-      " | Offense: " + myOffensiveRole.toUpperCase() +
-      " | Defense: CB";
+    if (myOffensiveRole === "alltimeqb") {
+      selectedRoleText.textContent =
+        "ALL-TIME QB — PLAYS FOR BOTH TEAMS";
+    } else {
+      selectedRoleText.textContent =
+        "Team " + myTeam +
+        " | Offense: " + myOffensiveRole.toUpperCase() +
+        " | Defense: CB";
+    }
 
     readyButton.textContent = "READY";
     readyButton.classList.remove("ready");
@@ -1354,8 +1375,7 @@ socket.on("roomUpdate", data => {
   allReady = Boolean(data.allPlayersReady);
   humanOffenseCount = data.humanOffenseCount || 0;
 
-  // Keep the browser synchronized with the server's play state.
-  // This also preserves the fix for being stuck after a sack.
+  // Keep the browser's play state synchronized with the server.
   playStarted = Boolean(data.playStarted);
   playEnded = Boolean(data.playEnded);
   countdownStarted = Boolean(data.countdownStarted);
@@ -1450,7 +1470,6 @@ socket.on("downUpdate", data => {
 
 socket.on("qbClock", seconds => {
   if (currentGameMode === "classic") return;
-
   if (seconds === null) return;
 
   qbTimeLeft = seconds;
@@ -1547,7 +1566,6 @@ socket.on("playStarted", data => {
   playEnded = false;
   countdownStarted = false;
 
-  // The following roomUpdate supplies the route preview for everyone.
   routePreview = null;
 
   hideFieldGoalUI();
@@ -1569,7 +1587,7 @@ socket.on("playStarted", data => {
     )
   ) {
     aimInfo.textContent =
-      "Tap 1 or 2 to call for a pass. Double-tap for a bullet pass.";
+      "Press 1 for yourself or 2 for the AI receiver. Double-tap for a bullet pass.";
   } else if (myRole === "qb") {
     aimInfo.textContent =
       "Click to pass. Double-click for a bullet pass.";
@@ -1847,8 +1865,6 @@ function handleReceiverTap(number) {
   if (number === 2 && aiReceiver) {
     target = "ai";
   } else if (!aiReceiver) {
-    // Preserve the old two-human-receiver controls
-    // when there is no AI receiver.
     const receivers = getReceivers();
 
     const myIndex = receivers.findIndex(
@@ -1885,6 +1901,7 @@ function handleReceiverTap(number) {
     });
   }
 }
+
 function hasMovementInput() {
   return Boolean(
     keys["w"] ||
@@ -2172,7 +2189,6 @@ function drawRoutePreview() {
     routePreview.points.length < 2
   ) return;
 
-  // Keep the route visible during the play for both teams.
   if (playEnded) return;
 
   const points = routePreview.points;
@@ -2370,6 +2386,10 @@ function drawField() {
     let label = (player.role || "PLAYER").toUpperCase();
 
     if (player.isAutomatic) label = "AUTO QB";
+
+    if (player.offensiveRole === "alltimeqb") {
+      label = "ALL-TIME QB";
+    }
 
     if (player.id.startsWith("AI_WR")) {
       label = "AI WR " + player.team;
