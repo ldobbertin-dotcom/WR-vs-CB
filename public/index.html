@@ -1351,6 +1351,11 @@ socket.on("roomUpdate", data => {
 
   allReady = Boolean(data.allPlayersReady);
   humanOffenseCount = data.humanOffenseCount || 0;
+
+  // IMPORTANT: Keep the website's play state synchronized
+  // with the server so the next play can start after a sack.
+  playStarted = Boolean(data.playStarted);
+  playEnded = Boolean(data.playEnded);
   countdownStarted = Boolean(data.countdownStarted);
 
   if (data.gameMode) {
@@ -1428,7 +1433,6 @@ socket.on("roomUpdate", data => {
 
   updateStartPrompt();
 });
-
 socket.on("downUpdate", data => {
   currentDown = data.down;
   yardsToGo = data.yardsToGo;
