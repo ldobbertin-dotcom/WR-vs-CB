@@ -249,8 +249,10 @@ const FIELD_END = 800;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
 const MIDFIELD_X = (FIELD_START + FIELD_END) / 2;
 const keys = {};
-const speed = 2.0;
-const cornerbackAfterCatchSpeed = 2.1;
+
+// Human and AI speeds are matched in pixels per 50 milliseconds.
+const speed = 6.2;
+const cornerbackAfterCatchSpeed = 6.5;
 const QB_LINE_GAP = 14;
 
 function updateConnectionInfo() {
@@ -906,7 +908,7 @@ canvas.addEventListener("dblclick", event => {
   event.preventDefault();
 });
 
-function moveMyPlayer() {
+function moveMyPlayer(deltaMs) {
   if (!playStarted || playEnded || !socket.connected) return;
   const me = getMyPlayer();
   if (!me) return;
@@ -924,8 +926,10 @@ function moveMyPlayer() {
   if (!dx && !dy) return;
 
   const length = Math.hypot(dx, dy);
-  dx = (dx / length) * currentSpeed;
-  dy = (dy / length) * currentSpeed;
+  const elapsed = Math.min(Math.max(deltaMs || 0, 0), 100);
+  const frameSpeed = currentSpeed * (elapsed / 50);
+  dx = (dx / length) * frameSpeed;
+  dy = (dy / length) * frameSpeed;
   let newX = me.x + dx;
   const newY = Math.max(20, Math.min(480, me.y + dy));
 
@@ -1188,7 +1192,7 @@ function gameLoop(timestamp) {
     updateConnectionInfo();
   }
 
-  moveMyPlayer();
+  moveMyPlayer(deltaMs);
   smoothRemotePlayers(deltaMs);
   drawField();
   requestAnimationFrame(gameLoop);
