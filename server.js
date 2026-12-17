@@ -1,4 +1,276 @@
-function roomInfo(room, viewer = null) {
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
+
+app.use(express.static("public"));
+
+const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 5;
+
+const TACKLE_DISTANCE = 34;
+const CATCH_DISTANCE = 30;
+const INTERCEPTION_DISTANCE = 25;
+
+const BALL_SPEED = 8.5;
+const BULLET_SPEED = 17;
+const BALL_UPDATE_RATE = 40;
+const MAX_FLIGHT_TIME = 5000;
+const QB_CLOCK_SECONDS = 10;
+
+const FIELD_START = 100;
+const FIELD_END = 800;
+const FIELD_MIN_X = FIELD_START - 85;
+const FIELD_MAX_X = FIELD_END + 85;
+const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
+const MIDFIELD = (FIELD_START + FIELD_END) / 2;
+const QB_OFFSET = 55;
+const QB_LINE_GAP = 14;
+
+const AI_WR_SPEED = 6.2;
+const AI_WR_CARRY_SPEED = 6.2;
+const AI_CB_COVER_SPEED = 6.2;
+const AI_CB_CHASE_SPEED = 6.5;
+
+const AI_ROUTES = [
+  { name: "SHORT COMEBACK", points: [[55,0],[105,0],[130,0],[105,0]] },
+  { name: "SHORT COMEBACK", points: [[55,0],[100,-10],[125,-10],[100,-10]] },
+  { name: "SHORT COMEBACK", points: [[55,0],[100,10],[125,10],[100,10]] },
+  { name: "QUICK OUT", points: [[70,0],[125,0],[125,-75],[175,-75]] },
+  { name: "QUICK OUT", points: [[70,0],[125,0],[125,75],[175,75]] },
+  { name: "SLANT", points: [[75,0],[145,-45],[230,-90]] },
+  { name: "SLANT", points: [[75,0],[145,45],[230,90]] },
+  { name: "CROSSING ROUTE", points: [[100,0],[190,0],[260,70],[350,70],[430,70]] },
+  { name: "CROSSING ROUTE", points: [[100,0],[190,0],[260,-70],[350,-70],[430,-70]] },
+  { name: "POST", points: [[100,0],[200,0],[280,-65],[400,-100],[500,-100]] },
+  { name: "POST", points: [[100,0],[200,0],[280,65],[400,100],[500,100]] },
+  { name: "CORNER", points: [[100,0],[200,0],[280,-85],[420,-135],[520,-135]] },
+  { name: "CORNER", points: [[100,0],[200,0],[280,85],[420,135],[520,135]] },
+  { name: "DEEP GO", points: [[100,0],[220,0],[340,0],[460,0],[580,0],[680,0]] },
+  { name: "DEEP SLANT", points: [[90,0],[190,-35],[300,-85],[420,-120],[540,-120]] },
+  { name: "DEEP SLANT", points: [[90,0],[190,35],[300,85],[420,120],[540,120]] },
+  { name: "DEEP CROSS", points: [[100,0],[200,0],[300,65],[410,65],[520,65],[620,65]] },
+  { name: "DEEP CROSS", points: [[100,0],[200,0],[300,-65],[410,-65],[520,-65],[620,-65]] }
+];
+
+const rooms = {};
+
+function makeRoomCode() {
+  return Math.random().toString(36).substring(2, 6).toUpperCase();
+}
+
+function getRoom(code) {
+  return rooms[String(code || "").toUpperCase()];
+}
+
+function otherTeam(team) {
+  return team === "A" ? "B" : "A";
+}
+
+function getDirection(team) {
+  return team === "A" ? 1 : -1;
+}
+
+function getOwnEnd(team) {
+  return team === "A" ? FIELD_START : FIELD_END;
+}
+
+function getTargetEnd(team) {
+  return team === "A" ? FIELD_END : FIELD_START;
+}
+
+function hasReachedMidfield(team, spot) {
+  return team === "A" ? spot >= MIDFIELD : spot <= MIDFIELD;
+}
+
+function getDistanceToTargetYards(team, spot) {
+  return Math.max(
+    0,
+    Math.abs(getTargetEnd(team) - spot) / PIXELS_PER_YARD
+  );
+}
+
+function getPlayer(room, id) {
+  return room.players[id] || room.aiPlayers[id] || null;
+}
+
+function cleanChatName(value) {
+  return String(value || "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 16);
+}
+
+function assignChatName(room, socket, requestedName) {
+  let name = cleanChatName(requestedName);
+
+  if (!name) {
+    name = "Player " + room.nextChatNumber;
+    room.nextChatNumber++;
+  }
+
+  room.chatNames[socket.id] = name;
+  socket.emit("lobbyChatName", name);
+}
+
+function isClassic(room) {
+  return room.gameMode === "classic";
+}
+
+function getEffectiveRole(room, player) {
+  if (player.isAI) return player.role;
+
+  // The All-Time QB plays quarterback for whichever team has possession.
+  if (player.offensiveRole === "alltimeqb") {
+    return "qb";
+  }
+
+  if (player.team === room.possessionTeam) {
+    return player.offensiveRole;
+  }
+
+  return "cb";
+}
+
+function syncRoles(room) {
+  for (const player of Object.values(room.players)) {
+    player.role = getEffectiveRole(room, player);
+  }
+}
+
+// Normal offensive players belong to the team with possession.
+// The All-Time QB is included regardless of their selected lobby team.
+function getOffensivePlayers(room) {
+  return Object.values(room.players).filter(
+    p =>
+      p.team === room.possessionTeam ||
+      p.offensiveRole === "alltimeqb"
+  );
+}
+
+function getAIReceiver(room, team = room.possessionTeam) {
+  return room.aiPlayers[`AI_WR_${team}`] || null;
+}
+
+function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
+  return room.aiPlayers[`AI_CB_${team}`] || null;
+}
+
+function getActiveAIPlayers(room) {
+  const receiver = getAIReceiver(room);
+  const cornerback = getAICornerback(room);
+
+  return [receiver, cornerback].filter(Boolean);
+}
+
+function getQB(room) {
+  const allTimeQB = Object.values(room.players).find(
+    p => p.offensiveRole === "alltimeqb"
+  );
+
+  if (allTimeQB) return allTimeQB;
+
+  const qb = getOffensivePlayers(room).find(
+    p => p.offensiveRole === "qb"
+  );
+
+  return qb || room.autoQB;
+}
+
+function hasHumanQB(room) {
+  return Object.values(room.players).some(
+    p =>
+      p.offensiveRole === "alltimeqb" ||
+      (
+        p.team === room.possessionTeam &&
+        p.offensiveRole === "qb"
+      )
+  );
+}
+
+function getReceivers(room) {
+  const humans = getOffensivePlayers(room).filter(
+    p => p.offensiveRole === "wr"
+  );
+
+  const ai = getAIReceiver(room) ? [getAIReceiver(room)] : [];
+
+  return [...humans, ...ai].sort(
+    (a, b) => (a.joinOrder || 999) - (b.joinOrder || 999)
+  );
+}
+
+function getDefenders(room) {
+  const humans = Object.values(room.players).filter(
+    p =>
+      p.team !== room.possessionTeam &&
+      p.offensiveRole !== "alltimeqb"
+  );
+
+  const ai = getAICornerback(room) ? [getAICornerback(room)] : [];
+
+  return [...humans, ...ai];
+}
+
+function allPlayersReady(room) {
+  const players = Object.values(room.players);
+
+  return players.length >= 1 &&
+    players.length <= MAX_PLAYERS &&
+    players.every(p => p.team && p.offensiveRole && p.ready) &&
+    getReceivers(room).length > 0;
+}
+
+function getRoutePreview(room) {
+  const receiver = getAIReceiver(room);
+
+  if (
+    !receiver ||
+    !receiver.route ||
+    room.playEnded
+  ) {
+    return null;
+  }
+
+  const direction = getDirection(room.possessionTeam);
+  const points = [{ x: receiver.x, y: receiver.y }];
+  const firstRemainingStep = receiver.routeStep || 0;
+
+  for (
+    let i = firstRemainingStep;
+    i < receiver.route.points.length;
+    i++
+  ) {
+    const waypoint = receiver.route.points[i];
+
+    points.push({
+      x: Math.max(
+        FIELD_START + 5,
+        Math.min(
+          FIELD_END - 5,
+          receiver.routeStartX + direction * waypoint[0]
+        )
+      ),
+      y: Math.max(
+        25,
+        Math.min(475, receiver.routeStartY + waypoint[1])
+      )
+    });
+  }
+
+  if (points.length < 2) return null;
+
+  return {
+    name: receiver.route.name,
+    points
+  };
+}
+
+function roomInfo(room) {
   syncRoles(room);
 
   const players = [
@@ -14,14 +286,6 @@ function roomInfo(room, viewer = null) {
       team: room.possessionTeam
     });
   }
-
-  const canSeeRoute = Boolean(
-    viewer &&
-    (
-      viewer.team === room.possessionTeam ||
-      viewer.offensiveRole === "alltimeqb"
-    )
-  );
 
   return {
     code: room.code,
@@ -62,7 +326,7 @@ function roomInfo(room, viewer = null) {
     gameWinner: room.gameWinner,
 
     qbTimeLeft: room.qbTimeLeft,
-    routePreview: canSeeRoute ? getRoutePreview(room) : null,
+    routePreview: getRoutePreview(room),
 
     fieldGoalDecisionPending: room.fieldGoalDecisionPending,
     fieldGoalMode: room.fieldGoalMode,
@@ -70,3 +334,2010 @@ function roomInfo(room, viewer = null) {
     fieldGoalDecisionMade: room.fieldGoalDecisionMade
   };
 }
+
+function updateRoom(room) {
+  io.to(room.code).emit("roomUpdate", roomInfo(room));
+}
+
+function broadcastPlayerMove(room, player) {
+  io.to(room.code).emit("playerMoved", {
+    id: player.id,
+    x: player.x,
+    y: player.y
+  });
+}
+
+function broadcastResetPositions(room) {
+  const visiblePlayers = [
+    ...Object.values(room.players),
+    ...getActiveAIPlayers(room)
+  ];
+
+  if (!hasHumanQB(room)) {
+    visiblePlayers.push(room.autoQB);
+  }
+
+  for (const player of visiblePlayers) {
+    broadcastPlayerMove(room, player);
+  }
+
+  updateRoom(room);
+}
+
+function assignNextAIRoute(room) {
+  const receiver = getAIReceiver(room);
+
+  if (!receiver) return;
+
+  const route = AI_ROUTES[
+    Math.floor(Math.random() * AI_ROUTES.length)
+  ];
+
+  receiver.route = route;
+  receiver.routeStep = 0;
+  receiver.routeStartX = receiver.x;
+  receiver.routeStartY = receiver.y;
+}
+
+function resetPositions(room) {
+  syncRoles(room);
+
+  const direction = getDirection(room.possessionTeam);
+  const receivers = getReceivers(room);
+  const defenders = getDefenders(room);
+
+  const allPlayers = [
+    ...Object.values(room.players),
+    ...Object.values(room.aiPlayers)
+  ];
+
+  for (const player of allPlayers) {
+    const role = getEffectiveRole(room, player);
+
+    if (role === "qb") {
+      player.x = Math.max(
+        FIELD_MIN_X,
+        Math.min(
+          FIELD_END,
+          room.lineOfScrimmage - direction * QB_OFFSET
+        )
+      );
+
+      player.y = 250;
+    } else if (role === "wr") {
+      const index = receivers.findIndex(
+        p => p.id === player.id
+      );
+
+      player.x = Math.max(
+        FIELD_MIN_X,
+        Math.min(
+          FIELD_END,
+          room.lineOfScrimmage - direction * 35
+        )
+      );
+
+      player.y = index % 2 === 0 ? 180 : 320;
+    } else {
+      const index = defenders.findIndex(
+        p => p.id === player.id
+      );
+
+      player.x = Math.max(
+        FIELD_MIN_X,
+        Math.min(
+          FIELD_MAX_X,
+          room.lineOfScrimmage + direction * 40
+        )
+      );
+
+      player.y = index % 2 === 0 ? 180 : 320;
+    }
+
+    player.vx = 0;
+    player.vy = 0;
+    player.lastMoveAt = Date.now();
+    player.calling = false;
+    player.lastCall = 0;
+
+    if (player.aiType === "receiver") {
+      player.routeStep = 0;
+      player.routeStartX = player.x;
+      player.routeStartY = player.y;
+    }
+  }
+
+  room.autoQB.x = Math.max(
+    FIELD_MIN_X,
+    Math.min(
+      FIELD_MAX_X,
+      room.lineOfScrimmage - direction * QB_OFFSET
+    )
+  );
+
+  room.autoQB.y = 250;
+
+  room.ballPosition = null;
+  room.ballInFlight = false;
+  room.ballCarrier = null;
+  room.hasCaughtBall = false;
+  room.passTarget = null;
+  room.interceptionSpot = null;
+  room.qbTimeLeft = QB_CLOCK_SECONDS;
+
+  io.to(room.code).emit("clearBall");
+  broadcastResetPositions(room);
+}
+
+function isFieldGoalDecisionEligible(room) {
+  return !isClassic(room) &&
+    room.down === 4 &&
+    room.midfieldReached &&
+    !room.gameOver;
+}
+
+function offerFieldGoalDecision(room) {
+  if (
+    room.fieldGoalDecisionPending ||
+    room.fieldGoalMode ||
+    room.fieldGoalDecisionMade
+  ) return;
+
+  room.fieldGoalDecisionPending = true;
+
+  room.fieldGoalDistance = Math.round(
+    getDistanceToTargetYards(
+      room.possessionTeam,
+      room.lineOfScrimmage
+    ) + 17
+  );
+
+  room.countdownStarted = false;
+  room.playStarted = false;
+
+  io.to(room.code).emit("fieldGoalDecision", {
+    possessionTeam: room.possessionTeam,
+    distance: room.fieldGoalDistance,
+    lineOfScrimmage: room.lineOfScrimmage,
+    offenseDirection: getDirection(room.possessionTeam)
+  });
+
+  updateRoom(room);
+}
+
+function clearQBTimer(room) {
+  clearInterval(room.qbTimer);
+  room.qbTimer = null;
+}
+
+function startQBTimer(room) {
+  clearQBTimer(room);
+
+  room.qbTimeLeft = QB_CLOCK_SECONDS;
+  io.to(room.code).emit("qbClock", room.qbTimeLeft);
+
+  room.qbTimer = setInterval(() => {
+    if (!room.playStarted || room.playEnded) {
+      clearQBTimer(room);
+      return;
+    }
+
+    room.qbTimeLeft--;
+    io.to(room.code).emit("qbClock", room.qbTimeLeft);
+
+    if (room.qbTimeLeft <= 0) {
+      clearQBTimer(room);
+      endPlay(room, "sack");
+    }
+  }, 1000);
+}
+
+function startCountdown(room) {
+  if (
+    room.countdownStarted ||
+    room.playStarted ||
+    room.playEnded ||
+    room.driveOver ||
+    room.gameOver ||
+    room.fieldGoalMode ||
+    room.fieldGoalDecisionPending
+  ) return;
+
+  if (!allPlayersReady(room)) return;
+
+  if (
+    isFieldGoalDecisionEligible(room) &&
+    !room.fieldGoalDecisionMade
+  ) {
+    offerFieldGoalDecision(room);
+    return;
+  }
+
+  assignNextAIRoute(room);
+  updateRoom(room);
+
+  room.countdownStarted = true;
+
+  let count = 3;
+
+  io.to(room.code).emit("countdownTick", count);
+  updateRoom(room);
+
+  room.countdownTimer = setInterval(() => {
+    count--;
+
+    if (count > 0) {
+      io.to(room.code).emit("countdownTick", count);
+    } else {
+      clearInterval(room.countdownTimer);
+      room.countdownStarted = false;
+      startPlay(room);
+    }
+  }, 1000);
+}
+
+function clearRoomTimers(room) {
+  clearInterval(room.countdownTimer);
+  clearInterval(room.aiTimer);
+  clearInterval(room.qbTimer);
+  clearTimeout(room.ballTimer);
+  clearTimeout(room.nextPlayTimer);
+}
+
+function startPlay(room) {
+  if (
+    room.playStarted ||
+    room.playEnded ||
+    room.driveOver ||
+    room.gameOver ||
+    room.fieldGoalDecisionPending ||
+    room.fieldGoalMode
+  ) return;
+
+  if (!allPlayersReady(room)) return;
+
+  resetPositions(room);
+
+  room.hasStartedGame = true;
+  room.playEnded = false;
+  room.playStarted = true;
+  room.hasCaughtBall = false;
+  room.ballInFlight = false;
+  room.ballCarrier = null;
+  room.ballPosition = null;
+  room.passTarget = null;
+  room.fieldGoalDecisionMade = false;
+
+  syncRoles(room);
+
+  io.to(room.code).emit("clearBall");
+  io.to(room.code).emit("playStarted", roomInfo(room));
+
+  if (isClassic(room)) {
+    clearQBTimer(room);
+    room.qbTimeLeft = null;
+    io.to(room.code).emit("qbClock", null);
+  } else {
+    startQBTimer(room);
+  }
+
+  updateRoom(room);
+}
+
+function calculateLeadTarget(receiver, startX, startY, bullet = false) {
+  const speed = (bullet ? BULLET_SPEED : BALL_SPEED) *
+    1000 / BALL_UPDATE_RATE;
+
+  let vx = receiver.vx || 0;
+  let vy = receiver.vy || 0;
+
+  if (Date.now() - (receiver.lastMoveAt || 0) > 150) {
+    vx = 0;
+    vy = 0;
+  }
+
+  let flightTime = Math.hypot(
+    receiver.x - startX,
+    receiver.y - startY
+  ) / speed;
+
+  flightTime = Math.min(flightTime, 1.5);
+
+  let targetX = receiver.x;
+  let targetY = receiver.y;
+
+  for (let i = 0; i < 3; i++) {
+    targetX = receiver.x + vx * flightTime;
+    targetY = receiver.y + vy * flightTime;
+
+    targetX = Math.max(
+      FIELD_MIN_X,
+      Math.min(FIELD_MAX_X, targetX)
+    );
+
+    targetY = Math.max(20, Math.min(480, targetY));
+
+    flightTime = Math.hypot(
+      targetX - startX,
+      targetY - startY
+    ) / speed;
+  }
+
+  return { x: targetX, y: targetY };
+}
+
+function checkForInterception(room, target) {
+  for (const defender of getDefenders(room)) {
+    const distance = Math.hypot(
+      defender.x - target.x,
+      defender.y - target.y
+    );
+
+    if (distance <= INTERCEPTION_DISTANCE) {
+      let chance = 0.35;
+
+      if (distance <= 17) chance = 0.65;
+      if (distance <= 10) chance = 0.85;
+
+      if (Math.random() < chance) {
+        return defender;
+      }
+    }
+  }
+
+  return null;
+}
+
+function checkForTackle(room) {
+  if (
+    !room.playStarted ||
+    room.playEnded ||
+    !room.hasCaughtBall ||
+    !room.ballCarrier
+  ) return;
+
+  const carrier = getPlayer(room, room.ballCarrier);
+  if (!carrier) return;
+
+  const direction = getDirection(room.possessionTeam);
+  const targetEnd = getTargetEnd(room.possessionTeam);
+
+  if (
+    (direction === 1 && carrier.x >= targetEnd) ||
+    (direction === -1 && carrier.x <= targetEnd)
+  ) {
+    endPlay(room, "touchdown");
+    return;
+  }
+
+  for (const defender of getDefenders(room)) {
+    if (
+      Math.hypot(
+        defender.x - carrier.x,
+        defender.y - carrier.y
+      ) <= TACKLE_DISTANCE
+    ) {
+      endPlay(room, "tackled");
+      return;
+    }
+  }
+}
+
+function resetDriveAt(room, spot) {
+  room.down = 1;
+
+  room.lineOfScrimmage = Math.max(
+    FIELD_START,
+    Math.min(FIELD_END, spot)
+  );
+
+  room.midfieldReached = hasReachedMidfield(
+    room.possessionTeam,
+    room.lineOfScrimmage
+  );
+
+  const target = room.midfieldReached
+    ? getTargetEnd(room.possessionTeam)
+    : MIDFIELD;
+
+  room.yardsToGo = Math.max(
+    1,
+    Math.ceil(
+      Math.abs(target - room.lineOfScrimmage) / PIXELS_PER_YARD
+    )
+  );
+
+  room.driveOver = false;
+  room.playStarted = false;
+  room.playEnded = false;
+  room.countdownStarted = false;
+  room.hasCaughtBall = false;
+  room.ballInFlight = false;
+  room.ballCarrier = null;
+  room.ballPosition = null;
+  room.passTarget = null;
+  room.interceptionSpot = null;
+  room.fieldGoalDecisionPending = false;
+  room.fieldGoalMode = false;
+  room.fieldGoalDecisionMade = false;
+  room.fieldGoalDistance = 0;
+}
+
+function finishGame(room) {
+  room.gameOver = true;
+  room.driveOver = true;
+  room.playStarted = false;
+  room.playEnded = true;
+  room.fieldGoalDecisionPending = false;
+  room.fieldGoalMode = false;
+
+  room.gameWinner =
+    room.teamAScore > room.teamBScore ? "A" :
+    room.teamBScore > room.teamAScore ? "B" : "TIE";
+
+  clearQBTimer(room);
+  clearInterval(room.countdownTimer);
+
+  io.to(room.code).emit("gameOver", {
+    winner: room.gameWinner,
+    teamAScore: room.teamAScore,
+    teamBScore: room.teamBScore
+  });
+
+  updateRoom(room);
+}
+
+function beginNextPossession(room, spot) {
+  if (room.gameOver) return;
+
+  const previousTeam = room.possessionTeam;
+  const nextTeam = otherTeam(previousTeam);
+
+  if (isClassic(room)) {
+    room.possessionTeam = nextTeam;
+    room.driveOver = false;
+
+    resetDriveAt(room, spot);
+    syncRoles(room);
+
+    for (const player of Object.values(room.players)) {
+      player.ready = true;
+    }
+
+    io.to(room.code).emit("possessionChange", {
+      possessionTeam: room.possessionTeam,
+      quarter: room.quarter,
+      overtime: false,
+      overtimeNumber: 0,
+      offenseDirection: getDirection(room.possessionTeam),
+      lineOfScrimmage: room.lineOfScrimmage,
+      gameMode: room.gameMode
+    });
+
+    resetPositions(room);
+    updateRoom(room);
+    return;
+  }
+
+  room.possessionsCompleted[previousTeam] = true;
+
+  if (
+    room.possessionsCompleted.A &&
+    room.possessionsCompleted.B
+  ) {
+    if (!room.overtime && room.quarter < 4) {
+      room.quarter++;
+      room.possessionsCompleted = { A: false, B: false };
+      room.possessionTeam = "A";
+      spot = getOwnEnd("A");
+    } else if (!room.overtime) {
+      if (room.teamAScore !== room.teamBScore) {
+        finishGame(room);
+        return;
+      }
+
+      room.overtime = true;
+      room.overtimeNumber = 1;
+      room.possessionsCompleted = { A: false, B: false };
+      room.possessionTeam = "A";
+      spot = getOwnEnd("A");
+    } else {
+      if (room.teamAScore !== room.teamBScore) {
+        finishGame(room);
+        return;
+      }
+
+      room.overtimeNumber++;
+      room.possessionsCompleted = { A: false, B: false };
+      room.possessionTeam = "A";
+      spot = getOwnEnd("A");
+    }
+  } else {
+    room.possessionTeam = nextTeam;
+  }
+
+  room.driveOver = false;
+
+  resetDriveAt(room, spot);
+  syncRoles(room);
+
+  for (const player of Object.values(room.players)) {
+    player.ready = true;
+  }
+
+  io.to(room.code).emit("possessionChange", {
+    possessionTeam: room.possessionTeam,
+    quarter: room.quarter,
+    overtime: room.overtime,
+    overtimeNumber: room.overtimeNumber,
+    offenseDirection: getDirection(room.possessionTeam),
+    lineOfScrimmage: room.lineOfScrimmage,
+    gameMode: room.gameMode
+  });
+
+  resetPositions(room);
+  updateRoom(room);
+}
+
+function finishDown(room, reason) {
+  clearQBTimer(room);
+
+  room.fieldGoalDecisionPending = false;
+  room.fieldGoalMode = false;
+  room.fieldGoalDecisionMade = false;
+
+  if (reason === "touchdown") {
+    if (room.possessionTeam === "A") {
+      room.teamAScore += 7;
+    } else {
+      room.teamBScore += 7;
+    }
+
+    io.to(room.code).emit("touchdown", {
+      team: room.possessionTeam,
+      points: 7
+    });
+
+    const scoringSpot = getTargetEnd(room.possessionTeam);
+
+    updateRoom(room);
+    beginNextPossession(room, scoringSpot);
+    return;
+  }
+
+  if (reason === "interception") {
+    const spot = Number.isFinite(room.interceptionSpot)
+      ? room.interceptionSpot
+      : (
+          room.passTarget
+            ? room.passTarget.x
+            : room.lineOfScrimmage
+        );
+
+    io.to(room.code).emit("defenseWins", {
+      message: "INTERCEPTED! POSSESSION CHANGES!"
+    });
+
+    beginNextPossession(room, spot);
+    return;
+  }
+
+  const direction = getDirection(room.possessionTeam);
+  let newSpot = room.lineOfScrimmage;
+
+  if (reason === "tackled" && room.ballCarrier) {
+    const carrier = getPlayer(room, room.ballCarrier);
+
+    if (carrier) {
+      newSpot = direction === 1
+        ? Math.max(room.lineOfScrimmage, carrier.x)
+        : Math.min(room.lineOfScrimmage, carrier.x);
+
+      const reachedEnd = direction === 1
+        ? carrier.x >= FIELD_END
+        : carrier.x <= FIELD_START;
+
+      if (reachedEnd) {
+        if (room.possessionTeam === "A") {
+          room.teamAScore += 7;
+        } else {
+          room.teamBScore += 7;
+        }
+
+        io.to(room.code).emit("touchdown", {
+          team: room.possessionTeam,
+          points: 7
+        });
+
+        beginNextPossession(
+          room,
+          getTargetEnd(room.possessionTeam)
+        );
+
+        return;
+      }
+    }
+  }
+
+  if (reason === "sack") {
+    newSpot = room.lineOfScrimmage -
+      direction * (5 * PIXELS_PER_YARD);
+  }
+
+  newSpot = Math.max(
+    FIELD_START,
+    Math.min(FIELD_END, newSpot)
+  );
+
+  if (
+    !room.midfieldReached &&
+    hasReachedMidfield(room.possessionTeam, newSpot)
+  ) {
+    room.midfieldReached = true;
+    room.down = 1;
+  } else {
+    room.down++;
+  }
+
+  room.lineOfScrimmage = newSpot;
+
+  const target = room.midfieldReached
+    ? getTargetEnd(room.possessionTeam)
+    : MIDFIELD;
+
+  room.yardsToGo = Math.max(
+    1,
+    Math.ceil(
+      Math.abs(target - newSpot) / PIXELS_PER_YARD
+    )
+  );
+
+  if (room.down > 4) {
+    io.to(room.code).emit("defenseWins", {
+      message: "TURNOVER ON DOWNS!"
+    });
+
+    beginNextPossession(room, newSpot);
+    return;
+  }
+
+  io.to(room.code).emit("downUpdate", {
+    down: room.down,
+    yardsToGo: room.yardsToGo,
+    lineOfScrimmage: room.lineOfScrimmage,
+    midfieldReached: room.midfieldReached,
+    offenseDirection: getDirection(room.possessionTeam)
+  });
+
+  updateRoom(room);
+
+  room.nextPlayTimer = setTimeout(() => {
+    if (room.gameOver || room.driveOver) return;
+
+    room.playEnded = false;
+    resetPositions(room);
+    updateRoom(room);
+  }, 1800);
+}
+
+function endPlay(room, reason) {
+  if (room.playEnded || room.gameOver) return;
+
+  room.playEnded = true;
+  room.playStarted = false;
+
+  clearQBTimer(room);
+  clearTimeout(room.ballTimer);
+
+  io.to(room.code).emit("playEnded", { reason });
+
+  finishDown(room, reason);
+  updateRoom(room);
+}
+
+function throwPass(room, target, bullet = false) {
+  if (
+    !room.playStarted ||
+    room.playEnded ||
+    room.ballInFlight ||
+    room.hasCaughtBall
+  ) return;
+
+  const qb = getQB(room);
+  if (!qb) return;
+
+  const ballStartX = qb.x;
+  const ballStartY = qb.y;
+
+  const passTarget = {
+    x: Math.max(
+      FIELD_MIN_X,
+      Math.min(FIELD_MAX_X, Number(target.x))
+    ),
+    y: Math.max(20, Math.min(480, Number(target.y)))
+  };
+
+  if (
+    !Number.isFinite(passTarget.x) ||
+    !Number.isFinite(passTarget.y)
+  ) return;
+
+  clearQBTimer(room);
+
+  const passSpeed = bullet ? BULLET_SPEED : BALL_SPEED;
+  const startedAt = Date.now();
+
+  let ballX = ballStartX;
+  let ballY = ballStartY;
+
+  room.ballInFlight = true;
+  room.ballPosition = { x: ballX, y: ballY };
+  room.passTarget = passTarget;
+  room.interceptionSpot = null;
+
+  io.to(room.code).emit("passThrown", {
+    startX: ballX,
+    startY: ballY,
+    targetX: passTarget.x,
+    targetY: passTarget.y,
+    flightTime: MAX_FLIGHT_TIME,
+    bullet
+  });
+
+  function updateBall() {
+    if (!room.playStarted || room.playEnded) {
+      room.ballInFlight = false;
+      return;
+    }
+
+    const dx = passTarget.x - ballX;
+    const dy = passTarget.y - ballY;
+    const distance = Math.hypot(dx, dy);
+
+    if (distance <= passSpeed) {
+      ballX = passTarget.x;
+      ballY = passTarget.y;
+
+      room.ballInFlight = false;
+      room.ballPosition = { x: ballX, y: ballY };
+
+      io.to(room.code).emit("ballPosition", {
+        x: ballX,
+        y: ballY
+      });
+
+      const interceptor = checkForInterception(
+        room,
+        passTarget
+      );
+
+      if (interceptor) {
+        room.interceptionSpot = interceptor.x;
+
+        io.to(room.code).emit("ballIntercepted", {
+          defenderId: interceptor.id
+        });
+
+        endPlay(room, "interception");
+        return;
+      }
+
+      const caughtBy = getReceivers(room).find(receiver =>
+        Math.hypot(
+          receiver.x - ballX,
+          receiver.y - ballY
+        ) <= CATCH_DISTANCE
+      );
+
+      if (caughtBy) {
+        room.hasCaughtBall = true;
+        room.ballCarrier = caughtBy.id;
+
+        io.to(room.code).emit("ballCaught", {
+          receiverId: caughtBy.id
+        });
+
+        checkForTackle(room);
+      } else {
+        endPlay(room, "incomplete");
+      }
+
+      return;
+    }
+
+    if (Date.now() - startedAt >= MAX_FLIGHT_TIME) {
+      room.ballInFlight = false;
+      endPlay(room, "incomplete");
+      return;
+    }
+
+    ballX += (dx / distance) * passSpeed;
+    ballY += (dy / distance) * passSpeed;
+
+    room.ballPosition = { x: ballX, y: ballY };
+
+    io.to(room.code).emit("ballPosition", {
+      x: ballX,
+      y: ballY
+    });
+
+    room.ballTimer = setTimeout(
+      updateBall,
+      BALL_UPDATE_RATE
+    );
+  }
+
+  updateBall();
+}
+
+function moveToward(
+  player,
+  targetX,
+  targetY,
+  maxStep,
+  minX = FIELD_MIN_X,
+  maxX = FIELD_MAX_X
+) {
+  const dx = targetX - player.x;
+  const dy = targetY - player.y;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance < 1) return false;
+
+  const step = Math.min(maxStep, distance);
+
+  player.x += (dx / distance) * step;
+  player.y += (dy / distance) * step;
+
+  player.x = Math.max(minX, Math.min(maxX, player.x));
+  player.y = Math.max(20, Math.min(480, player.y));
+
+  return true;
+}
+
+function updateAIReceiver(room, now) {
+  const receiver = getAIReceiver(room);
+  if (!receiver) return;
+
+  const direction = getDirection(room.possessionTeam);
+  const targetEnd = getTargetEnd(room.possessionTeam);
+
+  if (
+    room.ballInFlight &&
+    room.passTarget &&
+    !room.hasCaughtBall
+  ) {
+    if (
+      moveToward(
+        receiver,
+        room.passTarget.x,
+        room.passTarget.y,
+        AI_WR_SPEED
+      )
+    ) {
+      broadcastPlayerMove(room, receiver);
+    }
+
+    return;
+  }
+
+  if (room.ballCarrier === receiver.id) {
+    const carryTarget = targetEnd + direction * 35;
+
+    moveToward(
+      receiver,
+      carryTarget,
+      250,
+      AI_WR_CARRY_SPEED
+    );
+
+    broadcastPlayerMove(room, receiver);
+    checkForTackle(room);
+
+    return;
+  }
+
+  if (
+    room.hasCaughtBall ||
+    !receiver.route ||
+    !receiver.route.points.length
+  ) return;
+
+  let step = receiver.routeStep || 0;
+
+  if (step >= receiver.route.points.length) return;
+
+  let waypoint = receiver.route.points[step];
+
+  let targetX = receiver.routeStartX +
+    direction * waypoint[0];
+
+  let targetY = receiver.routeStartY +
+    waypoint[1];
+
+  targetX = Math.max(
+    FIELD_START + 5,
+    Math.min(FIELD_END - 5, targetX)
+  );
+
+  targetY = Math.max(25, Math.min(475, targetY));
+
+  const distance = Math.hypot(
+    targetX - receiver.x,
+    targetY - receiver.y
+  );
+
+  if (distance <= 12) {
+    receiver.routeStep++;
+    step = receiver.routeStep;
+
+    if (step >= receiver.route.points.length) return;
+
+    waypoint = receiver.route.points[step];
+
+    targetX = receiver.routeStartX +
+      direction * waypoint[0];
+
+    targetY = receiver.routeStartY +
+      waypoint[1];
+
+    targetX = Math.max(
+      FIELD_START + 5,
+      Math.min(FIELD_END - 5, targetX)
+    );
+
+    targetY = Math.max(25, Math.min(475, targetY));
+  }
+
+  const oldX = receiver.x;
+  const oldY = receiver.y;
+
+  if (
+    moveToward(
+      receiver,
+      targetX,
+      targetY,
+      AI_WR_SPEED
+    )
+  ) {
+    receiver.vx = (receiver.x - oldX) * 20;
+    receiver.vy = (receiver.y - oldY) * 20;
+    receiver.lastMoveAt = now;
+
+    broadcastPlayerMove(room, receiver);
+  }
+}
+
+function updateAI(room) {
+  if (!room.playStarted || room.playEnded) return;
+
+  const now = Date.now();
+  const aiReceiver = getAIReceiver(room);
+  const aiCornerback = getAICornerback(room);
+  const direction = getDirection(room.possessionTeam);
+
+  if (aiReceiver) {
+    updateAIReceiver(room, now);
+  }
+
+  if (aiCornerback) {
+    const carrier = room.hasCaughtBall
+      ? getPlayer(room, room.ballCarrier)
+      : null;
+
+    let targetX;
+    let targetY;
+    let speed;
+
+    if (carrier) {
+      targetX = carrier.x;
+      targetY = carrier.y;
+      speed = AI_CB_CHASE_SPEED;
+    } else {
+      const receivers = getReceivers(room);
+
+      if (receivers.length) {
+        const receiver = receivers.reduce((closest, current) => {
+          const a = Math.hypot(
+            closest.x - aiCornerback.x,
+            closest.y - aiCornerback.y
+          );
+
+          const b = Math.hypot(
+            current.x - aiCornerback.x,
+            current.y - aiCornerback.y
+          );
+
+          return b < a ? current : closest;
+        });
+
+        targetX = receiver.x + direction * 18;
+        targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
+        speed = AI_CB_COVER_SPEED;
+
+        if (room.ballInFlight && room.passTarget) {
+          const receiverDistance = Math.hypot(
+            receiver.x - aiCornerback.x,
+            receiver.y - aiCornerback.y
+          );
+
+          const ballDistance = Math.hypot(
+            room.passTarget.x - aiCornerback.x,
+            room.passTarget.y - aiCornerback.y
+          );
+
+          if (ballDistance < receiverDistance) {
+            targetX = room.passTarget.x;
+            targetY = room.passTarget.y;
+          }
+        }
+      } else {
+        targetX = room.lineOfScrimmage + direction * 40;
+        targetY = 250;
+        speed = AI_CB_COVER_SPEED;
+      }
+    }
+
+    if (
+      moveToward(
+        aiCornerback,
+        targetX,
+        targetY,
+        speed
+      )
+    ) {
+      broadcastPlayerMove(room, aiCornerback);
+      checkForTackle(room);
+    }
+  }
+
+  // The AI quarterback no longer automatically throws when the AI
+  // receiver finishes a route. Human receivers choose their target
+  // with 1 (themselves) or 2 (the AI receiver).
+  //
+  // Keep the original AI-to-AI passing behavior when there are
+  // no human receivers on offense.
+  if (
+    !hasHumanQB(room) &&
+    aiReceiver &&
+    !getReceivers(room).some(p => !p.isAI) &&
+    !room.ballInFlight &&
+    !room.hasCaughtBall &&
+    now >= room.aiPassAt
+  ) {
+    room.aiPassAt = now + 5000;
+
+    const qb = getQB(room);
+
+    const target = calculateLeadTarget(
+      aiReceiver,
+      qb.x,
+      qb.y,
+      false
+    );
+
+    throwPass(room, target, false);
+  }
+}
+
+function createAIPlayers(room) {
+  room.aiPlayers = {};
+
+  for (const team of ["A", "B"]) {
+    if (room[`aiReceiver${team}Enabled`]) {
+      room.aiPlayers[`AI_WR_${team}`] = {
+        id: `AI_WR_${team}`,
+        team,
+        aiType: "receiver",
+        role: "wr",
+        x: Math.max(
+          FIELD_MIN_X,
+          room.lineOfScrimmage - 35
+        ),
+        y: 180,
+        vx: 0,
+        vy: 0,
+        joinOrder: 999,
+        ready: true,
+        isAI: true,
+        lastMoveAt: Date.now(),
+        route: null,
+        routeStep: 0,
+        routeStartX: 0,
+        routeStartY: 0
+      };
+    }
+
+    if (room[`aiCornerback${team}Enabled`]) {
+      room.aiPlayers[`AI_CB_${team}`] = {
+        id: `AI_CB_${team}`,
+        team,
+        aiType: "cornerback",
+        role: "cb",
+        x: Math.max(
+          FIELD_START,
+          Math.min(
+            FIELD_END,
+            room.lineOfScrimmage +
+              getDirection(room.possessionTeam) * 40
+          )
+        ),
+        y: 180,
+        vx: 0,
+        vy: 0,
+        joinOrder: 999,
+        ready: true,
+        isAI: true,
+        lastMoveAt: Date.now()
+      };
+    }
+  }
+}
+
+function startNewRoomGame(room) {
+  room.quarter = 1;
+  room.overtime = false;
+  room.overtimeNumber = 0;
+  room.possessionTeam = "A";
+  room.possessionsCompleted = { A: false, B: false };
+  room.teamAScore = 0;
+  room.teamBScore = 0;
+  room.gameOver = false;
+  room.gameWinner = null;
+
+  resetDriveAt(room, getOwnEnd("A"));
+  syncRoles(room);
+  resetPositions(room);
+}
+
+io.on("connection", socket => {
+  socket.on("requestRoomState", () => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (room) {
+      socket.emit("roomUpdate", roomInfo(room));
+    }
+  });
+
+  socket.on("pingCheck", clientTime => {
+    socket.emit("pingResult", clientTime);
+  });
+
+  socket.on("createRoom", (settings, callback) => {
+    if (typeof settings === "function") {
+      callback = settings;
+      settings = {};
+    }
+
+    settings = settings || {};
+
+    let code = makeRoomCode();
+
+    while (rooms[code]) {
+      code = makeRoomCode();
+    }
+
+    const selectedMode = settings.gameMode === "classic"
+      ? "classic"
+      : "full";
+
+    const room = {
+      code,
+      players: {},
+      aiPlayers: {},
+
+      gameMode: selectedMode,
+      hasStartedGame: false,
+
+      chatMessages: [],
+      chatNames: {},
+      nextChatNumber: 1,
+      nextChatMessageId: 1,
+
+      aiReceiverAEnabled: Boolean(settings.aiReceiverAEnabled),
+      aiCornerbackAEnabled: Boolean(settings.aiCornerbackAEnabled),
+      aiReceiverBEnabled: Boolean(settings.aiReceiverBEnabled),
+      aiCornerbackBEnabled: Boolean(settings.aiCornerbackBEnabled),
+
+      autoQB: {
+        id: "AUTO_QB",
+        role: "qb",
+        x: FIELD_START - QB_OFFSET,
+        y: 250,
+        isAutomatic: true
+      },
+
+      nextJoinOrder: 0,
+      playStarted: false,
+      playEnded: false,
+      countdownStarted: false,
+      hasCaughtBall: false,
+      ballInFlight: false,
+      ballCarrier: null,
+      ballPosition: null,
+      passTarget: null,
+      interceptionSpot: null,
+      aiPassAt: 0,
+
+      down: 1,
+      yardsToGo: 40,
+      lineOfScrimmage: FIELD_START,
+      midfieldReached: false,
+      driveOver: false,
+
+      teamAScore: 0,
+      teamBScore: 0,
+      possessionTeam: "A",
+      quarter: 1,
+      overtime: false,
+      overtimeNumber: 0,
+      possessionsCompleted: { A: false, B: false },
+
+      gameOver: false,
+      gameWinner: null,
+      qbTimeLeft: QB_CLOCK_SECONDS,
+
+      fieldGoalDecisionPending: false,
+      fieldGoalMode: false,
+      fieldGoalDecisionMade: false,
+      fieldGoalDistance: 0
+    };
+
+    createAIPlayers(room);
+    startNewRoomGame(room);
+
+    rooms[code] = room;
+
+    room.aiTimer = setInterval(
+      () => updateAI(room),
+      50
+    );
+
+    socket.join(code);
+    socket.data.roomCode = code;
+
+    assignChatName(room, socket, settings.chatName);
+
+    if (typeof callback === "function") {
+      callback({ success: true, code });
+    }
+
+    socket.emit("roomCreated", {
+      code,
+      gameMode: room.gameMode
+    });
+
+    updateRoom(room);
+  });
+
+  socket.on("joinRoom", (code, callback) => {
+    const room = getRoom(code);
+
+    if (!room) {
+      const message = "Room not found.";
+
+      if (typeof callback === "function") {
+        callback({ success: false, message });
+      }
+
+      socket.emit("joinError", message);
+      return;
+    }
+
+    if (
+      room.hasStartedGame ||
+      room.playStarted ||
+      room.countdownStarted ||
+      room.driveOver ||
+      room.gameOver
+    ) {
+      const message = "The game has already started.";
+
+      if (typeof callback === "function") {
+        callback({ success: false, message });
+      }
+
+      socket.emit("joinError", message);
+      return;
+    }
+
+    if (Object.keys(room.players).length >= MAX_PLAYERS) {
+      const message = "Room is full.";
+
+      if (typeof callback === "function") {
+        callback({ success: false, message });
+      }
+
+      socket.emit("joinError", message);
+      return;
+    }
+
+    socket.join(room.code);
+    socket.data.roomCode = room.code;
+
+    assignChatName(room, socket, "");
+
+    if (typeof callback === "function") {
+      callback({
+        success: true,
+        code: room.code,
+        gameMode: room.gameMode
+      });
+    }
+
+    socket.emit("roomJoined", {
+      code: room.code,
+      gameMode: room.gameMode
+    });
+
+    updateRoom(room);
+  });
+
+  socket.on("setLobbyChatName", requestedName => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room || room.hasStartedGame) return;
+
+    const name = cleanChatName(requestedName);
+
+    if (name) {
+      room.chatNames[socket.id] = name;
+    }
+
+    socket.emit(
+      "lobbyChatName",
+      room.chatNames[socket.id] || "Player"
+    );
+  });
+
+  socket.on("sendLobbyChat", rawMessage => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room || room.hasStartedGame) return;
+
+    const now = Date.now();
+
+    if (
+      socket.data.lastLobbyChatAt &&
+      now - socket.data.lastLobbyChatAt < 300
+    ) {
+      return;
+    }
+
+    const messageText = String(
+      typeof rawMessage === "object"
+        ? rawMessage.text || ""
+        : rawMessage || ""
+    )
+      .replace(/[\u0000-\u001F\u007F]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 200);
+
+    if (!messageText) return;
+
+    socket.data.lastLobbyChatAt = now;
+
+    if (!room.chatNames[socket.id]) {
+      assignChatName(room, socket, "");
+    }
+
+    const message = {
+      id: room.nextChatMessageId++,
+      name: room.chatNames[socket.id],
+      text: messageText,
+      timestamp: now
+    };
+
+    room.chatMessages.push(message);
+
+    if (room.chatMessages.length > 40) {
+      room.chatMessages.shift();
+    }
+
+    io.to(room.code).emit("lobbyChatMessage", message);
+  });
+
+  socket.on("selectTeam", team => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      room.hasStartedGame ||
+      room.playStarted ||
+      room.countdownStarted ||
+      room.driveOver
+    ) return;
+
+    if (!["A", "B"].includes(team)) return;
+
+    let player = room.players[socket.id];
+
+    if (!player) {
+      if (Object.keys(room.players).length >= MAX_PLAYERS) return;
+
+      player = {
+        id: socket.id,
+        team,
+        offensiveRole: null,
+        role: null,
+        x: 65,
+        y: 250,
+        vx: 0,
+        vy: 0,
+        lastMoveAt: Date.now(),
+        ready: false,
+        joinOrder: room.nextJoinOrder++
+      };
+
+      room.players[socket.id] = player;
+    } else {
+      player.team = team;
+      player.ready = false;
+      player.offensiveRole = null;
+    }
+
+    syncRoles(room);
+    updateRoom(room);
+  });
+
+  socket.on("selectRole", role => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      room.hasStartedGame ||
+      room.playStarted ||
+      room.countdownStarted ||
+      room.driveOver
+    ) return;
+
+    if (!["qb", "wr", "alltimeqb"].includes(role)) return;
+
+    const player = room.players[socket.id];
+
+    if (!player || !player.team) {
+      socket.emit(
+        "roleError",
+        "Choose a team first."
+      );
+
+      return;
+    }
+
+    if (role === "alltimeqb") {
+      const otherAllTimeQB = Object.values(room.players).some(
+        p =>
+          p.id !== socket.id &&
+          p.offensiveRole === "alltimeqb"
+      );
+
+      if (otherAllTimeQB) {
+        socket.emit(
+          "roleError",
+          "Someone is already the All-Time QB in this room."
+        );
+
+        return;
+      }
+    } else {
+      const roleCount = Object.values(room.players).filter(
+        p =>
+          p.team === player.team &&
+          p.offensiveRole === role &&
+          p.id !== socket.id
+      ).length;
+
+      const roleLimit = role === "qb" ? 1 : 2;
+
+      if (roleCount >= roleLimit) {
+        socket.emit(
+          "roleError",
+          "That offensive position is full on your team."
+        );
+
+        return;
+      }
+    }
+
+    player.offensiveRole = role;
+    player.ready = false;
+
+    syncRoles(room);
+    updateRoom(room);
+  });
+
+  socket.on("setAIOptions", settings => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      room.hasStartedGame ||
+      room.playStarted ||
+      room.countdownStarted ||
+      room.driveOver
+    ) return;
+
+    room.aiReceiverAEnabled = Boolean(
+      settings?.aiReceiverAEnabled
+    );
+
+    room.aiCornerbackAEnabled = Boolean(
+      settings?.aiCornerbackAEnabled
+    );
+
+    room.aiReceiverBEnabled = Boolean(
+      settings?.aiReceiverBEnabled
+    );
+
+    room.aiCornerbackBEnabled = Boolean(
+      settings?.aiCornerbackBEnabled
+    );
+
+    createAIPlayers(room);
+    resetPositions(room);
+    updateRoom(room);
+  });
+
+  socket.on("setReady", ready => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      room.hasStartedGame ||
+      room.playStarted ||
+      room.countdownStarted ||
+      room.playEnded ||
+      room.driveOver ||
+      room.gameOver ||
+      room.fieldGoalDecisionPending ||
+      room.fieldGoalMode
+    ) return;
+
+    const player = room.players[socket.id];
+
+    if (!player || !player.team || !player.offensiveRole) {
+      socket.emit(
+        "readyError",
+        "Choose a team and offensive position first."
+      );
+
+      return;
+    }
+
+    player.ready = Boolean(ready);
+
+    updateRoom(room);
+  });
+
+  socket.on("requestStartPlay", () => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room) return;
+
+    const player = room.players[socket.id];
+
+    if (!player) return;
+
+    if (
+      room.playStarted ||
+      room.countdownStarted ||
+      room.playEnded ||
+      room.driveOver ||
+      room.gameOver ||
+      room.fieldGoalMode ||
+      room.fieldGoalDecisionPending
+    ) return;
+
+    if (!allPlayersReady(room)) {
+      socket.emit(
+        "startError",
+        "Everyone must be READY before the play can start."
+      );
+
+      return;
+    }
+
+    const humanOffense = getOffensivePlayers(room);
+
+    const isAllTimeQB =
+      player.offensiveRole === "alltimeqb";
+
+    if (
+      humanOffense.length > 0 &&
+      player.team !== room.possessionTeam &&
+      !isAllTimeQB
+    ) {
+      socket.emit(
+        "startError",
+        "Only the offense or the All-Time QB can press Space to start the play."
+      );
+
+      return;
+    }
+
+    startCountdown(room);
+  });
+
+  socket.on("playerMove", data => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      !data ||
+      !room.playStarted ||
+      room.playEnded
+    ) return;
+
+    const player = room.players[socket.id];
+
+    if (!player) return;
+
+    syncRoles(room);
+
+    let x = Number(data.x);
+    let y = Number(data.y);
+
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+    const direction = getDirection(room.possessionTeam);
+
+    let minX = FIELD_MIN_X;
+    let maxX = FIELD_MAX_X;
+
+    if (player.role === "qb") {
+      if (direction === 1) {
+        maxX = Math.max(
+          minX,
+          room.lineOfScrimmage - QB_LINE_GAP
+        );
+      } else {
+        minX = Math.min(
+          maxX,
+          room.lineOfScrimmage + QB_LINE_GAP
+        );
+      }
+    }
+
+    x = Math.max(minX, Math.min(maxX, x));
+    y = Math.max(20, Math.min(480, y));
+
+    const now = Date.now();
+
+    const elapsed = Math.max(
+      0.016,
+      (now - player.lastMoveAt) / 1000
+    );
+
+    let vx = (x - player.x) / elapsed;
+    let vy = (y - player.y) / elapsed;
+
+    const velocity = Math.hypot(vx, vy);
+
+    if (velocity > 600) {
+      vx = (vx / velocity) * 600;
+      vy = (vy / velocity) * 600;
+    }
+
+    player.vx = player.vx * 0.35 + vx * 0.65;
+    player.vy = player.vy * 0.35 + vy * 0.65;
+
+    player.x = x;
+    player.y = y;
+    player.lastMoveAt = now;
+
+    io.to(room.code).volatile.emit("playerMoved", {
+      id: player.id,
+      x: player.x,
+      y: player.y
+    });
+
+    checkForTackle(room);
+  });
+
+  socket.on("passToPoint", data => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      !room.playStarted ||
+      room.playEnded
+    ) return;
+
+    const player = room.players[socket.id];
+
+    if (
+      !player ||
+      (
+        player.offensiveRole !== "alltimeqb" &&
+        (
+          player.team !== room.possessionTeam ||
+          player.offensiveRole !== "qb"
+        )
+      )
+    ) return;
+
+    if (
+      !data ||
+      !Number.isFinite(Number(data.x)) ||
+      !Number.isFinite(Number(data.y))
+    ) return;
+
+    throwPass(
+      room,
+      {
+        x: Number(data.x),
+        y: Number(data.y)
+      },
+      Boolean(data.bullet)
+    );
+  });
+
+  socket.on("callForPass", data => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      !room.playStarted ||
+      room.playEnded ||
+      room.ballInFlight ||
+      room.hasCaughtBall ||
+      hasHumanQB(room)
+    ) return;
+
+    const caller = room.players[socket.id];
+
+    if (
+      !caller ||
+      caller.team !== room.possessionTeam ||
+      caller.offensiveRole !== "wr"
+    ) return;
+
+    const isBullet = Boolean(data && data.bullet);
+
+    // Default target: the human receiver who pressed the key.
+    let targetReceiver = caller;
+
+    // Pressing 2 targets the AI receiver.
+    if (data && data.target === "ai") {
+      targetReceiver = getAIReceiver(room);
+
+      if (!targetReceiver) return;
+    }
+
+    const qb = getQB(room);
+    if (!qb) return;
+
+    const target = calculateLeadTarget(
+      targetReceiver,
+      qb.x,
+      qb.y,
+      isBullet
+    );
+
+    throwPass(room, target, isBullet);
+  });
+
+  socket.on("chooseFieldGoal", attempt => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      isClassic(room) ||
+      !room.fieldGoalDecisionPending ||
+      room.gameOver
+    ) return;
+
+    if (!room.players[socket.id]) return;
+
+    room.fieldGoalDecisionPending = false;
+
+    if (Boolean(attempt)) {
+      room.fieldGoalMode = true;
+
+      room.fieldGoalDistance = Math.round(
+        getDistanceToTargetYards(
+          room.possessionTeam,
+          room.lineOfScrimmage
+        ) + 17
+      );
+
+      io.to(room.code).emit("fieldGoalMode", {
+        possessionTeam: room.possessionTeam,
+        distance: room.fieldGoalDistance,
+        lineOfScrimmage: room.lineOfScrimmage,
+        offenseDirection: getDirection(room.possessionTeam)
+      });
+
+      updateRoom(room);
+    } else {
+      room.fieldGoalMode = false;
+      room.fieldGoalDecisionMade = true;
+
+      io.to(room.code).emit("fieldGoalDecisionClosed");
+
+      updateRoom(room);
+    }
+  });
+
+  socket.on("fieldGoal", accuracy => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (
+      !room ||
+      isClassic(room) ||
+      !room.fieldGoalMode ||
+      room.gameOver
+    ) return;
+
+    if (!room.players[socket.id]) return;
+
+    const value = Number(accuracy);
+
+    if (
+      !Number.isFinite(value) ||
+      value < 0 ||
+      value > 1
+    ) return;
+
+    const distanceYards = getDistanceToTargetYards(
+      room.possessionTeam,
+      room.lineOfScrimmage
+    );
+
+    const tolerance = Math.max(
+      0.025,
+      0.17 - distanceYards * 0.0016
+    );
+
+    const made = Math.abs(value - 0.5) <= tolerance;
+
+    room.fieldGoalMode = false;
+    room.playStarted = false;
+    room.playEnded = true;
+    room.driveOver = true;
+
+    io.to(room.code).emit("playEnded", {
+      reason: made
+        ? "fieldGoalMade"
+        : "fieldGoalMissed"
+    });
+
+    if (made) {
+      if (room.possessionTeam === "A") {
+        room.teamAScore += 3;
+      } else {
+        room.teamBScore += 3;
+      }
+
+      io.to(room.code).emit("fieldGoalResult", {
+        made: true,
+        points: 3,
+        distance: Math.round(distanceYards)
+      });
+
+      updateRoom(room);
+      beginNextPossession(room, room.lineOfScrimmage);
+    } else {
+      io.to(room.code).emit("fieldGoalResult", {
+        made: false,
+        distance: Math.round(distanceYards)
+      });
+
+      beginNextPossession(room, room.lineOfScrimmage);
+    }
+  });
+
+  socket.on("restartDrive", () => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room || !room.driveOver || room.gameOver) return;
+
+    clearQBTimer(room);
+    clearTimeout(room.ballTimer);
+    clearTimeout(room.nextPlayTimer);
+
+    room.driveOver = false;
+    room.playStarted = false;
+    room.playEnded = false;
+    room.countdownStarted = false;
+
+    resetDriveAt(room, getOwnEnd(room.possessionTeam));
+
+    for (const player of Object.values(room.players)) {
+      player.ready = Boolean(
+        player.team && player.offensiveRole
+      );
+    }
+
+    resetPositions(room);
+    updateRoom(room);
+  });
+
+  socket.on("backToLobby", () => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room) return;
+
+    clearQBTimer(room);
+    clearTimeout(room.ballTimer);
+    clearTimeout(room.nextPlayTimer);
+    clearInterval(room.countdownTimer);
+
+    room.playStarted = false;
+    room.playEnded = false;
+    room.countdownStarted = false;
+    room.driveOver = false;
+    room.gameOver = false;
+    room.hasStartedGame = false;
+    room.teamAScore = 0;
+    room.teamBScore = 0;
+
+    startNewRoomGame(room);
+
+    for (const player of Object.values(room.players)) {
+      player.team = null;
+      player.offensiveRole = null;
+      player.role = null;
+      player.ready = false;
+      player.x = 65;
+      player.y = 250;
+      player.vx = 0;
+      player.vy = 0;
+    }
+
+    createAIPlayers(room);
+
+    io.to(room.code).emit("clearBall");
+    io.to(room.code).emit("playerLeft");
+
+    updateRoom(room);
+  });
+
+  socket.on("disconnect", () => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room) return;
+
+    delete room.players[socket.id];
+    delete room.chatNames[socket.id];
+
+    clearInterval(room.countdownTimer);
+    clearTimeout(room.ballTimer);
+    clearTimeout(room.nextPlayTimer);
+
+    if (Object.keys(room.players).length === 0) {
+      clearRoomTimers(room);
+      delete rooms[room.code];
+    } else {
+      room.playStarted = false;
+      room.playEnded = false;
+      room.countdownStarted = false;
+      room.hasCaughtBall = false;
+      room.ballInFlight = false;
+      room.ballCarrier = null;
+      room.ballPosition = null;
+      room.passTarget = null;
+      room.interceptionSpot = null;
+      room.driveOver = false;
+      room.fieldGoalDecisionPending = false;
+      room.fieldGoalMode = false;
+      room.fieldGoalDecisionMade = false;
+
+      clearQBTimer(room);
+
+      io.to(room.code).emit("clearBall");
+
+      for (const player of Object.values(room.players)) {
+        player.ready = false;
+      }
+
+      io.to(room.code).emit("playerLeft");
+      updateRoom(room);
+    }
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
