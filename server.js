@@ -2024,38 +2024,50 @@ io.on("connection", socket => {
   });
 
   socket.on("callForPass", data => {
-    const room = getRoom(socket.data.roomCode);
+  const room = getRoom(socket.data.roomCode);
 
-    if (
-      !room ||
-      !room.playStarted ||
-      room.playEnded ||
-      room.ballInFlight ||
-      room.hasCaughtBall ||
-      hasHumanQB(room)
-    ) return;
+  if (
+    !room ||
+    !room.playStarted ||
+    room.playEnded ||
+    room.ballInFlight ||
+    room.hasCaughtBall ||
+    hasHumanQB(room)
+  ) return;
 
-    const receiver = room.players[socket.id];
+  const caller = room.players[socket.id];
 
-    if (
-      !receiver ||
-      receiver.team !== room.possessionTeam ||
-      receiver.offensiveRole !== "wr"
-    ) return;
+  if (
+    !caller ||
+    caller.team !== room.possessionTeam ||
+    caller.offensiveRole !== "wr"
+  ) return;
 
-    const isBullet = Boolean(data && data.bullet);
-    const qb = getQB(room);
+  const isBullet = Boolean(data && data.bullet);
 
-    const target = calculateLeadTarget(
-      receiver,
-      qb.x,
-      qb.y,
-      isBullet
-    );
+  // Default target is the human receiver who pressed the key.
+  let targetReceiver = caller;
 
-    throwPass(room, target, isBullet);
-  });
+  // Pressing 2 can specifically target the AI receiver.
+  if (data && data.target === "ai") {
+    targetReceiver = getAIReceiver(room);
 
+    if (!targetReceiver) return;
+  }
+
+  const qb = getQB(room);
+
+  if (!qb) return;
+
+  const target = calculateLeadTarget(
+    targetReceiver,
+    qb.x,
+    qb.y,
+    isBullet
+  );
+
+  throwPass(room, target, isBullet);
+});
   socket.on("chooseFieldGoal", attempt => {
     const room = getRoom(socket.data.roomCode);
 
