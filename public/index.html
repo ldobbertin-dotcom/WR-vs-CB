@@ -1321,7 +1321,7 @@ readyButton.onclick = () => {
     isReady ? "NOT READY" : "READY";
 
   readyButton.classList.toggle("ready", isReady);
-});
+};
 
 socket.on("roomUpdate", data => {
   const incomingPlayers = data.players || [];
