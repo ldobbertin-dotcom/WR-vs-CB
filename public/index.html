@@ -62,43 +62,6 @@ button:disabled {
   margin: 12px;
 }
 
-/* Temporary play-result popup */
-#playResultPopup {
-  display: none;
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1000;
-  width: max-content;
-  min-width: min(320px, calc(100vw - 30px));
-  max-width: calc(100vw - 30px);
-  padding: 22px 30px;
-  background: rgba(12, 20, 28, 0.96);
-  border: 3px solid #f1c40f;
-  border-radius: 14px;
-  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.6);
-  color: #ffffff;
-  font-size: clamp(24px, 4vw, 40px);
-  font-weight: 900;
-  line-height: 1.2;
-  letter-spacing: 1px;
-  text-align: center;
-  pointer-events: none;
-}
-
-#playResultPopup.success {
-  border-color: #2ecc71;
-}
-
-#playResultPopup.failure {
-  border-color: #e74c3c;
-}
-
-#playResultPopup.turnover {
-  border-color: #f1c40f;
-}
-
 #field {
   width: 100%;
   max-width: 900px;
@@ -120,6 +83,38 @@ button:disabled {
   font-weight: bold;
   margin: 12px;
   color: #ffeb3b;
+}
+
+#interceptionPopup {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .28);
+  pointer-events: none;
+}
+
+#interceptionPopup > div {
+  padding: 22px 54px;
+  border: 5px solid white;
+  border-radius: 16px;
+  background: #f1c40f;
+  color: #17202a;
+  font-size: clamp(58px, 12vw, 112px);
+  font-weight: 1000;
+  letter-spacing: 4px;
+  text-shadow: 2px 3px 0 rgba(0, 0, 0, .18);
+  box-shadow: 0 10px 35px rgba(0, 0, 0, .45);
+  animation: interceptionPop .95s ease-out both;
+}
+
+@keyframes interceptionPop {
+  0% { transform: scale(.35) rotate(-8deg); opacity: 0; }
+  35% { transform: scale(1.12) rotate(2deg); opacity: 1; }
+  55% { transform: scale(1) rotate(0); opacity: 1; }
+  100% { transform: scale(.96); opacity: 1; }
 }
 
 #endScreen {
@@ -755,7 +750,6 @@ button:disabled {
   <div id="downInfo">1st & 40 TO MIDFIELD</div>
   <div id="qbClock">QB CLOCK: 10</div>
   <div id="gameStatus">Waiting...</div>
-  <div id="playResultPopup" role="status" aria-live="polite"></div>
 
   <div id="connectionInfo">
     Ping: checking... | FPS: checking...
@@ -803,6 +797,10 @@ button:disabled {
   <p>Against an AI QB: Press 1 for yourself or 2 for the AI receiver. Double-tap for a bullet pass.</p>
 </div>
 
+<div id="interceptionPopup" aria-live="assertive">
+  <div>RUN!</div>
+</div>
+
 <div id="endScreen">
   <h1 id="endTitle">GAME OVER</h1>
   <div id="finalScore"></div>
@@ -824,7 +822,7 @@ const status = document.getElementById("status");
 const readyButton = document.getElementById("readyButton");
 const selectedRoleText = document.getElementById("selectedRole");
 const gameStatus = document.getElementById("gameStatus");
-const playResultPopup = document.getElementById("playResultPopup");
+const interceptionPopup = document.getElementById("interceptionPopup");
 const connectionInfo = document.getElementById("connectionInfo");
 const downInfo = document.getElementById("downInfo");
 const endScreen = document.getElementById("endScreen");
@@ -847,6 +845,7 @@ const aiReceiverAToggle = document.getElementById("aiReceiverAToggle");
 const aiCornerbackAToggle = document.getElementById("aiCornerbackAToggle");
 const aiReceiverBToggle = document.getElementById("aiReceiverBToggle");
 const aiCornerbackBToggle = document.getElementById("aiCornerbackBToggle");
+
 const fieldGoalDecisionPanel = document.getElementById("fieldGoalDecisionPanel");
 const fieldGoalDecisionText = document.getElementById("fieldGoalDecisionText");
 const chooseFieldGoalButton = document.getElementById("chooseFieldGoalButton");
@@ -1034,12 +1033,13 @@ let chatHistory = [];
 let playStarted = false;
 let playEnded = false;
 let countdownStarted = false;
-let playResultPopupTimer = null;
 let allReady = false;
 let humanOffenseCount = 0;
 
 let ball = null;
 let ballCarrier = null;
+let interceptionPopupTimer = null;
+let interceptionReturnActive = false;
 let landingMarker = null;
 let callingPlayers = {};
 let routePreview = null;
@@ -1574,30 +1574,6 @@ socket.on("appearanceSaved", appearance => {
 // --------------------------------------------------
 // EXISTING GAME FUNCTIONS
 // --------------------------------------------------
-
-function showPlayResult(message, resultType = "neutral") {
-  if (playResultPopupTimer !== null) {
-    clearTimeout(playResultPopupTimer);
-  }
-
-  playResultPopup.textContent = message;
-  playResultPopup.className = resultType;
-  playResultPopup.style.display = "block";
-
-  playResultPopupTimer = setTimeout(() => {
-    playResultPopup.style.display = "none";
-    playResultPopupTimer = null;
-  }, 1500);
-}
-
-function hidePlayResult() {
-  if (playResultPopupTimer !== null) {
-    clearTimeout(playResultPopupTimer);
-    playResultPopupTimer = null;
-  }
-
-  playResultPopup.style.display = "none";
-}
 
 function updateConnectionInfo() {
   const pingText = currentPing === null
@@ -2217,6 +2193,16 @@ socket.on("roomUpdate", data => {
 
   routePreview = data.routePreview || null;
 
+  const returnIsActive = Boolean(data.interceptionReturn);
+  const justIntercepted = returnIsActive && !interceptionReturnActive;
+  interceptionReturnActive = returnIsActive;
+
+  if (returnIsActive) {
+    ballCarrier = data.ballCarrier || ballCarrier;
+  } else if (!data.playStarted) {
+    ballCarrier = null;
+  }
+
   currentDown = data.down || 1;
   yardsToGo = data.yardsToGo ?? 40;
   lineOfScrimmage = data.lineOfScrimmage ?? 100;
@@ -2256,6 +2242,20 @@ socket.on("roomUpdate", data => {
 
   updateDownDisplay();
   updateScoreboard(data);
+
+  if (justIntercepted) {
+    gameStatus.textContent = "INTERCEPTION! RUN!";
+
+    if (interceptionPopupTimer) {
+      clearTimeout(interceptionPopupTimer);
+    }
+
+    interceptionPopup.style.display = "flex";
+    interceptionPopupTimer = setTimeout(() => {
+      interceptionPopup.style.display = "none";
+      interceptionPopupTimer = null;
+    }, 1800);
+  }
 
   roomInfo.textContent =
     "Human players: " + data.playerCount +
@@ -2399,8 +2399,6 @@ socket.on("countdownTick", number => {
 });
 
 socket.on("playStarted", data => {
-  hidePlayResult();
-
   if (data && Array.isArray(data.players)) {
     loadPlayers(data.players);
 
@@ -2420,6 +2418,7 @@ socket.on("playStarted", data => {
   playEnded = false;
   countdownStarted = false;
   routePreview = null;
+  interceptionReturnActive = false;
 
   hideFieldGoalUI();
 
@@ -2519,6 +2518,26 @@ socket.on("ballCaught", data => {
   gameStatus.textContent = "CATCH!";
 });
 
+socket.on("ballIntercepted", data => {
+  ball = null;
+  landingMarker = null;
+  aimMarker = null;
+  ballCarrier = data.defenderId;
+  interceptionReturnActive = true;
+
+  gameStatus.textContent = "INTERCEPTION! RUN!";
+
+  if (interceptionPopupTimer) {
+    clearTimeout(interceptionPopupTimer);
+  }
+
+  interceptionPopup.style.display = "flex";
+  interceptionPopupTimer = setTimeout(() => {
+    interceptionPopup.style.display = "none";
+    interceptionPopupTimer = null;
+  }, 1800);
+});
+
 socket.on("playEnded", data => {
   playStarted = false;
   playEnded = true;
@@ -2548,38 +2567,20 @@ socket.on("playEnded", data => {
     fieldGoalMissed: "FIELD GOAL MISSED!"
   };
 
-  const resultMessage = messages[data.reason] || "PLAY OVER!";
-  const resultTypes = {
-    touchdown: "success",
-    fieldGoalMade: "success",
-    incomplete: "failure",
-    tackled: "failure",
-    sack: "failure",
-    fieldGoalMissed: "failure",
-    interception: "turnover"
-  };
-
-  gameStatus.textContent = resultMessage;
-  showPlayResult(
-    resultMessage,
-    resultTypes[data.reason] || "neutral"
-  );
+  gameStatus.textContent =
+    messages[data.reason] || "PLAY OVER!";
 });
 
 socket.on("defenseWins", data => {
-  const message = data?.message || "POSSESSION CHANGES!";
-  gameStatus.textContent = message;
-  showPlayResult(message, "turnover");
+  gameStatus.textContent =
+    data?.message || "POSSESSION CHANGES!";
 });
 
 socket.on("touchdown", data => {
-  const message =
+  gameStatus.textContent =
     "TOUCHDOWN! TEAM " +
     (data?.team || possessionTeam) +
     " SCORES 7!";
-
-  gameStatus.textContent = message;
-  showPlayResult(message, "success");
 });
 
 socket.on("fieldGoalResult", data => {
@@ -2596,6 +2597,13 @@ socket.on("fieldGoalResult", data => {
 });
 
 socket.on("possessionChange", data => {
+  interceptionReturnActive = false;
+  if (interceptionPopupTimer) {
+    clearTimeout(interceptionPopupTimer);
+    interceptionPopupTimer = null;
+  }
+  interceptionPopup.style.display = "none";
+
   possessionTeam = data.possessionTeam;
   quarter = data.quarter;
   overtime = Boolean(data.overtime);
@@ -2650,7 +2658,6 @@ socket.on("gameOver", data => {
 });
 
 socket.on("playerLeft", () => {
-  hidePlayResult();
   playStarted = false;
   playEnded = false;
   countdownStarted = false;
@@ -3228,6 +3235,9 @@ function drawField() {
     if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
     if (player.id.startsWith("AI_WR")) label = "AI WR " + player.team;
     if (player.id.startsWith("AI_CB")) label = "AI CB " + player.team;
+    if (player.id === ballCarrier && interceptionReturnActive) {
+      label = "RETURNER";
+    }
 
     ctx.fillText(
       label,
