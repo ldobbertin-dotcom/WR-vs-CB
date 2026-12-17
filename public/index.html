@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -36,12 +37,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
-#lobby, #gameScreen {
+#lobby, #gameScreen, #customizeScreen {
   max-width: 1000px;
   margin: 15px auto;
 }
 
-#gameScreen {
+#gameScreen, #customizeScreen {
   display: none;
 }
 
@@ -387,6 +388,84 @@ button:disabled {
   font-weight: bold;
 }
 
+/* Character customization screen */
+
+#customizeScreen {
+  background: #243342;
+  border-radius: 12px;
+  padding: 20px;
+  max-width: 800px;
+}
+
+#customizeScreen h2 {
+  margin-top: 5px;
+}
+
+#previewArea {
+  background: #17202a;
+  border: 2px solid #536879;
+  border-radius: 10px;
+  max-width: 380px;
+  margin: 15px auto 22px;
+  padding: 12px;
+}
+
+#characterPreview {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: auto;
+  background: #278447;
+  border-radius: 8px;
+}
+
+#customizeControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 600px;
+  margin: 15px auto;
+  text-align: left;
+}
+
+.customizeControl {
+  background: #172633;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.customizeControl label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 7px;
+}
+
+.customizeControl select {
+  width: 100%;
+  margin: 0;
+  background: #ecf0f1;
+  color: #17202a;
+}
+
+#customizeButtons {
+  margin-top: 18px;
+}
+
+#saveAppearanceButton {
+  background: #27ae60;
+  font-weight: bold;
+}
+
+#backFromCustomizeButton {
+  background: #566573;
+}
+
+#customizeStatus {
+  min-height: 22px;
+  color: #ffeb3b;
+  margin-top: 10px;
+}
+
 @media (max-width: 600px) {
   body { padding: 8px; }
 
@@ -401,6 +480,10 @@ button:disabled {
   #chatInput {
     width: 100%;
   }
+
+  #customizeControls {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
 </head>
@@ -411,6 +494,10 @@ button:disabled {
 
 <div id="lobby">
   <h2>Game Lobby</h2>
+
+  <button id="customizeButton">CUSTOMIZE CHARACTER</button>
+
+  <br>
 
   <button id="createButton">Create Room</button>
 
@@ -542,6 +629,73 @@ button:disabled {
   </p>
 </div>
 
+<!-- Character customization screen -->
+
+<div id="customizeScreen">
+  <h2>Character Customization</h2>
+
+  <p>Design your own player. Your character will appear this way in games.</p>
+
+  <div id="previewArea">
+    <h3>Character Preview</h3>
+    <canvas id="characterPreview" width="340" height="240"></canvas>
+  </div>
+
+  <div id="customizeControls">
+    <div class="customizeControl">
+      <label for="hairColorSelect">Hair Color</label>
+      <select id="hairColorSelect">
+        <option value="blonde">Blonde</option>
+        <option value="brown" selected>Brown</option>
+        <option value="black">Black</option>
+        <option value="ginger">Ginger</option>
+      </select>
+    </div>
+
+    <div class="customizeControl">
+      <label for="hairLengthSelect">Hair Length</label>
+      <select id="hairLengthSelect">
+        <option value="short">Short</option>
+        <option value="medium">Medium</option>
+        <option value="long">Long</option>
+      </select>
+    </div>
+
+    <div class="customizeControl">
+      <label for="shirtSelect">Shirt / Outfit</label>
+      <select id="shirtSelect">
+        <option value="plain-white">Plain T-Shirt (White)</option>
+        <option value="plain-black">Plain T-Shirt (Black)</option>
+        <option value="graphic-gridiron">Football Graphic Tee: Gridiron</option>
+        <option value="graphic-touchdown">Football Graphic Tee: Touchdown</option>
+        <option value="suit">Suit and Tie</option>
+        <option value="basketball">Basketball Jersey</option>
+        <option value="beach">Beach Outfit</option>
+        <option value="football-a">Football Jersey: Team A</option>
+        <option value="football-b">Football Jersey: Team B</option>
+        <option value="varsity">Varsity Hoodie</option>
+      </select>
+    </div>
+
+    <div class="customizeControl">
+      <label for="pantsSelect">Matching Pants</label>
+      <select id="pantsSelect"></select>
+    </div>
+  </div>
+
+  <div id="customizeButtons">
+    <button id="saveAppearanceButton">
+      SAVE CHARACTER
+    </button>
+
+    <button id="backFromCustomizeButton">
+      BACK TO LOBBY
+    </button>
+  </div>
+
+  <div id="customizeStatus"></div>
+</div>
+
 <div id="gameScreen">
   <h2>WR vs CB</h2>
 
@@ -563,9 +717,7 @@ button:disabled {
   </div>
 
   <div id="downInfo">1st & 40 TO MIDFIELD</div>
-
   <div id="qbClock">QB CLOCK: 10</div>
-
   <div id="gameStatus">Waiting...</div>
 
   <div id="connectionInfo">
@@ -603,7 +755,6 @@ button:disabled {
     </div>
 
     <button id="kickButton" disabled>KICK!</button>
-
     <div id="kickMessage"></div>
   </div>
 
@@ -611,7 +762,7 @@ button:disabled {
 
   <p>Move with WASD or arrow keys.</p>
   <p>Press SPACE on offense to start each play once everyone is ready.</p>
-  <p>Human QB: Click to throw. Double-click for a bullet pass.</p>
+  <p>Human QB: Click to pass. Double-click for a bullet pass.</p>
   <p>Against an AI QB: Press 1 for yourself or 2 for the AI receiver. Double-tap for a bullet pass.</p>
 </div>
 
@@ -629,6 +780,8 @@ const socket = io();
 
 const lobby = document.getElementById("lobby");
 const gameScreen = document.getElementById("gameScreen");
+const customizeScreen = document.getElementById("customizeScreen");
+
 const roomInfo = document.getElementById("roomInfo");
 const status = document.getElementById("status");
 const readyButton = document.getElementById("readyButton");
@@ -666,6 +819,19 @@ const fieldGoalPanel = document.getElementById("fieldGoalPanel");
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
 
+const previewCanvas = document.getElementById("characterPreview");
+const previewCtx = previewCanvas.getContext("2d");
+
+const hairColorSelect = document.getElementById("hairColorSelect");
+const hairLengthSelect = document.getElementById("hairLengthSelect");
+const shirtSelect = document.getElementById("shirtSelect");
+const pantsSelect = document.getElementById("pantsSelect");
+
+const customizeButton = document.getElementById("customizeButton");
+const saveAppearanceButton = document.getElementById("saveAppearanceButton");
+const backFromCustomizeButton = document.getElementById("backFromCustomizeButton");
+const customizeStatus = document.getElementById("customizeStatus");
+
 const teamAScoreElement = document.getElementById("teamAScore");
 const teamBScoreElement = document.getElementById("teamBScore");
 const quarterInfo = document.getElementById("quarterInfo");
@@ -678,6 +844,144 @@ const kickPointer = document.getElementById("kickPointer");
 const kickTarget = document.getElementById("kickTarget");
 const kickDistance = document.getElementById("kickDistance");
 const kickMessage = document.getElementById("kickMessage");
+
+// Outfit definitions. Every outfit has two matching pants options.
+const OUTFITS = {
+  "plain-white": {
+    label: "Plain T-Shirt (White)",
+    shirtColor: "#f5f5f5",
+    trim: "#ccd2d8",
+    style: "plain",
+    pants: [
+      { id: "blue-jeans", label: "Blue Jeans", color: "#315b91" },
+      { id: "black-joggers", label: "Black Joggers", color: "#252a33" }
+    ]
+  },
+
+  "plain-black": {
+    label: "Plain T-Shirt (Black)",
+    shirtColor: "#292d34",
+    trim: "#454b55",
+    style: "plain",
+    pants: [
+      { id: "blue-jeans", label: "Blue Jeans", color: "#315b91" },
+      { id: "khaki-pants", label: "Khaki Pants", color: "#b49a6a" }
+    ]
+  },
+
+  "graphic-gridiron": {
+    label: "Football Graphic Tee: Gridiron",
+    shirtColor: "#f5f5f5",
+    trim: "#d8e0ea",
+    style: "graphic",
+    graphic: "GRIDIRON",
+    graphicColor: "#193c66",
+    pants: [
+      { id: "blue-jeans", label: "Blue Jeans", color: "#315b91" },
+      { id: "athletic-shorts", label: "Athletic Shorts", color: "#202c3a" }
+    ]
+  },
+
+  "graphic-touchdown": {
+    label: "Football Graphic Tee: Touchdown",
+    shirtColor: "#2876a8",
+    trim: "#165477",
+    style: "graphic",
+    graphic: "TD!",
+    graphicColor: "#ffffff",
+    pants: [
+      { id: "black-joggers", label: "Black Joggers", color: "#252a33" },
+      { id: "gray-athletic-shorts", label: "Gray Athletic Shorts", color: "#858d98" }
+    ]
+  },
+
+  "suit": {
+    label: "Suit and Tie",
+    shirtColor: "#1c2b45",
+    trim: "#111c30",
+    style: "suit",
+    tieColor: "#c0392b",
+    pants: [
+      { id: "matching-suit-pants", label: "Matching Suit Pants", color: "#1c2b45" },
+      { id: "charcoal-dress-pants", label: "Charcoal Dress Pants", color: "#34383e" }
+    ]
+  },
+
+  "basketball": {
+    label: "Basketball Jersey",
+    shirtColor: "#7549a8",
+    trim: "#f5f5f5",
+    style: "basketball",
+    number: "23",
+    pants: [
+      { id: "purple-basketball-shorts", label: "Matching Basketball Shorts", color: "#7549a8" },
+      { id: "black-basketball-shorts", label: "Black Basketball Shorts", color: "#252a33" }
+    ]
+  },
+
+  "beach": {
+    label: "Beach Outfit",
+    shirtColor: "#f0bd56",
+    trim: "#ffffff",
+    style: "beach",
+    pants: [
+      { id: "blue-board-shorts", label: "Blue Board Shorts", color: "#1689a3" },
+      { id: "red-board-shorts", label: "Red Board Shorts", color: "#c44b48" }
+    ]
+  },
+
+  "football-a": {
+    label: "Football Jersey: Team A",
+    shirtColor: "#2479c5",
+    trim: "#ffffff",
+    style: "football",
+    number: "A",
+    pants: [
+      { id: "white-football-pants", label: "White Football Pants", color: "#eeeeee" },
+      { id: "blue-football-pants", label: "Blue Football Pants", color: "#194f86" }
+    ]
+  },
+
+  "football-b": {
+    label: "Football Jersey: Team B",
+    shirtColor: "#d63b3b",
+    trim: "#ffffff",
+    style: "football",
+    number: "B",
+    pants: [
+      { id: "white-football-pants", label: "White Football Pants", color: "#eeeeee" },
+      { id: "black-football-pants", label: "Black Football Pants", color: "#242424" }
+    ]
+  },
+
+  "varsity": {
+    label: "Varsity Hoodie",
+    shirtColor: "#28614d",
+    trim: "#e5e5e5",
+    style: "hoodie",
+    pants: [
+      { id: "gray-joggers", label: "Gray Joggers", color: "#777f89" },
+      { id: "blue-jeans", label: "Blue Jeans", color: "#315b91" }
+    ]
+  }
+};
+
+const HAIR_COLORS = {
+  blonde: "#e4bd51",
+  brown: "#70452b",
+  black: "#202027",
+  ginger: "#bf642c"
+};
+
+const DEFAULT_APPEARANCE = {
+  hairColor: "brown",
+  hairLength: "short",
+  shirt: "plain-white",
+  pants: "blue-jeans"
+};
+
+let currentAppearance = { ...DEFAULT_APPEARANCE };
+let editingAppearance = { ...DEFAULT_APPEARANCE };
 
 let roomCode = "";
 let myRole = null;
@@ -755,6 +1059,483 @@ const keys = {};
 const speed = 6.2;
 const cornerbackAfterCatchSpeed = 6.5;
 const QB_LINE_GAP = 14;
+
+// --------------------------------------------------
+// CHARACTER DRAWING
+// --------------------------------------------------
+
+function getOutfit(appearance) {
+  const outfit = OUTFITS[appearance?.shirt] || OUTFITS["plain-white"];
+
+  const pants = outfit.pants.find(
+    p => p.id === appearance?.pants
+  ) || outfit.pants[0];
+
+  return { outfit, pants };
+}
+
+function drawAvatar(drawCtx, x, y, player, scale = 1) {
+  const appearance = {
+    ...DEFAULT_APPEARANCE,
+    ...(player.appearance || {})
+  };
+
+  const hairColor =
+    HAIR_COLORS[appearance.hairColor] || HAIR_COLORS.brown;
+
+  const hairLength = appearance.hairLength;
+  const { outfit, pants } = getOutfit(appearance);
+
+  const s = scale;
+
+  const shirtColor = outfit.shirtColor;
+  const pantsColor = pants.color;
+
+  // Soft shadow underneath the character.
+  drawCtx.save();
+
+  drawCtx.fillStyle = "rgba(0,0,0,0.25)";
+  drawCtx.beginPath();
+  drawCtx.ellipse(
+    x + 1 * s,
+    y + 9 * s,
+    13 * s,
+    17 * s,
+    0,
+    0,
+    Math.PI * 2
+  );
+  drawCtx.fill();
+
+  // Team-colored outline.
+  const teamColor =
+    player.team === "A" ? "#45a9ff" :
+    player.team === "B" ? "#ff6262" : "#f1c40f";
+
+  drawCtx.strokeStyle = teamColor;
+  drawCtx.lineWidth = 2 * s;
+  drawCtx.beginPath();
+  drawCtx.ellipse(
+    x,
+    y + 1 * s,
+    14 * s,
+    18 * s,
+    0,
+    0,
+    Math.PI * 2
+  );
+  drawCtx.stroke();
+
+  // Hair behind the head.
+  drawCtx.fillStyle = hairColor;
+
+  if (hairLength === "medium" || hairLength === "long") {
+    const sideLength = hairLength === "long" ? 17 : 10;
+
+    drawCtx.fillRect(
+      x - 9 * s,
+      y - 15 * s,
+      4 * s,
+      sideLength * s
+    );
+
+    drawCtx.fillRect(
+      x + 5 * s,
+      y - 15 * s,
+      4 * s,
+      sideLength * s
+    );
+  }
+
+  if (hairLength === "long") {
+    drawCtx.fillRect(
+      x - 8 * s,
+      y - 2 * s,
+      3 * s,
+      7 * s
+    );
+
+    drawCtx.fillRect(
+      x + 5 * s,
+      y - 2 * s,
+      3 * s,
+      7 * s
+    );
+  }
+
+  // Legs and shoes.
+  drawCtx.fillStyle = pantsColor;
+
+  drawCtx.fillRect(
+    x - 7 * s,
+    y + 8 * s,
+    6 * s,
+    12 * s
+  );
+
+  drawCtx.fillRect(
+    x + 1 * s,
+    y + 8 * s,
+    6 * s,
+    12 * s
+  );
+
+  drawCtx.fillStyle = "#33343a";
+
+  drawCtx.fillRect(
+    x - 8 * s,
+    y + 18 * s,
+    7 * s,
+    4 * s
+  );
+
+  drawCtx.fillRect(
+    x + 1 * s,
+    y + 18 * s,
+    7 * s,
+    4 * s
+  );
+
+  // Arms and sleeves.
+  drawCtx.fillStyle = shirtColor;
+
+  drawCtx.fillRect(
+    x - 14 * s,
+    y - 3 * s,
+    6 * s,
+    13 * s
+  );
+
+  drawCtx.fillRect(
+    x + 8 * s,
+    y - 3 * s,
+    6 * s,
+    13 * s
+  );
+
+  // Torso.
+  drawCtx.fillStyle = shirtColor;
+
+  drawCtx.fillRect(
+    x - 9 * s,
+    y - 4 * s,
+    18 * s,
+    15 * s
+  );
+
+  drawCtx.strokeStyle = "rgba(0,0,0,0.5)";
+  drawCtx.lineWidth = 1 * s;
+  drawCtx.strokeRect(
+    x - 9 * s,
+    y - 4 * s,
+    18 * s,
+    15 * s
+  );
+
+  // Outfit-specific details.
+  drawCtx.save();
+
+  if (outfit.style === "graphic") {
+    drawCtx.fillStyle = outfit.graphicColor;
+    drawCtx.font = `bold ${5 * s}px Arial`;
+    drawCtx.textAlign = "center";
+    drawCtx.fillText(
+      outfit.graphic,
+      x,
+      y + 5 * s
+    );
+  }
+
+  if (outfit.style === "suit") {
+    drawCtx.fillStyle = "#eeeeee";
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(x - 4 * s, y - 4 * s);
+    drawCtx.lineTo(x, y + 1 * s);
+    drawCtx.lineTo(x + 4 * s, y - 4 * s);
+    drawCtx.closePath();
+    drawCtx.fill();
+
+    drawCtx.fillStyle = outfit.tieColor;
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(x - 2 * s, y - 3 * s);
+    drawCtx.lineTo(x + 2 * s, y - 3 * s);
+    drawCtx.lineTo(x + 1 * s, y + 7 * s);
+    drawCtx.lineTo(x, y + 9 * s);
+    drawCtx.lineTo(x - 1 * s, y + 7 * s);
+    drawCtx.closePath();
+    drawCtx.fill();
+  }
+
+  if (
+    outfit.style === "basketball" ||
+    outfit.style === "football"
+  ) {
+    drawCtx.fillStyle = outfit.trim;
+    drawCtx.font = `bold ${8 * s}px Arial`;
+    drawCtx.textAlign = "center";
+
+    drawCtx.fillText(
+      outfit.number || "",
+      x,
+      y + 6 * s
+    );
+
+    drawCtx.fillRect(
+      x - 8 * s,
+      y - 3 * s,
+      2 * s,
+      2 * s
+    );
+
+    drawCtx.fillRect(
+      x + 6 * s,
+      y - 3 * s,
+      2 * s,
+      2 * s
+    );
+  }
+
+  if (outfit.style === "beach") {
+    drawCtx.strokeStyle = "#ffffff";
+    drawCtx.lineWidth = 1.5 * s;
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(x - 6 * s, y + 1 * s);
+    drawCtx.lineTo(x + 6 * s, y + 1 * s);
+    drawCtx.moveTo(x - 5 * s, y + 5 * s);
+    drawCtx.lineTo(x + 5 * s, y + 5 * s);
+    drawCtx.stroke();
+  }
+
+  if (outfit.style === "hoodie") {
+    drawCtx.strokeStyle = "#eeeeee";
+    drawCtx.lineWidth = 1 * s;
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(x - 3 * s, y - 2 * s);
+    drawCtx.lineTo(x - 3 * s, y + 6 * s);
+    drawCtx.moveTo(x + 3 * s, y - 2 * s);
+    drawCtx.lineTo(x + 3 * s, y + 6 * s);
+    drawCtx.stroke();
+  }
+
+  drawCtx.restore();
+
+  // Head.
+  drawCtx.fillStyle = "#e5b78f";
+
+  drawCtx.beginPath();
+  drawCtx.ellipse(
+    x,
+    y - 11 * s,
+    7 * s,
+    7.5 * s,
+    0,
+    0,
+    Math.PI * 2
+  );
+  drawCtx.fill();
+
+  drawCtx.strokeStyle = "#805b42";
+  drawCtx.lineWidth = 1 * s;
+  drawCtx.stroke();
+
+  // Hair cap.
+  drawCtx.fillStyle = hairColor;
+
+  drawCtx.beginPath();
+  drawCtx.ellipse(
+    x,
+    y - 16 * s,
+    7 * s,
+    3.5 * s,
+    0,
+    Math.PI,
+    Math.PI * 2
+  );
+  drawCtx.fill();
+
+  drawCtx.fillRect(
+    x - 7 * s,
+    y - 17 * s,
+    14 * s,
+    3 * s
+  );
+
+  // Simple face details.
+  drawCtx.fillStyle = "#292929";
+
+  drawCtx.fillRect(
+    x - 3 * s,
+    y - 12 * s,
+    1.5 * s,
+    1.5 * s
+  );
+
+  drawCtx.fillRect(
+    x + 1.5 * s,
+    y - 12 * s,
+    1.5 * s,
+    1.5 * s
+  );
+
+  drawCtx.restore();
+}
+
+function drawCharacterPreview() {
+  const w = previewCanvas.width;
+  const h = previewCanvas.height;
+
+  previewCtx.clearRect(0, 0, w, h);
+
+  previewCtx.fillStyle = "#278447";
+  previewCtx.fillRect(0, 0, w, h);
+
+  previewCtx.strokeStyle = "rgba(255,255,255,0.2)";
+  previewCtx.lineWidth = 2;
+
+  for (let i = 0; i < 4; i++) {
+    const x = 45 + i * 85;
+    previewCtx.beginPath();
+    previewCtx.moveTo(x, 0);
+    previewCtx.lineTo(x, h);
+    previewCtx.stroke();
+  }
+
+  previewCtx.fillStyle = "white";
+  previewCtx.font = "bold 14px Arial";
+  previewCtx.textAlign = "center";
+  previewCtx.fillText("YOUR PLAYER", w / 2, 24);
+
+  drawAvatar(
+    previewCtx,
+    w / 2,
+    h / 2 + 3,
+    {
+      id: socket.id || "PREVIEW",
+      team: "A",
+      role: "wr",
+      appearance: editingAppearance
+    },
+    2.5
+  );
+
+  previewCtx.fillStyle = "white";
+  previewCtx.font = "12px Arial";
+  previewCtx.fillText("Top-down character preview", w / 2, h - 13);
+}
+
+function updatePantsOptions() {
+  const outfit = OUTFITS[editingAppearance.shirt] || OUTFITS["plain-white"];
+
+  pantsSelect.textContent = "";
+
+  for (const pants of outfit.pants) {
+    const option = document.createElement("option");
+    option.value = pants.id;
+    option.textContent = pants.label;
+    pantsSelect.appendChild(option);
+  }
+
+  if (
+    !outfit.pants.some(
+      p => p.id === editingAppearance.pants
+    )
+  ) {
+    editingAppearance.pants = outfit.pants[0].id;
+  }
+
+  pantsSelect.value = editingAppearance.pants;
+}
+
+function loadAppearanceEditor() {
+  hairColorSelect.value = editingAppearance.hairColor;
+  hairLengthSelect.value = editingAppearance.hairLength;
+  shirtSelect.value = editingAppearance.shirt;
+
+  updatePantsOptions();
+  pantsSelect.value = editingAppearance.pants;
+
+  drawCharacterPreview();
+}
+
+function showCustomizationScreen() {
+  if (!roomCode && socket.connected === false) {
+    customizeStatus.textContent =
+      "You can customize now. Your character will be saved when you join a room.";
+  } else {
+    customizeStatus.textContent = "";
+  }
+
+  editingAppearance = { ...currentAppearance };
+  loadAppearanceEditor();
+
+  lobby.style.display = "none";
+  gameScreen.style.display = "none";
+  customizeScreen.style.display = "block";
+  endScreen.style.display = "none";
+}
+
+function returnToLobby() {
+  customizeScreen.style.display = "none";
+  lobby.style.display = "block";
+}
+
+customizeButton.onclick = showCustomizationScreen;
+
+backFromCustomizeButton.onclick = () => {
+  editingAppearance = { ...currentAppearance };
+  returnToLobby();
+};
+
+hairColorSelect.addEventListener("change", () => {
+  editingAppearance.hairColor = hairColorSelect.value;
+  drawCharacterPreview();
+});
+
+hairLengthSelect.addEventListener("change", () => {
+  editingAppearance.hairLength = hairLengthSelect.value;
+  drawCharacterPreview();
+});
+
+shirtSelect.addEventListener("change", () => {
+  editingAppearance.shirt = shirtSelect.value;
+  updatePantsOptions();
+  drawCharacterPreview();
+});
+
+pantsSelect.addEventListener("change", () => {
+  editingAppearance.pants = pantsSelect.value;
+  drawCharacterPreview();
+});
+
+saveAppearanceButton.onclick = () => {
+  currentAppearance = { ...editingAppearance };
+
+  if (roomCode && socket.connected) {
+    socket.emit("updateAppearance", currentAppearance);
+  }
+
+  customizeStatus.textContent = "Character saved!";
+  returnToLobby();
+
+  status.textContent = roomCode
+    ? "Character appearance saved."
+    : "Character saved. It will be used when you join a room.";
+};
+
+socket.on("appearanceSaved", appearance => {
+  currentAppearance = {
+    ...DEFAULT_APPEARANCE,
+    ...appearance
+  };
+});
+
+// --------------------------------------------------
+// EXISTING GAME FUNCTIONS
+// --------------------------------------------------
 
 function updateConnectionInfo() {
   const pingText = currentPing === null
@@ -969,9 +1750,7 @@ saveChatNameButton.onclick = () => {
 };
 
 socket.on("lobbyChatName", name => {
-  if (name) {
-    chatNameInput.value = name;
-  }
+  if (name) chatNameInput.value = name;
 });
 
 socket.on("lobbyChatMessage", message => {
@@ -1132,6 +1911,13 @@ function updateMyRoleFromPlayers() {
   myOffensiveRole = me.offensiveRole || myOffensiveRole;
   myTeam = me.team || myTeam;
 
+  if (me.appearance) {
+    currentAppearance = {
+      ...DEFAULT_APPEARANCE,
+      ...me.appearance
+    };
+  }
+
   if (me.offensiveRole === "alltimeqb") {
     selectedRoleText.textContent =
       "ALL-TIME QB — PLAYS FOR BOTH TEAMS";
@@ -1204,6 +1990,8 @@ socket.on("roomCreated", data => {
 
   gameModeSelect.disabled = true;
   showChatPanel();
+
+  socket.emit("updateAppearance", currentAppearance);
 });
 
 socket.on("roomJoined", data => {
@@ -1222,6 +2010,8 @@ socket.on("roomJoined", data => {
     "setLobbyChatName",
     desiredChatName
   );
+
+  socket.emit("updateAppearance", currentAppearance);
 });
 
 socket.on("joinError", message => {
@@ -1375,7 +2165,6 @@ socket.on("roomUpdate", data => {
   allReady = Boolean(data.allPlayersReady);
   humanOffenseCount = data.humanOffenseCount || 0;
 
-  // Keep the browser's play state synchronized with the server.
   playStarted = Boolean(data.playStarted);
   playEnded = Boolean(data.playEnded);
   countdownStarted = Boolean(data.countdownStarted);
@@ -1540,6 +2329,7 @@ socket.on("countdownTick", number => {
 
   lobby.style.display = "none";
   gameScreen.style.display = "block";
+  customizeScreen.style.display = "none";
   endScreen.style.display = "none";
 
   gameStatus.textContent =
@@ -1565,7 +2355,6 @@ socket.on("playStarted", data => {
   playStarted = true;
   playEnded = false;
   countdownStarted = false;
-
   routePreview = null;
 
   hideFieldGoalUI();
@@ -1575,6 +2364,7 @@ socket.on("playStarted", data => {
   clearReceiverTapTimers();
 
   lobby.style.display = "none";
+  customizeScreen.style.display = "none";
   gameScreen.style.display = "block";
   endScreen.style.display = "none";
 
@@ -1792,6 +2582,7 @@ socket.on("playerLeft", () => {
   callingPlayers = {};
 
   endScreen.style.display = "none";
+  customizeScreen.style.display = "none";
   lobby.style.display = "block";
   gameScreen.style.display = "none";
 
@@ -2074,7 +2865,6 @@ function moveMyPlayer(deltaMs) {
   ) return;
 
   const me = getMyPlayer();
-
   if (!me) return;
 
   const currentSpeed =
@@ -2250,19 +3040,8 @@ function drawField() {
 
   ctx.fillStyle = "#1f6f3a";
 
-  ctx.fillRect(
-    0,
-    0,
-    FIELD_START,
-    500
-  );
-
-  ctx.fillRect(
-    FIELD_END,
-    0,
-    900 - FIELD_END,
-    500
-  );
+  ctx.fillRect(0, 0, FIELD_START, 500);
+  ctx.fillRect(FIELD_END, 0, 900 - FIELD_END, 500);
 
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
@@ -2327,9 +3106,7 @@ function drawField() {
   ctx.textAlign = "left";
 
   ctx.fillText(
-    offenseDirection === 1
-      ? "OWN 10"
-      : "OPP 10",
+    offenseDirection === 1 ? "OWN 10" : "OPP 10",
     FIELD_START / 2,
     25
   );
@@ -2337,9 +3114,7 @@ function drawField() {
   ctx.textAlign = "right";
 
   ctx.fillText(
-    offenseDirection === 1
-      ? "OPP 10"
-      : "OWN 10",
+    offenseDirection === 1 ? "OPP 10" : "OWN 10",
     FIELD_END + (900 - FIELD_END) / 2,
     25
   );
@@ -2358,51 +3133,23 @@ function drawField() {
   drawRoutePreview();
 
   players.forEach(player => {
-    const color =
-      player.role === "wr"
-        ? "#3498db"
-        : player.role === "cb"
-          ? "#e74c3c"
-          : "#f1c40f";
-
-    ctx.fillStyle = color;
-
-    ctx.beginPath();
-
-    ctx.arc(
-      player.x,
-      player.y,
-      13,
-      0,
-      Math.PI * 2
-    );
-
-    ctx.fill();
+    drawAvatar(ctx, player.x, player.y, player, 1);
 
     ctx.fillStyle = "white";
-    ctx.font = "12px Arial";
+    ctx.font = "bold 11px Arial";
     ctx.textAlign = "center";
 
     let label = (player.role || "PLAYER").toUpperCase();
 
     if (player.isAutomatic) label = "AUTO QB";
-
-    if (player.offensiveRole === "alltimeqb") {
-      label = "ALL-TIME QB";
-    }
-
-    if (player.id.startsWith("AI_WR")) {
-      label = "AI WR " + player.team;
-    }
-
-    if (player.id.startsWith("AI_CB")) {
-      label = "AI CB " + player.team;
-    }
+    if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
+    if (player.id.startsWith("AI_WR")) label = "AI WR " + player.team;
+    if (player.id.startsWith("AI_CB")) label = "AI CB " + player.team;
 
     ctx.fillText(
       label,
       player.x,
-      player.y - 20
+      player.y - 23
     );
 
     if (callingPlayers[player.id]) {
@@ -2412,7 +3159,7 @@ function drawField() {
       ctx.fillText(
         "CALLING!",
         player.x,
-        player.y - 35
+        player.y - 36
       );
     }
   });
@@ -2519,7 +3266,7 @@ function drawField() {
       ctx.fillText(
         "BALL",
         carrier.x,
-        carrier.y - 35
+        carrier.y - 38
       );
     }
   }
