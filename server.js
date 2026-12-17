@@ -87,7 +87,10 @@ function hasReachedMidfield(team, spot) {
 }
 
 function getDistanceToTargetYards(team, spot) {
-  return Math.max(0, Math.abs(getTargetEnd(team) - spot) / PIXELS_PER_YARD);
+  return Math.max(
+    0,
+    Math.abs(getTargetEnd(team) - spot) / PIXELS_PER_YARD
+  );
 }
 
 function getPlayer(room, id) {
@@ -120,7 +123,16 @@ function isClassic(room) {
 
 function getEffectiveRole(room, player) {
   if (player.isAI) return player.role;
-  if (player.team === room.possessionTeam) return player.offensiveRole;
+
+  // The All-Time QB plays quarterback for whichever team has possession.
+  if (player.offensiveRole === "alltimeqb") {
+    return "qb";
+  }
+
+  if (player.team === room.possessionTeam) {
+    return player.offensiveRole;
+  }
+
   return "cb";
 }
 
@@ -130,9 +142,13 @@ function syncRoles(room) {
   }
 }
 
+// Normal offensive players belong to the team with possession.
+// The All-Time QB is included regardless of their selected lobby team.
 function getOffensivePlayers(room) {
   return Object.values(room.players).filter(
-    p => p.team === room.possessionTeam
+    p =>
+      p.team === room.possessionTeam ||
+      p.offensiveRole === "alltimeqb"
   );
 }
 
@@ -147,10 +163,17 @@ function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
 function getActiveAIPlayers(room) {
   const receiver = getAIReceiver(room);
   const cornerback = getAICornerback(room);
+
   return [receiver, cornerback].filter(Boolean);
 }
 
 function getQB(room) {
+  const allTimeQB = Object.values(room.players).find(
+    p => p.offensiveRole === "alltimeqb"
+  );
+
+  if (allTimeQB) return allTimeQB;
+
   const qb = getOffensivePlayers(room).find(
     p => p.offensiveRole === "qb"
   );
@@ -159,8 +182,13 @@ function getQB(room) {
 }
 
 function hasHumanQB(room) {
-  return getOffensivePlayers(room).some(
-    p => p.offensiveRole === "qb"
+  return Object.values(room.players).some(
+    p =>
+      p.offensiveRole === "alltimeqb" ||
+      (
+        p.team === room.possessionTeam &&
+        p.offensiveRole === "qb"
+      )
   );
 }
 
@@ -178,7 +206,9 @@ function getReceivers(room) {
 
 function getDefenders(room) {
   const humans = Object.values(room.players).filter(
-    p => p.team !== room.possessionTeam
+    p =>
+      p.team !== room.possessionTeam &&
+      p.offensiveRole !== "alltimeqb"
   );
 
   const ai = getAICornerback(room) ? [getAICornerback(room)] : [];
@@ -198,13 +228,16 @@ function allPlayersReady(room) {
 function getRoutePreview(room) {
   const receiver = getAIReceiver(room);
 
-  if (!receiver || !receiver.route || room.playEnded) {
+  if (
+    !receiver ||
+    !receiver.route ||
+    room.playEnded
+  ) {
     return null;
   }
 
   const direction = getDirection(room.possessionTeam);
   const points = [{ x: receiver.x, y: receiver.y }];
-
   const firstRemainingStep = receiver.routeStep || 0;
 
   for (
@@ -215,20 +248,26 @@ function getRoutePreview(room) {
     const waypoint = receiver.route.points[i];
 
     points.push({
-      x: Math.max(FIELD_START + 5, Math.min(
-        FIELD_END - 5,
-        receiver.routeStartX + direction * waypoint[0]
-      )),
-      y: Math.max(25, Math.min(
-        475,
-        receiver.routeStartY + waypoint[1]
-      ))
+      x: Math.max(
+        FIELD_START + 5,
+        Math.min(
+          FIELD_END - 5,
+          receiver.routeStartX + direction * waypoint[0]
+        )
+      ),
+      y: Math.max(
+        25,
+        Math.min(475, receiver.routeStartY + waypoint[1])
+      )
     });
   }
 
   if (points.length < 2) return null;
 
-  return { name: receiver.route.name, points };
+  return {
+    name: receiver.route.name,
+    points
+  };
 }
 
 function roomInfo(room) {
@@ -314,7 +353,9 @@ function broadcastResetPositions(room) {
     ...getActiveAIPlayers(room)
   ];
 
-  if (!hasHumanQB(room)) visiblePlayers.push(room.autoQB);
+  if (!hasHumanQB(room)) {
+    visiblePlayers.push(room.autoQB);
+  }
 
   for (const player of visiblePlayers) {
     broadcastPlayerMove(room, player);
@@ -328,7 +369,9 @@ function assignNextAIRoute(room) {
 
   if (!receiver) return;
 
-  const route = AI_ROUTES[Math.floor(Math.random() * AI_ROUTES.length)];
+  const route = AI_ROUTES[
+    Math.floor(Math.random() * AI_ROUTES.length)
+  ];
 
   receiver.route = route;
   receiver.routeStep = 0;
@@ -362,7 +405,9 @@ function resetPositions(room) {
 
       player.y = 250;
     } else if (role === "wr") {
-      const index = receivers.findIndex(p => p.id === player.id);
+      const index = receivers.findIndex(
+        p => p.id === player.id
+      );
 
       player.x = Math.max(
         FIELD_MIN_X,
@@ -374,12 +419,14 @@ function resetPositions(room) {
 
       player.y = index % 2 === 0 ? 180 : 320;
     } else {
-      const index = defenders.findIndex(p => p.id === player.id);
+      const index = defenders.findIndex(
+        p => p.id === player.id
+      );
 
       player.x = Math.max(
         FIELD_MIN_X,
         Math.min(
-          FIELD_END,
+          FIELD_MAX_X,
           room.lineOfScrimmage + direction * 40
         )
       );
@@ -403,7 +450,7 @@ function resetPositions(room) {
   room.autoQB.x = Math.max(
     FIELD_MIN_X,
     Math.min(
-      FIELD_END,
+      FIELD_MAX_X,
       room.lineOfScrimmage - direction * QB_OFFSET
     )
   );
@@ -498,7 +545,10 @@ function startCountdown(room) {
 
   if (!allPlayersReady(room)) return;
 
-  if (isFieldGoalDecisionEligible(room) && !room.fieldGoalDecisionMade) {
+  if (
+    isFieldGoalDecisionEligible(room) &&
+    !room.fieldGoalDecisionMade
+  ) {
     offerFieldGoalDecision(room);
     return;
   }
@@ -557,9 +607,6 @@ function startPlay(room) {
   room.ballPosition = null;
   room.passTarget = null;
   room.fieldGoalDecisionMade = false;
-
-  // Give the AI QB one automatic fallback pass opportunity each play.
-  room.aiHumanPassAttempted = false;
 
   syncRoles(room);
 
@@ -632,7 +679,9 @@ function checkForInterception(room, target) {
       if (distance <= 17) chance = 0.65;
       if (distance <= 10) chance = 0.85;
 
-      if (Math.random() < chance) return defender;
+      if (Math.random() < chance) {
+        return defender;
+      }
     }
   }
 
@@ -859,9 +908,11 @@ function finishDown(room, reason) {
   if (reason === "interception") {
     const spot = Number.isFinite(room.interceptionSpot)
       ? room.interceptionSpot
-      : (room.passTarget
-        ? room.passTarget.x
-        : room.lineOfScrimmage);
+      : (
+          room.passTarget
+            ? room.passTarget.x
+            : room.lineOfScrimmage
+        );
 
     io.to(room.code).emit("defenseWins", {
       message: "INTERCEPTED! POSSESSION CHANGES!"
@@ -1340,57 +1391,32 @@ function updateAI(room) {
     }
   }
 
-  // Automatic QB passing:
-  // - If a human WR is present, wait until the AI WR finishes his route,
-  //   then throw to the first human WR who has not already called for it.
-  // - If there is no human WR, preserve the previous AI-to-AI passing behavior.
+  // The AI quarterback no longer automatically throws when the AI
+  // receiver finishes a route. Human receivers choose their target
+  // with 1 (themselves) or 2 (the AI receiver).
+  //
+  // Keep the original AI-to-AI passing behavior when there are
+  // no human receivers on offense.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
+    !getReceivers(room).some(p => !p.isAI) &&
     !room.ballInFlight &&
-    !room.hasCaughtBall
+    !room.hasCaughtBall &&
+    now >= room.aiPassAt
   ) {
-    const humanReceivers = getReceivers(room)
-      .filter(p => !p.isAI)
-      .sort((a, b) => (a.joinOrder || 999) - (b.joinOrder || 999));
+    room.aiPassAt = now + 5000;
 
-    if (
-      humanReceivers.length > 0 &&
-      !room.aiHumanPassAttempted &&
-      aiReceiver.route &&
-      (aiReceiver.routeStep || 0) >= aiReceiver.route.points.length
-    ) {
-      const qb = getQB(room);
-      const targetReceiver = humanReceivers[0];
+    const qb = getQB(room);
 
-      if (qb && targetReceiver) {
-        room.aiHumanPassAttempted = true;
+    const target = calculateLeadTarget(
+      aiReceiver,
+      qb.x,
+      qb.y,
+      false
+    );
 
-        const target = calculateLeadTarget(
-          targetReceiver,
-          qb.x,
-          qb.y,
-          false
-        );
-
-        throwPass(room, target, false);
-      }
-    } else if (
-      humanReceivers.length === 0 &&
-      now >= room.aiPassAt
-    ) {
-      room.aiPassAt = now + 5000;
-
-      const qb = getQB(room);
-      const target = calculateLeadTarget(
-        aiReceiver,
-        qb.x,
-        qb.y,
-        false
-      );
-
-      throwPass(room, target, false);
-    }
+    throwPass(room, target, false);
   }
 }
 
@@ -1532,7 +1558,6 @@ io.on("connection", socket => {
       passTarget: null,
       interceptionSpot: null,
       aiPassAt: 0,
-      aiHumanPassAttempted: false,
 
       down: 1,
       yardsToGo: 40,
@@ -1767,36 +1792,52 @@ io.on("connection", socket => {
       room.driveOver
     ) return;
 
-    if (!["qb", "wr"].includes(role)) return;
+    if (!["qb", "wr", "alltimeqb"].includes(role)) return;
 
     const player = room.players[socket.id];
 
     if (!player || !player.team) {
       socket.emit(
         "roleError",
-        "Choose Team A or Team B first."
+        "Choose a team first."
       );
 
       return;
     }
 
-    const roleCount = Object.values(room.players).filter(
-      p => p.team === player.team &&
-        p.offensiveRole === role
-    ).length;
-
-    const roleLimit = role === "qb" ? 1 : 2;
-
-    if (
-      roleCount >= roleLimit &&
-      player.offensiveRole !== role
-    ) {
-      socket.emit(
-        "roleError",
-        "That offensive position is full on your team."
+    if (role === "alltimeqb") {
+      const otherAllTimeQB = Object.values(room.players).some(
+        p =>
+          p.id !== socket.id &&
+          p.offensiveRole === "alltimeqb"
       );
 
-      return;
+      if (otherAllTimeQB) {
+        socket.emit(
+          "roleError",
+          "Someone is already the All-Time QB in this room."
+        );
+
+        return;
+      }
+    } else {
+      const roleCount = Object.values(room.players).filter(
+        p =>
+          p.team === player.team &&
+          p.offensiveRole === role &&
+          p.id !== socket.id
+      ).length;
+
+      const roleLimit = role === "qb" ? 1 : 2;
+
+      if (roleCount >= roleLimit) {
+        socket.emit(
+          "roleError",
+          "That offensive position is full on your team."
+        );
+
+        return;
+      }
     }
 
     player.offensiveRole = role;
@@ -1899,13 +1940,17 @@ io.on("connection", socket => {
 
     const humanOffense = getOffensivePlayers(room);
 
+    const isAllTimeQB =
+      player.offensiveRole === "alltimeqb";
+
     if (
       humanOffense.length > 0 &&
-      player.team !== room.possessionTeam
+      player.team !== room.possessionTeam &&
+      !isAllTimeQB
     ) {
       socket.emit(
         "startError",
-        "Only the offense can press Space to start the play."
+        "Only the offense or the All-Time QB can press Space to start the play."
       );
 
       return;
@@ -2003,8 +2048,13 @@ io.on("connection", socket => {
 
     if (
       !player ||
-      player.team !== room.possessionTeam ||
-      player.offensiveRole !== "qb"
+      (
+        player.offensiveRole !== "alltimeqb" &&
+        (
+          player.team !== room.possessionTeam ||
+          player.offensiveRole !== "qb"
+        )
+      )
     ) return;
 
     if (
@@ -2024,50 +2074,50 @@ io.on("connection", socket => {
   });
 
   socket.on("callForPass", data => {
-  const room = getRoom(socket.data.roomCode);
+    const room = getRoom(socket.data.roomCode);
 
-  if (
-    !room ||
-    !room.playStarted ||
-    room.playEnded ||
-    room.ballInFlight ||
-    room.hasCaughtBall ||
-    hasHumanQB(room)
-  ) return;
+    if (
+      !room ||
+      !room.playStarted ||
+      room.playEnded ||
+      room.ballInFlight ||
+      room.hasCaughtBall ||
+      hasHumanQB(room)
+    ) return;
 
-  const caller = room.players[socket.id];
+    const caller = room.players[socket.id];
 
-  if (
-    !caller ||
-    caller.team !== room.possessionTeam ||
-    caller.offensiveRole !== "wr"
-  ) return;
+    if (
+      !caller ||
+      caller.team !== room.possessionTeam ||
+      caller.offensiveRole !== "wr"
+    ) return;
 
-  const isBullet = Boolean(data && data.bullet);
+    const isBullet = Boolean(data && data.bullet);
 
-  // Default target is the human receiver who pressed the key.
-  let targetReceiver = caller;
+    // Default target: the human receiver who pressed the key.
+    let targetReceiver = caller;
 
-  // Pressing 2 can specifically target the AI receiver.
-  if (data && data.target === "ai") {
-    targetReceiver = getAIReceiver(room);
+    // Pressing 2 targets the AI receiver.
+    if (data && data.target === "ai") {
+      targetReceiver = getAIReceiver(room);
 
-    if (!targetReceiver) return;
-  }
+      if (!targetReceiver) return;
+    }
 
-  const qb = getQB(room);
+    const qb = getQB(room);
+    if (!qb) return;
 
-  if (!qb) return;
+    const target = calculateLeadTarget(
+      targetReceiver,
+      qb.x,
+      qb.y,
+      isBullet
+    );
 
-  const target = calculateLeadTarget(
-    targetReceiver,
-    qb.x,
-    qb.y,
-    isBullet
-  );
+    throwPass(room, target, isBullet);
+  });
 
-  throwPass(room, target, isBullet);
-});
   socket.on("chooseFieldGoal", attempt => {
     const room = getRoom(socket.data.roomCode);
 
