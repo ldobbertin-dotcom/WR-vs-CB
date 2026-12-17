@@ -124,7 +124,6 @@ function isClassic(room) {
 function getEffectiveRole(room, player) {
   if (player.isAI) return player.role;
 
-  // The All-Time QB plays quarterback for whichever team has possession.
   if (player.offensiveRole === "alltimeqb") {
     return "qb";
   }
@@ -142,8 +141,6 @@ function syncRoles(room) {
   }
 }
 
-// Normal offensive players belong to the team with possession.
-// The All-Time QB is included regardless of their selected lobby team.
 function getOffensivePlayers(room) {
   return Object.values(room.players).filter(
     p =>
@@ -225,6 +222,15 @@ function allPlayersReady(room) {
     getReceivers(room).length > 0;
 }
 
+function canPlayerSeeRoute(room, viewer) {
+  if (!viewer) return false;
+
+  return (
+    viewer.team === room.possessionTeam ||
+    viewer.offensiveRole === "alltimeqb"
+  );
+}
+
 function getRoutePreview(room) {
   const receiver = getAIReceiver(room);
 
@@ -270,12 +276,33 @@ function getRoutePreview(room) {
   };
 }
 
-function roomInfo(room, viewer = null) {
-  syncRoles(room);
+// Build player data separately for each viewer.
+// Defenders receive the AI receiver's current position, but NOT
+// its route, route steps, or route starting coordinates.
+function getVisiblePlayers(room, canSeeRoute) {
+  const humanPlayers = Object.values(room.players).map(
+    p => ({ ...p })
+  );
+
+  const aiPlayers = getActiveAIPlayers(room).map(p => {
+    if (canSeeRoute || p.aiType !== "receiver") {
+      return { ...p };
+    }
+
+    const {
+      route,
+      routeStep,
+      routeStartX,
+      routeStartY,
+      ...safePlayer
+    } = p;
+
+    return safePlayer;
+  });
 
   const players = [
-    ...Object.values(room.players).map(p => ({ ...p })),
-    ...getActiveAIPlayers(room).map(p => ({ ...p }))
+    ...humanPlayers,
+    ...aiPlayers
   ];
 
   if (!hasHumanQB(room)) {
@@ -287,17 +314,17 @@ function roomInfo(room, viewer = null) {
     });
   }
 
-  const canSeeRoute = Boolean(
-    viewer &&
-    (
-      viewer.team === room.possessionTeam ||
-      viewer.offensiveRole === "alltimeqb"
-    )
-  );
+  return players;
+}
+
+function roomInfo(room, viewer = null) {
+  syncRoles(room);
+
+  const canSeeRoute = canPlayerSeeRoute(room, viewer);
 
   return {
     code: room.code,
-    players,
+    players: getVisiblePlayers(room, canSeeRoute),
     playerCount: Object.keys(room.players).length,
     readyCount: Object.values(room.players).filter(p => p.ready).length,
     allPlayersReady: allPlayersReady(room),
@@ -334,6 +361,8 @@ function roomInfo(room, viewer = null) {
     gameWinner: room.gameWinner,
 
     qbTimeLeft: room.qbTimeLeft,
+
+    // Only the offense and All-Time QB receive route information.
     routePreview: canSeeRoute ? getRoutePreview(room) : null,
 
     fieldGoalDecisionPending: room.fieldGoalDecisionPending,
@@ -342,8 +371,20 @@ function roomInfo(room, viewer = null) {
     fieldGoalDecisionMade: room.fieldGoalDecisionMade
   };
 }
+
+// First send a route-free update to the whole room.
+// Then send personalized updates to offensive players.
 function updateRoom(room) {
   io.to(room.code).emit("roomUpdate", roomInfo(room));
+
+  for (const player of Object.values(room.players)) {
+    if (canPlayerSeeRoute(room, player)) {
+      io.to(player.id).emit(
+        "roomUpdate",
+        roomInfo(room, player)
+      );
+    }
+  }
 }
 
 function broadcastPlayerMove(room, player) {
@@ -405,7 +446,7 @@ function resetPositions(room) {
       player.x = Math.max(
         FIELD_MIN_X,
         Math.min(
-          FIELD_END,
+          FIELD_MAX_X,
           room.lineOfScrimmage - direction * QB_OFFSET
         )
       );
@@ -419,7 +460,7 @@ function resetPositions(room) {
       player.x = Math.max(
         FIELD_MIN_X,
         Math.min(
-          FIELD_END,
+          FIELD_MAX_X,
           room.lineOfScrimmage - direction * 35
         )
       );
@@ -1398,12 +1439,9 @@ function updateAI(room) {
     }
   }
 
-  // The AI quarterback no longer automatically throws when the AI
-  // receiver finishes a route. Human receivers choose their target
-  // with 1 (themselves) or 2 (the AI receiver).
-  //
-  // Keep the original AI-to-AI passing behavior when there are
-  // no human receivers on offense.
+  // No automatic pass when a human receiver is on offense.
+  // Human receivers manually select themselves with 1 or the AI WR with 2.
+  // Keep AI-to-AI passing if no human WR is available.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
@@ -1502,7 +1540,12 @@ io.on("connection", socket => {
     const room = getRoom(socket.data.roomCode);
 
     if (room) {
-      socket.emit("roomUpdate", roomInfo(room));
+      const viewer = room.players[socket.id] || null;
+
+      socket.emit(
+        "roomUpdate",
+        roomInfo(room, viewer)
+      );
     }
   });
 
@@ -1946,7 +1989,6 @@ io.on("connection", socket => {
     }
 
     const humanOffense = getOffensivePlayers(room);
-
     const isAllTimeQB =
       player.offensiveRole === "alltimeqb";
 
@@ -2102,10 +2144,8 @@ io.on("connection", socket => {
 
     const isBullet = Boolean(data && data.bullet);
 
-    // Default target: the human receiver who pressed the key.
     let targetReceiver = caller;
 
-    // Pressing 2 targets the AI receiver.
     if (data && data.target === "ai") {
       targetReceiver = getAIReceiver(room);
 
