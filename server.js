@@ -2278,9 +2278,15 @@ io.on("connection", socket => {
     const isAllTimeQB =
       player.offensiveRole === "alltimeqb";
 
+    // In a solo room, the only human player can start every play,
+    // even when their team is defending and the offense is AI-controlled.
+    const isOnlyHumanPlayer =
+      Object.keys(room.players).length === 1;
+
     if (
       !isAllTimeQB &&
-      player.team !== room.possessionTeam
+      player.team !== room.possessionTeam &&
+      !isOnlyHumanPlayer
     ) {
       socket.emit(
         "startError",
