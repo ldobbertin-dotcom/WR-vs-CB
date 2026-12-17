@@ -186,14 +186,15 @@ function isClassic(room) {
 }
 
 function getEffectiveRole(room, player) {
-  if (player.isAI) return player.role;
-
+  // The interceptor becomes the ball carrier, whether human or AI.
   if (
     room.interceptionReturn &&
     player.id === room.ballCarrier
   ) {
     return "wr";
   }
+
+  if (player.isAI) return player.role;
 
   if (player.offensiveRole === "alltimeqb") {
     return "qb";
@@ -207,7 +208,12 @@ function getEffectiveRole(room, player) {
 }
 
 function syncRoles(room) {
-  for (const player of Object.values(room.players)) {
+  const allPlayers = [
+    ...Object.values(room.players),
+    ...Object.values(room.aiPlayers)
+  ];
+
+  for (const player of allPlayers) {
     player.role = getEffectiveRole(room, player);
   }
 }
@@ -229,16 +235,22 @@ function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
 }
 
 function getActiveAIPlayers(room) {
-  const active = [
-    getAIReceiver(room),
-    getAICornerback(room)
-  ];
+  let active;
 
   if (room.interceptionReturn) {
-    active.push(
+    // Keep the same AI players who were on the field before the pick:
+    // the original offense's receiver and the returning team's cornerback.
+    // The ball carrier is already included in room.players when human, so
+    // never add getPlayer(room, room.ballCarrier) to this AI-only list.
+    active = [
       getAIReceiver(room, room.interceptionOffense),
-      getPlayer(room, room.ballCarrier)
-    );
+      getAICornerback(room, room.returningTeam)
+    ];
+  } else {
+    active = [
+      getAIReceiver(room),
+      getAICornerback(room)
+    ];
   }
 
   return [...new Map(
@@ -292,11 +304,11 @@ function getDefenders(room) {
       p.offensiveRole !== "alltimeqb"
   );
 
-  const ai = [getAICornerback(room)];
-
-  if (room.interceptionReturn) {
-    ai.push(getAIReceiver(room, room.interceptionOffense));
-  }
+  // During a return, the original offense's AI receiver is now chasing
+  // the interceptor. Do not introduce the other team's inactive AI CB.
+  const ai = room.interceptionReturn
+    ? [getAIReceiver(room, room.interceptionOffense)]
+    : [getAICornerback(room)];
 
   return [
     ...humans,
@@ -437,6 +449,9 @@ function roomInfo(room, viewer = null) {
     playStarted: room.playStarted,
     playEnded: room.playEnded,
     countdownStarted: room.countdownStarted,
+    interceptionReturn: Boolean(room.interceptionReturn),
+    returningTeam: room.returningTeam || null,
+    ballCarrier: room.ballCarrier || null,
 
     down: room.down,
     yardsToGo: room.yardsToGo,
@@ -1547,16 +1562,17 @@ function updateAI(room) {
   if (!room.playStarted || room.playEnded) return;
 
   const now = Date.now();
-  const aiReceiver = getAIReceiver(room);
-  const aiCornerback = getAICornerback(room);
-  const direction = getDirection(room.possessionTeam);
 
+  // Interception return phase: only move the players who were already
+  // involved in the play. The returning team's AI CB may be the carrier;
+  // the original offense's AI WR chases it. Do not run normal route/cover
+  // logic here because that would spawn or move unrelated AI players.
   if (room.interceptionReturn) {
     const returnCarrier = getPlayer(room, room.ballCarrier);
+    const direction = getDirection(room.returningTeam);
+    const returnEnd = getTargetEnd(room.returningTeam);
 
     if (returnCarrier && returnCarrier.isAI) {
-      const returnEnd = getTargetEnd(room.possessionTeam);
-
       if (
         moveToward(
           returnCarrier,
@@ -1592,7 +1608,13 @@ function updateAI(room) {
         checkForTackle(room);
       }
     }
+
+    return;
   }
+
+  const aiReceiver = getAIReceiver(room);
+  const aiCornerback = getAICornerback(room);
+  const direction = getDirection(room.possessionTeam);
 
   if (aiReceiver) {
     updateAIReceiver(room, now);
@@ -2654,3 +2676,4 @@ io.on("connection", socket => {
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+Response complete
