@@ -68,7 +68,6 @@ function otherTeam(team) {
   return team === "A" ? "B" : "A";
 }
 
-// Team A always attacks right (+1); Team B always attacks left (-1).
 function getDirection(team) {
   return team === "A" ? 1 : -1;
 }
@@ -156,6 +155,15 @@ function getDefenders(room) {
   return [...humans, ...ai];
 }
 
+function allPlayersReady(room) {
+  const players = Object.values(room.players);
+
+  return players.length >= 1 &&
+    players.length <= MAX_PLAYERS &&
+    players.every(p => p.team && p.offensiveRole && p.ready) &&
+    getReceivers(room).length > 0;
+}
+
 function getRoutePreview(room) {
   const receiver = getAIReceiver(room);
   if (!receiver || !receiver.route || room.playStarted) return null;
@@ -196,6 +204,8 @@ function roomInfo(room) {
     players,
     playerCount: Object.keys(room.players).length,
     readyCount: Object.values(room.players).filter(p => p.ready).length,
+    allPlayersReady: allPlayersReady(room),
+    humanOffenseCount: getOffensivePlayers(room).length,
 
     aiReceiverAEnabled: room.aiReceiverAEnabled,
     aiCornerbackAEnabled: room.aiCornerbackAEnabled,
@@ -303,8 +313,6 @@ function resetPositions(room) {
     player.lastCall = 0;
 
     if (player.aiType === "receiver") {
-      // Keep the route selected during the countdown, but restart it from
-      // this fresh formation position so the AI WR begins moving on the snap.
       player.routeStep = 0;
       player.routeStartX = player.x;
       player.routeStartY = player.y;
@@ -325,14 +333,6 @@ function resetPositions(room) {
 
   io.to(room.code).emit("clearBall");
   broadcastResetPositions(room);
-}
-
-function allPlayersReady(room) {
-  const players = Object.values(room.players);
-  return players.length >= 1 &&
-    players.length <= MAX_PLAYERS &&
-    players.every(p => p.team && p.offensiveRole && p.ready) &&
-    getReceivers(room).length > 0;
 }
 
 function isFieldGoalDecisionEligible(room) {
@@ -390,6 +390,7 @@ function startCountdown(room) {
   if (
     room.countdownStarted ||
     room.playStarted ||
+    room.playEnded ||
     room.driveOver ||
     room.gameOver ||
     room.fieldGoalMode ||
@@ -409,6 +410,7 @@ function startCountdown(room) {
   room.countdownStarted = true;
   let count = 3;
   io.to(room.code).emit("countdownTick", count);
+  updateRoom(room);
 
   room.countdownTimer = setInterval(() => {
     count--;
@@ -433,13 +435,12 @@ function clearRoomTimers(room) {
 
 function startPlay(room) {
   if (
-    room.playStarted || room.driveOver || room.gameOver ||
+    room.playStarted || room.playEnded || room.driveOver || room.gameOver ||
     room.fieldGoalDecisionPending || room.fieldGoalMode
   ) return;
+
   if (!allPlayersReady(room)) return;
 
-  // Put every player, including the defending CB, into the formation before
-  // the first snap (and before every later snap).
   resetPositions(room);
 
   room.playEnded = false;
@@ -602,7 +603,6 @@ function beginNextPossession(room, spot) {
   room.possessionsCompleted[previousTeam] = true;
   const nextTeam = otherTeam(previousTeam);
 
-  // At the end of a quarter, Team A starts again at its own end.
   if (room.possessionsCompleted.A && room.possessionsCompleted.B) {
     if (!room.overtime && room.quarter < 4) {
       room.quarter++;
@@ -631,7 +631,6 @@ function beginNextPossession(room, spot) {
     }
   } else {
     room.possessionTeam = nextTeam;
-    // Turnovers and scores keep the physical spot; direction changes with possession.
   }
 
   room.driveOver = false;
@@ -651,11 +650,6 @@ function beginNextPossession(room, spot) {
 
   resetPositions(room);
   updateRoom(room);
-
-  room.nextPlayTimer = setTimeout(() => {
-    if (room.gameOver || Object.keys(room.players).length < 1) return;
-    startCountdown(room);
-  }, 2500);
 }
 
 function finishDown(room, reason) {
@@ -718,7 +712,6 @@ function finishDown(room, reason) {
     }
   }
 
-  // A sack loses five yards opposite the offense's direction.
   if (reason === "sack") {
     newSpot = room.lineOfScrimmage - direction * (5 * PIXELS_PER_YARD);
   }
@@ -761,12 +754,13 @@ function finishDown(room, reason) {
 
   updateRoom(room);
 
+  // Reset the formation after a short pause, but wait for the offense to press Space.
   room.nextPlayTimer = setTimeout(() => {
     if (room.gameOver || room.driveOver) return;
     room.playEnded = false;
     resetPositions(room);
-    startCountdown(room);
-  }, 2500);
+    updateRoom(room);
+  }, 1800);
 }
 
 function endPlay(room, reason) {
@@ -1280,8 +1274,8 @@ io.on("connection", socket => {
     const room = getRoom(socket.data.roomCode);
     if (
       !room || room.playStarted || room.countdownStarted ||
-      room.driveOver || room.gameOver || room.fieldGoalDecisionPending ||
-      room.fieldGoalMode
+      room.playEnded || room.driveOver || room.gameOver ||
+      room.fieldGoalDecisionPending || room.fieldGoalMode
     ) return;
 
     const player = room.players[socket.id];
@@ -1290,9 +1284,48 @@ io.on("connection", socket => {
       return;
     }
 
+    // Ready only confirms that the player is prepared.
+    // The offense must still press Space to start the countdown.
     player.ready = Boolean(ready);
     updateRoom(room);
-    if (allPlayersReady(room)) startCountdown(room);
+  });
+
+  // Space-bar start request. Only current offensive players can start
+  // when humans are on offense. If offense is entirely AI-controlled,
+  // allow a connected human to start so the game cannot get stuck.
+  socket.on("requestStartPlay", () => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room) return;
+
+    const player = room.players[socket.id];
+    if (!player) return;
+
+    if (
+      room.playStarted ||
+      room.countdownStarted ||
+      room.playEnded ||
+      room.driveOver ||
+      room.gameOver ||
+      room.fieldGoalMode ||
+      room.fieldGoalDecisionPending
+    ) return;
+
+    if (!allPlayersReady(room)) {
+      socket.emit("startError", "Everyone must be READY before the play can start.");
+      return;
+    }
+
+    const humanOffense = getOffensivePlayers(room);
+
+    if (
+      humanOffense.length > 0 &&
+      player.team !== room.possessionTeam
+    ) {
+      socket.emit("startError", "Only the offense can press Space to start the play.");
+      return;
+    }
+
+    startCountdown(room);
   });
 
   socket.on("playerMove", data => {
@@ -1394,7 +1427,8 @@ io.on("connection", socket => {
       room.fieldGoalDecisionMade = true;
       io.to(room.code).emit("fieldGoalDecisionClosed");
       updateRoom(room);
-      startCountdown(room);
+
+      // The offense must press Space after choosing to go for it.
     }
   });
 
@@ -1411,7 +1445,6 @@ io.on("connection", socket => {
       room.lineOfScrimmage
     );
 
-    // The target shrinks with distance; a full-field kick is extremely difficult.
     const tolerance = Math.max(0.025, 0.17 - distanceYards * 0.0016);
     const made = Math.abs(value - 0.5) <= tolerance;
 
@@ -1434,7 +1467,6 @@ io.on("connection", socket => {
         distance: Math.round(distanceYards)
       });
       updateRoom(room);
-      // The other team gets the same spot and attacks in the opposite direction.
       beginNextPossession(room, room.lineOfScrimmage);
     } else {
       io.to(room.code).emit("fieldGoalResult", {
@@ -1452,17 +1484,21 @@ io.on("connection", socket => {
     clearQBTimer(room);
     clearTimeout(room.ballTimer);
     clearTimeout(room.nextPlayTimer);
+
     room.driveOver = false;
     room.playStarted = false;
     room.playEnded = false;
     room.countdownStarted = false;
+
     resetDriveAt(room, getOwnEnd(room.possessionTeam));
 
     for (const player of Object.values(room.players)) {
       player.ready = Boolean(player.team && player.offensiveRole);
     }
+
     resetPositions(room);
-    startCountdown(room);
+    updateRoom(room);
+    // The offense presses Space to begin the restart.
   });
 
   socket.on("backToLobby", () => {
@@ -1527,8 +1563,13 @@ io.on("connection", socket => {
       room.fieldGoalMode = false;
       room.fieldGoalDecisionMade = false;
       clearQBTimer(room);
+
       io.to(room.code).emit("clearBall");
-      for (const player of Object.values(room.players)) player.ready = false;
+
+      for (const player of Object.values(room.players)) {
+        player.ready = false;
+      }
+
       io.to(room.code).emit("playerLeft");
       updateRoom(room);
     }
