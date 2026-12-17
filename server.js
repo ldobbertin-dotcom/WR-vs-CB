@@ -23,6 +23,8 @@ const QB_CLOCK_SECONDS = 10;
 
 const FIELD_START = 100;
 const FIELD_END = 800;
+const FIELD_MIN_X = FIELD_START - 85;
+const FIELD_MAX_X = FIELD_END + 85;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
 const MIDFIELD = (FIELD_START + FIELD_END) / 2;
 const QB_OFFSET = 55;
@@ -196,12 +198,22 @@ function allPlayersReady(room) {
 function getRoutePreview(room) {
   const receiver = getAIReceiver(room);
 
-  if (!receiver || !receiver.route || room.playStarted) return null;
+  if (!receiver || !receiver.route || room.playEnded) {
+    return null;
+  }
 
   const direction = getDirection(room.possessionTeam);
   const points = [{ x: receiver.x, y: receiver.y }];
 
-  for (const waypoint of receiver.route.points) {
+  const firstRemainingStep = receiver.routeStep || 0;
+
+  for (
+    let i = firstRemainingStep;
+    i < receiver.route.points.length;
+    i++
+  ) {
+    const waypoint = receiver.route.points[i];
+
     points.push({
       x: Math.max(FIELD_START + 5, Math.min(
         FIELD_END - 5,
@@ -213,6 +225,8 @@ function getRoutePreview(room) {
       ))
     });
   }
+
+  if (points.length < 2) return null;
 
   return { name: receiver.route.name, points };
 }
@@ -339,7 +353,7 @@ function resetPositions(room) {
 
     if (role === "qb") {
       player.x = Math.max(
-        FIELD_START - 85,
+        FIELD_MIN_X,
         Math.min(
           FIELD_END,
           room.lineOfScrimmage - direction * QB_OFFSET
@@ -351,7 +365,7 @@ function resetPositions(room) {
       const index = receivers.findIndex(p => p.id === player.id);
 
       player.x = Math.max(
-        FIELD_START - 85,
+        FIELD_MIN_X,
         Math.min(
           FIELD_END,
           room.lineOfScrimmage - direction * 35
@@ -363,7 +377,7 @@ function resetPositions(room) {
       const index = defenders.findIndex(p => p.id === player.id);
 
       player.x = Math.max(
-        FIELD_START - 85,
+        FIELD_MIN_X,
         Math.min(
           FIELD_END,
           room.lineOfScrimmage + direction * 40
@@ -387,7 +401,7 @@ function resetPositions(room) {
   }
 
   room.autoQB.x = Math.max(
-    FIELD_START - 85,
+    FIELD_MIN_X,
     Math.min(
       FIELD_END,
       room.lineOfScrimmage - direction * QB_OFFSET
@@ -544,6 +558,9 @@ function startPlay(room) {
   room.passTarget = null;
   room.fieldGoalDecisionMade = false;
 
+  // Give the AI QB one automatic fallback pass opportunity each play.
+  room.aiHumanPassAttempted = false;
+
   syncRoles(room);
 
   io.to(room.code).emit("clearBall");
@@ -587,8 +604,8 @@ function calculateLeadTarget(receiver, startX, startY, bullet = false) {
     targetY = receiver.y + vy * flightTime;
 
     targetX = Math.max(
-      FIELD_START - 85,
-      Math.min(FIELD_END, targetX)
+      FIELD_MIN_X,
+      Math.min(FIELD_MAX_X, targetX)
     );
 
     targetY = Math.max(20, Math.min(480, targetY));
@@ -727,7 +744,6 @@ function beginNextPossession(room, spot) {
   const previousTeam = room.possessionTeam;
   const nextTeam = otherTeam(previousTeam);
 
-  // Classic mode continuously switches possession without quarters or overtime.
   if (isClassic(room)) {
     room.possessionTeam = nextTeam;
     room.driveOver = false;
@@ -754,7 +770,6 @@ function beginNextPossession(room, spot) {
     return;
   }
 
-  // Full Game possession and quarter tracking.
   room.possessionsCompleted[previousTeam] = true;
 
   if (
@@ -893,7 +908,6 @@ function finishDown(room, reason) {
     }
   }
 
-  // A sack loses five yards opposite the offense's direction.
   if (reason === "sack") {
     newSpot = room.lineOfScrimmage -
       direction * (5 * PIXELS_PER_YARD);
@@ -946,7 +960,6 @@ function finishDown(room, reason) {
 
   updateRoom(room);
 
-  // Reset the formation, then wait for the offense to press Space.
   room.nextPlayTimer = setTimeout(() => {
     if (room.gameOver || room.driveOver) return;
 
@@ -987,8 +1000,8 @@ function throwPass(room, target, bullet = false) {
 
   const passTarget = {
     x: Math.max(
-      FIELD_START - 85,
-      Math.min(FIELD_END, Number(target.x))
+      FIELD_MIN_X,
+      Math.min(FIELD_MAX_X, Number(target.x))
     ),
     y: Math.max(20, Math.min(480, Number(target.y)))
   };
@@ -1111,8 +1124,8 @@ function moveToward(
   targetX,
   targetY,
   maxStep,
-  minX = FIELD_START - 85,
-  maxX = FIELD_END
+  minX = FIELD_MIN_X,
+  maxX = FIELD_MAX_X
 ) {
   const dx = targetX - player.x;
   const dy = targetY - player.y;
@@ -1327,25 +1340,57 @@ function updateAI(room) {
     }
   }
 
+  // Automatic QB passing:
+  // - If a human WR is present, wait until the AI WR finishes his route,
+  //   then throw to the first human WR who has not already called for it.
+  // - If there is no human WR, preserve the previous AI-to-AI passing behavior.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
-    !getReceivers(room).some(p => !p.isAI) &&
     !room.ballInFlight &&
-    !room.hasCaughtBall &&
-    now >= room.aiPassAt
+    !room.hasCaughtBall
   ) {
-    room.aiPassAt = now + 5000;
+    const humanReceivers = getReceivers(room)
+      .filter(p => !p.isAI)
+      .sort((a, b) => (a.joinOrder || 999) - (b.joinOrder || 999));
 
-    const qb = getQB(room);
-    const target = calculateLeadTarget(
-      aiReceiver,
-      qb.x,
-      qb.y,
-      false
-    );
+    if (
+      humanReceivers.length > 0 &&
+      !room.aiHumanPassAttempted &&
+      aiReceiver.route &&
+      (aiReceiver.routeStep || 0) >= aiReceiver.route.points.length
+    ) {
+      const qb = getQB(room);
+      const targetReceiver = humanReceivers[0];
 
-    throwPass(room, target, false);
+      if (qb && targetReceiver) {
+        room.aiHumanPassAttempted = true;
+
+        const target = calculateLeadTarget(
+          targetReceiver,
+          qb.x,
+          qb.y,
+          false
+        );
+
+        throwPass(room, target, false);
+      }
+    } else if (
+      humanReceivers.length === 0 &&
+      now >= room.aiPassAt
+    ) {
+      room.aiPassAt = now + 5000;
+
+      const qb = getQB(room);
+      const target = calculateLeadTarget(
+        aiReceiver,
+        qb.x,
+        qb.y,
+        false
+      );
+
+      throwPass(room, target, false);
+    }
   }
 }
 
@@ -1360,7 +1405,7 @@ function createAIPlayers(room) {
         aiType: "receiver",
         role: "wr",
         x: Math.max(
-          FIELD_START - 85,
+          FIELD_MIN_X,
           room.lineOfScrimmage - 35
         ),
         y: 180,
@@ -1487,6 +1532,7 @@ io.on("connection", socket => {
       passTarget: null,
       interceptionSpot: null,
       aiPassAt: 0,
+      aiHumanPassAttempted: false,
 
       down: 1,
       yardsToGo: 40,
@@ -1626,7 +1672,6 @@ io.on("connection", socket => {
 
     const now = Date.now();
 
-    // Prevent rapid message spam.
     if (
       socket.data.lastLobbyChatAt &&
       now - socket.data.lastLobbyChatAt < 300
@@ -1819,8 +1864,6 @@ io.on("connection", socket => {
       return;
     }
 
-    // Ready confirms the player is prepared.
-    // The offense still has to press Space to start.
     player.ready = Boolean(ready);
 
     updateRoom(room);
@@ -1856,9 +1899,6 @@ io.on("connection", socket => {
 
     const humanOffense = getOffensivePlayers(room);
 
-    // When humans are on offense, only one of those players can
-    // trigger the countdown. If the offense is entirely AI, any
-    // connected human can start so the game does not get stuck.
     if (
       humanOffense.length > 0 &&
       player.team !== room.possessionTeam
@@ -1897,8 +1937,8 @@ io.on("connection", socket => {
 
     const direction = getDirection(room.possessionTeam);
 
-    let minX = FIELD_START - 85;
-    let maxX = FIELD_END;
+    let minX = FIELD_MIN_X;
+    let maxX = FIELD_MAX_X;
 
     if (player.role === "qb") {
       if (direction === 1) {
@@ -2055,7 +2095,6 @@ io.on("connection", socket => {
       io.to(room.code).emit("fieldGoalDecisionClosed");
 
       updateRoom(room);
-      // Offense presses Space to start the play.
     }
   });
 
