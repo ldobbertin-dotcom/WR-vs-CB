@@ -1,3 +1,4 @@
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -55,6 +56,70 @@ const AI_ROUTES = [
   { name: "DEEP CROSS", points: [[100,0],[200,0],[300,65],[410,65],[520,65],[620,65]] },
   { name: "DEEP CROSS", points: [[100,0],[200,0],[300,-65],[410,-65],[520,-65],[620,-65]] }
 ];
+
+// Allowed appearance selections.
+// Each outfit has exactly two matching pants choices.
+const OUTFIT_PANTS = {
+  "plain-white": ["blue-jeans", "black-joggers"],
+  "plain-black": ["blue-jeans", "khaki-pants"],
+  "graphic-gridiron": ["blue-jeans", "athletic-shorts"],
+  "graphic-touchdown": ["black-joggers", "gray-athletic-shorts"],
+  "suit": ["matching-suit-pants", "charcoal-dress-pants"],
+  "basketball": ["purple-basketball-shorts", "black-basketball-shorts"],
+  "beach": ["blue-board-shorts", "red-board-shorts"],
+  "football-a": ["white-football-pants", "blue-football-pants"],
+  "football-b": ["white-football-pants", "black-football-pants"],
+  "varsity": ["gray-joggers", "blue-jeans"]
+};
+
+const VALID_HAIR_COLORS = new Set([
+  "blonde", "brown", "black", "ginger"
+]);
+
+const VALID_HAIR_LENGTHS = new Set([
+  "short", "medium", "long"
+]);
+
+function defaultAppearance() {
+  return {
+    hairColor: "brown",
+    hairLength: "short",
+    shirt: "plain-white",
+    pants: "blue-jeans"
+  };
+}
+
+function sanitizeAppearance(raw) {
+  raw = raw && typeof raw === "object" ? raw : {};
+
+  const hairColor = VALID_HAIR_COLORS.has(raw.hairColor)
+    ? raw.hairColor
+    : "brown";
+
+  const hairLength = VALID_HAIR_LENGTHS.has(raw.hairLength)
+    ? raw.hairLength
+    : "short";
+
+  const shirt = Object.prototype.hasOwnProperty.call(
+    OUTFIT_PANTS,
+    raw.shirt
+  )
+    ? raw.shirt
+    : "plain-white";
+
+  const validPants = OUTFIT_PANTS[shirt];
+
+  const pants = validPants.includes(raw.pants)
+    ? raw.pants
+    : validPants[0];
+
+  return {
+    hairColor,
+    hairLength,
+    shirt,
+    pants
+  };
+}
 
 const rooms = {};
 
@@ -158,10 +223,10 @@ function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
 }
 
 function getActiveAIPlayers(room) {
-  const receiver = getAIReceiver(room);
-  const cornerback = getAICornerback(room);
-
-  return [receiver, cornerback].filter(Boolean);
+  return [
+    getAIReceiver(room),
+    getAICornerback(room)
+  ].filter(Boolean);
 }
 
 function getQB(room) {
@@ -244,10 +309,10 @@ function getRoutePreview(room) {
 
   const direction = getDirection(room.possessionTeam);
   const points = [{ x: receiver.x, y: receiver.y }];
-  const firstRemainingStep = receiver.routeStep || 0;
+  const firstStep = receiver.routeStep || 0;
 
   for (
-    let i = firstRemainingStep;
+    let i = firstStep;
     i < receiver.route.points.length;
     i++
   ) {
@@ -263,7 +328,10 @@ function getRoutePreview(room) {
       ),
       y: Math.max(
         25,
-        Math.min(475, receiver.routeStartY + waypoint[1])
+        Math.min(
+          475,
+          receiver.routeStartY + waypoint[1]
+        )
       )
     });
   }
@@ -276,9 +344,7 @@ function getRoutePreview(room) {
   };
 }
 
-// Build player data separately for each viewer.
-// Defenders receive the AI receiver's current position, but NOT
-// its route, route steps, or route starting coordinates.
+// Defenders see the AI receiver, but never receive its route data.
 function getVisiblePlayers(room, canSeeRoute) {
   const humanPlayers = Object.values(room.players).map(
     p => ({ ...p })
@@ -310,7 +376,8 @@ function getVisiblePlayers(room, canSeeRoute) {
       ...room.autoQB,
       ready: true,
       isAutomatic: true,
-      team: room.possessionTeam
+      team: room.possessionTeam,
+      appearance: defaultAppearance()
     });
   }
 
@@ -361,8 +428,6 @@ function roomInfo(room, viewer = null) {
     gameWinner: room.gameWinner,
 
     qbTimeLeft: room.qbTimeLeft,
-
-    // Only the offense and All-Time QB receive route information.
     routePreview: canSeeRoute ? getRoutePreview(room) : null,
 
     fieldGoalDecisionPending: room.fieldGoalDecisionPending,
@@ -372,11 +437,11 @@ function roomInfo(room, viewer = null) {
   };
 }
 
-// First send a route-free update to the whole room.
-// Then send personalized updates to offensive players.
 function updateRoom(room) {
+  // Generic room update contains no route information.
   io.to(room.code).emit("roomUpdate", roomInfo(room));
 
+  // Send route information only to the offense and All-Time QB.
   for (const player of Object.values(room.players)) {
     if (canPlayerSeeRoute(room, player)) {
       io.to(player.id).emit(
@@ -727,9 +792,7 @@ function checkForInterception(room, target) {
       if (distance <= 17) chance = 0.65;
       if (distance <= 10) chance = 0.85;
 
-      if (Math.random() < chance) {
-        return defender;
-      }
+      if (Math.random() < chance) return defender;
     }
   }
 
@@ -946,10 +1009,8 @@ function finishDown(room, reason) {
       points: 7
     });
 
-    const scoringSpot = getTargetEnd(room.possessionTeam);
-
     updateRoom(room);
-    beginNextPossession(room, scoringSpot);
+    beginNextPossession(room, getTargetEnd(room.possessionTeam));
     return;
   }
 
@@ -1281,7 +1342,6 @@ function updateAIReceiver(room, now) {
 
     broadcastPlayerMove(room, receiver);
     checkForTackle(room);
-
     return;
   }
 
@@ -1439,9 +1499,9 @@ function updateAI(room) {
     }
   }
 
-  // No automatic pass when a human receiver is on offense.
-  // Human receivers manually select themselves with 1 or the AI WR with 2.
-  // Keep AI-to-AI passing if no human WR is available.
+  // No automatic route-finished pass when a human receiver is present.
+  // Press 1 for the human receiver or 2 for the AI receiver.
+  // Preserve AI-to-AI passing if there are no human receivers.
   if (
     !hasHumanQB(room) &&
     aiReceiver &&
@@ -1453,7 +1513,6 @@ function updateAI(room) {
     room.aiPassAt = now + 5000;
 
     const qb = getQB(room);
-
     const target = calculateLeadTarget(
       aiReceiver,
       qb.x,
@@ -1475,10 +1534,7 @@ function createAIPlayers(room) {
         team,
         aiType: "receiver",
         role: "wr",
-        x: Math.max(
-          FIELD_MIN_X,
-          room.lineOfScrimmage - 35
-        ),
+        x: Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35),
         y: 180,
         vx: 0,
         vy: 0,
@@ -1489,7 +1545,13 @@ function createAIPlayers(room) {
         route: null,
         routeStep: 0,
         routeStartX: 0,
-        routeStartY: 0
+        routeStartY: 0,
+        appearance: {
+          hairColor: "black",
+          hairLength: "short",
+          shirt: team === "A" ? "football-a" : "football-b",
+          pants: "white-football-pants"
+        }
       };
     }
 
@@ -1513,7 +1575,13 @@ function createAIPlayers(room) {
         joinOrder: 999,
         ready: true,
         isAI: true,
-        lastMoveAt: Date.now()
+        lastMoveAt: Date.now(),
+        appearance: {
+          hairColor: "brown",
+          hairLength: "short",
+          shirt: team === "A" ? "football-a" : "football-b",
+          pants: "white-football-pants"
+        }
       };
     }
   }
@@ -1575,6 +1643,7 @@ io.on("connection", socket => {
       code,
       players: {},
       aiPlayers: {},
+      pendingAppearances: {},
 
       gameMode: selectedMode,
       hasStartedGame: false,
@@ -1594,7 +1663,8 @@ io.on("connection", socket => {
         role: "qb",
         x: FIELD_START - QB_OFFSET,
         y: 250,
-        isAutomatic: true
+        isAutomatic: true,
+        appearance: defaultAppearance()
       },
 
       nextJoinOrder: 0,
@@ -1723,6 +1793,24 @@ io.on("connection", socket => {
     updateRoom(room);
   });
 
+  // Save appearance even if the player has not selected a team yet.
+  socket.on("updateAppearance", rawAppearance => {
+    const room = getRoom(socket.data.roomCode);
+
+    if (!room || room.playStarted) return;
+
+    const appearance = sanitizeAppearance(rawAppearance);
+
+    room.pendingAppearances[socket.id] = appearance;
+
+    if (room.players[socket.id]) {
+      room.players[socket.id].appearance = appearance;
+    }
+
+    socket.emit("appearanceSaved", appearance);
+    updateRoom(room);
+  });
+
   socket.on("setLobbyChatName", requestedName => {
     const room = getRoom(socket.data.roomCode);
 
@@ -1817,7 +1905,10 @@ io.on("connection", socket => {
         vy: 0,
         lastMoveAt: Date.now(),
         ready: false,
-        joinOrder: room.nextJoinOrder++
+        joinOrder: room.nextJoinOrder++,
+        appearance: sanitizeAppearance(
+          room.pendingAppearances[socket.id]
+        )
       };
 
       room.players[socket.id] = player;
@@ -1847,30 +1938,39 @@ io.on("connection", socket => {
     const player = room.players[socket.id];
 
     if (!player || !player.team) {
-      socket.emit(
-        "roleError",
-        "Choose a team first."
-      );
-
+      socket.emit("roleError", "Choose a team first.");
       return;
     }
 
     if (role === "alltimeqb") {
-      const otherAllTimeQB = Object.values(room.players).some(
+      const anotherQB = Object.values(room.players).some(
+        p =>
+          p.id !== socket.id &&
+          ["qb", "alltimeqb"].includes(p.offensiveRole)
+      );
+
+      if (anotherQB) {
+        socket.emit(
+          "roleError",
+          "A regular QB is already selected. Remove that QB before selecting the All-Time QB."
+        );
+        return;
+      }
+    } else {
+      const existingAllTimeQB = Object.values(room.players).some(
         p =>
           p.id !== socket.id &&
           p.offensiveRole === "alltimeqb"
       );
 
-      if (otherAllTimeQB) {
+      if (existingAllTimeQB && role === "qb") {
         socket.emit(
           "roleError",
-          "Someone is already the All-Time QB in this room."
+          "The All-Time QB already fills the QB position for both teams."
         );
-
         return;
       }
-    } else {
+
       const roleCount = Object.values(room.players).filter(
         p =>
           p.team === player.team &&
@@ -1885,7 +1985,6 @@ io.on("connection", socket => {
           "roleError",
           "That offensive position is full on your team."
         );
-
         return;
       }
     }
@@ -1951,12 +2050,10 @@ io.on("connection", socket => {
         "readyError",
         "Choose a team and offensive position first."
       );
-
       return;
     }
 
     player.ready = Boolean(ready);
-
     updateRoom(room);
   });
 
@@ -1966,7 +2063,6 @@ io.on("connection", socket => {
     if (!room) return;
 
     const player = room.players[socket.id];
-
     if (!player) return;
 
     if (
@@ -1984,24 +2080,20 @@ io.on("connection", socket => {
         "startError",
         "Everyone must be READY before the play can start."
       );
-
       return;
     }
 
-    const humanOffense = getOffensivePlayers(room);
     const isAllTimeQB =
       player.offensiveRole === "alltimeqb";
 
     if (
-      humanOffense.length > 0 &&
-      player.team !== room.possessionTeam &&
-      !isAllTimeQB
+      !isAllTimeQB &&
+      player.team !== room.possessionTeam
     ) {
       socket.emit(
         "startError",
         "Only the offense or the All-Time QB can press Space to start the play."
       );
-
       return;
     }
 
@@ -2019,7 +2111,6 @@ io.on("connection", socket => {
     ) return;
 
     const player = room.players[socket.id];
-
     if (!player) return;
 
     syncRoles(room);
@@ -2143,12 +2234,10 @@ io.on("connection", socket => {
     ) return;
 
     const isBullet = Boolean(data && data.bullet);
-
     let targetReceiver = caller;
 
     if (data && data.target === "ai") {
       targetReceiver = getAIReceiver(room);
-
       if (!targetReceiver) return;
     }
 
@@ -2202,7 +2291,6 @@ io.on("connection", socket => {
       room.fieldGoalDecisionMade = true;
 
       io.to(room.code).emit("fieldGoalDecisionClosed");
-
       updateRoom(room);
     }
   });
@@ -2245,9 +2333,7 @@ io.on("connection", socket => {
     room.driveOver = true;
 
     io.to(room.code).emit("playEnded", {
-      reason: made
-        ? "fieldGoalMade"
-        : "fieldGoalMissed"
+      reason: made ? "fieldGoalMade" : "fieldGoalMissed"
     });
 
     if (made) {
@@ -2348,6 +2434,7 @@ io.on("connection", socket => {
 
     delete room.players[socket.id];
     delete room.chatNames[socket.id];
+    delete room.pendingAppearances[socket.id];
 
     clearInterval(room.countdownTimer);
     clearTimeout(room.ballTimer);
@@ -2388,3 +2475,4 @@ io.on("connection", socket => {
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+```
