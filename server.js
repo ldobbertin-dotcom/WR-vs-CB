@@ -35,6 +35,7 @@ const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
 const INTERCEPTION_PAUSE_MS = 1800;
+const AI_QB_THROW_DELAY_MS = 2500;
 
 const AI_ROUTES = [
   { name: "SHORT COMEBACK", points: [[55,0],[105,0],[130,0],[105,0]] },
@@ -764,6 +765,9 @@ function startPlay(room) {
   room.passTarget = null;
   room.fieldGoalDecisionMade = false;
 
+  // Give the AI receiver time to run its route before the automatic QB throws.
+  room.aiPassAt = Date.now() + AI_QB_THROW_DELAY_MS;
+
   syncRoles(room);
 
   io.to(room.code).emit("clearBall");
@@ -954,7 +958,7 @@ function finishGame(room) {
   updateRoom(room);
 }
 
-function beginNextPossession(room, spot) {
+function beginNextPossession(room, spot, options = {}) {
   if (room.gameOver) return;
 
   const previousTeam = room.possessionTeam;
@@ -993,10 +997,19 @@ function beginNextPossession(room, spot) {
     room.possessionsCompleted.B
   ) {
     if (!room.overtime && room.quarter < 4) {
+      const endingQuarter = room.quarter;
       room.quarter++;
       room.possessionsCompleted = { A: false, B: false };
       room.possessionTeam = "A";
-      spot = getOwnEnd("A");
+
+      // On a pick-return that ends Q1 or Q3, start the next quarter
+      // at the return tackle spot. At halftime (end of Q2), reset
+      // the ball to Team A's goal line instead.
+      if (!options.interceptionReturn || endingQuarter === 2) {
+        spot = getOwnEnd("A");
+      } else {
+        spot = Math.max(FIELD_START, Math.min(FIELD_END, spot));
+      }
     } else if (!room.overtime) {
       if (room.teamAScore !== room.teamBScore) {
         finishGame(room);
@@ -1007,7 +1020,9 @@ function beginNextPossession(room, spot) {
       room.overtimeNumber = 1;
       room.possessionsCompleted = { A: false, B: false };
       room.possessionTeam = "A";
-      spot = getOwnEnd("A");
+      spot = options.interceptionReturn
+        ? Math.max(FIELD_START, Math.min(FIELD_END, spot))
+        : getOwnEnd("A");
     } else {
       if (room.teamAScore !== room.teamBScore) {
         finishGame(room);
@@ -1101,7 +1116,8 @@ function finishDown(room, reason) {
 
     beginNextPossession(
       room,
-      Number.isFinite(returnSpot) ? returnSpot : room.lineOfScrimmage
+      Number.isFinite(returnSpot) ? returnSpot : room.lineOfScrimmage,
+      { interceptionReturn: true }
     );
     return;
   }
