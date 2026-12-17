@@ -196,7 +196,20 @@ function getEffectiveRole(room, player) {
     return "wr";
   }
 
-  if (player.isAI) return player.role;
+  // AI players must change roles when possession changes. In particular,
+  // an AI cornerback who makes an interception temporarily becomes the
+  // returner, but must become a cornerback again on later defensive plays.
+  if (player.isAI) {
+    if (player.aiType === "receiver") {
+      return player.team === room.possessionTeam ? "wr" : "cb";
+    }
+
+    if (player.aiType === "cornerback") {
+      return player.team === room.possessionTeam ? "wr" : "cb";
+    }
+
+    return player.role;
+  }
 
   if (player.offensiveRole === "alltimeqb") {
     return "qb";
