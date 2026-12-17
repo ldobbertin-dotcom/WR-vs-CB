@@ -22,7 +22,7 @@ const MAX_FLIGHT_TIME = 5000;
 const QB_CLOCK_SECONDS = 10;
 
 const FIELD_START = 100;
-const FIELD_END = 885;
+const FIELD_END = 800;
 const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
 const MIDFIELD = FIELD_START + PIXELS_PER_YARD * 40;
 const QB_OFFSET = 55;
@@ -435,6 +435,10 @@ function startPlay(room) {
   ) return;
   if (!allPlayersReady(room)) return;
 
+  // Put every player, including the defending CB, into the formation before
+  // the first snap (and before every later snap).
+  resetPositions(room);
+
   room.playEnded = false;
   room.playStarted = true;
   room.hasCaughtBall = false;
@@ -794,6 +798,7 @@ function throwPass(room, target, bullet = false) {
   if (!Number.isFinite(passTarget.x) || !Number.isFinite(passTarget.y)) return;
 
   clearQBTimer(room);
+
   const passSpeed = bullet ? BULLET_SPEED : BALL_SPEED;
   const startedAt = Date.now();
   let ballX = ballStartX;
@@ -1050,7 +1055,8 @@ function createAIPlayers(room) {
         team,
         aiType: "cornerback",
         role: "cb",
-        x: Math.min(FIELD_END, room.lineOfScrimmage + 40),
+        x: Math.max(FIELD_START, Math.min(FIELD_END,
+          room.lineOfScrimmage + getDirection(room.possessionTeam) * 40)),
         y: 180,
         vx: 0,
         vy: 0,
@@ -1075,6 +1081,7 @@ function startNewRoomGame(room) {
   room.gameWinner = null;
   resetDriveAt(room, getOwnEnd("A"));
   syncRoles(room);
+  resetPositions(room);
 }
 
 io.on("connection", socket => {
@@ -1263,6 +1270,7 @@ io.on("connection", socket => {
     room.aiCornerbackBEnabled = Boolean(settings?.aiCornerbackBEnabled);
 
     createAIPlayers(room);
+    resetPositions(room);
     updateRoom(room);
   });
 
