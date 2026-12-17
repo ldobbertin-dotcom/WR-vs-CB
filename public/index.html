@@ -246,8 +246,8 @@ let fieldGoalMode = false;
 
 const FIELD_START = 100;
 const FIELD_END = 800;
-const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
-const MIDFIELD_X = FIELD_START + PIXELS_PER_YARD * 40;
+const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 80;
+const MIDFIELD_X = (FIELD_START + FIELD_END) / 2;
 const keys = {};
 const speed = 2.0;
 const cornerbackAfterCatchSpeed = 2.1;
@@ -1002,8 +1002,8 @@ function drawField() {
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
 
-  // Yard lines are spaced evenly across the 90-yard playing area.
-  for (let yardLine = 0; yardLine <= 9; yardLine++) {
+  // Yard lines are spaced evenly across the 80 yards between the two 10-yard lines.
+  for (let yardLine = 0; yardLine <= 8; yardLine++) {
     const x = FIELD_START + PIXELS_PER_YARD * yardLine * 10;
     ctx.beginPath();
     ctx.moveTo(x, 0);
