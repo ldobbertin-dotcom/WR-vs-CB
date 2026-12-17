@@ -73,7 +73,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
       <label><input type="checkbox" id="aiReceiverBToggle">AI Receiver</label>
       <label><input type="checkbox" id="aiCornerbackBToggle">AI Cornerback</label>
     </div>
-    <p>Choose each team's AI receiver and cornerback independently.</p>
+    <p>Choose each team's AI receiver and cornerback independently. Team A starts with the ball, so Team B defends the first play.</p>
   </div>
 
   <h2 id="roomCode"></h2>
@@ -245,8 +245,9 @@ let kickSpeed = 0.0015;
 let fieldGoalMode = false;
 
 const FIELD_START = 100;
-const FIELD_END = 885;
-const MIDFIELD_X = 100 + (785 / 90) * 40;
+const FIELD_END = 800;
+const PIXELS_PER_YARD = (FIELD_END - FIELD_START) / 90;
+const MIDFIELD_X = FIELD_START + PIXELS_PER_YARD * 40;
 const keys = {};
 const speed = 2.0;
 const cornerbackAfterCatchSpeed = 2.1;
@@ -991,10 +992,19 @@ function drawField() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = "#278447";
   ctx.fillRect(0, 0, 900, 500);
+
+  // Keep both 10-yard boundaries the same distance from the screen edges.
+  // The darker strips outside them represent the two end-zone areas.
+  ctx.fillStyle = "#1f6f3a";
+  ctx.fillRect(0, 0, FIELD_START, 500);
+  ctx.fillRect(FIELD_END, 0, 900 - FIELD_END, 500);
+
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
 
-  for (let x = 100; x < 900; x += 50) {
+  // Yard lines are spaced evenly across the 90-yard playing area.
+  for (let yardLine = 0; yardLine <= 9; yardLine++) {
+    const x = FIELD_START + PIXELS_PER_YARD * yardLine * 10;
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, 500);
@@ -1028,9 +1038,9 @@ function drawField() {
   ctx.fillStyle = "white";
   ctx.font = "16px Arial";
   ctx.textAlign = "left";
-  ctx.fillText(offenseDirection === 1 ? "OWN 10" : "OPP 10", 20, 25);
+  ctx.fillText(offenseDirection === 1 ? "OWN 10" : "OPP 10", FIELD_START / 2, 25);
   ctx.textAlign = "right";
-  ctx.fillText(offenseDirection === 1 ? "OPP 10" : "OWN 10", 880, 25);
+  ctx.fillText(offenseDirection === 1 ? "OPP 10" : "OWN 10", FIELD_END + (900 - FIELD_END) / 2, 25);
   ctx.textAlign = "center";
   ctx.font = "bold 17px Arial";
   ctx.fillText(offenseDirection === 1 ? "ATTACK →" : "← ATTACK", 450, 475);
@@ -1115,7 +1125,7 @@ function startFieldGoal() {
   kickLastTime = performance.now();
 
   const targetEnd = offenseDirection === 1 ? FIELD_END : FIELD_START;
-  const yards = Math.max(0, Math.round(Math.abs(targetEnd - lineOfScrimmage) / (785 / 90)));
+  const yards = Math.max(0, Math.round(Math.abs(targetEnd - lineOfScrimmage) / PIXELS_PER_YARD));
   kickDistance.textContent = "Approximate kick distance: " + (yards + 17) + " yards.";
 
   const distanceFactor = Math.max(1, yards / 25);
