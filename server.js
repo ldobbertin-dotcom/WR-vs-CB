@@ -1,4 +1,16 @@
 
+
+
+
+
+
+
+
+
+
+
+
+
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
@@ -189,6 +201,13 @@ function isClassic(room) {
 function getEffectiveRole(room, player) {
   if (player.isAI) return player.role;
 
+  if (
+    room.interceptionReturn &&
+    player.id === room.ballCarrier
+  ) {
+    return "wr";
+  }
+
   if (player.offensiveRole === "alltimeqb") {
     return "qb";
   }
@@ -223,10 +242,23 @@ function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
 }
 
 function getActiveAIPlayers(room) {
-  return [
+  const active = [
     getAIReceiver(room),
     getAICornerback(room)
-  ].filter(Boolean);
+  ];
+
+  if (room.interceptionReturn) {
+    active.push(
+      getAIReceiver(room, room.interceptionOffense),
+      getPlayer(room, room.ballCarrier)
+    );
+  }
+
+  return [...new Map(
+    active
+      .filter(Boolean)
+      .map(player => [player.id, player])
+  ).values()];
 }
 
 function getQB(room) {
@@ -273,9 +305,16 @@ function getDefenders(room) {
       p.offensiveRole !== "alltimeqb"
   );
 
-  const ai = getAICornerback(room) ? [getAICornerback(room)] : [];
+  const ai = [getAICornerback(room)];
 
-  return [...humans, ...ai];
+  if (room.interceptionReturn) {
+    ai.push(getAIReceiver(room, room.interceptionOffense));
+  }
+
+  return [
+    ...humans,
+    ...ai.filter(Boolean)
+  ];
 }
 
 function allPlayersReady(room) {
@@ -302,7 +341,8 @@ function getRoutePreview(room) {
   if (
     !receiver ||
     !receiver.route ||
-    room.playEnded
+    room.playEnded ||
+    room.hasCaughtBall
   ) {
     return null;
   }
@@ -371,7 +411,7 @@ function getVisiblePlayers(room, canSeeRoute) {
     ...aiPlayers
   ];
 
-  if (!hasHumanQB(room)) {
+  if (!hasHumanQB(room) && !room.hasCaughtBall) {
     players.push({
       ...room.autoQB,
       ready: true,
@@ -810,6 +850,13 @@ function checkForTackle(room) {
   const carrier = getPlayer(room, room.ballCarrier);
   if (!carrier) return;
 
+  if (
+    room.interceptionReturn &&
+    Date.now() - (room.interceptionReturnStartedAt || 0) < 500
+  ) {
+    return;
+  }
+
   const direction = getDirection(room.possessionTeam);
   const targetEnd = getTargetEnd(room.possessionTeam);
 
@@ -868,6 +915,10 @@ function resetDriveAt(room, spot) {
   room.ballPosition = null;
   room.passTarget = null;
   room.interceptionSpot = null;
+  room.interceptionReturn = false;
+  room.returningTeam = null;
+  room.interceptionOffense = null;
+  room.interceptionReturnStartedAt = 0;
   room.fieldGoalDecisionPending = false;
   room.fieldGoalMode = false;
   room.fieldGoalDecisionMade = false;
@@ -996,6 +1047,58 @@ function finishDown(room, reason) {
   room.fieldGoalDecisionPending = false;
   room.fieldGoalMode = false;
   room.fieldGoalDecisionMade = false;
+
+  if (room.interceptionReturn) {
+    const returningTeam = room.returningTeam;
+    const originalOffense = room.interceptionOffense;
+    const carrier = getPlayer(room, room.ballCarrier);
+    const returnSpot = carrier
+      ? carrier.x
+      : room.interceptionSpot;
+
+    room.interceptionReturn = false;
+    room.returningTeam = null;
+    room.interceptionOffense = null;
+    room.interceptionReturnStartedAt = 0;
+    room.hasCaughtBall = false;
+    room.ballInFlight = false;
+    room.ballPosition = null;
+    room.passTarget = null;
+    room.ballCarrier = null;
+
+    // Restore the team whose pass was intercepted so the normal
+    // possession rotation can correctly award the ball to the return team.
+    room.possessionTeam = originalOffense;
+
+    if (reason === "touchdown") {
+      if (returningTeam === "A") {
+        room.teamAScore += 7;
+      } else {
+        room.teamBScore += 7;
+      }
+
+      io.to(room.code).emit("touchdown", {
+        team: returningTeam,
+        points: 7
+      });
+
+      // A return touchdown ends the return team's possession just like
+      // any other touchdown, so rotate from the scoring team to its opponent.
+      room.possessionTeam = returningTeam;
+
+      beginNextPossession(
+        room,
+        getTargetEnd(returningTeam)
+      );
+      return;
+    }
+
+    beginNextPossession(
+      room,
+      Number.isFinite(returnSpot) ? returnSpot : room.lineOfScrimmage
+    );
+    return;
+  }
 
   if (reason === "touchdown") {
     if (room.possessionTeam === "A") {
@@ -1221,13 +1324,50 @@ function throwPass(room, target, bullet = false) {
       );
 
       if (interceptor) {
+        const originalOffense = room.possessionTeam;
+        const returningTeam = interceptor.team;
+
         room.interceptionSpot = interceptor.x;
+        room.interceptionReturn = true;
+        room.returningTeam = returningTeam;
+        room.interceptionOffense = originalOffense;
+        room.interceptionReturnStartedAt = Date.now();
+
+        // Switch direction and roles immediately so the interceptor runs
+        // toward the opposite end zone and the old offense becomes defense.
+        room.possessionTeam = returningTeam;
+        room.hasCaughtBall = true;
+        room.ballCarrier = interceptor.id;
+        room.ballInFlight = false;
+        room.ballPosition = null;
+        room.passTarget = null;
+        room.lineOfScrimmage = interceptor.x;
+        room.down = 1;
+        room.midfieldReached = hasReachedMidfield(
+          returningTeam,
+          interceptor.x
+        );
+
+        const returnTarget = room.midfieldReached
+          ? getTargetEnd(returningTeam)
+          : MIDFIELD;
+
+        room.yardsToGo = Math.max(
+          1,
+          Math.ceil(
+            Math.abs(returnTarget - interceptor.x) / PIXELS_PER_YARD
+          )
+        );
+
+        syncRoles(room);
 
         io.to(room.code).emit("ballIntercepted", {
-          defenderId: interceptor.id
+          defenderId: interceptor.id,
+          returningTeam
         });
 
-        endPlay(room, "interception");
+        updateRoom(room);
+        checkForTackle(room);
         return;
       }
 
@@ -1423,6 +1563,49 @@ function updateAI(room) {
   const aiReceiver = getAIReceiver(room);
   const aiCornerback = getAICornerback(room);
   const direction = getDirection(room.possessionTeam);
+
+  if (room.interceptionReturn) {
+    const returnCarrier = getPlayer(room, room.ballCarrier);
+
+    if (returnCarrier && returnCarrier.isAI) {
+      const returnEnd = getTargetEnd(room.possessionTeam);
+
+      if (
+        moveToward(
+          returnCarrier,
+          returnEnd + direction * 35,
+          returnCarrier.y,
+          AI_CB_CHASE_SPEED
+        )
+      ) {
+        broadcastPlayerMove(room, returnCarrier);
+        checkForTackle(room);
+      }
+    }
+
+    const formerAIReceiver = getAIReceiver(
+      room,
+      room.interceptionOffense
+    );
+
+    if (
+      formerAIReceiver &&
+      formerAIReceiver.id !== room.ballCarrier &&
+      returnCarrier
+    ) {
+      if (
+        moveToward(
+          formerAIReceiver,
+          returnCarrier.x,
+          returnCarrier.y,
+          AI_CB_CHASE_SPEED
+        )
+      ) {
+        broadcastPlayerMove(room, formerAIReceiver);
+        checkForTackle(room);
+      }
+    }
+  }
 
   if (aiReceiver) {
     updateAIReceiver(room, now);
@@ -2444,6 +2627,15 @@ io.on("connection", socket => {
       clearRoomTimers(room);
       delete rooms[room.code];
     } else {
+      if (room.interceptionReturn) {
+        room.possessionTeam = room.returningTeam || room.possessionTeam;
+      }
+
+      room.interceptionReturn = false;
+      room.returningTeam = null;
+      room.interceptionOffense = null;
+      room.interceptionReturnStartedAt = 0;
+
       room.playStarted = false;
       room.playEnded = false;
       room.countdownStarted = false;
@@ -2475,3 +2667,7 @@ io.on("connection", socket => {
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+
+
+
+Response complete
