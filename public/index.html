@@ -3403,7 +3403,9 @@ socket.on("ballCaught", data => {
 
   triggerPlayerReaction(data.receiverId, "catch", 850);
 
-  gameStatus.textContent = "CATCH!";
+  gameStatus.textContent = data.contested
+    ? "CONTESTED CATCH!"
+    : "CATCH!";
 });
 
 socket.on("ballIntercepted", data => {
