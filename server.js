@@ -81,10 +81,20 @@ const VALID_HAIR_LENGTHS = new Set([
   "short", "medium", "long"
 ]);
 
+const VALID_SKIN_TONES = new Set([
+  "porcelain", "light", "medium", "olive", "brown", "deep"
+]);
+
+const VALID_HATS = new Set([
+  "none", "baseball", "backwards", "beanie", "bucket", "cowboy"
+]);
+
 function defaultAppearance() {
   return {
     hairColor: "brown",
     hairLength: "short",
+    skinTone: "light",
+    hat: "none",
     shirt: "plain-white",
     pants: "blue-jeans"
   };
@@ -100,6 +110,14 @@ function sanitizeAppearance(raw) {
   const hairLength = VALID_HAIR_LENGTHS.has(raw.hairLength)
     ? raw.hairLength
     : "short";
+
+  const skinTone = VALID_SKIN_TONES.has(raw.skinTone)
+    ? raw.skinTone
+    : "light";
+
+  const hat = VALID_HATS.has(raw.hat)
+    ? raw.hat
+    : "none";
 
   const shirt = Object.prototype.hasOwnProperty.call(
     OUTFIT_PANTS,
@@ -117,6 +135,8 @@ function sanitizeAppearance(raw) {
   return {
     hairColor,
     hairLength,
+    skinTone,
+    hat,
     shirt,
     pants
   };
@@ -534,19 +554,38 @@ function broadcastResetPositions(room) {
   updateRoom(room);
 }
 
-function assignNextAIRoute(room) {
-  const receiver = getAIReceiver(room);
+function chooseAIRoute(excludeName = null) {
+  // Favor routes that keep the AI receiver moving downfield instead of
+  // ending after a tiny comeback or quick-out pattern.
+  const longRoutes = AI_ROUTES.filter(route => {
+    const lastPoint = route.points[route.points.length - 1];
+    return lastPoint && lastPoint[0] >= 220 && route.name !== excludeName;
+  });
 
-  if (!receiver) return;
+  const pool = longRoutes.length
+    ? longRoutes
+    : AI_ROUTES.filter(route => route.name !== excludeName);
 
-  const route = AI_ROUTES[
-    Math.floor(Math.random() * AI_ROUTES.length)
-  ];
+  const choices = pool.length ? pool : AI_ROUTES;
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
+function setAIRoute(receiver, route) {
+  if (!receiver || !route) return;
 
   receiver.route = route;
   receiver.routeStep = 0;
   receiver.routeStartX = receiver.x;
   receiver.routeStartY = receiver.y;
+}
+
+function assignNextAIRoute(room) {
+  const receiver = getAIReceiver(room);
+  if (!receiver) return;
+
+  const route = room.pendingAIRoute || chooseAIRoute(receiver.route?.name);
+  room.pendingAIRoute = null;
+  setAIRoute(receiver, route);
 }
 
 function resetPositions(room) {
@@ -777,6 +816,8 @@ function startPlay(room) {
   room.ballPosition = null;
   room.passTarget = null;
   room.fieldGoalDecisionMade = false;
+  room.currentPass = null;
+  room.lastCompletion = null;
 
   // Give the AI receiver time to run its route before the automatic QB throws.
   room.aiPassAt = Date.now() + AI_QB_THROW_DELAY_MS;
@@ -896,6 +937,7 @@ function checkForTackle(room) {
         defender.y - carrier.y
       ) <= TACKLE_DISTANCE
     ) {
+      getPlayerStats(room, defender.id).tackles++;
       endPlay(room, "tackled");
       return;
     }
@@ -936,6 +978,8 @@ function resetDriveAt(room, spot) {
   room.ballPosition = null;
   room.passTarget = null;
   room.interceptionSpot = null;
+  room.currentPass = null;
+  room.lastCompletion = null;
   room.interceptionReturn = false;
   room.returningTeam = null;
   room.interceptionOffense = null;
@@ -945,6 +989,78 @@ function resetDriveAt(room, spot) {
   room.fieldGoalMode = false;
   room.fieldGoalDecisionMade = false;
   room.fieldGoalDistance = 0;
+}
+
+const EMPTY_PLAYER_STATS = {
+  tackles: 0,
+  catches: 0,
+  receivingYards: 0,
+  passingYards: 0,
+  defensiveInterceptions: 0,
+  qbInterceptions: 0,
+  passingTouchdowns: 0,
+  receivingTouchdowns: 0
+};
+
+function getPlayerStats(room, playerId) {
+  if (!room.playerStats) room.playerStats = {};
+  if (!room.playerStats[playerId]) {
+    room.playerStats[playerId] = { ...EMPTY_PLAYER_STATS };
+  }
+  return room.playerStats[playerId];
+}
+
+function getPlayerStatName(room, playerId) {
+  if (playerId === "AUTO_QB") return "AI Quarterback";
+
+  const human = room.players[playerId];
+  if (human) {
+    return room.chatNames[playerId] || `Player ${human.joinOrder + 1}`;
+  }
+
+  const ai = room.aiPlayers[playerId];
+  if (ai) {
+    const position = ai.aiType === "receiver" ? "AI Receiver" : "AI Cornerback";
+    return `${position} (Team ${ai.team})`;
+  }
+
+  return "Player";
+}
+
+function buildGameStats(room) {
+  const ids = new Set([
+    ...Object.keys(room.players),
+    ...Object.keys(room.aiPlayers),
+    ...Object.keys(room.playerStats || {})
+  ]);
+
+  return [...ids].map(playerId => {
+    const stats = {
+      ...EMPTY_PLAYER_STATS,
+      ...(room.playerStats?.[playerId] || {})
+    };
+    const human = room.players[playerId];
+    const ai = room.aiPlayers[playerId];
+
+    return {
+      id: playerId,
+      name: getPlayerStatName(room, playerId),
+      team: human?.team || ai?.team || (playerId === "AUTO_QB" ? "AI" : "-"),
+      ...stats
+    };
+  }).sort((a, b) => {
+    if (a.team !== b.team) return String(a.team).localeCompare(String(b.team));
+    return a.name.localeCompare(b.name);
+  });
+}
+
+function creditPassingTouchdown(room, carrierId) {
+  const completion = room.lastCompletion;
+  if (!completion || completion.receiverId !== carrierId) return;
+
+  getPlayerStats(room, completion.passerId).passingTouchdowns++;
+  getPlayerStats(room, completion.receiverId).receivingTouchdowns++;
+  room.lastCompletion = null;
 }
 
 function finishGame(room) {
@@ -965,7 +1081,8 @@ function finishGame(room) {
   io.to(room.code).emit("gameOver", {
     winner: room.gameWinner,
     teamAScore: room.teamAScore,
-    teamBScore: room.teamBScore
+    teamBScore: room.teamBScore,
+    stats: buildGameStats(room)
   });
 
   updateRoom(room);
@@ -1136,6 +1253,8 @@ function finishDown(room, reason) {
   }
 
   if (reason === "touchdown") {
+    creditPassingTouchdown(room, room.ballCarrier);
+
     if (room.possessionTeam === "A") {
       room.teamAScore += 7;
     } else {
@@ -1185,6 +1304,8 @@ function finishDown(room, reason) {
         : carrier.x <= FIELD_START;
 
       if (reachedEnd) {
+        creditPassingTouchdown(room, room.ballCarrier);
+
         if (room.possessionTeam === "A") {
           room.teamAScore += 7;
         } else {
@@ -1321,6 +1442,11 @@ function throwPass(room, target, bullet = false) {
   room.ballPosition = { x: ballX, y: ballY };
   room.passTarget = passTarget;
   room.interceptionSpot = null;
+  room.currentPass = {
+    passerId: qb.id,
+    offenseTeam: room.possessionTeam,
+    lineOfScrimmage: room.lineOfScrimmage
+  };
 
   io.to(room.code).emit("passThrown", {
     startX: ballX,
@@ -1361,6 +1487,14 @@ function throwPass(room, target, bullet = false) {
       if (interceptor) {
         const originalOffense = room.possessionTeam;
         const returningTeam = interceptor.team;
+        const passInfo = room.currentPass;
+
+        getPlayerStats(room, interceptor.id).defensiveInterceptions++;
+        if (passInfo?.passerId) {
+          getPlayerStats(room, passInfo.passerId).qbInterceptions++;
+        }
+        room.currentPass = null;
+        room.lastCompletion = null;
 
         room.interceptionSpot = interceptor.x;
         room.interceptionReturn = true;
@@ -1418,6 +1552,26 @@ function throwPass(room, target, bullet = false) {
       if (caughtBy) {
         room.hasCaughtBall = true;
         room.ballCarrier = caughtBy.id;
+
+        const passInfo = room.currentPass;
+        if (passInfo?.passerId) {
+          const yards = Math.round(
+            (caughtBy.x - passInfo.lineOfScrimmage) *
+            getDirection(passInfo.offenseTeam) /
+            PIXELS_PER_YARD
+          );
+
+          getPlayerStats(room, passInfo.passerId).passingYards += yards;
+          const receiverStats = getPlayerStats(room, caughtBy.id);
+          receiverStats.catches++;
+          receiverStats.receivingYards += yards;
+
+          room.lastCompletion = {
+            passerId: passInfo.passerId,
+            receiverId: caughtBy.id
+          };
+        }
+        room.currentPass = null;
 
         io.to(room.code).emit("ballCaught", {
           receiverId: caughtBy.id
@@ -1530,7 +1684,11 @@ function updateAIReceiver(room, now) {
 
   let step = receiver.routeStep || 0;
 
-  if (step >= receiver.route.points.length) return;
+  if (step >= receiver.route.points.length) {
+    const nextRoute = chooseAIRoute(receiver.route.name);
+    setAIRoute(receiver, nextRoute);
+    step = 0;
+  }
 
   let waypoint = receiver.route.points[step];
 
@@ -1556,7 +1714,11 @@ function updateAIReceiver(room, now) {
     receiver.routeStep++;
     step = receiver.routeStep;
 
-    if (step >= receiver.route.points.length) return;
+    if (step >= receiver.route.points.length) {
+      const nextRoute = chooseAIRoute(receiver.route.name);
+      setAIRoute(receiver, nextRoute);
+      step = 0;
+    }
 
     waypoint = receiver.route.points[step];
 
@@ -1669,7 +1831,13 @@ function updateAI(room) {
     let targetY;
     let speed;
 
-    if (carrier) {
+    if (room.ballInFlight && room.passTarget) {
+      // Once the QB releases the ball, attack the projected landing spot
+      // instead of continuing to shadow the receiver.
+      targetX = room.passTarget.x;
+      targetY = room.passTarget.y;
+      speed = AI_CB_CHASE_SPEED;
+    } else if (carrier) {
       targetX = carrier.x;
       targetY = carrier.y;
       speed = AI_CB_CHASE_SPEED;
@@ -1695,22 +1863,6 @@ function updateAI(room) {
         targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
         speed = AI_CB_COVER_SPEED;
 
-        if (room.ballInFlight && room.passTarget) {
-          const receiverDistance = Math.hypot(
-            receiver.x - aiCornerback.x,
-            receiver.y - aiCornerback.y
-          );
-
-          const ballDistance = Math.hypot(
-            room.passTarget.x - aiCornerback.x,
-            room.passTarget.y - aiCornerback.y
-          );
-
-          if (ballDistance < receiverDistance) {
-            targetX = room.passTarget.x;
-            targetY = room.passTarget.y;
-          }
-        }
       } else {
         targetX = room.lineOfScrimmage + direction * 40;
         targetY = 250;
@@ -1876,6 +2028,10 @@ io.on("connection", socket => {
       players: {},
       aiPlayers: {},
       pendingAppearances: {},
+      playerStats: {},
+      currentPass: null,
+      lastCompletion: null,
+      pendingAIRoute: null,
 
       gameMode: selectedMode,
       hasStartedGame: false,
@@ -2324,10 +2480,17 @@ io.on("connection", socket => {
     const isOnlyHumanPlayer =
       Object.keys(room.players).length === 1;
 
+    const hasHumanOffense = Object.values(room.players).some(p =>
+      p.team === room.possessionTeam ||
+      p.offensiveRole === "alltimeqb"
+    );
+    const offenseIsAIOnly = !hasHumanOffense;
+
     if (
       !isAllTimeQB &&
       player.team !== room.possessionTeam &&
-      !isOnlyHumanPlayer
+      !isOnlyHumanPlayer &&
+      !offenseIsAIOnly
     ) {
       socket.emit(
         "startError",
@@ -2337,6 +2500,60 @@ io.on("connection", socket => {
     }
 
     startCountdown(room);
+  });
+
+  socket.on("audibleAI", () => {
+    const room = getRoom(socket.data.roomCode);
+    const player = room?.players[socket.id];
+
+    if (
+      !room ||
+      !player ||
+      room.playStarted ||
+      room.countdownStarted ||
+      room.playEnded ||
+      room.gameOver ||
+      room.interceptionReturn
+    ) return;
+
+    const isHumanQB =
+      player.offensiveRole === "alltimeqb" ||
+      (
+        player.team === room.possessionTeam &&
+        player.offensiveRole === "qb"
+      );
+
+    const canCallForAIQB =
+      !hasHumanQB(room) &&
+      player.team === room.possessionTeam;
+
+    if (!isHumanQB && !canCallForAIQB) {
+      socket.emit("audibleResult", {
+        success: false,
+        message: "Only the offense's QB can audible the AI receiver."
+      });
+      return;
+    }
+
+    const receiver = getAIReceiver(room);
+    if (!receiver) {
+      socket.emit("audibleResult", {
+        success: false,
+        message: "Your offense does not have an AI receiver."
+      });
+      return;
+    }
+
+    const route = chooseAIRoute(receiver.route?.name);
+    room.pendingAIRoute = route;
+    setAIRoute(receiver, route);
+
+    socket.emit("audibleResult", {
+      success: true,
+      message: `AUDIBLE! AI RECEIVER: ${route.name}`
+    });
+
+    updateRoom(room);
   });
 
   socket.on("playerMove", data => {
