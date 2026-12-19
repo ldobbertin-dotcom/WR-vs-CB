@@ -1500,6 +1500,16 @@ function getOutfit(appearance) {
   return { outfit, pants };
 }
 
+function triggerPlayerReaction(playerId, reaction, duration = 750) {
+  if (!playerId) return;
+
+  const player = players.find(p => p.id === playerId);
+  if (!player) return;
+
+  player.visualReaction = reaction;
+  player.visualReactionUntil = Date.now() + duration;
+}
+
 function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const appearance = {
     ...DEFAULT_APPEARANCE,
@@ -1516,12 +1526,28 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const { outfit, pants } = getOutfit(appearance);
 
   const s = scale;
+  const isMoving = Boolean(player.visualMoving);
+  const animationPhase = Number(player.visualPhase) || 0;
+  const reactionActive = Date.now() < (player.visualReactionUntil || 0);
+  const reaction = reactionActive ? player.visualReaction : null;
+  const bob = isMoving
+    ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
+    : reaction === "tackle"
+      ? 1.4 * s
+      : 0;
 
   const shirtColor = outfit.shirtColor;
   const pantsColor = pants.color;
 
-  // Soft shadow underneath the character.
+  // Rotate the whole character smoothly toward the direction of movement.
+  // The default artwork faces toward the top of the field.
   drawCtx.save();
+  drawCtx.translate(x, y);
+  drawCtx.rotate(Number.isFinite(player.visualAngle) ? player.visualAngle : 0);
+  x = 0;
+  y = bob;
+
+  // Soft shadow underneath the character.
 
   drawCtx.fillStyle = "rgba(0,0,0,0.25)";
   drawCtx.beginPath();
@@ -1592,55 +1618,69 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
     );
   }
 
-  // Legs and shoes.
+  // Legs and shoes swing in opposite directions while running.
+  const legSwing = isMoving
+    ? Math.sin(animationPhase) * 0.42
+    : 0;
+  const tackleLegAngle = reaction === "tackle" ? 0.16 : 0;
+
   drawCtx.fillStyle = pantsColor;
 
-  drawCtx.fillRect(
-    x - 7 * s,
-    y + 8 * s,
-    6 * s,
-    12 * s
-  );
-
-  drawCtx.fillRect(
-    x + 1 * s,
-    y + 8 * s,
-    6 * s,
-    12 * s
-  );
-
+  drawCtx.save();
+  drawCtx.translate(x - 4 * s, y + 8 * s);
+  drawCtx.rotate(legSwing + tackleLegAngle);
+  drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
+  drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
+  drawCtx.restore();
 
-  drawCtx.fillRect(
-    x - 8 * s,
-    y + 18 * s,
-    7 * s,
-    4 * s
-  );
+  drawCtx.save();
+  drawCtx.translate(x + 4 * s, y + 8 * s);
+  drawCtx.rotate(-legSwing - tackleLegAngle);
+  drawCtx.fillStyle = pantsColor;
+  drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
+  drawCtx.fillStyle = "#33343a";
+  drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
+  drawCtx.restore();
 
-  drawCtx.fillRect(
-    x + 1 * s,
-    y + 18 * s,
-    7 * s,
-    4 * s
-  );
+  // Arms pump while running and lift for catches and interceptions.
+  const armSwing = isMoving
+    ? Math.sin(animationPhase + Math.PI) * 0.48
+    : 0;
 
-  // Arms and sleeves.
+  let leftArmAngle = armSwing;
+  let rightArmAngle = -armSwing;
+
+  if (reaction === "catch" || reaction === "intercept" || reaction === "celebrate") {
+    leftArmAngle = -2.45;
+    rightArmAngle = 2.45;
+  } else if (reaction === "tackle") {
+    leftArmAngle = -0.85;
+    rightArmAngle = 0.85;
+  }
+
   drawCtx.fillStyle = shirtColor;
 
-  drawCtx.fillRect(
-    x - 14 * s,
-    y - 3 * s,
-    6 * s,
-    13 * s
-  );
+  drawCtx.save();
+  drawCtx.translate(x - 11 * s, y - 3 * s);
+  drawCtx.rotate(leftArmAngle);
+  drawCtx.fillRect(-3 * s, 0, 6 * s, 13 * s);
+  drawCtx.fillStyle = skinToneColor;
+  drawCtx.beginPath();
+  drawCtx.ellipse(0, 13 * s, 2.7 * s, 2.7 * s, 0, 0, Math.PI * 2);
+  drawCtx.fill();
+  drawCtx.restore();
 
-  drawCtx.fillRect(
-    x + 8 * s,
-    y - 3 * s,
-    6 * s,
-    13 * s
-  );
+  drawCtx.save();
+  drawCtx.translate(x + 11 * s, y - 3 * s);
+  drawCtx.rotate(rightArmAngle);
+  drawCtx.fillStyle = shirtColor;
+  drawCtx.fillRect(-3 * s, 0, 6 * s, 13 * s);
+  drawCtx.fillStyle = skinToneColor;
+  drawCtx.beginPath();
+  drawCtx.ellipse(0, 13 * s, 2.7 * s, 2.7 * s, 0, 0, Math.PI * 2);
+  drawCtx.fill();
+  drawCtx.restore();
 
   // Torso.
   drawCtx.fillStyle = shirtColor;
@@ -2748,7 +2788,14 @@ socket.on("roomUpdate", data => {
       x: old ? old.x : p.x,
       y: old ? old.y : p.y,
       targetX: p.x,
-      targetY: p.y
+      targetY: p.y,
+      visualAngle: old?.visualAngle ?? p.visualAngle ?? 0,
+      visualPhase: old?.visualPhase ?? 0,
+      visualMoving: old?.visualMoving ?? false,
+      visualReaction: old?.visualReaction ?? null,
+      visualReactionUntil: old?.visualReactionUntil ?? 0,
+      _visualLastX: old?._visualLastX ?? p.x,
+      _visualLastY: old?._visualLastY ?? p.y
     };
   });
 
@@ -3067,6 +3114,8 @@ socket.on("ballCaught", data => {
   landingMarker = null;
   ballCarrier = data.receiverId;
 
+  triggerPlayerReaction(data.receiverId, "catch", 850);
+
   gameStatus.textContent = "CATCH!";
 });
 
@@ -3077,11 +3126,36 @@ socket.on("ballIntercepted", data => {
   ballCarrier = data.defenderId;
   interceptionReturnActive = true;
 
+  triggerPlayerReaction(data.defenderId, "intercept", 900);
+
   gameStatus.textContent = "INTERCEPTION! RUN!";
   showInterceptionPopup(data.pauseDuration || 1800);
 });
 
 socket.on("playEnded", data => {
+  const endedCarrierId = ballCarrier;
+
+  if (data.reason === "tackled" || data.reason === "sack") {
+    const tackledPlayerId =
+      data.playerId ||
+      data.tackledId ||
+      data.carrierId ||
+      endedCarrierId;
+
+    if (tackledPlayerId) {
+      triggerPlayerReaction(tackledPlayerId, "tackle", 700);
+    } else if (data.reason === "sack") {
+      const quarterback = players.find(p =>
+        p.team === possessionTeam && p.role === "qb"
+      );
+      if (quarterback) {
+        triggerPlayerReaction(quarterback.id, "tackle", 700);
+      }
+    }
+  } else if (data.reason === "touchdown" && endedCarrierId) {
+    triggerPlayerReaction(endedCarrierId, "celebrate", 1000);
+  }
+
   playStarted = false;
   playEnded = true;
   countdownStarted = false;
@@ -3610,6 +3684,61 @@ function moveMyPlayer(deltaMs) {
   }
 }
 
+function updatePlayerAnimations(deltaMs) {
+  const elapsed = Math.min(Math.max(deltaMs || 0, 0), 50);
+  const now = Date.now();
+
+  for (const player of players) {
+    if (!Number.isFinite(player._visualLastX)) {
+      player._visualLastX = player.x;
+      player._visualLastY = player.y;
+      player.visualAngle = Number.isFinite(player.visualAngle)
+        ? player.visualAngle
+        : 0;
+      player.visualPhase = Number(player.visualPhase) || 0;
+      player.visualMoving = false;
+      continue;
+    }
+
+    const dx = player.x - player._visualLastX;
+    const dy = player.y - player._visualLastY;
+
+    player._visualLastX = player.x;
+    player._visualLastY = player.y;
+
+    const distance = Math.hypot(dx, dy);
+    const moving = distance > 0.08 && elapsed > 0;
+
+    player.visualMoving = moving;
+
+    if (moving) {
+      player.visualPhase =
+        ((Number(player.visualPhase) || 0) + elapsed * 0.015) %
+        (Math.PI * 2);
+
+      const desiredAngle = Math.atan2(dy, dx) + Math.PI / 2;
+      const currentAngle = Number.isFinite(player.visualAngle)
+        ? player.visualAngle
+        : desiredAngle;
+
+      let angleDifference = desiredAngle - currentAngle;
+      angleDifference = Math.atan2(
+        Math.sin(angleDifference),
+        Math.cos(angleDifference)
+      );
+
+      const turnAmount = 1 - Math.exp(-elapsed / 75);
+      player.visualAngle =
+        currentAngle + angleDifference * turnAmount;
+    }
+
+    if (player.visualReactionUntil && now >= player.visualReactionUntil) {
+      player.visualReaction = null;
+      player.visualReactionUntil = 0;
+    }
+  }
+}
+
 function smoothRemotePlayers(deltaMs) {
   if (interceptionPopupActive) return;
 
@@ -4075,6 +4204,7 @@ function gameLoop(timestamp) {
 
   moveMyPlayer(deltaMs);
   smoothRemotePlayers(deltaMs);
+  updatePlayerAnimations(deltaMs);
   drawField();
 
   requestAnimationFrame(gameLoop);
