@@ -627,6 +627,26 @@ button:disabled {
   #stadiumShell::before, #stadiumShell::after { height: 19px; }
 }
 
+
+/* Pregame introductions and player broadcast spotlight */
+#pregameIntroOverlay { position:fixed; inset:0; z-index:10000; display:none; align-items:center; justify-content:center; padding:18px; }
+#pregameIntroOverlay .introBackdrop { position:absolute; inset:0; background:radial-gradient(ellipse at center,rgba(27,65,96,.96),rgba(4,10,20,.99)); }
+#pregameIntroOverlay .introPanel { position:relative; width:min(520px,94vw); text-align:center; color:#fff; padding:26px 22px; border:2px solid #d5ad45; border-radius:16px; background:linear-gradient(145deg,#14283c,#07111d); box-shadow:0 18px 65px #000b; }
+.introEyebrow { color:#e7c66a; font-weight:900; letter-spacing:4px; font-size:12px; }
+#introTeamTitle { font-size:34px; font-weight:1000; margin:8px 0 0; }
+#introPlayerCanvas { display:block; width:180px; height:180px; margin:4px auto; background:radial-gradient(circle,#31516b,#122438 70%); border-radius:50%; }
+#introPlayerName { font-size:30px; font-weight:1000; text-transform:uppercase; letter-spacing:1px; }
+#introPlayerPosition { color:#f0ca62; font-size:15px; font-weight:900; letter-spacing:3px; margin-top:4px; }
+#introProgress { color:#bdcbd8; font-size:12px; margin:14px 0; }
+#skipIntroductionsButton { background:#d7a936; color:#101820; font-weight:1000; padding:12px 22px; border-radius:7px; }
+#playerSpotlight { position:fixed; left:18px; bottom:18px; z-index:90; display:none; width:min(350px,calc(100vw - 36px)); padding:13px 17px; color:#fff; background:linear-gradient(110deg,#102a43,#07111c); border-left:5px solid #e7bd50; box-shadow:0 8px 28px #0009; animation:spotlightIn .25s ease-out; pointer-events:none; }
+.spotlightTeam { color:#e8c45c; font-size:11px; font-weight:900; letter-spacing:2px; }
+.spotlightName { font-size:23px; font-weight:1000; text-transform:uppercase; }
+.spotlightPosition { font-size:11px; color:#b9c8d5; font-weight:800; letter-spacing:1.5px; }
+.spotlightStats { margin-top:7px; font-size:12px; font-weight:800; color:#fff; }
+@keyframes spotlightIn { from { transform:translateX(-18px); opacity:0; } to { transform:translateX(0); opacity:1; } }
+@media(max-width:600px) { #pregameIntroOverlay .introPanel { padding:20px 14px; } #introPlayerName {font-size:24px;} #playerSpotlight {left:8px;bottom:8px;} }
+
 /* Broadcast-style scoreboard */
 #scoreboard {
   display: grid;
@@ -1205,6 +1225,26 @@ button:disabled {
 <div id="gameScreen">
   <h2>WR vs CB</h2>
 
+  <div id="pregameIntroOverlay" style="display:none;">
+    <div class="introBackdrop"></div>
+    <div class="introPanel">
+      <div class="introEyebrow">WELCOME TO GAME DAY</div>
+      <div id="introTeamTitle">TEAM A</div>
+      <canvas id="introPlayerCanvas" width="180" height="180"></canvas>
+      <div id="introPlayerName">PLAYER</div>
+      <div id="introPlayerPosition">POSITION</div>
+      <div id="introProgress">STARTING LINEUP</div>
+      <button id="skipIntroductionsButton" type="button">SKIP INTRODUCTIONS</button>
+    </div>
+  </div>
+
+  <div id="playerSpotlight" style="display:none;">
+    <div class="spotlightTeam" id="spotlightTeam">TEAM A</div>
+    <div class="spotlightName" id="spotlightName">PLAYER</div>
+    <div class="spotlightPosition" id="spotlightPosition">PLAYER</div>
+    <div class="spotlightStats" id="spotlightStats"></div>
+  </div>
+
   <div id="scoreboard">
     <div class="scoreTeam has-possession" id="teamACard">
       <span class="teamPossessionLabel" id="teamAPossessionLabel">BALL</span>
@@ -1306,6 +1346,18 @@ const socket = io();
 
 const lobby = document.getElementById("lobby");
 const gameScreen = document.getElementById("gameScreen");
+const pregameIntroOverlay = document.getElementById("pregameIntroOverlay");
+const introTeamTitle = document.getElementById("introTeamTitle");
+const introPlayerCanvas = document.getElementById("introPlayerCanvas");
+const introPlayerName = document.getElementById("introPlayerName");
+const introPlayerPosition = document.getElementById("introPlayerPosition");
+const introProgress = document.getElementById("introProgress");
+const skipIntroductionsButton = document.getElementById("skipIntroductionsButton");
+const playerSpotlight = document.getElementById("playerSpotlight");
+const spotlightTeam = document.getElementById("spotlightTeam");
+const spotlightName = document.getElementById("spotlightName");
+const spotlightPosition = document.getElementById("spotlightPosition");
+const spotlightStats = document.getElementById("spotlightStats");
 const customizeScreen = document.getElementById("customizeScreen");
 
 const roomInfo = document.getElementById("roomInfo");
@@ -1574,6 +1626,10 @@ let quarter = 1;
 let overtime = false;
 let overtimeNumber = 0;
 let gameOver = false;
+let introRoster = [];
+let introIndex = 0;
+let introAdvanceTimer = null;
+let spotlightTimer = null;
 
 let aimMarker = null;
 let pendingClick = null;
@@ -2892,6 +2948,52 @@ document.querySelectorAll(".roleButton").forEach(button => {
   };
 });
 
+function showIntroductionPlayer() {
+  if (!introRoster.length || introIndex >= introRoster.length) return;
+  const player = introRoster[introIndex];
+  introTeamTitle.textContent = "TEAM " + player.team;
+  introPlayerName.textContent = player.name || "PLAYER";
+  introPlayerPosition.textContent = player.position || "PLAYER";
+  introProgress.textContent = "STARTING LINEUP  •  " + (introIndex + 1) + " / " + introRoster.length;
+  const introCtx = introPlayerCanvas.getContext("2d");
+  introCtx.clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
+  drawAvatar(introCtx, 90, 91, { ...player, visualMoving:false, visualPhase:0, visualReaction:null, visualReactionUntil:0 }, 3.2);
+  introIndex++;
+  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
+  introAdvanceTimer = setTimeout(showIntroductionPlayer, 1250);
+}
+
+function endClientIntroductions() {
+  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
+  introAdvanceTimer = null;
+  pregameIntroOverlay.style.display = "none";
+}
+
+skipIntroductionsButton.onclick = () => {
+  socket.emit("skipPregameIntroductions");
+  endClientIntroductions();
+};
+
+function showPlayerSpotlight(player, reason) {
+  if (!player) return;
+  spotlightTeam.textContent = "TEAM " + (player.team || "?") + "  •  " + String(reason || "BIG PLAY").replace(/([A-Z])/g," $1").toUpperCase();
+  spotlightName.textContent = player.name || "PLAYER";
+  spotlightPosition.textContent = player.position || "PLAYER";
+  const stats = player.stats || {};
+  const bits = [];
+  if (stats.catches) bits.push(stats.catches + " REC");
+  if (stats.receivingYards) bits.push(stats.receivingYards + " REC YDS");
+  if (stats.passingYards) bits.push(stats.passingYards + " PASS YDS");
+  if (stats.passingTouchdowns) bits.push(stats.passingTouchdowns + " PASS TD");
+  if (stats.receivingTouchdowns) bits.push(stats.receivingTouchdowns + " REC TD");
+  if (stats.defensiveInterceptions) bits.push(stats.defensiveInterceptions + " INT");
+  if (stats.tackles) bits.push(stats.tackles + " TKL");
+  spotlightStats.textContent = bits.length ? bits.join("  •  ") : "MAKING AN IMPACT";
+  playerSpotlight.style.display = "block";
+  if (spotlightTimer) clearTimeout(spotlightTimer);
+  spotlightTimer = setTimeout(() => { playerSpotlight.style.display = "none"; }, 4200);
+}
+
 readyButton.onclick = () => {
   if (
     !myTeam ||
@@ -2909,6 +3011,18 @@ readyButton.onclick = () => {
 
   readyButton.classList.toggle("ready", isReady);
 };
+
+socket.on("pregameIntroductionsStart", data => {
+  introRoster = Array.isArray(data?.roster) ? data.roster : [];
+  introIndex = 0;
+  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
+  pregameIntroOverlay.style.display = "flex";
+  showIntroductionPlayer();
+});
+
+socket.on("pregameIntroductionsEnd", () => {
+  endClientIntroductions();
+});
 
 socket.on("roomUpdate", data => {
   const incomingPlayers = data.players || [];
@@ -3351,6 +3465,10 @@ socket.on("playEnded", data => {
     }
   } else if (popupResults[data.reason]) {
     showResultPopup(popupResults[data.reason], 1600);
+  }
+
+  if (data.spotlight && ["touchdown", "tackled", "sack", "interception"].includes(data.reason)) {
+    showPlayerSpotlight(data.spotlight, data.reason);
   }
 });
 
