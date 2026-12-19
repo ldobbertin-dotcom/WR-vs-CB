@@ -78,6 +78,121 @@ button:disabled {
   margin: 12px;
 }
 
+/* Compact lobby layout */
+.lobbyTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px auto 14px;
+}
+
+.lobbyTopBar > #customizeButton {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.roomActionGroup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.roomActionGroup button,
+.roomActionGroup input {
+  margin: 0;
+}
+
+.roomCodeBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 145px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #64798b;
+  border-radius: 7px;
+  background: #172633;
+  color: #ffeb3b;
+  font-size: 16px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.roomCodeBadge:empty {
+  visibility: hidden;
+}
+
+.roomJoinGroup {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.roomJoinGroup input {
+  width: 150px;
+  min-width: 0;
+}
+
+.lobbySetupGrid {
+  display: grid;
+  grid-template-columns: minmax(230px, .85fr) minmax(340px, 1.15fr);
+  gap: 14px;
+  align-items: stretch;
+  margin: 14px 0;
+}
+
+.lobbySetupGrid .modeOptions,
+.lobbySetupGrid .aiOptions {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.lobbySetupGrid .aiTeamOptions {
+  min-width: min(190px, 44%);
+  margin: 6px;
+}
+
+.lobbyChoiceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+
+.lobbyChoiceCard {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #243342;
+}
+
+.lobbyChoiceCard h3 {
+  margin: 4px 0 10px;
+}
+
+.lobbyChoiceCard p {
+  margin: 8px 0;
+}
+
+.lobbyChoiceCard .teamButton,
+.lobbyChoiceCard .roleButton {
+  margin: 4px;
+}
+
+#teamStatus {
+  min-height: 22px;
+  margin-top: 6px;
+}
+
+#selectedRole {
+  margin: 10px 0 4px;
+}
+
 #downInfo {
   font-size: 24px;
   font-weight: bold;
@@ -577,8 +692,40 @@ button:disabled {
   margin-top: 10px;
 }
 
+@media (max-width: 760px) {
+  .lobbySetupGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .lobbyTopBar {
+    justify-content: center;
+  }
+}
+
 @media (max-width: 600px) {
   body { padding: 8px; }
+
+  .lobbyChoiceGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .roomActionGroup {
+    width: 100%;
+  }
+
+  .roomJoinGroup {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .roomJoinGroup input {
+    flex: 1;
+    max-width: 220px;
+  }
+
+  .roomCodeBadge {
+    min-width: 125px;
+  }
 
   #scoreboard { gap: 10px; }
 
@@ -606,18 +753,22 @@ button:disabled {
 <div id="lobby">
   <h2>Game Lobby</h2>
 
-  <button id="customizeButton">CUSTOMIZE CHARACTER</button>
+  <div class="lobbyTopBar">
+    <button id="customizeButton">CUSTOMIZE CHARACTER</button>
 
-  <br>
+    <div class="roomActionGroup">
+      <button id="createButton">Create Room</button>
+      <div id="roomCode" class="roomCodeBadge" aria-live="polite"></div>
 
-  <button id="createButton">Create Room</button>
-
-  <div>
-    <input id="roomInput" placeholder="Enter room code" maxlength="4">
-    <button id="joinButton">Join Room</button>
+      <div class="roomJoinGroup">
+        <input id="roomInput" placeholder="Enter room code" maxlength="4">
+        <button id="joinButton">Join Room</button>
+      </div>
+    </div>
   </div>
 
-  <div class="modeOptions">
+  <div class="lobbySetupGrid">
+    <div class="modeOptions">
     <h3>Choose Game Mode</h3>
 
     <label for="gameModeSelect">Game mode for this room</label>
@@ -634,9 +785,9 @@ button:disabled {
     <p>
       The room creator chooses the mode. Anyone joining uses that room's mode.
     </p>
-  </div>
+    </div>
 
-  <div class="aiOptions">
+    <div class="aiOptions">
     <h3>AI Players</h3>
 
     <div class="aiTeamOptions">
@@ -671,9 +822,9 @@ button:disabled {
       Choose each team's AI receiver and cornerback independently.
       Team A starts with the ball, so Team B defends the first play.
     </p>
+    </div>
   </div>
 
-  <h2 id="roomCode"></h2>
   <div id="roomInfo">Create or join a room.</div>
 
   <div id="lobbyChatPanel">
@@ -706,30 +857,32 @@ button:disabled {
     <div id="chatStatus"></div>
   </div>
 
-  <h3>Choose Your Team</h3>
+  <div class="lobbyChoiceGrid">
+    <div class="lobbyChoiceCard">
+      <h3>Choose Your Team</h3>
 
-  <button class="teamButton" data-team="A">Team A</button>
-  <button class="teamButton" data-team="B">Team B</button>
+      <button class="teamButton" data-team="A">Team A</button>
+      <button class="teamButton" data-team="B">Team B</button>
 
-  <div id="teamStatus">No team selected</div>
+      <div id="teamStatus">No team selected</div>
+    </div>
 
-  <h3>Choose Your Offensive Position</h3>
+    <div class="lobbyChoiceCard">
+      <h3>Choose Your Offensive Position</h3>
 
-  <div>
-    <button class="roleButton" data-role="wr">Wide Receiver</button>
-    <button class="roleButton" data-role="qb">Quarterback</button>
-    <button class="roleButton" data-role="alltimeqb">
-      All-Time QB (Both Teams)
-    </button>
+      <div>
+        <button class="roleButton" data-role="wr">Wide Receiver</button>
+        <button class="roleButton" data-role="qb">Quarterback</button>
+        <button class="roleButton" data-role="alltimeqb">
+          All-Time QB (Both Teams)
+        </button>
+      </div>
+
+      <p>The All-Time QB plays quarterback for both teams, regardless of possession.</p>
+      <p>You automatically become a CB when your team is defending.</p>
+      <h2 id="selectedRole">No position selected</h2>
+    </div>
   </div>
-
-  <p>
-    The All-Time QB plays quarterback for both teams, regardless of possession.
-  </p>
-
-  <p>You automatically become a CB when your team is defending.</p>
-
-  <h2 id="selectedRole">No position selected</h2>
 
   <div class="controlsPanel">
     <h3>GAME CONTROLS — READ BEFORE STARTING</h3>
