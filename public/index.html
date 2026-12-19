@@ -1709,7 +1709,8 @@ function triggerPlayerReaction(playerId, reaction, duration = 750) {
   if (!player) return;
 
   player.visualReaction = reaction;
-  player.visualReactionUntil = Date.now() + duration;
+  player.visualReactionStartedAt = Date.now();
+  player.visualReactionUntil = player.visualReactionStartedAt + duration;
 }
 
 function drawAvatar(drawCtx, x, y, player, scale = 1) {
@@ -1732,13 +1733,26 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const animationPhase = Number(player.visualPhase) || 0;
   const reactionActive = Date.now() < (player.visualReactionUntil || 0);
   const reaction = reactionActive ? player.visualReaction : null;
-  const bob = isMoving
-    ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
-    : reaction === "celebrate"
-      ? Math.abs(Math.sin(animationPhase * 2.2)) * 2.8 * s
-      : reaction === "tackle"
-        ? 1.4 * s
-        : 0;
+  const reactionStartedAt = Number(player.visualReactionStartedAt) || Date.now();
+  const reactionDuration = Math.max(
+    1,
+    (player.visualReactionUntil || 0) - reactionStartedAt
+  );
+  const reactionProgress = reactionActive
+    ? Math.max(0, Math.min(1, (Date.now() - reactionStartedAt) / reactionDuration))
+    : 1;
+  const smoothStep = value => value * value * (3 - 2 * value);
+  const bob = reaction === "contestedCatch"
+    ? -Math.sin(reactionProgress * Math.PI) * 6 * s
+    : reaction === "catch"
+      ? Math.sin(reactionProgress * Math.PI) * 1.8 * s
+      : isMoving
+        ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
+        : reaction === "celebrate"
+          ? Math.abs(Math.sin(animationPhase * 2.2)) * 2.8 * s
+          : reaction === "tackle"
+            ? 1.4 * s
+            : 0;
 
   const shirtColor = outfit.shirtColor;
   const pantsColor = pants.color;
@@ -1829,12 +1843,15 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const celebrateLegSwing = reaction === "celebrate"
     ? Math.sin(animationPhase * 2.4) * 0.18
     : 0;
+  const contestedLegKick = reaction === "contestedCatch"
+    ? Math.sin(reactionProgress * Math.PI) * 0.3
+    : 0;
 
   drawCtx.fillStyle = pantsColor;
 
   drawCtx.save();
   drawCtx.translate(x - 4 * s, y + 8 * s);
-  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing);
+  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing + contestedLegKick);
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
   drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
@@ -1842,7 +1859,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
 
   drawCtx.save();
   drawCtx.translate(x + 4 * s, y + 8 * s);
-  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing);
+  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing - contestedLegKick);
   drawCtx.fillStyle = pantsColor;
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
@@ -1857,7 +1874,21 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   let leftArmAngle = armSwing;
   let rightArmAngle = -armSwing;
 
-  if (reaction === "catch" || reaction === "intercept") {
+  if (reaction === "catch") {
+    // A regular catch: reach with both hands, then bring the ball into the chest.
+    const reachAmount = reactionProgress < 0.38
+      ? smoothStep(reactionProgress / 0.38)
+      : 1 - smoothStep((reactionProgress - 0.38) / 0.62) * 0.78;
+    leftArmAngle = -0.12 - 2.25 * reachAmount;
+    rightArmAngle = 0.12 + 2.25 * reachAmount;
+  } else if (reaction === "contestedCatch") {
+    // A contested catch: jump and reach unevenly, then secure the ball.
+    const reachAmount = reactionProgress < 0.55
+      ? smoothStep(reactionProgress / 0.55)
+      : 1 - smoothStep((reactionProgress - 0.55) / 0.45) * 0.82;
+    leftArmAngle = -0.12 - 2.55 * reachAmount;
+    rightArmAngle = 0.08 + 2.08 * reachAmount;
+  } else if (reaction === "intercept") {
     leftArmAngle = -2.45;
     rightArmAngle = 2.45;
   } else if (reaction === "celebrate") {
@@ -3080,6 +3111,7 @@ socket.on("roomUpdate", data => {
       visualPhase: old?.visualPhase ?? 0,
       visualMoving: old?.visualMoving ?? false,
       visualReaction: old?.visualReaction ?? null,
+      visualReactionStartedAt: old?.visualReactionStartedAt ?? 0,
       visualReactionUntil: old?.visualReactionUntil ?? 0,
       _visualLastX: old?._visualLastX ?? p.x,
       _visualLastY: old?._visualLastY ?? p.y
@@ -3401,7 +3433,11 @@ socket.on("ballCaught", data => {
   landingMarker = null;
   ballCarrier = data.receiverId;
 
-  triggerPlayerReaction(data.receiverId, "catch", 850);
+  triggerPlayerReaction(
+    data.receiverId,
+    data.contested ? "contestedCatch" : "catch",
+    data.contested ? 1050 : 900
+  );
 
   gameStatus.textContent = data.contested
     ? "CONTESTED CATCH!"
