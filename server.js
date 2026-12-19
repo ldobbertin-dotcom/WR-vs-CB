@@ -474,6 +474,8 @@ function roomInfo(room, viewer = null) {
 
     gameMode: room.gameMode,
     hasStartedGame: room.hasStartedGame,
+    introActive: Boolean(room.introActive),
+    introCompleted: Boolean(room.introCompleted),
 
     chatMessages: room.chatMessages.slice(-40),
 
@@ -793,6 +795,7 @@ function clearRoomTimers(room) {
   clearTimeout(room.ballTimer);
   clearTimeout(room.nextPlayTimer);
   clearTimeout(room.touchdownTimer);
+  clearTimeout(room.introTimer);
 }
 
 function startPlay(room) {
@@ -1433,9 +1436,19 @@ function endPlay(room, reason) {
 
   const resultReason = tackledAtEndZone ? "touchdown" : reason;
 
+  const spotlightId = scorerId || room.lastCompletion?.receiverId || null;
+  const spotlightPlayer = spotlightId ? getPlayer(room, spotlightId) : null;
+  const spotlightStats = spotlightId ? getPlayerStats(room, spotlightId) : null;
   io.to(room.code).emit("playEnded", {
     reason: resultReason,
-    scorerId: resultReason === "touchdown" ? scorerId : null
+    scorerId: resultReason === "touchdown" ? scorerId : null,
+    spotlight: spotlightPlayer ? {
+      id: spotlightId,
+      name: getPlayerStatName(room, spotlightId),
+      team: spotlightPlayer.team || room.possessionTeam,
+      position: String(getEffectiveRole(room, spotlightPlayer) || "PLAYER").toUpperCase(),
+      stats: { ...(spotlightStats || EMPTY_PLAYER_STATS) }
+    } : null
   });
 
   // Keep the original reason for the scoring and down logic below.
@@ -2011,7 +2024,71 @@ function createAIPlayers(room) {
   }
 }
 
+function buildIntroductionRoster(room) {
+  const roster = [];
+  for (const player of Object.values(room.players)) {
+    roster.push({
+      id: player.id,
+      name: getPlayerStatName(room, player.id),
+      team: player.team || "A",
+      position: String(player.offensiveRole || "player").toUpperCase(),
+      appearance: player.appearance || defaultAppearance()
+    });
+  }
+  for (const player of Object.values(room.aiPlayers || {})) {
+    roster.push({
+      id: player.id,
+      name: getPlayerStatName(room, player.id),
+      team: player.team || "A",
+      position: player.aiType === "receiver" ? "WR" : "CB",
+      appearance: player.appearance || defaultAppearance()
+    });
+  }
+  if (!hasHumanQB(room)) {
+    roster.push({
+      id: "AUTO_QB",
+      name: "AI Quarterback",
+      team: room.possessionTeam,
+      position: "QB",
+      appearance: defaultAppearance()
+    });
+  }
+  roster.sort((a, b) => String(a.team).localeCompare(String(b.team)));
+  return roster;
+}
+
+function finishPregameIntroductions(room) {
+  if (!room || !room.introActive) return;
+  clearTimeout(room.introTimer);
+  room.introTimer = null;
+  room.introActive = false;
+  room.introCompleted = true;
+  io.to(room.code).emit("pregameIntroductionsEnd", { skipped: false });
+  updateRoom(room);
+  startCountdown(room);
+}
+
+function startPregameIntroductions(room) {
+  if (room.introActive || room.introCompleted) return false;
+  room.introActive = true;
+  room.hasStartedGame = true;
+  const roster = buildIntroductionRoster(room);
+  io.to(room.code).emit("pregameIntroductionsStart", {
+    roster,
+    duration: 14000
+  });
+  updateRoom(room);
+  room.introTimer = setTimeout(() => {
+    finishPregameIntroductions(room);
+  }, 14000);
+  return true;
+}
+
 function startNewRoomGame(room) {
+  clearTimeout(room.introTimer);
+  room.introTimer = null;
+  room.introActive = false;
+  room.introCompleted = false;
   room.quarter = 1;
   room.overtime = false;
   room.overtimeNumber = 0;
@@ -2075,6 +2152,9 @@ io.on("connection", socket => {
 
       gameMode: selectedMode,
       hasStartedGame: false,
+      introActive: false,
+      introCompleted: false,
+      introTimer: null,
 
       chatMessages: [],
       chatNames: {},
@@ -2175,6 +2255,7 @@ io.on("connection", socket => {
 
     if (
       room.hasStartedGame ||
+      room.introActive ||
       room.playStarted ||
       room.countdownStarted ||
       room.driveOver ||
@@ -2539,6 +2620,23 @@ io.on("connection", socket => {
       return;
     }
 
+    if (!room.introCompleted) {
+      if (!room.introActive) startPregameIntroductions(room);
+      return;
+    }
+
+    startCountdown(room);
+  });
+
+  socket.on("skipPregameIntroductions", () => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.introActive) return;
+    clearTimeout(room.introTimer);
+    room.introTimer = null;
+    room.introActive = false;
+    room.introCompleted = true;
+    io.to(room.code).emit("pregameIntroductionsEnd", { skipped: true });
+    updateRoom(room);
     startCountdown(room);
   });
 
