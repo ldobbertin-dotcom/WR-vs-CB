@@ -452,18 +452,35 @@ button:disabled {
   margin-top: 2px;
 }
 
-#chatNameRow {
+#playerNameGroup {
   display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  margin-bottom: 10px;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border: 1px solid #53697d;
+  border-radius: 8px;
+  background: #203140;
 }
 
-#chatNameInput {
-  flex: 1;
-  min-width: 150px;
-  max-width: 250px;
+#playerNameGroup label {
+  color: #f3d477;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+#playerNameInput {
+  width: 175px;
+  min-width: 130px;
+  margin: 0;
+}
+
+#savePlayerNameButton {
+  margin: 0;
+  padding: 10px 12px;
+  white-space: nowrap;
 }
 
 #chatMessages {
@@ -973,6 +990,17 @@ button:disabled {
   <div class="lobbyTopBar">
     <button id="customizeButton">CUSTOMIZE CHARACTER</button>
 
+    <div id="playerNameGroup">
+      <label for="playerNameInput">PLAYER NAME</label>
+      <input
+        id="playerNameInput"
+        placeholder="Enter your name"
+        maxlength="16"
+        autocomplete="nickname"
+      >
+      <button id="savePlayerNameButton">SET NAME</button>
+    </div>
+
     <div class="roomActionGroup">
       <button id="createButton">Create Room</button>
       <div id="roomCode" class="roomCodeBadge" aria-live="polite"></div>
@@ -1046,15 +1074,6 @@ button:disabled {
 
   <div id="lobbyChatPanel">
     <h3>Lobby Chat</h3>
-
-    <div id="chatNameRow">
-      <input
-        id="chatNameInput"
-        placeholder="Your name"
-        maxlength="16"
-      >
-      <button id="saveChatNameButton">Set Name</button>
-    </div>
 
     <div id="chatMessages" aria-live="polite">
       <div class="chatMessage">
@@ -1378,8 +1397,8 @@ const gameModeSelect = document.getElementById("gameModeSelect");
 const gameModeDescription = document.getElementById("gameModeDescription");
 
 const lobbyChatPanel = document.getElementById("lobbyChatPanel");
-const chatNameInput = document.getElementById("chatNameInput");
-const saveChatNameButton = document.getElementById("saveChatNameButton");
+const playerNameInput = document.getElementById("playerNameInput");
+const savePlayerNameButton = document.getElementById("savePlayerNameButton");
 const chatMessagesElement = document.getElementById("chatMessages");
 const chatInput = document.getElementById("chatInput");
 const sendChatButton = document.getElementById("sendChatButton");
@@ -2344,7 +2363,7 @@ function getCreateRoomSettings() {
   return {
     ...getAIOptions(),
     gameMode: gameModeSelect.value,
-    chatName: chatNameInput.value.trim()
+    chatName: playerNameInput.value.trim()
   };
 }
 
@@ -2469,20 +2488,31 @@ chatInput.addEventListener("keydown", event => {
   }
 });
 
-saveChatNameButton.onclick = () => {
-  if (!roomCode) {
-    chatStatus.textContent =
-      "Create or join a room before setting your name.";
+savePlayerNameButton.onclick = () => {
+  const requestedName = playerNameInput.value.trim();
+
+  if (!requestedName) {
+    status.textContent = "Enter a player name first.";
+    playerNameInput.focus();
     return;
   }
 
-  socket.emit(
-    "setLobbyChatName",
-    chatNameInput.value.trim()
-  );
+  if (!roomCode) {
+    status.textContent =
+      "Name saved for the room you create or join.";
+    return;
+  }
 
-  chatStatus.textContent = "Name updated.";
+  socket.emit("setLobbyChatName", requestedName);
+  status.textContent = "Player name updated.";
 };
+
+playerNameInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    savePlayerNameButton.click();
+  }
+});
 
 socket.on("audibleResult", data => {
   const message = data?.message || "AUDIBLE COMPLETE.";
@@ -2491,7 +2521,7 @@ socket.on("audibleResult", data => {
 });
 
 socket.on("lobbyChatName", name => {
-  if (name) chatNameInput.value = name;
+  if (name) playerNameInput.value = name;
 });
 
 socket.on("lobbyChatMessage", message => {
@@ -2804,7 +2834,7 @@ document.getElementById("joinButton").onclick = () => {
     return;
   }
 
-  desiredChatName = chatNameInput.value.trim();
+  desiredChatName = playerNameInput.value.trim();
 
   socket.emit("joinRoom", code);
 };
