@@ -35,6 +35,7 @@ const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 6.2;
 const AI_CB_CHASE_SPEED = 6.5;
 const INTERCEPTION_PAUSE_MS = 1800;
+const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
 const AI_QB_THROW_DELAY_MS = 2500;
 
 const AI_ROUTES = [
@@ -791,6 +792,7 @@ function clearRoomTimers(room) {
   clearInterval(room.qbTimer);
   clearTimeout(room.ballTimer);
   clearTimeout(room.nextPlayTimer);
+  clearTimeout(room.touchdownTimer);
 }
 
 function startPlay(room) {
@@ -1191,6 +1193,20 @@ function beginNextPossession(room, spot, options = {}) {
   updateRoom(room);
 }
 
+
+function scheduleTouchdownNextPossession(room, spot) {
+  clearTimeout(room.touchdownTimer);
+
+  room.touchdownTimer = setTimeout(() => {
+    room.touchdownTimer = null;
+
+    // A room may have been removed while the celebration was playing.
+    if (rooms[room.code] !== room || room.gameOver) return;
+
+    beginNextPossession(room, spot);
+  }, TOUCHDOWN_POSSESSION_DELAY_MS);
+}
+
 function finishDown(room, reason) {
   clearQBTimer(room);
 
@@ -1237,7 +1253,10 @@ function finishDown(room, reason) {
       // any other touchdown, so rotate from the scoring team to its opponent.
       room.possessionTeam = returningTeam;
 
-      beginNextPossession(
+      // Keep the scorer on the field while the touchdown popup and
+      // two-second celebration play before the next possession begins.
+      updateRoom(room);
+      scheduleTouchdownNextPossession(
         room,
         getTargetEnd(returningTeam)
       );
@@ -1267,7 +1286,10 @@ function finishDown(room, reason) {
     });
 
     updateRoom(room);
-    beginNextPossession(room, getTargetEnd(room.possessionTeam));
+    scheduleTouchdownNextPossession(
+      room,
+      getTargetEnd(room.possessionTeam)
+    );
     return;
   }
 
@@ -1317,7 +1339,8 @@ function finishDown(room, reason) {
           points: 7
         });
 
-        beginNextPossession(
+        updateRoom(room);
+        scheduleTouchdownNextPossession(
           room,
           getTargetEnd(room.possessionTeam)
         );
@@ -1397,8 +1420,25 @@ function endPlay(room, reason) {
   clearQBTimer(room);
   clearTimeout(room.ballTimer);
 
-  io.to(room.code).emit("playEnded", { reason });
+  const scorerId = room.ballCarrier || null;
+  const carrier = scorerId ? getPlayer(room, scorerId) : null;
+  const direction = getDirection(room.possessionTeam);
+  const tackledAtEndZone =
+    reason === "tackled" &&
+    !room.interceptionReturn &&
+    carrier &&
+    (direction === 1
+      ? carrier.x >= FIELD_END
+      : carrier.x <= FIELD_START);
 
+  const resultReason = tackledAtEndZone ? "touchdown" : reason;
+
+  io.to(room.code).emit("playEnded", {
+    reason: resultReason,
+    scorerId: resultReason === "touchdown" ? scorerId : null
+  });
+
+  // Keep the original reason for the scoring and down logic below.
   finishDown(room, reason);
   updateRoom(room);
 }
@@ -2853,6 +2893,7 @@ io.on("connection", socket => {
     clearQBTimer(room);
     clearTimeout(room.ballTimer);
     clearTimeout(room.nextPlayTimer);
+    clearTimeout(room.touchdownTimer);
     clearInterval(room.countdownTimer);
 
     room.playStarted = false;
