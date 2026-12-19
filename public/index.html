@@ -638,6 +638,51 @@ button:disabled {
   from { background-position: 0 -150px, 30px -119px, 60px -151px; }
   to { background-position: 35px 0, -10px 0, 15px 0; }
 }
+#touchdownReplayOverlay {
+  position: absolute;
+  z-index: 8;
+  inset: 30px 28px;
+  display: none;
+  pointer-events: none;
+}
+#touchdownReplayBanner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 19px;
+  border: 2px solid #e7bd50;
+  border-radius: 6px;
+  background: linear-gradient(110deg, rgba(13,25,39,.96), rgba(30,48,65,.94));
+  box-shadow: 0 4px 18px #0009;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 1000;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  text-shadow: 0 2px 5px #000;
+}
+#skipTouchdownReplayButton {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 10px 15px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: rgba(10,18,28,.94);
+  color: #fff;
+  font-weight: 1000;
+  letter-spacing: .6px;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 4px 14px #0009;
+}
+#skipTouchdownReplayButton:hover { background: #d7a936; color: #101820; }
+@media (max-width: 600px) {
+  #touchdownReplayOverlay { inset: 23px 8px; }
+  #touchdownReplayBanner { top: 8px; font-size: 14px; padding: 7px 10px; letter-spacing: 1px; }
+  #skipTouchdownReplayButton { right: 7px; bottom: 7px; padding: 8px 10px; font-size: 11px; }
+}
 @media (max-width: 600px) {
   #stadiumShell { padding: 25px 8px; border-radius: 10px; }
   #stadiumShell .weatherOverlay { inset: 23px 8px; }
@@ -1319,6 +1364,10 @@ button:disabled {
   <div id="stadiumShell" class="night">
     <canvas id="field" width="900" height="500"></canvas>
     <div class="weatherOverlay" aria-hidden="true"></div>
+    <div id="touchdownReplayOverlay" aria-live="polite">
+      <div id="touchdownReplayBanner">TOUCHDOWN REPLAY</div>
+      <button id="skipTouchdownReplayButton" type="button">SKIP REPLAY »</button>
+    </div>
   </div>
 
   <div id="fieldGoalPanel">
@@ -1420,6 +1469,8 @@ const ctx = canvas.getContext("2d");
 
 const stadiumShell = document.getElementById("stadiumShell");
 const stadiumWeatherSelect = document.getElementById("stadiumWeatherSelect");
+const touchdownReplayOverlay = document.getElementById("touchdownReplayOverlay");
+const skipTouchdownReplayButton = document.getElementById("skipTouchdownReplayButton");
 
 stadiumWeatherSelect.addEventListener("change", () => {
   stadiumShell.classList.remove("day", "night", "rain", "snow");
@@ -1650,6 +1701,17 @@ let introIndex = 0;
 let introAdvanceTimer = null;
 let spotlightTimer = null;
 
+const TOUCHDOWN_REPLAY_CAPTURE_MS = 2600;
+const TOUCHDOWN_REPLAY_CAPTURE_INTERVAL_MS = 40;
+const TOUCHDOWN_REPLAY_PLAYBACK_SPEED = 0.9;
+let touchdownReplayBuffer = [];
+let lastTouchdownReplayCaptureAt = 0;
+let touchdownReplay = {
+  active: false,
+  frames: [],
+  startedAt: 0
+};
+
 let aimMarker = null;
 let pendingClick = null;
 
@@ -1709,11 +1771,10 @@ function triggerPlayerReaction(playerId, reaction, duration = 750) {
   if (!player) return;
 
   player.visualReaction = reaction;
-  player.visualReactionStartedAt = Date.now();
-  player.visualReactionUntil = player.visualReactionStartedAt + duration;
+  player.visualReactionUntil = Date.now() + duration;
 }
 
-function drawAvatar(drawCtx, x, y, player, scale = 1) {
+function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
   const appearance = {
     ...DEFAULT_APPEARANCE,
     ...(player.appearance || {})
@@ -1731,28 +1792,15 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const s = scale;
   const isMoving = Boolean(player.visualMoving);
   const animationPhase = Number(player.visualPhase) || 0;
-  const reactionActive = Date.now() < (player.visualReactionUntil || 0);
+  const reactionActive = visualNow < (player.visualReactionUntil || 0);
   const reaction = reactionActive ? player.visualReaction : null;
-  const reactionStartedAt = Number(player.visualReactionStartedAt) || Date.now();
-  const reactionDuration = Math.max(
-    1,
-    (player.visualReactionUntil || 0) - reactionStartedAt
-  );
-  const reactionProgress = reactionActive
-    ? Math.max(0, Math.min(1, (Date.now() - reactionStartedAt) / reactionDuration))
-    : 1;
-  const smoothStep = value => value * value * (3 - 2 * value);
-  const bob = reaction === "contestedCatch"
-    ? -Math.sin(reactionProgress * Math.PI) * 6 * s
-    : reaction === "catch"
-      ? Math.sin(reactionProgress * Math.PI) * 1.8 * s
-      : isMoving
-        ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
-        : reaction === "celebrate"
-          ? Math.abs(Math.sin(animationPhase * 2.2)) * 2.8 * s
-          : reaction === "tackle"
-            ? 1.4 * s
-            : 0;
+  const bob = isMoving
+    ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
+    : reaction === "celebrate"
+      ? Math.abs(Math.sin(animationPhase * 2.2)) * 2.8 * s
+      : reaction === "tackle"
+        ? 1.4 * s
+        : 0;
 
   const shirtColor = outfit.shirtColor;
   const pantsColor = pants.color;
@@ -1843,15 +1891,12 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const celebrateLegSwing = reaction === "celebrate"
     ? Math.sin(animationPhase * 2.4) * 0.18
     : 0;
-  const contestedLegKick = reaction === "contestedCatch"
-    ? Math.sin(reactionProgress * Math.PI) * 0.3
-    : 0;
 
   drawCtx.fillStyle = pantsColor;
 
   drawCtx.save();
   drawCtx.translate(x - 4 * s, y + 8 * s);
-  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing + contestedLegKick);
+  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing);
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
   drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
@@ -1859,7 +1904,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
 
   drawCtx.save();
   drawCtx.translate(x + 4 * s, y + 8 * s);
-  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing - contestedLegKick);
+  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing);
   drawCtx.fillStyle = pantsColor;
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
@@ -1874,21 +1919,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   let leftArmAngle = armSwing;
   let rightArmAngle = -armSwing;
 
-  if (reaction === "catch") {
-    // A regular catch: reach with both hands, then bring the ball into the chest.
-    const reachAmount = reactionProgress < 0.38
-      ? smoothStep(reactionProgress / 0.38)
-      : 1 - smoothStep((reactionProgress - 0.38) / 0.62) * 0.78;
-    leftArmAngle = -0.12 - 2.25 * reachAmount;
-    rightArmAngle = 0.12 + 2.25 * reachAmount;
-  } else if (reaction === "contestedCatch") {
-    // A contested catch: jump and reach unevenly, then secure the ball.
-    const reachAmount = reactionProgress < 0.55
-      ? smoothStep(reactionProgress / 0.55)
-      : 1 - smoothStep((reactionProgress - 0.55) / 0.45) * 0.82;
-    leftArmAngle = -0.12 - 2.55 * reachAmount;
-    rightArmAngle = 0.08 + 2.08 * reachAmount;
-  } else if (reaction === "intercept") {
+  if (reaction === "catch" || reaction === "intercept") {
     leftArmAngle = -2.45;
     rightArmAngle = 2.45;
   } else if (reaction === "celebrate") {
@@ -3111,7 +3142,6 @@ socket.on("roomUpdate", data => {
       visualPhase: old?.visualPhase ?? 0,
       visualMoving: old?.visualMoving ?? false,
       visualReaction: old?.visualReaction ?? null,
-      visualReactionStartedAt: old?.visualReactionStartedAt ?? 0,
       visualReactionUntil: old?.visualReactionUntil ?? 0,
       _visualLastX: old?._visualLastX ?? p.x,
       _visualLastY: old?._visualLastY ?? p.y
@@ -3335,6 +3365,8 @@ socket.on("playStarted", data => {
   playStarted = true;
   playEnded = false;
   countdownStarted = false;
+  touchdownReplayBuffer = [];
+  lastTouchdownReplayCaptureAt = 0;
   routePreview = null;
   interceptionReturnActive = false;
 
@@ -3433,11 +3465,7 @@ socket.on("ballCaught", data => {
   landingMarker = null;
   ballCarrier = data.receiverId;
 
-  triggerPlayerReaction(
-    data.receiverId,
-    data.contested ? "contestedCatch" : "catch",
-    data.contested ? 1050 : 900
-  );
+  triggerPlayerReaction(data.receiverId, "catch", 850);
 
   gameStatus.textContent = data.contested
     ? "CONTESTED CATCH!"
@@ -3458,6 +3486,10 @@ socket.on("ballIntercepted", data => {
 });
 
 socket.on("playEnded", data => {
+  if (data?.reason === "touchdown") {
+    startTouchdownReplay();
+  }
+
   const endedCarrierId = data?.scorerId || ballCarrier;
 
   if (data.reason === "tackled" || data.reason === "sack") {
@@ -3607,6 +3639,7 @@ socket.on("possessionChange", data => {
 });
 
 socket.on("gameOver", data => {
+  finishTouchdownReplay();
   gameOver = true;
   playStarted = false;
   playEnded = true;
@@ -3632,6 +3665,8 @@ socket.on("gameOver", data => {
 });
 
 socket.on("playerLeft", () => {
+  finishTouchdownReplay();
+  touchdownReplayBuffer = [];
   playStarted = false;
   playEnded = false;
   countdownStarted = false;
@@ -3678,11 +3713,13 @@ socket.on("playerLeft", () => {
 });
 
 document.getElementById("backButton").onclick = () => {
+  finishTouchdownReplay();
   endScreen.style.display = "none";
   socket.emit("backToLobby");
 };
 
 restartButton.onclick = () => {
+  finishTouchdownReplay();
   endScreen.style.display = "none";
 
   clearBallVisuals();
@@ -4168,7 +4205,140 @@ function drawRoutePreview() {
   ctx.restore();
 }
 
-function drawField() {
+function captureTouchdownReplayFrame() {
+  if (!playStarted || playEnded || touchdownReplay.active) return;
+
+  const now = Date.now();
+  if (now - lastTouchdownReplayCaptureAt < TOUCHDOWN_REPLAY_CAPTURE_INTERVAL_MS) return;
+  lastTouchdownReplayCaptureAt = now;
+
+  const framePlayers = players.map(player => ({
+    ...player,
+    x: player.x,
+    y: player.y,
+    appearance: player.appearance ? { ...player.appearance } : null,
+    visualMoving: Boolean(player.visualMoving),
+    visualPhase: Number(player.visualPhase) || 0,
+    visualReaction: player.visualReaction || null,
+    visualReactionUntil: Number(player.visualReactionUntil) || 0
+  }));
+
+  touchdownReplayBuffer.push({
+    timestamp: now,
+    players: framePlayers,
+    ball: ball ? { x: ball.x, y: ball.y } : null,
+    ballCarrier,
+    lineOfScrimmage,
+    midfieldReached,
+    offenseDirection,
+    interceptionReturnActive
+  });
+
+  const cutoff = now - TOUCHDOWN_REPLAY_CAPTURE_MS;
+  while (
+    touchdownReplayBuffer.length > 2 &&
+    touchdownReplayBuffer[0].timestamp < cutoff
+  ) {
+    touchdownReplayBuffer.shift();
+  }
+}
+
+function startTouchdownReplay() {
+  const frames = touchdownReplayBuffer.slice();
+  touchdownReplayBuffer = [];
+  lastTouchdownReplayCaptureAt = 0;
+
+  if (frames.length < 2) return;
+
+  touchdownReplay = {
+    active: true,
+    frames,
+    startedAt: performance.now()
+  };
+
+  touchdownReplayOverlay.style.display = "block";
+}
+
+function finishTouchdownReplay() {
+  if (!touchdownReplay.active) return;
+
+  touchdownReplay.active = false;
+  touchdownReplay.frames = [];
+  touchdownReplay.startedAt = 0;
+  touchdownReplayOverlay.style.display = "none";
+}
+
+skipTouchdownReplayButton.addEventListener("click", finishTouchdownReplay);
+
+function getTouchdownReplayFrame(now) {
+  if (!touchdownReplay.active || touchdownReplay.frames.length < 2) return null;
+
+  const frames = touchdownReplay.frames;
+  const replayTime = frames[0].timestamp +
+    (now - touchdownReplay.startedAt) * TOUCHDOWN_REPLAY_PLAYBACK_SPEED;
+
+  if (replayTime >= frames[frames.length - 1].timestamp) return null;
+
+  let index = 0;
+  while (
+    index < frames.length - 2 &&
+    frames[index + 1].timestamp < replayTime
+  ) {
+    index++;
+  }
+
+  const first = frames[index];
+  const second = frames[index + 1];
+  const span = Math.max(1, second.timestamp - first.timestamp);
+  const amount = Math.max(0, Math.min(1, (replayTime - first.timestamp) / span));
+
+  const secondPlayersById = new Map(
+    second.players.map(player => [player.id, player])
+  );
+
+  const replayPlayers = first.players.map(player => {
+    const next = secondPlayersById.get(player.id);
+    if (!next) return { ...player };
+
+    return {
+      ...player,
+      x: player.x + (next.x - player.x) * amount,
+      y: player.y + (next.y - player.y) * amount,
+      visualPhase: (Number(player.visualPhase) || 0) +
+        ((Number(next.visualPhase) || 0) - (Number(player.visualPhase) || 0)) * amount
+    };
+  });
+
+  let replayBall = first.ball ? { ...first.ball } : null;
+  if (first.ball && second.ball) {
+    replayBall.x += (second.ball.x - first.ball.x) * amount;
+    replayBall.y += (second.ball.y - first.ball.y) * amount;
+  } else if (!first.ball && second.ball && amount >= 0.5) {
+    replayBall = { ...second.ball };
+  } else if (first.ball && !second.ball && amount >= 0.5) {
+    replayBall = null;
+  }
+
+  return {
+    ...first,
+    timestamp: replayTime,
+    players: replayPlayers,
+    ball: replayBall
+  };
+}
+
+function drawField(replayFrame = null) {
+  const renderPlayers = replayFrame ? replayFrame.players : players;
+  const renderBall = replayFrame ? replayFrame.ball : ball;
+  const renderBallCarrier = replayFrame ? replayFrame.ballCarrier : ballCarrier;
+  const renderLineOfScrimmage = replayFrame ? replayFrame.lineOfScrimmage : lineOfScrimmage;
+  const renderMidfieldReached = replayFrame ? replayFrame.midfieldReached : midfieldReached;
+  const renderOffenseDirection = replayFrame ? replayFrame.offenseDirection : offenseDirection;
+  const renderInterceptionReturnActive = replayFrame
+    ? replayFrame.interceptionReturnActive
+    : interceptionReturnActive;
+  const renderTime = replayFrame ? replayFrame.timestamp : Date.now();
+
   ctx.clearRect(
     0,
     0,
@@ -4199,7 +4369,7 @@ function drawField() {
 
   ctx.save();
 
-  ctx.strokeStyle = midfieldReached
+  ctx.strokeStyle = renderMidfieldReached
     ? "#2ecc71"
     : "#00d9ff";
 
@@ -4213,7 +4383,7 @@ function drawField() {
 
   ctx.setLineDash([]);
 
-  ctx.fillStyle = midfieldReached
+  ctx.fillStyle = renderMidfieldReached
     ? "#2ecc71"
     : "#00d9ff";
 
@@ -4221,7 +4391,7 @@ function drawField() {
   ctx.textAlign = "center";
 
   ctx.fillText(
-    midfieldReached
+    renderMidfieldReached
       ? "MIDFIELD REACHED"
       : "FIRST DOWN",
     MIDFIELD_X,
@@ -4236,8 +4406,8 @@ function drawField() {
   ctx.lineWidth = 4;
 
   ctx.beginPath();
-  ctx.moveTo(lineOfScrimmage, 0);
-  ctx.lineTo(lineOfScrimmage, 500);
+  ctx.moveTo(renderLineOfScrimmage, 0);
+  ctx.lineTo(renderLineOfScrimmage, 500);
   ctx.stroke();
 
   ctx.restore();
@@ -4247,7 +4417,7 @@ function drawField() {
   ctx.textAlign = "left";
 
   ctx.fillText(
-    offenseDirection === 1 ? "OWN 10" : "OPP 10",
+    renderOffenseDirection === 1 ? "OWN 10" : "OPP 10",
     FIELD_START / 2,
     25
   );
@@ -4255,7 +4425,7 @@ function drawField() {
   ctx.textAlign = "right";
 
   ctx.fillText(
-    offenseDirection === 1 ? "OPP 10" : "OWN 10",
+    renderOffenseDirection === 1 ? "OPP 10" : "OWN 10",
     FIELD_END + (900 - FIELD_END) / 2,
     25
   );
@@ -4264,17 +4434,17 @@ function drawField() {
   ctx.font = "bold 17px Arial";
 
   ctx.fillText(
-    offenseDirection === 1
+    renderOffenseDirection === 1
       ? "ATTACK →"
       : "← ATTACK",
     450,
     475
   );
 
-  drawRoutePreview();
+  if (!replayFrame) drawRoutePreview();
 
-  players.forEach(player => {
-    drawAvatar(ctx, player.x, player.y, player, 1);
+  renderPlayers.forEach(player => {
+    drawAvatar(ctx, player.x, player.y, player, 1, renderTime);
 
     ctx.textAlign = "center";
 
@@ -4325,14 +4495,14 @@ function drawField() {
       if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
       if (playerId.startsWith("AI_WR")) label = "AI WR " + player.team;
       if (playerId.startsWith("AI_CB")) label = "AI CB " + player.team;
-      if (player.id === ballCarrier && interceptionReturnActive) {
+      if (player.id === renderBallCarrier && renderInterceptionReturnActive) {
         label = "RETURNER";
       }
 
       ctx.fillText(label, player.x, player.y - 23);
     }
 
-    if (callingPlayers[player.id]) {
+    if (!replayFrame && callingPlayers[player.id]) {
       ctx.fillStyle = "#ffeb3b";
       ctx.font = "bold 13px Arial";
       ctx.textBaseline = "alphabetic";
@@ -4346,6 +4516,7 @@ function drawField() {
   });
 
   if (
+    !replayFrame &&
     landingMarker &&
     Date.now() < landingMarker.expiresAt
   ) {
@@ -4395,6 +4566,7 @@ function drawField() {
   }
 
   if (
+    !replayFrame &&
     aimMarker &&
     Date.now() < aimMarker.expiresAt
   ) {
@@ -4417,14 +4589,14 @@ function drawField() {
     ctx.restore();
   }
 
-  if (ball && playStarted && !playEnded) {
+  if (renderBall && (replayFrame || (playStarted && !playEnded))) {
     ctx.fillStyle = "#8b4513";
 
     ctx.beginPath();
 
     ctx.ellipse(
-      ball.x,
-      ball.y,
+      renderBall.x,
+      renderBall.y,
       10,
       6,
       0,
@@ -4435,9 +4607,9 @@ function drawField() {
     ctx.fill();
   }
 
-  if (ballCarrier && playStarted && !playEnded) {
-    const carrier = players.find(
-      p => p.id === ballCarrier
+  if (renderBallCarrier && (replayFrame || (playStarted && !playEnded))) {
+    const carrier = renderPlayers.find(
+      p => p.id === renderBallCarrier
     );
 
     if (carrier) {
@@ -4580,7 +4752,19 @@ function gameLoop(timestamp) {
   moveMyPlayer(deltaMs);
   smoothRemotePlayers(deltaMs);
   updatePlayerAnimations(deltaMs);
-  drawField();
+  captureTouchdownReplayFrame();
+
+  if (touchdownReplay.active) {
+    const replayFrame = getTouchdownReplayFrame(timestamp);
+    if (replayFrame) {
+      drawField(replayFrame);
+    } else {
+      finishTouchdownReplay();
+      drawField();
+    }
+  } else {
+    drawField();
+  }
 
   requestAnimationFrame(gameLoop);
 }
