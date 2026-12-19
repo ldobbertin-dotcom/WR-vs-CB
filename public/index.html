@@ -3013,6 +3013,14 @@ readyButton.onclick = () => {
 };
 
 socket.on("pregameIntroductionsStart", data => {
+  // Load everyone into the game screen before showing the introductions.
+  // The overlay then plays on top of the field instead of holding players
+  // in the lobby until the introductions finish.
+  lobby.style.display = "none";
+  gameScreen.style.display = "block";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+
   introRoster = Array.isArray(data?.roster) ? data.roster : [];
   introIndex = 0;
   if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
