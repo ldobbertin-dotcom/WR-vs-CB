@@ -917,6 +917,75 @@ function checkForInterception(room, target) {
   return null;
 }
 
+// Resolve a pass where a receiver and defender arrive near the same spot.
+// Open catches stay unchanged; this only adds a catch-vs-pick contest.
+function resolvePassAtTarget(room, target) {
+  const receivers = getReceivers(room);
+  const defenders = getDefenders(room);
+
+  const closestReceiver = receivers
+    .map(player => ({
+      player,
+      distance: Math.hypot(
+        player.x - target.x,
+        player.y - target.y
+      )
+    }))
+    .filter(entry => entry.distance <= CATCH_DISTANCE)
+    .sort((a, b) => a.distance - b.distance)[0];
+
+  const closestDefender = defenders
+    .map(player => ({
+      player,
+      distance: Math.hypot(
+        player.x - target.x,
+        player.y - target.y
+      )
+    }))
+    .filter(entry => entry.distance <= 42)
+    .sort((a, b) => a.distance - b.distance)[0];
+
+  if (closestReceiver && closestDefender) {
+    // The receiver has a slight advantage, but a nearby defender can win
+    // the contest. Better positioning improves the receiver's odds.
+    const positioningDifference =
+      closestDefender.distance - closestReceiver.distance;
+
+    const receiverChance = Math.max(
+      0.42,
+      Math.min(0.68, 0.56 + positioningDifference * 0.012)
+    );
+
+    if (Math.random() < receiverChance) {
+      return {
+        caughtBy: closestReceiver.player,
+        interceptor: null,
+        contested: true
+      };
+    }
+
+    return {
+      caughtBy: null,
+      interceptor: closestDefender.player,
+      contested: true
+    };
+  }
+
+  if (closestReceiver) {
+    return {
+      caughtBy: closestReceiver.player,
+      interceptor: null,
+      contested: false
+    };
+  }
+
+  return {
+    caughtBy: null,
+    interceptor: checkForInterception(room, target),
+    contested: false
+  };
+}
+
 function checkForTackle(room) {
   if (
     !room.playStarted ||
@@ -1468,6 +1537,39 @@ function endPlay(room, reason) {
   updateRoom(room);
 }
 
+function applyAIQBAccuracy(qb, target) {
+  // The automatic AI quarterback gets a small amount of aim variation.
+  // Longer throws have a wider margin for error. Human-controlled QBs
+  // never pass through this adjustment.
+  if (!qb || !qb.isAutomatic) return target;
+
+  const distance = Math.hypot(
+    target.x - qb.x,
+    target.y - qb.y
+  );
+
+  const maxError = Math.min(48, distance * 0.06);
+  const errorDistance = Math.sqrt(Math.random()) * maxError;
+  const errorAngle = Math.random() * Math.PI * 2;
+
+  return {
+    x: Math.max(
+      FIELD_MIN_X,
+      Math.min(
+        FIELD_MAX_X,
+        target.x + Math.cos(errorAngle) * errorDistance
+      )
+    ),
+    y: Math.max(
+      20,
+      Math.min(
+        480,
+        target.y + Math.sin(errorAngle) * errorDistance
+      )
+    )
+  };
+}
+
 function throwPass(room, target, bullet = false) {
   if (
     !room.playStarted ||
@@ -1482,7 +1584,7 @@ function throwPass(room, target, bullet = false) {
   const ballStartX = qb.x;
   const ballStartY = qb.y;
 
-  const passTarget = {
+  const requestedTarget = {
     x: Math.max(
       FIELD_MIN_X,
       Math.min(FIELD_MAX_X, Number(target.x))
@@ -1491,9 +1593,11 @@ function throwPass(room, target, bullet = false) {
   };
 
   if (
-    !Number.isFinite(passTarget.x) ||
-    !Number.isFinite(passTarget.y)
+    !Number.isFinite(requestedTarget.x) ||
+    !Number.isFinite(requestedTarget.y)
   ) return;
+
+  const passTarget = applyAIQBAccuracy(qb, requestedTarget);
 
   clearQBTimer(room);
 
@@ -1544,10 +1648,11 @@ function throwPass(room, target, bullet = false) {
         y: ballY
       });
 
-      const interceptor = checkForInterception(
+      const passResult = resolvePassAtTarget(
         room,
         passTarget
       );
+      const interceptor = passResult.interceptor;
 
       if (interceptor) {
         const originalOffense = room.possessionTeam;
@@ -1607,12 +1712,7 @@ function throwPass(room, target, bullet = false) {
         return;
       }
 
-      const caughtBy = getReceivers(room).find(receiver =>
-        Math.hypot(
-          receiver.x - ballX,
-          receiver.y - ballY
-        ) <= CATCH_DISTANCE
-      );
+      const caughtBy = passResult.caughtBy;
 
       if (caughtBy) {
         room.hasCaughtBall = true;
@@ -1639,7 +1739,8 @@ function throwPass(room, target, bullet = false) {
         room.currentPass = null;
 
         io.to(room.code).emit("ballCaught", {
-          receiverId: caughtBy.id
+          receiverId: caughtBy.id,
+          contested: passResult.contested
         });
 
         checkForTackle(room);
