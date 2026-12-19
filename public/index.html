@@ -159,9 +159,27 @@ button:disabled {
 
 .lobbyChoiceGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 14px;
   margin: 14px 0;
+}
+
+.lobbyTeamPositionGrid {
+  display: grid;
+  grid-template-columns: minmax(180px, .8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.lobbySelectionGroup {
+  min-width: 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #1b2936;
+}
+
+.lobbySelectionGroup h4 {
+  margin: 2px 0 8px;
 }
 
 .lobbyChoiceCard {
@@ -709,6 +727,10 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
+  .lobbyTeamPositionGrid {
+    grid-template-columns: 1fr;
+  }
+
   .roomActionGroup {
     width: 100%;
   }
@@ -859,28 +881,34 @@ button:disabled {
 
   <div class="lobbyChoiceGrid">
     <div class="lobbyChoiceCard">
-      <h3>Choose Your Team</h3>
+      <h3>Choose Your Team &amp; Position</h3>
 
-      <button class="teamButton" data-team="A">Team A</button>
-      <button class="teamButton" data-team="B">Team B</button>
+      <div class="lobbyTeamPositionGrid">
+        <div class="lobbySelectionGroup">
+          <h4>Choose Your Team</h4>
 
-      <div id="teamStatus">No team selected</div>
-    </div>
+          <button class="teamButton" data-team="A">Team A</button>
+          <button class="teamButton" data-team="B">Team B</button>
 
-    <div class="lobbyChoiceCard">
-      <h3>Choose Your Offensive Position</h3>
+          <div id="teamStatus">No team selected</div>
+        </div>
 
-      <div>
-        <button class="roleButton" data-role="wr">Wide Receiver</button>
-        <button class="roleButton" data-role="qb">Quarterback</button>
-        <button class="roleButton" data-role="alltimeqb">
-          All-Time QB (Both Teams)
-        </button>
+        <div class="lobbySelectionGroup">
+          <h4>Choose Your Offensive Position</h4>
+
+          <div>
+            <button class="roleButton" data-role="wr">Wide Receiver</button>
+            <button class="roleButton" data-role="qb">Quarterback</button>
+            <button class="roleButton" data-role="alltimeqb">
+              All-Time QB (Both Teams)
+            </button>
+          </div>
+
+          <p>The All-Time QB plays quarterback for both teams, regardless of possession.</p>
+          <p>You automatically become a CB when your team is defending.</p>
+          <h2 id="selectedRole">No position selected</h2>
+        </div>
       </div>
-
-      <p>The All-Time QB plays quarterback for both teams, regardless of possession.</p>
-      <p>You automatically become a CB when your team is defending.</p>
-      <h2 id="selectedRole">No position selected</h2>
     </div>
   </div>
 
