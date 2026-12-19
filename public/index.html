@@ -522,6 +522,111 @@ button:disabled {
   margin-top: 5px;
 }
 
+
+/* Stadium atmosphere surrounding the existing playing field */
+#stadiumControls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px auto 6px;
+}
+#stadiumControls label {
+  color: #dce6ef;
+  font-weight: bold;
+  font-size: 14px;
+}
+#stadiumWeatherSelect {
+  background: #ecf0f1;
+  color: #17202a;
+  font-weight: bold;
+}
+#stadiumShell {
+  position: relative;
+  isolation: isolate;
+  width: min(980px, 100%);
+  margin: 12px auto;
+  padding: 35px 28px;
+  overflow: hidden;
+  border: 3px solid #738496;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.08), transparent 65%),
+    repeating-linear-gradient(90deg, #34475b 0 8px, #29394b 8px 16px);
+  box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 0 0 5px #17202a;
+}
+#stadiumShell::before,
+#stadiumShell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 27px;
+  z-index: 0;
+  background:
+    radial-gradient(circle, #e7edf2 0 2px, transparent 2.8px) 0 0 / 13px 12px,
+    radial-gradient(circle, #e1b85b 0 2px, transparent 2.8px) 6px 6px / 17px 13px,
+    linear-gradient(#182432, #42566a);
+  border-top: 2px solid #8fa0af;
+  border-bottom: 2px solid #111a24;
+}
+#stadiumShell::before { top: 0; }
+#stadiumShell::after { bottom: 0; }
+#stadiumShell #field {
+  position: relative;
+  z-index: 1;
+}
+#stadiumShell.night {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(90,145,190,.15), transparent 68%),
+    repeating-linear-gradient(90deg, #172638 0 8px, #101b2a 8px 16px);
+  border-color: #9db5ce;
+  box-shadow: 0 0 25px rgba(117,181,255,.2), inset 0 0 0 5px #101923;
+}
+#stadiumShell.night #field { filter: brightness(.76) saturate(.88); }
+#stadiumShell.day #field { filter: none; }
+#stadiumShell.rain #field { filter: brightness(.88) saturate(.82); }
+#stadiumShell.snow #field { filter: brightness(.94) saturate(.8); }
+#stadiumShell .weatherOverlay {
+  position: absolute;
+  z-index: 5;
+  inset: 30px 28px;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 3px;
+}
+#stadiumShell.rain .weatherOverlay {
+  background: repeating-linear-gradient(108deg,
+    transparent 0 17px, rgba(220,238,255,.38) 18px 19px,
+    transparent 20px 34px);
+  background-size: 120px 180px;
+  animation: stadiumRain .42s linear infinite;
+  opacity: .48;
+}
+#stadiumShell.snow .weatherOverlay {
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,.9) 0 2px, transparent 2.8px),
+    radial-gradient(circle, rgba(255,255,255,.75) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle, rgba(255,255,255,.8) 0 2px, transparent 3px);
+  background-size: 83px 91px, 127px 119px, 173px 151px;
+  animation: stadiumSnow 5s linear infinite;
+  opacity: .7;
+}
+@keyframes stadiumRain {
+  from { background-position: 0 -180px; }
+  to { background-position: -40px 0; }
+}
+@keyframes stadiumSnow {
+  from { background-position: 0 -150px, 30px -119px, 60px -151px; }
+  to { background-position: 35px 0, -10px 0, 15px 0; }
+}
+@media (max-width: 600px) {
+  #stadiumShell { padding: 25px 8px; border-radius: 10px; }
+  #stadiumShell .weatherOverlay { inset: 23px 8px; }
+  #stadiumShell::before, #stadiumShell::after { height: 19px; }
+}
+
 /* Broadcast-style scoreboard */
 #scoreboard {
   display: grid;
@@ -1142,7 +1247,20 @@ button:disabled {
     </button>
   </div>
 
-  <canvas id="field" width="900" height="500"></canvas>
+  <div id="stadiumControls">
+    <label for="stadiumWeatherSelect">STADIUM:</label>
+    <select id="stadiumWeatherSelect">
+      <option value="day">Day Game</option>
+      <option value="night" selected>Night Game</option>
+      <option value="rain">Rain</option>
+      <option value="snow">Snow</option>
+    </select>
+  </div>
+
+  <div id="stadiumShell" class="night">
+    <canvas id="field" width="900" height="500"></canvas>
+    <div class="weatherOverlay" aria-hidden="true"></div>
+  </div>
 
   <div id="fieldGoalPanel">
     <h3>Field Goal Attempt</h3>
@@ -1228,6 +1346,14 @@ const fieldGoalPanel = document.getElementById("fieldGoalPanel");
 
 const canvas = document.getElementById("field");
 const ctx = canvas.getContext("2d");
+
+const stadiumShell = document.getElementById("stadiumShell");
+const stadiumWeatherSelect = document.getElementById("stadiumWeatherSelect");
+
+stadiumWeatherSelect.addEventListener("change", () => {
+  stadiumShell.classList.remove("day", "night", "rain", "snow");
+  stadiumShell.classList.add(stadiumWeatherSelect.value);
+});
 
 const previewCanvas = document.getElementById("characterPreview");
 const previewCtx = previewCanvas.getContext("2d");
