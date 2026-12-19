@@ -4238,34 +4238,71 @@ function drawField() {
   players.forEach(player => {
     drawAvatar(ctx, player.x, player.y, player, 1);
 
-    ctx.fillStyle = "white";
-    ctx.font = "bold 11px Arial";
     ctx.textAlign = "center";
 
-    let label = (player.role || "PLAYER").toUpperCase();
+    const playerId = String(player.id || "");
+    const isAIPlayer =
+      Boolean(player.isAutomatic) ||
+      playerId.startsWith("AI_WR") ||
+      playerId.startsWith("AI_CB");
 
-    if (player.isAutomatic) label = "AUTO QB";
-    if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
-    if (player.id.startsWith("AI_WR")) label = "AI WR " + player.team;
-    if (player.id.startsWith("AI_CB")) label = "AI CB " + player.team;
-    if (player.id === ballCarrier && interceptionReturnActive) {
-      label = "RETURNER";
+    if (!isAIPlayer) {
+      // Human players get a compact nameplate showing both their name and team.
+      const playerName = String(
+        player.name || player.chatName || "PLAYER"
+      ).trim().slice(0, 16) || "PLAYER";
+      const teamLabel = player.team === "B" ? "TEAM B" : "TEAM A";
+      const nameplateText = playerName + "  •  " + teamLabel;
+
+      ctx.save();
+      ctx.font = "bold 10px Arial";
+      const textWidth = ctx.measureText(nameplateText).width;
+      const plateWidth = Math.min(155, Math.max(58, textWidth + 12));
+      const plateHeight = 18;
+      const plateX = player.x - plateWidth / 2;
+      const plateY = player.y - 35;
+
+      ctx.fillStyle = player.team === "B"
+        ? "rgba(105, 39, 36, 0.94)"
+        : "rgba(24, 65, 103, 0.94)";
+      ctx.fillRect(plateX, plateY, plateWidth, plateHeight);
+
+      ctx.strokeStyle = player.team === "B" ? "#ffaaa0" : "#9adfff";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(plateX + 0.5, plateY + 0.5, plateWidth - 1, plateHeight - 1);
+
+      ctx.fillStyle = "white";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(nameplateText, player.x, plateY + plateHeight / 2, plateWidth - 8);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = "white";
+      ctx.font = "bold 11px Arial";
+      ctx.textAlign = "center";
+
+      let label = (player.role || "PLAYER").toUpperCase();
+
+      if (player.isAutomatic) label = "AUTO QB";
+      if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
+      if (playerId.startsWith("AI_WR")) label = "AI WR " + player.team;
+      if (playerId.startsWith("AI_CB")) label = "AI CB " + player.team;
+      if (player.id === ballCarrier && interceptionReturnActive) {
+        label = "RETURNER";
+      }
+
+      ctx.fillText(label, player.x, player.y - 23);
     }
-
-    ctx.fillText(
-      label,
-      player.x,
-      player.y - 23
-    );
 
     if (callingPlayers[player.id]) {
       ctx.fillStyle = "#ffeb3b";
       ctx.font = "bold 13px Arial";
+      ctx.textBaseline = "alphabetic";
 
       ctx.fillText(
         "CALLING!",
         player.x,
-        player.y - 36
+        player.y - (isAIPlayer ? 36 : 43)
       );
     }
   });
