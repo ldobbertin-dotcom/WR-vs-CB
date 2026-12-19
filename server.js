@@ -421,9 +421,21 @@ function getRoutePreview(room) {
 
 // Defenders see the AI receiver, but never receive its route data.
 function getVisiblePlayers(room, canSeeRoute) {
-  const humanPlayers = Object.values(room.players).map(
-    p => ({ ...p })
-  );
+  // Attach each human player's saved lobby name to the player data sent
+  // to everyone, so the field nameplates can display it.
+  const humanPlayers = Object.values(room.players).map(p => {
+    const displayName =
+      room.chatNames[p.id] ||
+      p.name ||
+      p.chatName ||
+      `Player ${p.joinOrder + 1}`;
+
+    return {
+      ...p,
+      name: displayName,
+      chatName: displayName
+    };
+  });
 
   const aiPlayers = getActiveAIPlayers(room).map(p => {
     if (canSeeRoute || p.aiType !== "receiver") {
@@ -2336,6 +2348,9 @@ io.on("connection", socket => {
       "lobbyChatName",
       room.chatNames[socket.id] || "Player"
     );
+
+    // Refresh the player data so every client's nameplate updates immediately.
+    updateRoom(room);
   });
 
   socket.on("sendLobbyChat", rawMessage => {
