@@ -3142,7 +3142,7 @@ socket.on("ballIntercepted", data => {
 });
 
 socket.on("playEnded", data => {
-  const endedCarrierId = ballCarrier;
+  const endedCarrierId = data?.scorerId || ballCarrier;
 
   if (data.reason === "tackled" || data.reason === "sack") {
     const tackledPlayerId =
