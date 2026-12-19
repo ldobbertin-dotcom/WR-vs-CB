@@ -1426,6 +1426,7 @@ let humanOffenseCount = 0;
 let ball = null;
 let ballCarrier = null;
 let interceptionPopupTimer = null;
+let touchdownCelebrationTimer = null;
 let interceptionPopupActive = false;
 let interceptionReturnActive = false;
 let landingMarker = null;
@@ -1532,18 +1533,19 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   const reaction = reactionActive ? player.visualReaction : null;
   const bob = isMoving
     ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
-    : reaction === "tackle"
-      ? 1.4 * s
-      : 0;
+    : reaction === "celebrate"
+      ? Math.abs(Math.sin(animationPhase * 2.2)) * 2.8 * s
+      : reaction === "tackle"
+        ? 1.4 * s
+        : 0;
 
   const shirtColor = outfit.shirtColor;
   const pantsColor = pants.color;
 
-  // Rotate the whole character smoothly toward the direction of movement.
-  // The default artwork faces toward the top of the field.
+  // Keep the character upright at all times. Only the arms and legs
+  // rotate at their joints, so running never turns the whole body sideways.
   drawCtx.save();
   drawCtx.translate(x, y);
-  drawCtx.rotate(Number.isFinite(player.visualAngle) ? player.visualAngle : 0);
   x = 0;
   y = bob;
 
@@ -1623,12 +1625,15 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
     ? Math.sin(animationPhase) * 0.42
     : 0;
   const tackleLegAngle = reaction === "tackle" ? 0.16 : 0;
+  const celebrateLegSwing = reaction === "celebrate"
+    ? Math.sin(animationPhase * 2.4) * 0.18
+    : 0;
 
   drawCtx.fillStyle = pantsColor;
 
   drawCtx.save();
   drawCtx.translate(x - 4 * s, y + 8 * s);
-  drawCtx.rotate(legSwing + tackleLegAngle);
+  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing);
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
   drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
@@ -1636,7 +1641,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
 
   drawCtx.save();
   drawCtx.translate(x + 4 * s, y + 8 * s);
-  drawCtx.rotate(-legSwing - tackleLegAngle);
+  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing);
   drawCtx.fillStyle = pantsColor;
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
@@ -1651,9 +1656,13 @@ function drawAvatar(drawCtx, x, y, player, scale = 1) {
   let leftArmAngle = armSwing;
   let rightArmAngle = -armSwing;
 
-  if (reaction === "catch" || reaction === "intercept" || reaction === "celebrate") {
+  if (reaction === "catch" || reaction === "intercept") {
     leftArmAngle = -2.45;
     rightArmAngle = 2.45;
+  } else if (reaction === "celebrate") {
+    const cheerSwing = Math.sin(animationPhase * 2.4) * 0.38;
+    leftArmAngle = -2.45 + cheerSwing;
+    rightArmAngle = 2.45 - cheerSwing;
   } else if (reaction === "tackle") {
     leftArmAngle = -0.85;
     rightArmAngle = 0.85;
@@ -3152,8 +3161,6 @@ socket.on("playEnded", data => {
         triggerPlayerReaction(quarterback.id, "tackle", 700);
       }
     }
-  } else if (data.reason === "touchdown" && endedCarrierId) {
-    triggerPlayerReaction(endedCarrierId, "celebrate", 1000);
   }
 
   playStarted = false;
@@ -3195,7 +3202,28 @@ socket.on("playEnded", data => {
     fieldGoalMissed: "FIELD GOAL NO GOOD!"
   };
 
-  if (popupResults[data.reason]) {
+  if (data.reason === "touchdown") {
+    const scorerId =
+      data.scorerId ||
+      data.playerId ||
+      data.carrierId ||
+      endedCarrierId;
+
+    const touchdownPopupDuration = 1600;
+
+    showResultPopup("TOUCHDOWN!", touchdownPopupDuration);
+
+    if (touchdownCelebrationTimer) {
+      clearTimeout(touchdownCelebrationTimer);
+    }
+
+    if (scorerId) {
+      touchdownCelebrationTimer = setTimeout(() => {
+        triggerPlayerReaction(scorerId, "celebrate", 2000);
+        touchdownCelebrationTimer = null;
+      }, touchdownPopupDuration);
+    }
+  } else if (popupResults[data.reason]) {
     showResultPopup(popupResults[data.reason], 1600);
   }
 });
@@ -3711,25 +3739,15 @@ function updatePlayerAnimations(deltaMs) {
 
     player.visualMoving = moving;
 
-    if (moving) {
+    const celebrating =
+      player.visualReaction === "celebrate" &&
+      now < (player.visualReactionUntil || 0);
+
+    if (moving || celebrating) {
+      const animationSpeed = moving ? 0.015 : 0.024;
       player.visualPhase =
-        ((Number(player.visualPhase) || 0) + elapsed * 0.015) %
+        ((Number(player.visualPhase) || 0) + elapsed * animationSpeed) %
         (Math.PI * 2);
-
-      const desiredAngle = Math.atan2(dy, dx) + Math.PI / 2;
-      const currentAngle = Number.isFinite(player.visualAngle)
-        ? player.visualAngle
-        : desiredAngle;
-
-      let angleDifference = desiredAngle - currentAngle;
-      angleDifference = Math.atan2(
-        Math.sin(angleDifference),
-        Math.cos(angleDifference)
-      );
-
-      const turnAmount = 1 - Math.exp(-elapsed / 75);
-      player.visualAngle =
-        currentAngle + angleDifference * turnAmount;
     }
 
     if (player.visualReactionUntil && now >= player.visualReactionUntil) {
