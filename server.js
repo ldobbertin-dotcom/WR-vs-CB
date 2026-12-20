@@ -1871,6 +1871,14 @@ function updateAIReceiver(room, now) {
 
   targetY = Math.max(25, Math.min(475, targetY));
 
+  // Once the receiver gets within 12 yards of the goal line, stop
+  // following lateral route waypoints and attack the end zone directly.
+  // This prevents routes from getting stuck running sideways on the goal line.
+  if (getDistanceToTargetYards(room.possessionTeam, receiver.x) <= 12) {
+    targetX = targetEnd + direction * 40;
+    targetY = receiver.y;
+  }
+
   const distance = Math.hypot(
     targetX - receiver.x,
     targetY - receiver.y
@@ -3019,25 +3027,24 @@ io.on("connection", socket => {
 
     if (!room.players[socket.id]) return;
 
-    const value = Number(accuracy);
+    const power = Number(accuracy);
 
     if (
-      !Number.isFinite(value) ||
-      value < 0 ||
-      value > 1
+      !Number.isFinite(power) ||
+      power < 0 ||
+      power > 1
     ) return;
 
     const distanceYards = getDistanceToTargetYards(
       room.possessionTeam,
       room.lineOfScrimmage
-    );
+    ) + 17;
 
-    const tolerance = Math.max(
-      0.025,
-      0.17 - distanceYards * 0.0016
-    );
-
-    const made = Math.abs(value - 0.5) <= tolerance;
+    // Power is charged locally by the kicker, so network latency cannot
+    // affect the release timing. Longer kicks need more power.
+    const idealPower = Math.max(0.25, Math.min(0.92, distanceYards / 65));
+    const tolerance = Math.max(0.09, 0.22 - distanceYards * 0.0015);
+    const made = Math.abs(power - idealPower) <= tolerance;
 
     room.fieldGoalMode = false;
     room.playStarted = false;
