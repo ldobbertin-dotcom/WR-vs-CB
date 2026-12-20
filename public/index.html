@@ -278,28 +278,50 @@ button:disabled {
 }
 
 #postgameShow {
-  width: min(900px, 96vw);
+  width: min(1080px, 97vw);
   margin: 10px auto 16px;
-  padding: 22px clamp(16px, 3vw, 30px);
+  padding: 16px clamp(12px, 2vw, 24px) 18px;
   border: 1px solid rgba(116, 171, 207, .55);
   border-radius: 14px;
   background: radial-gradient(circle at 50% 0%, #24445b 0%, #102536 48%, #09131d 100%);
   box-shadow: 0 14px 42px #0009;
   text-align: center;
 }
-.postgameEyebrow { color: #e9c45c; font-size: 11px; font-weight: 1000; letter-spacing: 3px; }
-#postgameSpeaker { margin-top: 17px; color: #8ecbfa; font-size: 12px; font-weight: 1000; letter-spacing: 2px; text-transform: uppercase; }
-#postgameLine { min-height: 76px; display: flex; align-items: center; justify-content: center; max-width: 780px; margin: 10px auto; font-size: clamp(19px, 3.2vw, 29px); line-height: 1.28; font-weight: 900; }
-#postgameHighlight { min-height: 28px; color: #f3d77e; font-size: 13px; font-weight: 800; }
+.postgameEyebrow { color: #e9c45c; font-size: 11px; font-weight: 1000; letter-spacing: 3px; margin-bottom: 10px; }
+#announcerBooth { position: relative; width: 100%; max-width: 900px; margin: 0 auto; overflow: hidden; border: 1px solid #6b8195; border-radius: 10px; background: #06111d; box-shadow: 0 8px 24px #0009; }
+#announcerBoothImage { display: block; width: 100%; height: auto; max-height: 390px; object-fit: cover; }
+.announcerTag { position: absolute; bottom: 10px; padding: 6px 10px; border-radius: 5px; color: #d8e3ed; background: #071521d9; border: 1px solid #6f8498; font-size: 10px; font-weight: 1000; letter-spacing: 1.4px; transition: .15s ease; }
+.announcerTag.left { left: 12%; }
+.announcerTag.right { right: 12%; }
+.announcerTag.active { color: #111b23; background: #f0c85f; border-color: #fff0b0; box-shadow: 0 0 18px #ffd75d99; transform: translateY(-3px); }
+.announcerTag.active::after { content: " • ON AIR"; }
+#postgameSpeaker { margin-top: 15px; color: #8ecbfa; font-size: 12px; font-weight: 1000; letter-spacing: 2px; text-transform: uppercase; }
+#postgameLine { min-height: 70px; display: flex; align-items: center; justify-content: center; max-width: 880px; margin: 9px auto; font-size: clamp(18px, 2.7vw, 27px); line-height: 1.28; font-weight: 900; }
+#postgameHighlight { min-height: 22px; color: #f3d77e; font-size: 13px; font-weight: 800; }
+#postgameReplayPanel { display: none; width: 100%; max-width: 900px; margin: 14px auto 4px; padding: 10px; border: 1px solid #6b8195; border-radius: 9px; background: #050d15; }
+#postgameReplayTitle { margin: 0 0 8px; color: #f3d77e; font-size: 12px; font-weight: 1000; letter-spacing: 2px; }
+#postgameReplayCanvas { display: block; width: 100%; height: auto; aspect-ratio: 9 / 5; border-radius: 5px; background: #1f6f3a; }
 .postgameBottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; color: #9db1c1; font-size: 10px; font-weight: 900; letter-spacing: 1px; }
 #skipPostgameButton { border: 1px solid #efcf75; border-radius: 5px; padding: 10px 14px; background: #d7a936; color: #111b23; font-weight: 1000; cursor: pointer; }
 #skipPostgameButton:hover { background: #f0c85f; }
 #mvpRevealCard { display: none; width: min(900px, 96vw); margin: 10px auto 18px; padding: 22px 16px; border: 2px solid #d9b64b; border-radius: 14px; text-align: center; background: radial-gradient(circle at 50% 0%, #69521b 0%, #172b3a 55%, #09131d 100%); box-shadow: 0 0 32px #d8b44735; }
 #mvpRevealCard .mvpEyebrow { color: #ffdf75; font-size: 12px; font-weight: 1000; letter-spacing: 4px; }
-#mvpName { margin: 10px 0 4px; color: white; font-size: clamp(30px, 5vw, 48px); font-weight: 1000; text-transform: uppercase; text-shadow: 0 4px 15px #000; }
+.mvpPlayerCard { display: flex; align-items: center; justify-content: center; gap: 20px; width: min(650px, 100%); margin: 18px auto 4px; padding: 18px; border: 2px solid #e7c65e; border-radius: 13px; background: linear-gradient(120deg, #152d41, #0b1722 62%, #263b4a); box-shadow: 0 10px 28px #0008, inset 0 0 24px #f0c85f1b; text-align: left; }
+#mvpPlayerCanvas { flex: 0 0 170px; width: 170px; height: 165px; border-radius: 9px; background: radial-gradient(circle, #49647b, #0a1825 72%); }
+.mvpCardInfo { min-width: 0; flex: 1; }
+#mvpName { margin: 4px 0 6px; color: white; font-size: clamp(25px, 4vw, 42px); line-height: 1.05; font-weight: 1000; text-transform: uppercase; text-shadow: 0 4px 15px #000; }
 #mvpTeam { color: #f0ce6b; font-size: 13px; font-weight: 1000; letter-spacing: 2px; }
-#mvpStats { max-width: 760px; margin: 12px auto 0; color: #e5edf4; font-size: 15px; line-height: 1.5; font-weight: 800; }
+#mvpPosition { margin-top: 8px; color: #a9c7df; font-size: 12px; font-weight: 1000; letter-spacing: 2px; }
+#mvpStats { max-width: 760px; margin: 12px 0 0; color: #e5edf4; font-size: 14px; line-height: 1.5; font-weight: 800; }
 #gameStatsHeading, #statsContainer { display: none; }
+@media (max-width: 640px) {
+  #announcerBoothImage { max-height: 240px; }
+  .announcerTag { bottom: 6px; padding: 4px 6px; font-size: 8px; }
+  #postgameLine { min-height: 82px; }
+  .mvpPlayerCard { gap: 10px; padding: 12px; }
+  #mvpPlayerCanvas { flex-basis: 112px; width: 112px; height: 140px; }
+  #mvpStats { font-size: 12px; }
+}
 
 #statsContainer {
   width: min(1100px, 96vw);
@@ -1507,20 +1529,35 @@ button:disabled {
   <h1 id="endTitle">GAME OVER</h1>
   <div id="finalScore"></div>
   <div id="postgameShow" aria-live="polite">
-    <div class="postgameEyebrow">POSTGAME REPORT</div>
+    <div class="postgameEyebrow">POSTGAME BROADCAST</div>
+    <div id="announcerBooth">
+      <img id="announcerBoothImage" src="/announcer-booth.jpg" alt="Two football announcers in the stadium broadcast booth wearing headsets" />
+      <div class="announcerTag left" id="announcerOneTag">ANNOUNCER 1</div>
+      <div class="announcerTag right" id="announcerTwoTag">ANNOUNCER 2</div>
+    </div>
     <div id="postgameSpeaker">ANNOUNCER 1</div>
-    <div id="postgameLine">What a game. Let's take a look at the biggest moments.</div>
+    <div id="postgameLine">What a game. Let's take a look at the standout players.</div>
     <div id="postgameHighlight"></div>
+    <div id="postgameReplayPanel">
+      <div id="postgameReplayTitle">PLAYER HIGHLIGHT REPLAY</div>
+      <canvas id="postgameReplayCanvas" width="900" height="500"></canvas>
+    </div>
     <div class="postgameBottom">
-      <span id="postgameProgress">GAME RECAP</span>
+      <span id="postgameProgress">GAME RECAP • PRESS SPACE TO SKIP LINE</span>
       <button id="skipPostgameButton" type="button">SKIP TO MVP »</button>
     </div>
   </div>
   <div id="mvpRevealCard">
     <div class="mvpEyebrow">MOST VALUABLE PLAYER</div>
-    <div id="mvpName">GAME MVP</div>
-    <div id="mvpTeam"></div>
-    <div id="mvpStats"></div>
+    <div class="mvpPlayerCard">
+      <canvas id="mvpPlayerCanvas" width="220" height="190"></canvas>
+      <div class="mvpCardInfo">
+        <div id="mvpName">GAME MVP</div>
+        <div id="mvpTeam"></div>
+        <div id="mvpPosition">PLAYER</div>
+        <div id="mvpStats"></div>
+      </div>
+    </div>
   </div>
   <h2 id="gameStatsHeading">GAME STATS</h2>
   <div id="statsContainer"></div>
@@ -1567,10 +1604,19 @@ const postgameLine = document.getElementById("postgameLine");
 const postgameHighlight = document.getElementById("postgameHighlight");
 const postgameProgress = document.getElementById("postgameProgress");
 const skipPostgameButton = document.getElementById("skipPostgameButton");
+const announcerOneTag = document.getElementById("announcerOneTag");
+const announcerTwoTag = document.getElementById("announcerTwoTag");
+const postgameReplayPanel = document.getElementById("postgameReplayPanel");
+const postgameReplayTitle = document.getElementById("postgameReplayTitle");
+const postgameReplayCanvas = document.getElementById("postgameReplayCanvas");
+const postgameReplayCtx = postgameReplayCanvas.getContext("2d");
 const mvpRevealCard = document.getElementById("mvpRevealCard");
 const mvpName = document.getElementById("mvpName");
 const mvpTeam = document.getElementById("mvpTeam");
+const mvpPosition = document.getElementById("mvpPosition");
 const mvpStats = document.getElementById("mvpStats");
+const mvpPlayerCanvas = document.getElementById("mvpPlayerCanvas");
+const mvpPlayerCtx = mvpPlayerCanvas.getContext("2d");
 const gameStatsHeading = document.getElementById("gameStatsHeading");
 const backButton = document.getElementById("backButton");
 const aimInfo = document.getElementById("aimInfo");
@@ -1852,6 +1898,12 @@ let touchdownReplay = {
   frames: [],
   startedAt: 0
 };
+let postgameReplay = {
+  active: false,
+  frames: [],
+  startedAt: 0
+};
+const postgameReplayClipsByPlayer = new Map();
 
 let aimMarker = null;
 let pendingClick = null;
@@ -2866,6 +2918,19 @@ function formatPlayerGameStats(player) {
   return parts.length ? parts.join(", ") : "an important all-around performance";
 }
 
+function choosePostgameStandout(team, stats) {
+  const teamPlayers = stats
+    .filter(player => player.team === team && getPlayerActivity(player) > 0)
+    .sort((a, b) => getPlayerGameRating(b) - getPlayerGameRating(a));
+
+  // Prefer a player with a recorded game clip, so the commentary and replay
+  // belong to the same player.
+  return teamPlayers.find(player => postgameReplayClipsByPlayer.has(player.id)) ||
+    teamPlayers[0] ||
+    stats.find(player => player.team === team) ||
+    null;
+}
+
 function buildPostgameScript(data) {
   const stats = Array.isArray(data.stats) ? data.stats : [];
   const activePlayers = stats
@@ -2873,15 +2938,13 @@ function buildPostgameScript(data) {
     .sort((a, b) => getPlayerGameRating(b) - getPlayerGameRating(a));
 
   const mvp = activePlayers[0] || stats[0] || {
-    name: "Team Effort", team: "-"
+    id: "TEAM_EFFORT", name: "Team Effort", team: "-", position: "PLAYER"
   };
-
-  const highlights = (Array.isArray(data.highlights) ? data.highlights : [])
-    .slice()
-    .sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0));
-
-  const lines = [];
+  const teamAStandout = choosePostgameStandout("A", stats);
+  const teamBStandout = choosePostgameStandout("B", stats);
   const scoreText = `Team A ${data.teamAScore} to Team B ${data.teamBScore}`;
+  const lines = [];
+
   if (data.winner === "TIE") {
     lines.push({ speaker: 0, text: `What a battle! We finish all even, ${scoreText}.`, highlight: "FINAL SCORE" });
   } else {
@@ -2890,56 +2953,203 @@ function buildPostgameScript(data) {
 
   lines.push({
     speaker: 1,
-    text: "Let's look back at some of the plays and performances that shaped this game.",
-    highlight: "THE BIG MOMENTS"
+    text: "Let's recognize one standout player from each team. Both of these players made a real impact tonight.",
+    highlight: "PLAYERS OF THE GAME"
   });
 
-  const selectedHighlights = highlights.slice(0, 4);
-  selectedHighlights.forEach((play, index) => {
-    const name = play.playerName || "The team";
-    let text = play.detail || "A huge moment in this game.";
-    let label = "KEY PLAY";
-
-    if (play.type === "touchdown") label = "TOUCHDOWN";
-    else if (play.type === "interception") label = "GAME-CHANGING INTERCEPTION";
-    else if (play.type === "completion") label = `${Number(play.yards) || 0}-YARD COMPLETION`;
-    else if (play.type === "fieldGoalMade") label = "FIELD GOAL";
-    else if (play.type === "fieldGoalMissed") label = "FIELD GOAL ATTEMPT";
-    else if (play.type === "tackle") label = "BIG DEFENSIVE STOP";
-    else if (play.type === "sack") label = "SACK";
-
-    if (!play.detail && play.team) text = `${name} made a big play for Team ${play.team}.`;
-    lines.push({ speaker: index % 2, text, highlight: label });
-  });
-
-  const otherStandouts = activePlayers
-    .filter(player => player.id !== mvp.id)
-    .slice(0, 2);
-  otherStandouts.forEach((player, index) => {
-    lines.push({
-      speaker: index % 2,
-      text: `And a great game from ${player.name} of Team ${player.team}. They finished with ${formatPlayerGameStats(player)}.`,
-      highlight: "PLAYER SPOTLIGHT"
-    });
+  [teamAStandout, teamBStandout].forEach((player, index) => {
+    const team = index === 0 ? "A" : "B";
+    if (player) {
+      const clip = postgameReplayClipsByPlayer.get(player.id);
+      lines.push({
+        speaker: index % 2,
+        text: `And a great game from ${player.name} of Team ${team}! ${player.name} finished with ${formatPlayerGameStats(player)}.`,
+        highlight: `TEAM ${team} STANDOUT`,
+        replayPlayerId: player.id,
+        replayTeam: team,
+        replayLabel: clip?.highlight?.type || "PLAYER HIGHLIGHT"
+      });
+    } else {
+      lines.push({
+        speaker: index % 2,
+        text: `Team ${team} had several players contribute tonight.`,
+        highlight: `TEAM ${team} STANDOUT`
+      });
+    }
   });
 
   lines.push({
     speaker: 0,
-    text: "And now, it's time to name tonight's most valuable player.",
+    text: "And now, it's time to reveal tonight's most valuable player.",
     highlight: "THE MVP ANNOUNCEMENT"
   });
   lines.push({
     speaker: 1,
-    text: `Your GAME MVP is ${mvp.name}${mvp.team === "AI" ? "" : ` of Team ${mvp.team}`}!`,
+    text: `Your GAME MVP is ${mvp.name}${mvp.team === "AI" ? "" : mvp.team && mvp.team !== "-" ? ` of Team ${mvp.team}` : ""}!`,
     highlight: "YOUR GAME MVP"
   });
   lines.push({
     speaker: 0,
-    text: `${mvp.name} had a standout performance with ${formatPlayerGameStats(mvp)}. Congratulations!`,
+    text: `${mvp.name} had a tremendous performance with ${formatPlayerGameStats(mvp)}. Congratulations!`,
     highlight: "MOST VALUABLE PLAYER"
   });
 
-  return { lines, mvp };
+  return { lines, mvp, teamAStandout, teamBStandout };
+}
+
+function savePostgameReplayForPlay(data) {
+  const sourceFrames = touchdownReplayBuffer;
+  if (!Array.isArray(sourceFrames) || sourceFrames.length < 2) return;
+
+  // Keep an independent snapshot because the live touchdown replay clears
+  // its buffer as soon as it starts.
+  const frames = sourceFrames.map(frame => ({
+    ...frame,
+    players: frame.players.map(player => ({
+      ...player,
+      appearance: player.appearance ? { ...player.appearance } : null
+    })),
+    ball: frame.ball ? { ...frame.ball } : null
+  }));
+
+  const highlights = Array.isArray(data?.playHighlights) ? data.playHighlights : [];
+  const candidates = [];
+  highlights.forEach(highlight => {
+    const ids = [highlight.playerId, ...(Array.isArray(highlight.playerIds) ? highlight.playerIds : [])]
+      .filter(Boolean);
+    ids.forEach(id => candidates.push({ id, highlight }));
+  });
+
+  if (data?.spotlight?.id) {
+    candidates.push({
+      id: data.spotlight.id,
+      highlight: {
+        type: data.reason || "bigPlay",
+        team: data.spotlight.team,
+        playerName: data.spotlight.name,
+        priority: 50
+      }
+    });
+  }
+  if (data?.scorerId) {
+    candidates.push({
+      id: data.scorerId,
+      highlight: {
+        type: "touchdown",
+        team: data.spotlight?.team,
+        playerName: data.spotlight?.name,
+        priority: 100
+      }
+    });
+  }
+
+  const seen = new Set();
+  candidates.forEach(candidate => {
+    if (!candidate.id || seen.has(candidate.id)) return;
+    seen.add(candidate.id);
+    const existing = postgameReplayClipsByPlayer.get(candidate.id);
+    const priority = Number(candidate.highlight?.priority) || 0;
+    if (existing && (Number(existing.highlight?.priority) || 0) > priority) return;
+    postgameReplayClipsByPlayer.set(candidate.id, {
+      frames,
+      highlight: { ...candidate.highlight }
+    });
+  });
+}
+
+function startPostgameReplay(playerId) {
+  const clip = postgameReplayClipsByPlayer.get(playerId);
+  if (!clip || !Array.isArray(clip.frames) || clip.frames.length < 2) {
+    finishPostgameReplay();
+    return false;
+  }
+
+  postgameReplay = {
+    active: true,
+    frames: clip.frames,
+    startedAt: performance.now()
+  };
+  const teamLabel = String(clip.highlight?.team || "").startsWith("A")
+    ? "TEAM A"
+    : String(clip.highlight?.team || "").startsWith("B")
+      ? "TEAM B"
+      : "PLAYER";
+  const replayLabels = {
+    touchdown: "TOUCHDOWN",
+    completion: "PASSING PLAY",
+    interception: "INTERCEPTION",
+    tackle: "BIG STOP",
+    sack: "SACK",
+    fieldGoalMade: "FIELD GOAL",
+    fieldGoalMissed: "FIELD GOAL ATTEMPT"
+  };
+  const playLabel = replayLabels[clip.highlight?.type] || "GAME MOMENT";
+  postgameReplayTitle.textContent = `${teamLabel} • ${playLabel} REPLAY`;
+  postgameReplayPanel.style.display = "block";
+  return true;
+}
+
+function finishPostgameReplay() {
+  postgameReplay.active = false;
+  postgameReplay.frames = [];
+  postgameReplay.startedAt = 0;
+  postgameReplayPanel.style.display = "none";
+}
+
+function getReplayFrame(replayState, now) {
+  if (!replayState.active || replayState.frames.length < 2) return null;
+
+  const frames = replayState.frames;
+  const replayTime = frames[0].timestamp +
+    (now - replayState.startedAt) * TOUCHDOWN_REPLAY_PLAYBACK_SPEED;
+
+  if (replayTime >= frames[frames.length - 1].timestamp) return null;
+
+  let index = 0;
+  while (index < frames.length - 2 && frames[index + 1].timestamp < replayTime) index++;
+
+  const first = frames[index];
+  const second = frames[index + 1];
+  const span = Math.max(1, second.timestamp - first.timestamp);
+  const amount = Math.max(0, Math.min(1, (replayTime - first.timestamp) / span));
+  const secondPlayersById = new Map(second.players.map(player => [player.id, player]));
+
+  const replayPlayers = first.players.map(player => {
+    const next = secondPlayersById.get(player.id);
+    if (!next) return { ...player };
+    return {
+      ...player,
+      x: player.x + (next.x - player.x) * amount,
+      y: player.y + (next.y - player.y) * amount,
+      visualPhase: (Number(player.visualPhase) || 0) +
+        ((Number(next.visualPhase) || 0) - (Number(player.visualPhase) || 0)) * amount
+    };
+  });
+
+  let replayBall = first.ball ? { ...first.ball } : null;
+  if (first.ball && second.ball) {
+    replayBall.x += (second.ball.x - first.ball.x) * amount;
+    replayBall.y += (second.ball.y - first.ball.y) * amount;
+  } else if (!first.ball && second.ball && amount >= 0.5) {
+    replayBall = { ...second.ball };
+  } else if (first.ball && !second.ball && amount >= 0.5) {
+    replayBall = null;
+  }
+
+  return { ...first, timestamp: replayTime, players: replayPlayers, ball: replayBall };
+}
+
+function skipCurrentPostgameLine() {
+  if (postgameShow.style.display === "none") return;
+  if (postgameTimer) {
+    clearTimeout(postgameTimer);
+    postgameTimer = null;
+  }
+  postgameSpeechToken++;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  finishPostgameReplay();
+  postgameScriptIndex++;
+  playNextPostgameLine();
 }
 
 function loadPostgameVoices() {
@@ -2958,6 +3168,7 @@ function finishPostgameShow() {
   postgameSpeechToken++;
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
 
+  finishPostgameReplay();
   postgameShow.style.display = "none";
   mvpRevealCard.style.display = "block";
   gameStatsHeading.style.display = "block";
@@ -2977,7 +3188,11 @@ function playNextPostgameLine() {
   postgameSpeaker.textContent = line.speaker === 0 ? "ANNOUNCER 1" : "ANNOUNCER 2";
   postgameLine.textContent = line.text;
   postgameHighlight.textContent = line.highlight || "";
-  postgameProgress.textContent = `POSTGAME ${lineNumber} / ${postgameScript.length}`;
+  postgameProgress.textContent = `POSTGAME ${lineNumber} / ${postgameScript.length} • PRESS SPACE TO SKIP LINE`;
+  announcerOneTag.classList.toggle("active", line.speaker === 0);
+  announcerTwoTag.classList.toggle("active", line.speaker === 1);
+  if (line.replayPlayerId) startPostgameReplay(line.replayPlayerId);
+  else finishPostgameReplay();
 
   const token = ++postgameSpeechToken;
   const advance = () => {
@@ -3018,6 +3233,24 @@ function playNextPostgameLine() {
   speechSynthesis.speak(utterance);
 }
 
+function renderMVPPlayerCard(player) {
+  const cardPlayer = players.find(existing => existing.id === player.id) || {
+    id: player.id || "MVP",
+    team: player.team === "A" || player.team === "B" ? player.team : "A",
+    role: String(player.position || "wr").toLowerCase(),
+    appearance: { ...DEFAULT_APPEARANCE },
+    visualMoving: false,
+    visualPhase: 0
+  };
+
+  mvpPlayerCtx.clearRect(0, 0, mvpPlayerCanvas.width, mvpPlayerCanvas.height);
+  mvpPlayerCtx.fillStyle = "#132b3e";
+  mvpPlayerCtx.fillRect(0, 0, mvpPlayerCanvas.width, mvpPlayerCanvas.height);
+  mvpPlayerCtx.fillStyle = cardPlayer.team === "B" ? "#ff6262" : "#45a9ff";
+  mvpPlayerCtx.fillRect(0, mvpPlayerCanvas.height - 9, mvpPlayerCanvas.width, 9);
+  drawAvatar(mvpPlayerCtx, mvpPlayerCanvas.width / 2, 92, cardPlayer, 3.25, Date.now());
+}
+
 function startPostgamePresentation(data) {
   currentPostgameData = data;
   const result = buildPostgameScript(data);
@@ -3031,6 +3264,11 @@ function startPostgamePresentation(data) {
       ? `TEAM ${result.mvp.team}  •  GAME MVP`
       : "GAME MVP";
   mvpStats.textContent = formatPlayerGameStats(result.mvp);
+  const mvpPlayer = players.find(player => player.id === result.mvp.id);
+  mvpPosition.textContent = String(
+    result.mvp.position || mvpPlayer?.role || mvpPlayer?.offensiveRole || "PLAYER"
+  ).toUpperCase();
+  renderMVPPlayerCard(result.mvp);
 
   postgameShow.style.display = "block";
   mvpRevealCard.style.display = "none";
@@ -3555,6 +3793,7 @@ readyButton.onclick = () => {
 };
 
 socket.on("pregameIntroductionsStart", data => {
+  postgameReplayClipsByPlayer.clear();
   endClientIntroductions();
   // Load everyone into the game screen before showing the introductions.
   // The overlay then plays on top of the field instead of holding players
@@ -3937,8 +4176,12 @@ socket.on("ballIntercepted", data => {
 });
 
 socket.on("playEnded", data => {
+  savePostgameReplayForPlay(data);
   if (data?.reason === "touchdown") {
     startTouchdownReplay();
+  } else {
+    touchdownReplayBuffer = [];
+    lastTouchdownReplayCaptureAt = 0;
   }
 
   const endedCarrierId = data?.scorerId || ballCarrier;
@@ -4117,6 +4360,8 @@ socket.on("gameOver", data => {
 
 socket.on("playerLeft", () => {
   finishTouchdownReplay();
+  finishPostgameReplay();
+  postgameReplayClipsByPlayer.clear();
   touchdownReplayBuffer = [];
   playStarted = false;
   playEnded = false;
@@ -4268,6 +4513,17 @@ function hasMovementInput() {
 }
 
 document.addEventListener("keydown", event => {
+  if (
+    gameOver &&
+    endScreen.style.display !== "none" &&
+    postgameShow.style.display !== "none" &&
+    event.code === "Space"
+  ) {
+    event.preventDefault();
+    if (!event.repeat) skipCurrentPostgameLine();
+    return;
+  }
+
   const key = event.key.toLowerCase();
   const targetTag = event.target?.tagName?.toLowerCase();
   const typingInField =
@@ -4731,63 +4987,11 @@ function finishTouchdownReplay() {
 skipTouchdownReplayButton.addEventListener("click", finishTouchdownReplay);
 
 function getTouchdownReplayFrame(now) {
-  if (!touchdownReplay.active || touchdownReplay.frames.length < 2) return null;
-
-  const frames = touchdownReplay.frames;
-  const replayTime = frames[0].timestamp +
-    (now - touchdownReplay.startedAt) * TOUCHDOWN_REPLAY_PLAYBACK_SPEED;
-
-  if (replayTime >= frames[frames.length - 1].timestamp) return null;
-
-  let index = 0;
-  while (
-    index < frames.length - 2 &&
-    frames[index + 1].timestamp < replayTime
-  ) {
-    index++;
-  }
-
-  const first = frames[index];
-  const second = frames[index + 1];
-  const span = Math.max(1, second.timestamp - first.timestamp);
-  const amount = Math.max(0, Math.min(1, (replayTime - first.timestamp) / span));
-
-  const secondPlayersById = new Map(
-    second.players.map(player => [player.id, player])
-  );
-
-  const replayPlayers = first.players.map(player => {
-    const next = secondPlayersById.get(player.id);
-    if (!next) return { ...player };
-
-    return {
-      ...player,
-      x: player.x + (next.x - player.x) * amount,
-      y: player.y + (next.y - player.y) * amount,
-      visualPhase: (Number(player.visualPhase) || 0) +
-        ((Number(next.visualPhase) || 0) - (Number(player.visualPhase) || 0)) * amount
-    };
-  });
-
-  let replayBall = first.ball ? { ...first.ball } : null;
-  if (first.ball && second.ball) {
-    replayBall.x += (second.ball.x - first.ball.x) * amount;
-    replayBall.y += (second.ball.y - first.ball.y) * amount;
-  } else if (!first.ball && second.ball && amount >= 0.5) {
-    replayBall = { ...second.ball };
-  } else if (first.ball && !second.ball && amount >= 0.5) {
-    replayBall = null;
-  }
-
-  return {
-    ...first,
-    timestamp: replayTime,
-    players: replayPlayers,
-    ball: replayBall
-  };
+  return getReplayFrame(touchdownReplay, now);
 }
 
-function drawField(replayFrame = null) {
+function drawField(replayFrame = null, drawingContext = ctx) {
+  const ctx = drawingContext;
   const renderPlayers = replayFrame ? replayFrame.players : players;
   const renderBall = replayFrame ? replayFrame.ball : ball;
   const renderBallCarrier = replayFrame ? replayFrame.ballCarrier : ballCarrier;
@@ -5190,6 +5394,15 @@ function gameLoop(timestamp) {
     }
   } else {
     drawField();
+  }
+
+  if (postgameReplay.active) {
+    const replayFrame = getReplayFrame(postgameReplay, timestamp);
+    if (replayFrame) {
+      drawField(replayFrame, postgameReplayCtx);
+    } else {
+      finishPostgameReplay();
+    }
   }
 
   requestAnimationFrame(gameLoop);
