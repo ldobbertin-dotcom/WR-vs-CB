@@ -715,7 +715,7 @@ button:disabled {
 #introTeamTitle { position:absolute; z-index:6; top:17%; left:0; right:0; font-size:clamp(25px,5vw,43px); line-height:1; font-weight:1000; letter-spacing:4px; text-shadow:0 4px 24px #000,0 0 20px var(--intro-accent,#58baff); }
 .introPanel[data-team="A"] { --intro-accent:#62bdff; --intro-accent-soft:rgba(47,153,230,.4); }
 .introPanel[data-team="B"] { --intro-accent:#ff7169; --intro-accent-soft:rgba(230,67,67,.4); }
-.introRunnerStage { position:absolute; z-index:3; left:50%; bottom:9%; width:min(46vw,390px); height:min(47vh,390px); transform:translateX(-50%); display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
+.introRunnerStage { position:absolute; z-index:3; left:50%; bottom:3%; width:min(68vw,660px); height:min(82vh,680px); transform:translateX(-50%); display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
 #introPlayerCanvas { display:block; width:100%; height:100%; object-fit:contain; filter:drop-shadow(0 10px 22px rgba(0,0,0,.8)); }
 .introSmoke { position:absolute; z-index:4; left:50%; bottom:15%; width:min(75vw,760px); height:37%; transform:translateX(-50%); pointer-events:none; opacity:.8; }
 .introSmokePuff { position:absolute; bottom:0; width:42%; height:80%; border-radius:50%; filter:blur(22px); background:radial-gradient(ellipse at center,rgba(205,222,231,.58),rgba(128,157,174,.3) 42%,rgba(63,87,105,0) 75%); }
@@ -752,7 +752,7 @@ button:disabled {
   .introTopline { padding:12px 14px; font-size:8px; letter-spacing:1.5px; }
   #pregameIntroOverlay .introTunnel { top:12%; width:116vw; height:78%; }
   #introTeamTitle { top:18%; font-size:clamp(23px,7vw,33px); }
-  .introRunnerStage { bottom:13%; width:min(74vw,330px); height:min(43vh,330px); }
+  .introRunnerStage { bottom:12%; width:min(96vw,520px); height:min(76vh,620px); }
   .introSmoke { bottom:18%; width:110vw; height:35%; }
   .introPlayerInfo { bottom:6%; width:94vw; padding:8px 10px; }
   #introPlayerName { font-size:clamp(21px,6vw,29px); }
@@ -1364,7 +1364,7 @@ button:disabled {
       </div>
       <div id="introTeamTitle">TEAM A</div>
       <div class="introRunnerStage">
-        <canvas id="introPlayerCanvas" width="340" height="340"></canvas>
+        <canvas id="introPlayerCanvas" width="520" height="600"></canvas>
       </div>
       <div class="introSmoke" id="introSmoke" aria-hidden="true">
         <span class="introSmokePuff p1"></span>
@@ -3137,12 +3137,15 @@ function animateIntroductionAvatar(player, timestamp) {
   const walkActive = elapsed < walkDuration;
 
   // The player starts small and deep in the tunnel, then runs toward the camera.
-  const scale = 1.45 + progress * 1.9;
-  const y = 205 + progress * 24;
+  // Make the player fill much more of the foreground as they approach.
+  // The larger final scale creates a close-up tunnel entrance without
+  // changing the time each player gets on screen.
+  const scale = 2.15 + progress * 6.1;
+  const y = 385 + progress * 5;
   introCtx.clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
   introCtx.save();
   introCtx.globalAlpha = 0.72 + progress * 0.28;
-  drawAvatar(introCtx, 170, y, {
+  drawAvatar(introCtx, 260, y, {
     ...player,
     visualMoving: walkActive,
     visualPhase: walkPhase,
