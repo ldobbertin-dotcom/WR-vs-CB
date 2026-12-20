@@ -338,6 +338,44 @@ function cleanChatName(value) {
     .slice(0, 16);
 }
 
+function sanitizeFranchiseRosterNames(raw) {
+  if (!raw || typeof raw !== "object") return null;
+
+  const result = {};
+  for (const team of ["A", "B"]) {
+    const source = raw[team];
+    if (!source || typeof source !== "object") return null;
+
+    const qb = cleanChatName(source.qb);
+    const wr = Array.isArray(source.wr)
+      ? source.wr.map(cleanChatName).filter(Boolean).slice(0, 2)
+      : [];
+    const cb = Array.isArray(source.cb)
+      ? source.cb.map(cleanChatName).filter(Boolean).slice(0, 2)
+      : [];
+
+    if (!qb || wr.length !== 2 || cb.length !== 2) return null;
+    result[team] = { qb, wr, cb };
+  }
+  return result;
+}
+
+function getFranchiseAIName(room, team, position) {
+  const names = room.franchiseRosterNames?.[team]?.[position];
+  if (!Array.isArray(names) || !names.length) return null;
+
+  let options = names;
+  if (
+    team === "A" &&
+    room.franchisePlayerPosition === position.toUpperCase() &&
+    room.franchisePlayerName
+  ) {
+    const remaining = names.filter(name => name !== room.franchisePlayerName);
+    if (remaining.length) options = remaining;
+  }
+  return options[0] || names[0] || null;
+}
+
 function assignChatName(room, socket, requestedName) {
   let name = cleanChatName(requestedName);
 
@@ -390,6 +428,18 @@ function getEffectiveRole(room, player) {
 }
 
 function syncRoles(room) {
+  if (room.autoQB) {
+    if (room.franchiseMode) {
+      room.autoQB.id = `AUTO_QB_${room.possessionTeam}`;
+      room.autoQB.team = room.possessionTeam;
+      room.autoQB.name = room.franchiseRosterNames?.[room.possessionTeam]?.qb || "AI Quarterback";
+    } else {
+      room.autoQB.id = "AUTO_QB";
+      room.autoQB.team = room.possessionTeam;
+      room.autoQB.name = "AI Quarterback";
+    }
+  }
+
   const allPlayers = [
     ...Object.values(room.players),
     ...Object.values(room.aiPlayers)
@@ -608,6 +658,7 @@ function getVisiblePlayers(room, canSeeRoute) {
   if (!hasHumanQB(room) && !room.hasCaughtBall) {
     players.push({
       ...room.autoQB,
+      name: getPlayerStatName(room, room.autoQB.id),
       ready: true,
       isAutomatic: true,
       team: room.possessionTeam,
@@ -1258,6 +1309,12 @@ function getPlayerStats(room, playerId) {
 
 function getPlayerStatName(room, playerId) {
   if (playerId === "AUTO_QB") return "AI Quarterback";
+  if (playerId === "AUTO_QB_A") {
+    return room.franchiseRosterNames?.A?.qb || "AI Quarterback";
+  }
+  if (playerId === "AUTO_QB_B") {
+    return room.franchiseRosterNames?.B?.qb || "AI Quarterback";
+  }
 
   const human = room.players[playerId];
   if (human) {
@@ -1266,6 +1323,7 @@ function getPlayerStatName(room, playerId) {
 
   const ai = room.aiPlayers[playerId];
   if (ai) {
+    if (ai.name) return ai.name;
     const position = ai.aiType === "receiver" ? "AI Receiver" : "AI Cornerback";
     return `${position} (Team ${ai.team})`;
   }
@@ -1318,7 +1376,8 @@ function buildGameStats(room) {
     return {
       id: playerId,
       name: getPlayerStatName(room, playerId),
-      team: human?.team || ai?.team || (playerId === "AUTO_QB" ? "AI" : "-"),
+      team: human?.team || ai?.team ||
+        (playerId === "AUTO_QB_A" ? "A" : playerId === "AUTO_QB_B" ? "B" : playerId === "AUTO_QB" ? "AI" : "-"),
       ...stats
     };
   }).sort((a, b) => {
@@ -2455,6 +2514,7 @@ function createAIPlayers(room) {
     if (room[`aiReceiver${team}Enabled`]) {
       room.aiPlayers[`AI_WR_${team}`] = {
         id: `AI_WR_${team}`,
+        name: getFranchiseAIName(room, team, "wr"),
         team,
         aiType: "receiver",
         role: "wr",
@@ -2482,6 +2542,7 @@ function createAIPlayers(room) {
     if (room[`aiCornerback${team}Enabled`]) {
       room.aiPlayers[`AI_CB_${team}`] = {
         id: `AI_CB_${team}`,
+        name: getFranchiseAIName(room, team, "cb"),
         team,
         aiType: "cornerback",
         role: "cb",
@@ -2531,7 +2592,22 @@ function buildIntroductionRoster(room) {
       appearance: player.appearance || defaultAppearance()
     });
   }
-  if (!hasHumanQB(room)) {
+  if (room.franchiseMode) {
+    for (const team of ["A", "B"]) {
+      const hasTeamQB = Object.values(room.players).some(
+        player => player.team === team && player.offensiveRole === "qb"
+      );
+      if (!hasTeamQB) {
+        roster.push({
+          id: `AUTO_QB_${team}`,
+          name: room.franchiseRosterNames?.[team]?.qb || "AI Quarterback",
+          team,
+          position: "QB",
+          appearance: defaultAppearance()
+        });
+      }
+    }
+  } else if (!hasHumanQB(room)) {
     roster.push({
       id: "AUTO_QB",
       name: "AI Quarterback",
@@ -2657,6 +2733,27 @@ io.on("connection", socket => {
       ? "classic"
       : "full";
 
+    const franchiseRosterNames = settings.franchiseMode === true
+      ? sanitizeFranchiseRosterNames(settings.franchiseRosterNames)
+      : null;
+    const selectedFranchisePosition = ["qb", "wr", "cb"].includes(settings.franchisePlayerRole)
+      ? settings.franchisePlayerRole
+      : null;
+    const selectedFranchiseName = cleanChatName(settings.franchisePlayerName);
+    const selectedPositionList = selectedFranchisePosition === "qb"
+      ? [franchiseRosterNames?.A?.qb]
+      : selectedFranchisePosition === "wr"
+        ? (franchiseRosterNames?.A?.wr || [])
+        : selectedFranchisePosition === "cb"
+          ? (franchiseRosterNames?.A?.cb || [])
+          : [];
+    const franchiseMode = Boolean(
+      franchiseRosterNames &&
+      selectedFranchisePosition &&
+      selectedFranchiseName &&
+      selectedPositionList.includes(selectedFranchiseName)
+    );
+
     const room = {
       code,
       players: {},
@@ -2668,7 +2765,11 @@ io.on("connection", socket => {
       lastCompletion: null,
       pendingAIRoute: null,
 
-      gameMode: selectedMode,
+      gameMode: franchiseMode ? "full" : selectedMode,
+      franchiseMode,
+      franchiseRosterNames: franchiseMode ? franchiseRosterNames : null,
+      franchisePlayerName: franchiseMode ? selectedFranchiseName : null,
+      franchisePlayerPosition: franchiseMode ? selectedFranchisePosition.toUpperCase() : null,
       hasStartedGame: false,
       introActive: false,
       introCompleted: false,
@@ -2679,13 +2780,15 @@ io.on("connection", socket => {
       nextChatNumber: 1,
       nextChatMessageId: 1,
 
-      aiReceiverAEnabled: Boolean(settings.aiReceiverAEnabled),
-      aiCornerbackAEnabled: Boolean(settings.aiCornerbackAEnabled),
-      aiReceiverBEnabled: Boolean(settings.aiReceiverBEnabled),
-      aiCornerbackBEnabled: Boolean(settings.aiCornerbackBEnabled),
+      aiReceiverAEnabled: franchiseMode || Boolean(settings.aiReceiverAEnabled),
+      aiCornerbackAEnabled: franchiseMode || Boolean(settings.aiCornerbackAEnabled),
+      aiReceiverBEnabled: franchiseMode || Boolean(settings.aiReceiverBEnabled),
+      aiCornerbackBEnabled: franchiseMode || Boolean(settings.aiCornerbackBEnabled),
 
       autoQB: {
         id: "AUTO_QB",
+        name: "AI Quarterback",
+        team: "A",
         role: "qb",
         x: FIELD_START - QB_OFFSET,
         y: 250,
@@ -2731,6 +2834,25 @@ io.on("connection", socket => {
     };
 
     createAIPlayers(room);
+
+    if (franchiseMode) {
+      room.players[socket.id] = {
+        id: socket.id,
+        team: "A",
+        offensiveRole: selectedFranchisePosition,
+        role: selectedFranchisePosition,
+        x: 65,
+        y: 250,
+        vx: 0,
+        vy: 0,
+        lastMoveAt: Date.now(),
+        ready: true,
+        joinOrder: room.nextJoinOrder++,
+        accountUserId: socket.data.accountUserId || null,
+        appearance: sanitizeAppearance(room.pendingAppearances[socket.id])
+      };
+    }
+
     startNewRoomGame(room);
 
     rooms[code] = room;
@@ -2743,7 +2865,11 @@ io.on("connection", socket => {
     socket.join(code);
     socket.data.roomCode = code;
 
-    assignChatName(room, socket, settings.chatName);
+    assignChatName(
+      room,
+      socket,
+      franchiseMode ? selectedFranchiseName : settings.chatName
+    );
 
     if (typeof callback === "function") {
       callback({ success: true, code });
@@ -3515,6 +3641,47 @@ io.on("connection", socket => {
 
     resetPositions(room);
     updateRoom(room);
+  });
+
+  socket.on("leaveRoom", () => {
+    const room = getRoom(socket.data.roomCode);
+    const roomCode = room?.code;
+
+    if (!room) {
+      socket.data.roomCode = null;
+      return;
+    }
+
+    socket.leave(roomCode);
+    delete room.players[socket.id];
+    delete room.chatNames[socket.id];
+    delete room.pendingAppearances[socket.id];
+    clearQBTimer(room);
+    clearInterval(room.countdownTimer);
+    clearTimeout(room.ballTimer);
+    clearTimeout(room.nextPlayTimer);
+
+    if (Object.keys(room.players).length === 0) {
+      clearRoomTimers(room);
+      delete rooms[roomCode];
+    } else {
+      for (const player of Object.values(room.players)) player.ready = false;
+      room.playStarted = false;
+      room.playEnded = false;
+      room.countdownStarted = false;
+      room.driveOver = false;
+      room.gameOver = false;
+      room.hasStartedGame = false;
+      room.hasCaughtBall = false;
+      room.ballInFlight = false;
+      room.ballCarrier = null;
+      room.ballPosition = null;
+      room.passTarget = null;
+      io.to(roomCode).emit("clearBall");
+      updateRoom(room);
+    }
+
+    socket.data.roomCode = null;
   });
 
   socket.on("backToLobby", () => {
