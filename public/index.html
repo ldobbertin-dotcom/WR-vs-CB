@@ -1796,6 +1796,13 @@ button:disabled {
   background: #edf2f5;
   font-weight: 700;
 }
+.franchisePlayerSelectHint {
+  max-width: 560px;
+  margin: 0 auto 10px;
+  color: #c8d7e2;
+  font-size: 12px;
+  line-height: 1.45;
+}
 #franchisePlayWeekOverviewButton {
   display: block;
   min-width: 220px;
@@ -2169,6 +2176,7 @@ button:disabled {
       <label for="franchisePlayerSelect">PLAY AS</label>
       <select id="franchisePlayerSelect" aria-label="Choose the player to control in Franchise games"></select>
     </div>
+    <p class="franchisePlayerSelectHint">Choose a DEFENSE • CB player to control a cornerback. That player fills the second receiver spot when your team has the ball. QB and WR selections automatically switch to CB when your team defends.</p>
     <button id="franchisePlayWeekOverviewButton" type="button">PLAY NEXT GAME</button>
     <div class="franchiseFormatBar">
       <span>16 TEAMS</span>
@@ -2985,7 +2993,17 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
   const skinToneColor =
     SKIN_TONE_COLORS[appearance.skinTone] || SKIN_TONE_COLORS.light;
   const hatType = appearance.hat || "none";
-  const { outfit, pants } = getOutfit(appearance);
+  const { outfit: selectedOutfit, pants } = getOutfit(appearance);
+  const franchiseTeamVisual = getFranchiseTeamForSide(player.team);
+  const outfit = franchiseTeamVisual
+    ? {
+        ...selectedOutfit,
+        style: "football",
+        shirtColor: franchiseTeamVisual.color,
+        trim: "#ffffff",
+        number: player.aiSlot ? String(player.aiSlot).padStart(2, "0") : "00"
+      }
+    : selectedOutfit;
 
   const s = scale;
   const isMoving = Boolean(player.visualMoving);
@@ -3001,7 +3019,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
         : 0;
 
   const shirtColor = outfit.shirtColor;
-  const pantsColor = pants.color;
+  const pantsColor = franchiseTeamVisual ? "#f0f1f3" : pants.color;
 
   // Keep the character upright at all times. Only the arms and legs
   // rotate at their joints, so running never turns the whole body sideways.
@@ -3026,9 +3044,10 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
   drawCtx.fill();
 
   // Team-colored outline.
-  const teamColor =
+  const teamColor = franchiseTeamVisual?.color || (
     player.team === "A" ? "#45a9ff" :
-    player.team === "B" ? "#ff6262" : "#f1c40f";
+    player.team === "B" ? "#ff6262" : "#f1c40f"
+  );
 
   drawCtx.strokeStyle = teamColor;
   drawCtx.lineWidth = 2 * s;
@@ -3943,7 +3962,7 @@ function renderFranchisePlayerSelect(team) {
   }
   select.innerHTML = roster.map(player => `
     <option value="${player.id}" ${player.id === activeFranchise.selectedPlayerId ? "selected" : ""}>
-      ${player.position} — ${player.name}
+      ${player.position === "CB" ? "DEFENSE • CB" : "OFFENSE • " + player.position} — ${player.name}
     </option>
   `).join("");
 }
@@ -4063,6 +4082,92 @@ function showFranchiseHub() {
 }
 
 let pendingFranchiseMatch = null;
+
+function getFranchiseTeamForSide(side) {
+  if (!pendingFranchiseMatch) return null;
+  const teamId = side === "B"
+    ? pendingFranchiseMatch.opponentId
+    : pendingFranchiseMatch.userTeamId;
+  return FRANCHISE_TEAMS.find(team => team.id === teamId) || null;
+}
+
+function hexToRgba(hex, alpha = 1) {
+  const value = String(hex || "#000000").replace("#", "");
+  const safe = /^[0-9a-f]{6}$/i.test(value) ? value : "000000";
+  const red = parseInt(safe.slice(0, 2), 16);
+  const green = parseInt(safe.slice(2, 4), 16);
+  const blue = parseInt(safe.slice(4, 6), 16);
+  return `rgba(${red}, ${green}, ${blue}, ${Math.max(0, Math.min(1, alpha))})`;
+}
+
+function drawFranchiseFieldBranding(drawCtx) {
+  const teamA = getFranchiseTeamForSide("A");
+  const teamB = getFranchiseTeamForSide("B");
+  if (!teamA || !teamB) return;
+
+  drawCtx.save();
+  drawCtx.textAlign = "center";
+  drawCtx.textBaseline = "middle";
+
+  // Each team's name and colors are painted directly into its end zone.
+  drawCtx.fillStyle = hexToRgba(teamA.color, 0.92);
+  drawCtx.fillRect(0, 0, FIELD_START, 500);
+  drawCtx.fillStyle = hexToRgba(teamB.color, 0.92);
+  drawCtx.fillRect(FIELD_END, 0, 900 - FIELD_END, 500);
+
+  drawCtx.strokeStyle = "rgba(255,255,255,.86)";
+  drawCtx.lineWidth = 3;
+  drawCtx.strokeRect(7, 7, FIELD_START - 14, 486);
+  drawCtx.strokeRect(FIELD_END + 7, 7, 900 - FIELD_END - 14, 486);
+
+  const paintEndZoneName = (team, x, rotation) => {
+    drawCtx.save();
+    drawCtx.translate(x, 250);
+    drawCtx.rotate(rotation);
+    drawCtx.font = "1000 34px Arial";
+    drawCtx.lineWidth = 4;
+    drawCtx.strokeStyle = "rgba(0,0,0,.45)";
+    drawCtx.fillStyle = "#ffffff";
+    const name = team.name.toUpperCase();
+    drawCtx.strokeText(name, 0, 0, 455);
+    drawCtx.fillText(name, 0, 0, 455);
+    drawCtx.font = "900 11px Arial";
+    drawCtx.letterSpacing = "3px";
+    drawCtx.fillText(team.city.toUpperCase(), 0, 31, 440);
+    drawCtx.restore();
+  };
+
+  paintEndZoneName(teamA, FIELD_START / 2, -Math.PI / 2);
+  paintEndZoneName(teamB, FIELD_END + (900 - FIELD_END) / 2, Math.PI / 2);
+
+  // The home team's monogram appears as a large center-field crest.
+  const homeTeam = pendingFranchiseMatch.isHome ? teamA : teamB;
+  drawCtx.save();
+  drawCtx.globalAlpha = 0.34;
+  drawCtx.fillStyle = "#ffffff";
+  drawCtx.strokeStyle = homeTeam.color;
+  drawCtx.lineWidth = 11;
+  drawCtx.beginPath();
+  drawCtx.moveTo(450, 155);
+  drawCtx.lineTo(525, 190);
+  drawCtx.lineTo(514, 280);
+  drawCtx.lineTo(450, 340);
+  drawCtx.lineTo(386, 280);
+  drawCtx.lineTo(375, 190);
+  drawCtx.closePath();
+  drawCtx.fill();
+  drawCtx.stroke();
+  drawCtx.globalAlpha = 0.95;
+  drawCtx.fillStyle = homeTeam.color;
+  drawCtx.font = "1000 52px Arial";
+  drawCtx.fillText(homeTeam.mark, 450, 247);
+  drawCtx.font = "1000 11px Arial";
+  drawCtx.letterSpacing = "2px";
+  drawCtx.fillText(homeTeam.name.toUpperCase(), 450, 285, 125);
+  drawCtx.restore();
+
+  drawCtx.restore();
+}
 
 function buildFranchiseRoomRosterNames(userTeamId, opponentTeamId) {
   const makeNames = teamId => {
@@ -6998,9 +7103,10 @@ function drawField(replayFrame = null, drawingContext = ctx) {
   ctx.fillRect(0, 0, 900, 500);
 
   ctx.fillStyle = "#1f6f3a";
-
   ctx.fillRect(0, 0, FIELD_START, 500);
   ctx.fillRect(FIELD_END, 0, 900 - FIELD_END, 500);
+
+  if (pendingFranchiseMatch) drawFranchiseFieldBranding(ctx);
 
   ctx.strokeStyle = "white";
   ctx.lineWidth = 2;
