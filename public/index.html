@@ -288,13 +288,13 @@ button:disabled {
   text-align: center;
 }
 .postgameEyebrow { color: #e9c45c; font-size: 11px; font-weight: 1000; letter-spacing: 3px; margin-bottom: 10px; }
-#announcerBooth { position: relative; width: 100%; max-width: 900px; margin: 0 auto; overflow: hidden; border: 1px solid #6b8195; border-radius: 10px; background: #06111d; box-shadow: 0 8px 24px #0009; }
-#announcerBoothImage { display: block; width: 100%; height: auto; max-height: 390px; object-fit: cover; }
-.announcerTag { position: absolute; bottom: 10px; padding: 6px 10px; border-radius: 5px; color: #d8e3ed; background: #071521d9; border: 1px solid #6f8498; font-size: 10px; font-weight: 1000; letter-spacing: 1.4px; transition: .15s ease; }
-.announcerTag.left { left: 12%; }
-.announcerTag.right { right: 12%; }
-.announcerTag.active { color: #111b23; background: #f0c85f; border-color: #fff0b0; box-shadow: 0 0 18px #ffd75d99; transform: translateY(-3px); }
-.announcerTag.active::after { content: " • ON AIR"; }
+#announcerBooth { position: relative; width: 100%; max-width: 900px; height: 330px; margin: 0 auto; overflow: hidden; border: 1px solid #aeb4bb; border-radius: 10px; background: linear-gradient(180deg,#bfc3c8,#969da5); box-shadow: 0 8px 24px #0009; }
+#announcerCharacters { display:block; width:100%; height:100%; }
+.announcerTag { position:absolute; top:15px; min-width:150px; padding:8px 12px; border-radius:6px; color:#26313b; background:#e9edf0; border:2px solid #606b75; font-size:12px; font-weight:1000; letter-spacing:1.4px; transition:.15s ease; box-shadow:0 3px 8px #0004; }
+.announcerTag.left { left:18%; transform:translateX(-50%); }
+.announcerTag.right { right:18%; transform:translateX(50%); }
+.announcerTag.active { color:#111b23; background:#f0c85f; border-color:#fff0b0; box-shadow:0 0 18px #ffd75d99; }
+.announcerTag.active::after { content:" • ON AIR"; }
 #postgameSpeaker { margin-top: 15px; color: #8ecbfa; font-size: 12px; font-weight: 1000; letter-spacing: 2px; text-transform: uppercase; }
 #postgameLine { min-height: 70px; display: flex; align-items: center; justify-content: center; max-width: 880px; margin: 9px auto; font-size: clamp(18px, 2.7vw, 27px); line-height: 1.28; font-weight: 900; }
 #postgameHighlight { min-height: 22px; color: #f3d77e; font-size: 13px; font-weight: 800; }
@@ -315,8 +315,8 @@ button:disabled {
 #mvpStats { max-width: 760px; margin: 12px 0 0; color: #e5edf4; font-size: 14px; line-height: 1.5; font-weight: 800; }
 #gameStatsHeading, #statsContainer { display: none; }
 @media (max-width: 640px) {
-  #announcerBoothImage { max-height: 240px; }
-  .announcerTag { bottom: 6px; padding: 4px 6px; font-size: 8px; }
+  #announcerBooth { height:250px; }
+  .announcerTag { top:9px; min-width:110px; padding:5px 6px; font-size:8px; }
   #postgameLine { min-height: 82px; }
   .mvpPlayerCard { gap: 10px; padding: 12px; }
   #mvpPlayerCanvas { flex-basis: 112px; width: 112px; height: 140px; }
@@ -1531,7 +1531,7 @@ button:disabled {
   <div id="postgameShow" aria-live="polite">
     <div class="postgameEyebrow">POSTGAME BROADCAST</div>
     <div id="announcerBooth">
-      <img id="announcerBoothImage" src="/announcer-booth.jpg" alt="Two football announcers in the stadium broadcast booth wearing headsets" />
+      <canvas id="announcerCharacters" width="900" height="330" aria-label="Two block-style football announcers in suits and headsets"></canvas>
       <div class="announcerTag left" id="announcerOneTag">ANNOUNCER 1</div>
       <div class="announcerTag right" id="announcerTwoTag">ANNOUNCER 2</div>
     </div>
@@ -1606,6 +1606,8 @@ const postgameProgress = document.getElementById("postgameProgress");
 const skipPostgameButton = document.getElementById("skipPostgameButton");
 const announcerOneTag = document.getElementById("announcerOneTag");
 const announcerTwoTag = document.getElementById("announcerTwoTag");
+const announcerCharacters = document.getElementById("announcerCharacters");
+const announcerCharactersCtx = announcerCharacters.getContext("2d");
 const postgameReplayPanel = document.getElementById("postgameReplayPanel");
 const postgameReplayTitle = document.getElementById("postgameReplayTitle");
 const postgameReplayCanvas = document.getElementById("postgameReplayCanvas");
@@ -3177,6 +3179,78 @@ function finishPostgameShow() {
   restartButton.style.display = "none";
 }
 
+function drawPostgameAnnouncers(activeSpeaker = 0) {
+  const ctx = announcerCharactersCtx;
+  const w = announcerCharacters.width;
+  const h = announcerCharacters.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#aeb4bb";
+  ctx.fillRect(0, 0, w, h);
+  // Simple studio floor and soft shadows.
+  ctx.fillStyle = "#858d96";
+  ctx.fillRect(0, 270, w, 60);
+  ctx.fillStyle = "rgba(30,38,46,.2)";
+  ctx.fillRect(0, 268, w, 3);
+
+  const announcers = [
+    { x: 270, team: "A", hairColor: "brown", skinTone: "light", tie: "#c0392b" },
+    { x: 630, team: "B", hairColor: "black", skinTone: "medium", tie: "#2468a0" }
+  ];
+  announcers.forEach((a, index) => {
+    const person = {
+      id: `POSTGAME_ANNOUNCER_${index + 1}`,
+      team: a.team,
+      role: "qb",
+      appearance: {
+        hairColor: a.hairColor,
+        hairLength: "short",
+        skinTone: a.skinTone,
+        hat: "none",
+        shirt: "suit",
+        pants: "matching-suit-pants"
+      },
+      visualMoving: false,
+      visualPhase: 0
+    };
+    // Existing game avatar renderer keeps the announcers visually consistent
+    // with the block-style players used everywhere else in the game.
+    drawAvatar(ctx, a.x, 205, person, 5.0, Date.now());
+
+    // Headset: padded band, ear cups, and a small microphone boom.
+    ctx.save();
+    ctx.strokeStyle = "#202832";
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(a.x, 150, 38, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.stroke();
+    ctx.fillStyle = "#202832";
+    ctx.fillRect(a.x - 41, 143, 12, 25);
+    ctx.fillRect(a.x + 29, 143, 12, 25);
+    ctx.strokeStyle = "#303943";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(a.x + (index === 0 ? -36 : 36), 160);
+    ctx.quadraticCurveTo(a.x + (index === 0 ? -50 : 50), 184, a.x + (index === 0 ? -17 : 17), 185);
+    ctx.stroke();
+    ctx.fillStyle = "#202832";
+    ctx.beginPath();
+    ctx.arc(a.x + (index === 0 ? -17 : 17), 185, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // A subtle on-air glow behind whoever is speaking.
+    if (activeSpeaker === index) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,220,105,.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(a.x, 165, 61, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
 function playNextPostgameLine() {
   if (postgameScriptIndex >= postgameScript.length) {
     finishPostgameShow();
@@ -3191,6 +3265,7 @@ function playNextPostgameLine() {
   postgameProgress.textContent = `POSTGAME ${lineNumber} / ${postgameScript.length} • PRESS SPACE TO SKIP LINE`;
   announcerOneTag.classList.toggle("active", line.speaker === 0);
   announcerTwoTag.classList.toggle("active", line.speaker === 1);
+  drawPostgameAnnouncers(line.speaker);
   if (line.replayPlayerId) startPostgameReplay(line.replayPlayerId);
   else finishPostgameReplay();
 
@@ -3271,6 +3346,7 @@ function startPostgamePresentation(data) {
   renderMVPPlayerCard(result.mvp);
 
   postgameShow.style.display = "block";
+  drawPostgameAnnouncers(0);
   mvpRevealCard.style.display = "none";
   gameStatsHeading.style.display = "none";
   statsContainer.style.display = "none";
@@ -4381,6 +4457,7 @@ socket.on("playerLeft", () => {
   postgameSpeechToken++;
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   postgameShow.style.display = "block";
+  drawPostgameAnnouncers(0);
   mvpRevealCard.style.display = "none";
   gameStatsHeading.style.display = "none";
   statsContainer.style.display = "none";
