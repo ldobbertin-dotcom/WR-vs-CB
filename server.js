@@ -1,12 +1,154 @@
 const express = require("express");
 const http = require("http");
+const { randomUUID } = require("crypto");
+const { Pool } = require("pg");
 const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
+app.use(express.json({ limit: "32kb" }));
 app.use(express.static("public"));
+
+// Neon Managed Auth is hosted by Neon. These URLs are public endpoints, not secrets.
+const NEON_AUTH_BASE_URL = (
+  process.env.NEON_AUTH_BASE_URL ||
+  "https://ep-soft-smoke-bnwfsqoe.neonauth.c-10.us-east-2.aws.neon.tech/neondb/auth"
+).replace(/\/+$/, "");
+const NEON_AUTH_JWKS_URL =
+  process.env.NEON_AUTH_JWKS_URL ||
+  `${NEON_AUTH_BASE_URL}/.well-known/jwks.json`;
+const NEON_AUTH_ISSUER = new URL(NEON_AUTH_BASE_URL).origin;
+
+// Keep the application database connection on the server only.
+// The game remains playable as a guest when DATABASE_URL has not been added yet.
+const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      max: 5,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000
+    })
+  : null;
+
+let neonJwks = null;
+
+async function verifyNeonAuthToken(token) {
+  if (typeof token !== "string" || !token.trim()) {
+    throw new Error("Missing authentication token.");
+  }
+
+  const { createRemoteJWKSet, jwtVerify } = await import("jose");
+  if (!neonJwks) {
+    neonJwks = createRemoteJWKSet(new URL(NEON_AUTH_JWKS_URL));
+  }
+
+  const { payload } = await jwtVerify(token, neonJwks, {
+    issuer: NEON_AUTH_ISSUER
+  });
+
+  if (typeof payload.sub !== "string") {
+    throw new Error("The authentication token has no user ID.");
+  }
+
+  return payload.sub;
+}
+
+async function requireAccountAuth(req, res, next) {
+  if (!pool) {
+    return res.status(503).json({
+      error: "Account saving is not configured yet. Add DATABASE_URL in Render."
+    });
+  }
+
+  const header = String(req.headers.authorization || "");
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    return res.status(401).json({ error: "Please sign in to use your account." });
+  }
+
+  try {
+    req.accountUserId = await verifyNeonAuthToken(match[1]);
+    next();
+  } catch (error) {
+    return res.status(401).json({ error: "Your sign-in expired. Please sign in again." });
+  }
+}
+
+app.get("/api/profile", requireAccountAuth, async (req, res) => {
+  try {
+    const userResult = await pool.query(
+      'SELECT name FROM neon_auth."user" WHERE id = $1',
+      [req.accountUserId]
+    );
+    const accountName = cleanChatName(userResult.rows[0]?.name) || "Player";
+
+    await pool.query(
+      `INSERT INTO public.player_profiles (user_id, display_name)
+       VALUES ($1, $2)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [req.accountUserId, accountName]
+    );
+
+    const result = await pool.query(
+      `SELECT display_name, appearance, games_played, wins, losses, ties,
+              tackles, catches, receiving_yards, passing_yards,
+              defensive_interceptions, passing_interceptions,
+              passing_touchdowns, receiving_touchdowns
+       FROM public.player_profiles
+       WHERE user_id = $1`,
+      [req.accountUserId]
+    );
+
+    return res.json({ profile: result.rows[0] });
+  } catch (error) {
+    console.error("[account] Could not load profile:", error.message);
+    return res.status(500).json({ error: "Could not load your player profile." });
+  }
+});
+
+app.put("/api/profile", requireAccountAuth, async (req, res) => {
+  try {
+    const displayName = cleanChatName(req.body?.displayName) || "Player";
+    const appearance = sanitizeAppearance(req.body?.appearance);
+
+    const result = await pool.query(
+      `INSERT INTO public.player_profiles (user_id, display_name, appearance)
+       VALUES ($1, $2, $3::jsonb)
+       ON CONFLICT (user_id) DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         appearance = EXCLUDED.appearance,
+         updated_at = NOW()
+       RETURNING display_name, appearance, games_played, wins, losses, ties,
+                 tackles, catches, receiving_yards, passing_yards,
+                 defensive_interceptions, passing_interceptions,
+                 passing_touchdowns, receiving_touchdowns`,
+      [req.accountUserId, displayName, JSON.stringify(appearance)]
+    );
+
+    return res.json({ profile: result.rows[0] });
+  } catch (error) {
+    console.error("[account] Could not save profile:", error.message);
+    return res.status(500).json({ error: "Could not save your player profile." });
+  }
+});
+
+// Verify a signed-in player when Socket.IO connects. Guests remain allowed.
+io.use(async (socket, next) => {
+  const token = socket.handshake.auth?.token;
+  if (!token) {
+    socket.data.accountUserId = null;
+    return next();
+  }
+
+  try {
+    socket.data.accountUserId = await verifyNeonAuthToken(token);
+    next();
+  } catch (error) {
+    next(new Error("Your account sign-in expired. Refresh the page and sign in again."));
+  }
+});
 
 const PORT = process.env.PORT || 3000;
 const MAX_PLAYERS = 5;
@@ -424,6 +566,7 @@ function getVisiblePlayers(room, canSeeRoute) {
   // Attach each human player's saved lobby name to the player data sent
   // to everyone, so the field nameplates can display it.
   const humanPlayers = Object.values(room.players).map(p => {
+    const { accountUserId, ...visiblePlayer } = p;
     const displayName =
       room.chatNames[p.id] ||
       p.name ||
@@ -431,7 +574,7 @@ function getVisiblePlayers(room, canSeeRoute) {
       `Player ${p.joinOrder + 1}`;
 
     return {
-      ...p,
+      ...visiblePlayer,
       name: displayName,
       chatName: displayName
     };
@@ -1179,6 +1322,126 @@ function buildGameStats(room) {
   });
 }
 
+async function persistCareerResults(room) {
+  if (!pool || !room || room.careerResultsSaved) return;
+
+  const eligiblePlayers = Object.values(room.players).filter(player =>
+    player.accountUserId && (player.team === "A" || player.team === "B")
+  );
+  if (!eligiblePlayers.length) {
+    room.careerResultsSaved = true;
+    return;
+  }
+
+  if (room.careerSavePromise) return room.careerSavePromise;
+
+  room.careerSavePromise = (async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      for (const player of eligiblePlayers) {
+        const userId = player.accountUserId;
+        const playerName = cleanChatName(room.chatNames[player.id]) || "Player";
+        const appearance = sanitizeAppearance(player.appearance);
+        const stats = {
+          ...EMPTY_PLAYER_STATS,
+          ...getPlayerStats(room, player.id)
+        };
+        const outcome = room.gameWinner === "TIE"
+          ? "tie"
+          : room.gameWinner === player.team
+            ? "win"
+            : "loss";
+        const teamScore = player.team === "A" ? room.teamAScore : room.teamBScore;
+        const opponentScore = player.team === "A" ? room.teamBScore : room.teamAScore;
+
+        const inserted = await client.query(
+          `INSERT INTO public.player_game_results
+             (game_id, user_id, game_mode, player_name, team, outcome,
+              team_score, opponent_score, stats)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+           ON CONFLICT (game_id, user_id) DO NOTHING
+           RETURNING user_id`,
+          [
+            room.gameId,
+            userId,
+            room.gameMode || "full",
+            playerName,
+            player.team,
+            outcome,
+            teamScore,
+            opponentScore,
+            JSON.stringify(stats)
+          ]
+        );
+
+        // The unique game/user key prevents a reconnect or repeated finish event
+        // from counting the same completed game twice.
+        if (inserted.rowCount === 0) continue;
+
+        await client.query(
+          `INSERT INTO public.player_profiles
+             (user_id, display_name, appearance, games_played, wins, losses, ties,
+              tackles, catches, receiving_yards, passing_yards,
+              defensive_interceptions, passing_interceptions,
+              passing_touchdowns, receiving_touchdowns)
+           VALUES ($1, $2, $3::jsonb, 1, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           ON CONFLICT (user_id) DO UPDATE SET
+             display_name = CASE
+               WHEN EXCLUDED.display_name <> 'Player' THEN EXCLUDED.display_name
+               ELSE public.player_profiles.display_name
+             END,
+             appearance = EXCLUDED.appearance,
+             games_played = public.player_profiles.games_played + 1,
+             wins = public.player_profiles.wins + EXCLUDED.wins,
+             losses = public.player_profiles.losses + EXCLUDED.losses,
+             ties = public.player_profiles.ties + EXCLUDED.ties,
+             tackles = public.player_profiles.tackles + EXCLUDED.tackles,
+             catches = public.player_profiles.catches + EXCLUDED.catches,
+             receiving_yards = public.player_profiles.receiving_yards + EXCLUDED.receiving_yards,
+             passing_yards = public.player_profiles.passing_yards + EXCLUDED.passing_yards,
+             defensive_interceptions = public.player_profiles.defensive_interceptions + EXCLUDED.defensive_interceptions,
+             passing_interceptions = public.player_profiles.passing_interceptions + EXCLUDED.passing_interceptions,
+             passing_touchdowns = public.player_profiles.passing_touchdowns + EXCLUDED.passing_touchdowns,
+             receiving_touchdowns = public.player_profiles.receiving_touchdowns + EXCLUDED.receiving_touchdowns,
+             updated_at = NOW()`,
+          [
+            userId,
+            playerName,
+            JSON.stringify(appearance),
+            outcome === "win" ? 1 : 0,
+            outcome === "loss" ? 1 : 0,
+            outcome === "tie" ? 1 : 0,
+            stats.tackles,
+            stats.catches,
+            stats.receivingYards,
+            stats.passingYards,
+            stats.defensiveInterceptions,
+            stats.qbInterceptions,
+            stats.passingTouchdowns,
+            stats.receivingTouchdowns
+          ]
+        );
+      }
+
+      await client.query("COMMIT");
+      room.careerResultsSaved = true;
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  })();
+
+  try {
+    await room.careerSavePromise;
+  } finally {
+    room.careerSavePromise = null;
+  }
+}
+
 function creditPassingTouchdown(room, carrierId) {
   const completion = room.lastCompletion;
   if (!completion || completion.receiverId !== carrierId) return;
@@ -1188,7 +1451,7 @@ function creditPassingTouchdown(room, carrierId) {
   room.lastCompletion = null;
 }
 
-function finishGame(room) {
+async function finishGame(room) {
   room.gameOver = true;
   room.driveOver = true;
   room.playStarted = false;
@@ -1203,6 +1466,14 @@ function finishGame(room) {
   clearQBTimer(room);
   clearInterval(room.countdownTimer);
 
+  try {
+    // Save career totals before announcing the final screen so the account
+    // panel can immediately show the completed game's updated numbers.
+    await persistCareerResults(room);
+  } catch (error) {
+    console.error("[career stats] Could not save completed game:", error.message);
+  }
+
   io.to(room.code).emit("gameOver", {
     winner: room.gameWinner,
     teamAScore: room.teamAScore,
@@ -1214,7 +1485,7 @@ function finishGame(room) {
   updateRoom(room);
 }
 
-function beginNextPossession(room, spot, options = {}) {
+async function beginNextPossession(room, spot, options = {}) {
   if (room.gameOver) return;
 
   const previousTeam = room.possessionTeam;
@@ -1268,7 +1539,7 @@ function beginNextPossession(room, spot, options = {}) {
       }
     } else if (!room.overtime) {
       if (room.teamAScore !== room.teamBScore) {
-        finishGame(room);
+        await finishGame(room);
         return;
       }
 
@@ -1281,7 +1552,7 @@ function beginNextPossession(room, spot, options = {}) {
         : getOwnEnd("A");
     } else {
       if (room.teamAScore !== room.teamBScore) {
-        finishGame(room);
+        await finishGame(room);
         return;
       }
 
@@ -2295,6 +2566,9 @@ function startPregameIntroductions(room) {
 
 function startNewRoomGame(room) {
   clearTimeout(room.introTimer);
+  room.gameId = randomUUID();
+  room.careerResultsSaved = false;
+  room.careerSavePromise = null;
   room.introTimer = null;
   room.introActive = false;
   room.introCompleted = false;
@@ -2315,6 +2589,32 @@ function startNewRoomGame(room) {
 }
 
 io.on("connection", socket => {
+  socket.on("authenticateAccount", async (token, callback) => {
+    try {
+      const userId = await verifyNeonAuthToken(token);
+      socket.data.accountUserId = userId;
+
+      const room = getRoom(socket.data.roomCode);
+      if (room && room.players[socket.id]) {
+        room.players[socket.id].accountUserId = userId;
+      }
+
+      if (typeof callback === "function") callback({ success: true });
+    } catch (error) {
+      if (typeof callback === "function") {
+        callback({ success: false, message: "Could not verify your account. Please sign in again." });
+      }
+    }
+  });
+
+  socket.on("clearAccountAuth", () => {
+    socket.data.accountUserId = null;
+    const room = getRoom(socket.data.roomCode);
+    if (room && room.players[socket.id]) {
+      room.players[socket.id].accountUserId = null;
+    }
+  });
+
   socket.on("requestRoomState", () => {
     const room = getRoom(socket.data.roomCode);
 
@@ -2630,6 +2930,7 @@ io.on("connection", socket => {
         lastMoveAt: Date.now(),
         ready: false,
         joinOrder: room.nextJoinOrder++,
+        accountUserId: socket.data.accountUserId || null,
         appearance: sanitizeAppearance(
           room.pendingAppearances[socket.id]
         )
