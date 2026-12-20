@@ -827,6 +827,10 @@ function startPlay(room) {
   room.hasStartedGame = true;
   room.playEnded = false;
   room.playStarted = true;
+  room.playHighlightStartIndex = Array.isArray(room.gameHighlights)
+    ? room.gameHighlights.length
+    : 0;
+  room.currentPlayHighlights = [];
   room.hasCaughtBall = false;
   room.ballInFlight = false;
   room.ballCarrier = null;
@@ -1028,6 +1032,7 @@ function checkForTackle(room) {
         type: "tackle",
         team: defender.team || otherTeam(room.possessionTeam),
         playerName: getPlayerStatName(room, defender.id),
+        playerId: defender.id,
         detail: `${getPlayerStatName(room, defender.id)} brought down ${getPlayerStatName(room, carrier.id)}.`,
         priority: 18
       });
@@ -1121,20 +1126,30 @@ function getPlayerStatName(room, playerId) {
 }
 
 function recordGameHighlight(room, highlight) {
-  if (!room || !highlight) return;
+  if (!room || !highlight) return null;
   if (!Array.isArray(room.gameHighlights)) room.gameHighlights = [];
 
-  room.gameHighlights.push({
+  const storedHighlight = {
     type: String(highlight.type || "play"),
     team: highlight.team || "-",
     playerName: highlight.playerName || "",
+    playerId: highlight.playerId || null,
+    playerIds: Array.isArray(highlight.playerIds)
+      ? [...new Set(highlight.playerIds.filter(Boolean))]
+      : (highlight.playerId ? [highlight.playerId] : []),
     detail: String(highlight.detail || "A big play in the game."),
     yards: Number.isFinite(Number(highlight.yards)) ? Number(highlight.yards) : 0,
     priority: Number.isFinite(Number(highlight.priority)) ? Number(highlight.priority) : 0
-  });
+  };
+
+  room.gameHighlights.push(storedHighlight);
+  if (Array.isArray(room.currentPlayHighlights)) {
+    room.currentPlayHighlights.push(storedHighlight);
+  }
 
   // Keep the postgame package focused on the most recent meaningful moments.
   if (room.gameHighlights.length > 24) room.gameHighlights.shift();
+  return storedHighlight;
 }
 
 function buildGameStats(room) {
@@ -1549,6 +1564,7 @@ function endPlay(room, reason) {
       type: "touchdown",
       team: scoringTeam,
       playerName: scorerName,
+      playerId: scorerId,
       detail: `${scorerName} scored a touchdown for Team ${scoringTeam}!`,
       priority: 100
     });
@@ -1568,6 +1584,11 @@ function endPlay(room, reason) {
   io.to(room.code).emit("playEnded", {
     reason: resultReason,
     scorerId: resultReason === "touchdown" ? scorerId : null,
+    playHighlights: Array.isArray(room.currentPlayHighlights)
+      ? room.currentPlayHighlights.slice()
+      : Array.isArray(room.gameHighlights)
+        ? room.gameHighlights.slice(room.playHighlightStartIndex || 0)
+        : [],
     spotlight: spotlightPlayer ? {
       id: spotlightId,
       name: getPlayerStatName(room, spotlightId),
@@ -1795,6 +1816,8 @@ function throwPass(room, target, bullet = false) {
               type: "completion",
               team: caughtBy.team || passInfo.offenseTeam,
               playerName: receiverName,
+              playerId: caughtBy.id,
+              playerIds: [caughtBy.id, passInfo?.passerId].filter(Boolean),
               yards,
               detail: `${passerName} connected with ${receiverName} for ${yards} yards.`,
               priority: Math.min(85, 25 + yards)
@@ -3123,6 +3146,7 @@ io.on("connection", socket => {
       type: made ? "fieldGoalMade" : "fieldGoalMissed",
       team: room.possessionTeam,
       playerName: kickerName,
+      playerId: socket.id,
       detail: made
         ? `${kickerName} made a ${Math.round(distanceYards)}-yard field goal for Team ${room.possessionTeam}.`
         : `${kickerName}'s ${Math.round(distanceYards)}-yard field goal attempt was no good.`,
@@ -3130,7 +3154,8 @@ io.on("connection", socket => {
     });
 
     io.to(room.code).emit("playEnded", {
-      reason: made ? "fieldGoalMade" : "fieldGoalMissed"
+      reason: made ? "fieldGoalMade" : "fieldGoalMissed",
+      playHighlights: [room.gameHighlights[room.gameHighlights.length - 1]].filter(Boolean)
     });
 
     if (made) {
