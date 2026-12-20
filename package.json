@@ -4,14 +4,18 @@
   "description": "Online multiplayer football game",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "build:auth": "esbuild public/auth-client-entry.js --bundle --format=esm --outfile=public/auth-client.bundle.js",
+    "start": "npm run build:auth && node server.js"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.2",
-    "connect-pg-simple": "^10.0.0",
+    "@neon/auth": "^0.9.0",
+    "esbuild": "^0.25.0",
     "express": "^4.21.2",
-    "express-session": "^1.18.2",
+    "jose": "^6.1.0",
     "pg": "^8.16.3",
     "socket.io": "^4.8.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }
