@@ -1177,6 +1177,227 @@ button:disabled {
   #careerStatsGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 
+
+
+/* Franchise Mode: menu and team selection */
+#franchiseButton {
+  margin: 0;
+  padding: 11px 16px;
+  white-space: nowrap;
+  color: #15202a;
+  background: linear-gradient(135deg, #f2d06b, #c28d27);
+  border: 1px solid #ffe9a0;
+  font-weight: 1000;
+  letter-spacing: .5px;
+  box-shadow: 0 3px 10px #0004;
+}
+#franchiseButton:hover,
+.franchisePrimaryButton:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.franchiseScreen {
+  display: none;
+  width: min(1080px, 97vw);
+  margin: 18px auto;
+  padding: clamp(16px, 3vw, 30px);
+  border: 1px solid #536b7e;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 0%, #29465d 0%, #142635 55%, #0c1721 100%);
+  box-shadow: 0 14px 36px #0006;
+  text-align: center;
+}
+.franchiseEyebrow {
+  color: #f2d06b;
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.franchiseHero h2 {
+  margin: 9px 0 6px;
+  font-size: clamp(28px, 5vw, 46px);
+  letter-spacing: 1.5px;
+  text-shadow: 0 4px 18px #0008;
+}
+.franchiseHero p {
+  max-width: 690px;
+  margin: 8px auto 20px;
+  color: #c6d5e1;
+  line-height: 1.5;
+}
+.franchiseActionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 780px;
+  margin: 25px auto 18px;
+}
+.franchiseActionCard {
+  min-height: 145px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 9px;
+  padding: 20px;
+  color: white;
+  text-align: left;
+  border: 1px solid #647e92;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #243f54, #122333);
+  cursor: pointer;
+  transition: .15s ease;
+}
+.franchiseActionCard:hover:not(:disabled) { border-color: #f2d06b; transform: translateY(-2px); box-shadow: 0 8px 22px #0005; }
+.franchiseActionCard:disabled { opacity: .45; cursor: not-allowed; }
+.franchiseActionCard strong { color: #f2d06b; font-size: 20px; letter-spacing: .7px; }
+.franchiseActionCard span { color: #c7d4de; font-size: 13px; line-height: 1.4; }
+.franchiseFormatBar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px auto;
+}
+.franchiseFormatBar span {
+  padding: 8px 12px;
+  border: 1px solid #536c7e;
+  border-radius: 6px;
+  background: #0e1c28;
+  color: #e7edf2;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .8px;
+}
+.franchiseSecondaryButton {
+  margin-top: 10px;
+  background: #53687a;
+}
+.franchiseTeamsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 22px auto;
+  text-align: left;
+}
+.franchiseTeamCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  min-height: 91px;
+  padding: 12px;
+  overflow: hidden;
+  text-align: left;
+  color: white;
+  background: linear-gradient(120deg, #20384a, #142432);
+  border: 1px solid #465e71;
+  border-left: 5px solid var(--team-color, #9aa9b7);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: .14s ease;
+}
+.franchiseTeamCard:hover { transform: translateY(-2px); border-color: var(--team-color, #f2d06b); }
+.franchiseTeamCard.selected {
+  border-color: #ffe28a;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--team-color, #526a80) 35%, #172b3b), #10202d);
+  box-shadow: 0 0 0 2px #f2d06b, 0 7px 18px #0005;
+}
+.franchiseTeamMark {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #fff;
+  background: color-mix(in srgb, var(--team-color, #64788b) 72%, #101820);
+  border: 1px solid #ffffff55;
+  font-size: 13px;
+  font-weight: 1000;
+  letter-spacing: .5px;
+}
+.franchiseTeamText { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.franchiseTeamCity { color: #aebfcd; font-size: 10px; font-weight: 900; letter-spacing: 1.1px; text-transform: uppercase; }
+.franchiseTeamName { font-size: 15px; line-height: 1.1; font-weight: 1000; overflow-wrap: anywhere; }
+.franchiseSelectionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 18px auto 0;
+  padding: 15px;
+  border: 1px solid #647b8c;
+  border-radius: 10px;
+  background: #0e1c28;
+  text-align: left;
+}
+#franchiseSelectedTeamName { color: #f2d06b; font-weight: 1000; font-size: 18px; }
+#franchiseSelectedTeamHint { margin-top: 4px; color: #aebfcd; font-size: 12px; }
+.franchisePrimaryButton {
+  min-width: 175px;
+  margin: 0;
+  color: #14202a;
+  background: linear-gradient(135deg, #f2d06b, #c28d27);
+  border: 1px solid #ffe9a0;
+  font-weight: 1000;
+  letter-spacing: .5px;
+}
+.franchisePrimaryButton:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.5); }
+#franchiseTeamMessage { min-height: 20px; margin: 10px 0 0; color: #f2d06b; font-size: 12px; }
+.franchiseHubTeamBanner {
+  max-width: 760px;
+  margin: 20px auto;
+  padding: 24px 18px;
+  border: 2px solid var(--team-color, #d5ae4e);
+  border-radius: 14px;
+  background: linear-gradient(125deg, #203a4d, #0d1b27);
+  box-shadow: 0 8px 24px #0006;
+}
+.franchiseHubMark {
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 12px;
+  border-radius: 15px;
+  border: 2px solid #ffffff77;
+  background: var(--team-color, #536b80);
+  color: white;
+  font-size: 22px;
+  font-weight: 1000;
+}
+#franchiseHubTeamName { margin: 4px 0; font-size: clamp(25px, 4vw, 38px); font-weight: 1000; }
+#franchiseHubTeamCity { color: #bdcbd6; font-size: 12px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; }
+.franchiseHubStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  max-width: 760px;
+  margin: 16px auto;
+}
+.franchiseHubStat { padding: 13px 8px; border: 1px solid #4a6377; border-radius: 8px; background: #102130; }
+.franchiseHubStat strong { display: block; color: #f2d06b; font-size: 23px; }
+.franchiseHubStat span { display: block; margin-top: 4px; color: #b8c8d4; font-size: 10px; font-weight: 900; letter-spacing: .8px; }
+#franchiseHubNotice { max-width: 680px; margin: 14px auto; color: #c6d5e1; line-height: 1.5; }
+.franchiseHubButtons { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.franchiseHubButtons button { min-width: 190px; }
+@media (max-width: 800px) {
+  .franchiseTeamsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .franchiseActionGrid { grid-template-columns: 1fr; }
+  .franchiseTeamsGrid { gap: 7px; }
+  .franchiseTeamCard { min-height: 79px; gap: 7px; padding: 8px; }
+  .franchiseTeamMark { flex-basis: 34px; width: 34px; height: 34px; font-size: 11px; }
+  .franchiseTeamName { font-size: 12px; }
+  .franchiseTeamCity { font-size: 8px; }
+  .franchiseSelectionFooter { align-items: stretch; flex-direction: column; }
+  .franchisePrimaryButton { width: 100%; }
+  .franchiseHubStats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .franchiseHubStat { padding: 10px 5px; }
+  .franchiseHubStat strong { font-size: 19px; }
+}
+
 </style>
 </head>
 
@@ -1189,6 +1410,7 @@ button:disabled {
 
   <div class="lobbyTopBar">
     <button id="customizeButton">CUSTOMIZE CHARACTER</button>
+    <button id="franchiseButton" type="button">FRANCHISE MODE</button>
 
     <div id="playerNameGroup">
       <label for="playerNameInput">PLAYER NAME</label>
@@ -1359,6 +1581,85 @@ button:disabled {
   <p>
     <b>Once everyone is READY, the offense presses SPACE to start.</b>
   </p>
+</div>
+
+
+
+<!-- Franchise Mode screens -->
+<div id="franchiseMenuScreen" class="franchiseScreen">
+  <div class="franchiseHero">
+    <div class="franchiseEyebrow">WR vs CB • Franchise Mode</div>
+    <h2>BUILD YOUR DYNASTY</h2>
+    <p>Take control of one of 16 teams. Build your season, compete for a playoff spot, and make your one allowed roster change each offseason.</p>
+  </div>
+
+  <div class="franchiseActionGrid">
+    <button id="newFranchiseButton" class="franchiseActionCard" type="button">
+      <strong>NEW FRANCHISE</strong>
+      <span>Choose your team and begin a brand-new season.</span>
+    </button>
+    <button id="continueFranchiseButton" class="franchiseActionCard" type="button" disabled>
+      <strong>CONTINUE FRANCHISE</strong>
+      <span id="continueFranchiseDescription">No saved franchise on this browser yet.</span>
+    </button>
+  </div>
+
+  <div class="franchiseFormatBar">
+    <span>16 TEAMS</span>
+    <span>15-GAME REGULAR SEASON</span>
+    <span>TOP 8 MAKE PLAYOFFS</span>
+    <span>5 PLAYERS PER TEAM</span>
+  </div>
+
+  <button id="franchiseMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO GAME LOBBY</button>
+</div>
+
+<div id="franchiseTeamScreen" class="franchiseScreen">
+  <div class="franchiseHero">
+    <div class="franchiseEyebrow">New Franchise • Team Selection</div>
+    <h2>CHOOSE YOUR TEAM</h2>
+    <p>Pick the team you want to lead. Every team starts with the same player abilities, so your season is decided on the field.</p>
+  </div>
+
+  <div id="franchiseTeamGrid" class="franchiseTeamsGrid"></div>
+
+  <div class="franchiseSelectionFooter">
+    <div>
+      <div class="franchiseEyebrow">YOUR TEAM</div>
+      <div id="franchiseSelectedTeamName">SELECT A TEAM</div>
+      <div id="franchiseSelectedTeamHint">Choose one of the 16 teams above.</div>
+    </div>
+    <button id="confirmFranchiseTeamButton" class="franchisePrimaryButton" type="button" disabled>CREATE FRANCHISE</button>
+  </div>
+  <div id="franchiseTeamMessage" role="status" aria-live="polite"></div>
+  <button id="franchiseTeamBackButton" class="franchiseSecondaryButton" type="button">BACK</button>
+</div>
+
+<div id="franchiseHubScreen" class="franchiseScreen">
+  <div class="franchiseHero">
+    <div class="franchiseEyebrow">Franchise Central</div>
+    <h2>YOUR FRANCHISE</h2>
+    <p>Your team has been selected and your franchise save has been created.</p>
+  </div>
+
+  <div id="franchiseHubTeamBanner" class="franchiseHubTeamBanner">
+    <div id="franchiseHubTeamMark" class="franchiseHubMark">MH</div>
+    <div id="franchiseHubTeamCity">MILWAUKEE</div>
+    <div id="franchiseHubTeamName">HOUNDS</div>
+  </div>
+
+  <div class="franchiseHubStats">
+    <div class="franchiseHubStat"><strong id="franchiseHubSeason">1</strong><span>SEASON</span></div>
+    <div class="franchiseHubStat"><strong id="franchiseHubRecord">0-0-0</strong><span>RECORD</span></div>
+    <div class="franchiseHubStat"><strong id="franchiseHubProgress">0 / 15</strong><span>GAMES PLAYED</span></div>
+  </div>
+
+  <p id="franchiseHubNotice">Your franchise is saved in this browser. The next build step is setting up your five-player roster, the 15-game schedule, and the season standings.</p>
+
+  <div class="franchiseHubButtons">
+    <button id="franchiseHubMenuButton" class="franchiseSecondaryButton" type="button">FRANCHISE MENU</button>
+    <button id="franchiseHubLobbyButton" class="franchisePrimaryButton" type="button">RETURN TO GAME LOBBY</button>
+  </div>
 </div>
 
 <!-- Character customization screen -->
@@ -2589,6 +2890,211 @@ function returnToLobby() {
 }
 
 customizeButton.onclick = showCustomizationScreen;
+
+// Franchise Mode: first-stage setup and locally saved team selection.
+const franchiseMenuScreen = document.getElementById("franchiseMenuScreen");
+const franchiseTeamScreen = document.getElementById("franchiseTeamScreen");
+const franchiseHubScreen = document.getElementById("franchiseHubScreen");
+const franchiseButton = document.getElementById("franchiseButton");
+const newFranchiseButton = document.getElementById("newFranchiseButton");
+const continueFranchiseButton = document.getElementById("continueFranchiseButton");
+const franchiseTeamGrid = document.getElementById("franchiseTeamGrid");
+const confirmFranchiseTeamButton = document.getElementById("confirmFranchiseTeamButton");
+const franchiseTeamMessage = document.getElementById("franchiseTeamMessage");
+const FRANCHISE_STORAGE_KEY = "wrVsCbFranchiseSaveV1";
+
+const FRANCHISE_TEAMS = [
+  { id: "milwaukee-hounds", city: "Milwaukee", name: "Hounds", mark: "MH", color: "#c69b3c" },
+  { id: "chicago-cyclones", city: "Chicago", name: "Cyclones", mark: "CC", color: "#4d91c8" },
+  { id: "detroit-ironclads", city: "Detroit", name: "Ironclads", mark: "DI", color: "#b64b4b" },
+  { id: "minneapolis-frost", city: "Minneapolis", name: "Frost", mark: "MF", color: "#83cce8" },
+  { id: "green-bay-lumberjacks", city: "Green Bay", name: "Lumberjacks", mark: "GB", color: "#47764b" },
+  { id: "st-louis-archers", city: "St. Louis", name: "Archers", mark: "SA", color: "#9275b8" },
+  { id: "dallas-renegades", city: "Dallas", name: "Renegades", mark: "DR", color: "#d87536" },
+  { id: "houston-vipers", city: "Houston", name: "Vipers", mark: "HV", color: "#4c9b63" },
+  { id: "denver-mountaineers", city: "Denver", name: "Mountaineers", mark: "DM", color: "#d8793e" },
+  { id: "seattle-storm", city: "Seattle", name: "Storm", mark: "SS", color: "#3b9da0" },
+  { id: "portland-pioneers", city: "Portland", name: "Pioneers", mark: "PP", color: "#bd665d" },
+  { id: "boston-guardians", city: "Boston", name: "Guardians", mark: "BG", color: "#628b72" },
+  { id: "new-york-empire", city: "New York", name: "Empire", mark: "NY", color: "#5476c2" },
+  { id: "miami-stingrays", city: "Miami", name: "Stingrays", mark: "MS", color: "#39aeb0" },
+  { id: "atlanta-phantoms", city: "Atlanta", name: "Phantoms", mark: "AP", color: "#8664a9" },
+  { id: "orlando-inferno", city: "Orlando", name: "Inferno", mark: "OI", color: "#cb5948" }
+];
+
+let selectedFranchiseTeam = null;
+let activeFranchise = loadFranchiseSave();
+
+function loadFranchiseSave() {
+  try {
+    const raw = localStorage.getItem(FRANCHISE_STORAGE_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    const team = FRANCHISE_TEAMS.find(item => item.id === saved.teamId);
+    if (!team) return null;
+    return {
+      version: 1,
+      teamId: team.id,
+      season: Math.max(1, Number(saved.season) || 1),
+      wins: Math.max(0, Number(saved.wins) || 0),
+      losses: Math.max(0, Number(saved.losses) || 0),
+      ties: Math.max(0, Number(saved.ties) || 0),
+      gamesPlayed: Math.max(0, Math.min(15, Number(saved.gamesPlayed) || 0)),
+      createdAt: saved.createdAt || new Date().toISOString()
+    };
+  } catch (error) {
+    console.warn("[franchise] Could not load local franchise save:", error.message);
+    return null;
+  }
+}
+
+function saveFranchiseSave(save) {
+  try {
+    localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
+    activeFranchise = save;
+    return true;
+  } catch (error) {
+    console.warn("[franchise] Could not save franchise:", error.message);
+    return false;
+  }
+}
+
+function franchiseTeamForSave(save) {
+  return save ? FRANCHISE_TEAMS.find(team => team.id === save.teamId) || null : null;
+}
+
+function refreshFranchiseMenu() {
+  const team = franchiseTeamForSave(activeFranchise);
+  continueFranchiseButton.disabled = !team;
+  document.getElementById("continueFranchiseDescription").textContent = team
+    ? `Return to your ${team.city} ${team.name} franchise.`
+    : "No saved franchise on this browser yet.";
+}
+
+function hideFranchiseScreens() {
+  franchiseMenuScreen.style.display = "none";
+  franchiseTeamScreen.style.display = "none";
+  franchiseHubScreen.style.display = "none";
+}
+
+function showFranchiseMenu() {
+  lobby.style.display = "none";
+  gameScreen.style.display = "none";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
+  franchiseMenuScreen.style.display = "block";
+  refreshFranchiseMenu();
+}
+
+function showFranchiseTeamSelection() {
+  selectedFranchiseTeam = null;
+  confirmFranchiseTeamButton.disabled = true;
+  document.getElementById("franchiseSelectedTeamName").textContent = "SELECT A TEAM";
+  document.getElementById("franchiseSelectedTeamHint").textContent = "Choose one of the 16 teams above.";
+  franchiseTeamMessage.textContent = "";
+  franchiseTeamGrid.querySelectorAll(".franchiseTeamCard").forEach(card => card.classList.remove("selected"));
+  franchiseMenuScreen.style.display = "none";
+  franchiseTeamScreen.style.display = "block";
+  franchiseHubScreen.style.display = "none";
+}
+
+function renderFranchiseTeams() {
+  franchiseTeamGrid.innerHTML = FRANCHISE_TEAMS.map(team => `
+    <button class="franchiseTeamCard" type="button" data-team-id="${team.id}" style="--team-color:${team.color}" aria-label="Choose the ${team.city} ${team.name}">
+      <span class="franchiseTeamMark">${team.mark}</span>
+      <span class="franchiseTeamText">
+        <span class="franchiseTeamCity">${team.city}</span>
+        <span class="franchiseTeamName">${team.name}</span>
+      </span>
+    </button>
+  `).join("");
+}
+
+function selectFranchiseTeam(teamId) {
+  const team = FRANCHISE_TEAMS.find(item => item.id === teamId);
+  if (!team) return;
+  selectedFranchiseTeam = team;
+  franchiseTeamGrid.querySelectorAll(".franchiseTeamCard").forEach(card => {
+    card.classList.toggle("selected", card.dataset.teamId === team.id);
+  });
+  document.getElementById("franchiseSelectedTeamName").textContent = `${team.city} ${team.name}`;
+  document.getElementById("franchiseSelectedTeamHint").textContent = "All teams begin with equal player abilities.";
+  confirmFranchiseTeamButton.disabled = false;
+  franchiseTeamMessage.textContent = "";
+}
+
+function showFranchiseHub() {
+  const team = franchiseTeamForSave(activeFranchise);
+  if (!team) {
+    showFranchiseTeamSelection();
+    return;
+  }
+
+  lobby.style.display = "none";
+  gameScreen.style.display = "none";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  franchiseMenuScreen.style.display = "none";
+  franchiseTeamScreen.style.display = "none";
+  franchiseHubScreen.style.display = "block";
+
+  const banner = document.getElementById("franchiseHubTeamBanner");
+  banner.style.setProperty("--team-color", team.color);
+  document.getElementById("franchiseHubTeamMark").textContent = team.mark;
+  document.getElementById("franchiseHubTeamCity").textContent = team.city;
+  document.getElementById("franchiseHubTeamName").textContent = team.name.toUpperCase();
+  document.getElementById("franchiseHubSeason").textContent = String(activeFranchise.season);
+  document.getElementById("franchiseHubRecord").textContent = `${activeFranchise.wins}-${activeFranchise.losses}-${activeFranchise.ties}`;
+  document.getElementById("franchiseHubProgress").textContent = `${activeFranchise.gamesPlayed} / 15`;
+}
+
+franchiseButton.addEventListener("click", showFranchiseMenu);
+newFranchiseButton.addEventListener("click", () => {
+  if (activeFranchise && !window.confirm("Starting a new franchise will replace your saved franchise on this browser. Continue?")) {
+    return;
+  }
+  showFranchiseTeamSelection();
+});
+continueFranchiseButton.addEventListener("click", showFranchiseHub);
+const franchiseMenuBackButton = document.getElementById("franchiseMenuBackButton");
+franchiseMenuBackButton.addEventListener("click", () => {
+  hideFranchiseScreens();
+  lobby.style.display = "block";
+});
+const franchiseTeamBackButton = document.getElementById("franchiseTeamBackButton");
+franchiseTeamBackButton.addEventListener("click", showFranchiseMenu);
+franchiseTeamGrid.addEventListener("click", event => {
+  const card = event.target.closest(".franchiseTeamCard");
+  if (card) selectFranchiseTeam(card.dataset.teamId);
+});
+confirmFranchiseTeamButton.addEventListener("click", () => {
+  if (!selectedFranchiseTeam) return;
+  const newSave = {
+    version: 1,
+    teamId: selectedFranchiseTeam.id,
+    season: 1,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    gamesPlayed: 0,
+    createdAt: new Date().toISOString()
+  };
+  if (!saveFranchiseSave(newSave)) {
+    franchiseTeamMessage.textContent = "Your browser could not save this franchise. Check its storage settings and try again.";
+    return;
+  }
+  showFranchiseHub();
+});
+document.getElementById("franchiseHubMenuButton").addEventListener("click", showFranchiseMenu);
+document.getElementById("franchiseHubLobbyButton").addEventListener("click", () => {
+  hideFranchiseScreens();
+  lobby.style.display = "block";
+});
+
+renderFranchiseTeams();
+refreshFranchiseMenu();
+
 
 backFromCustomizeButton.onclick = () => {
   editingAppearance = { ...currentAppearance };
