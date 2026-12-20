@@ -174,8 +174,11 @@ const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
-const AI_CB_COVER_SPEED = 6.1;
-const AI_CB_CHASE_SPEED = 6.4;
+const AI_CB_COVER_SPEED = 5.1;
+const AI_CB_CHASE_SPEED = 5.5;
+const AI_CB_RETURN_SPEED = 6.4;
+const AI_WR_RETURN_CHASE_SPEED = 6.1;
+const AI_CB_REACTION_DELAY_MS = 300;
 const INTERCEPTION_PAUSE_MS = 1800;
 const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
 const AI_QB_THROW_DELAY_MS = 2500;
@@ -985,6 +988,7 @@ function startPlay(room) {
 
   // Give the AI receiver time to run its route before the automatic QB throws.
   room.aiPassAt = Date.now() + AI_QB_THROW_DELAY_MS;
+  room.aiCBReactUntil = Date.now() + AI_CB_REACTION_DELAY_MS;
 
   syncRoles(room);
 
@@ -2313,7 +2317,7 @@ function updateAI(room) {
           returnCarrier,
           returnEnd + direction * 35,
           returnCarrier.y,
-          AI_CB_CHASE_SPEED
+          AI_CB_RETURN_SPEED
         )
       ) {
         broadcastPlayerMove(room, returnCarrier);
@@ -2336,7 +2340,7 @@ function updateAI(room) {
           formerAIReceiver,
           returnCarrier.x,
           returnCarrier.y,
-          AI_CB_COVER_SPEED
+          AI_WR_RETURN_CHASE_SPEED
         )
       ) {
         broadcastPlayerMove(room, formerAIReceiver);
@@ -2355,7 +2359,8 @@ function updateAI(room) {
     updateAIReceiver(room, now);
   }
 
-  if (aiCornerback) {
+  // Give the receiver a brief head start before the AI cornerback reacts.
+  if (aiCornerback && now >= (room.aiCBReactUntil || 0)) {
     const carrier = room.hasCaughtBall
       ? getPlayer(room, room.ballCarrier)
       : null;
@@ -2392,8 +2397,9 @@ function updateAI(room) {
           return b < a ? current : closest;
         });
 
-        targetX = receiver.x + direction * 18;
-        targetY = receiver.y + (receiver.y < 250 ? 22 : -22);
+        // Trail the receiver instead of trying to sit directly in front of him.
+        targetX = receiver.x - direction * 28;
+        targetY = receiver.y + (receiver.y < 250 ? 28 : -28);
         speed = AI_CB_COVER_SPEED;
 
       } else {
