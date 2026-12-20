@@ -41,8 +41,109 @@ button:disabled {
   margin: 15px auto;
 }
 
-#gameScreen, #customizeScreen {
+#lobby, #gameScreen, #customizeScreen {
   display: none;
+}
+
+/* Mode selection is the first screen players see. */
+#modeSelectScreen {
+  display: block;
+  width: min(1000px, 97vw);
+  margin: 18px auto 30px;
+}
+.modeSelectHero { margin: 18px auto 20px; }
+.modeSelectEyebrow {
+  color: #f2d06b;
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: 3px;
+}
+.modeSelectHero h2 {
+  margin: 8px 0;
+  font-size: clamp(30px, 5vw, 46px);
+  letter-spacing: 1.5px;
+}
+.modeSelectHero p {
+  max-width: 620px;
+  margin: 0 auto 18px;
+  color: #c6d5e1;
+  line-height: 1.5;
+}
+.identitySlot { width: min(900px, 100%); margin: 0 auto 20px; }
+#playerIdentityPanel {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #536b7e;
+  border-radius: 11px;
+  background: linear-gradient(120deg, #20384b, #142433);
+  text-align: left;
+}
+#playerIdentityPanel #customizeButton {
+  width: 100%;
+  min-height: 43px;
+  margin: 0;
+  font-weight: 900;
+}
+#playerIdentityPanel #playerNameGroup { min-width: 0; margin: 0; }
+#playerIdentityPanel #accountToolbar {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  background: rgba(5, 15, 24, .35);
+}
+.modeSelectButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px auto;
+}
+.modeSelectButton {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin: 0;
+  padding: 22px 14px;
+  border: 1px solid #647e92;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #294a62, #142635 78%);
+  box-shadow: 0 8px 22px #0004;
+  transition: .16s ease;
+}
+.modeSelectButton:hover { transform: translateY(-3px); border-color: #f2d06b; box-shadow: 0 12px 28px #0006; }
+.modeSelectButton strong { font-size: clamp(20px, 2.5vw, 28px); letter-spacing: 1px; }
+.modeSelectButton span { max-width: 230px; color: #d1dce5; font-size: 13px; line-height: 1.4; font-weight: 500; }
+#franchiseButton {
+  color: #15202a;
+  background: linear-gradient(135deg, #f2d06b, #c28d27);
+  border: 1px solid #ffe9a0;
+}
+#franchiseButton span { color: #25313a; }
+.lobbyHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+.lobbyHeader h2 { margin: 0; }
+#backToModeSelectButton { margin: 0; background: #53687a; white-space: nowrap; }
+#lobby .modeOptions { display: none !important; }
+#lobby .lobbySetupGrid { grid-template-columns: 1fr; max-width: 760px; margin-left: auto; margin-right: auto; }
+#lobby .lobbySetupGrid .aiOptions { max-width: none; }
+@media (max-width: 680px) {
+  .modeSelectButtons { grid-template-columns: 1fr; gap: 10px; }
+  .modeSelectButton { min-height: 112px; }
+  #playerIdentityPanel { grid-template-columns: 1fr; }
+  #playerIdentityPanel #accountToolbar { grid-column: 1; }
+  .lobbyHeader { align-items: stretch; flex-direction: column; }
+  #backToModeSelectButton { width: 100%; }
 }
 
 #readyButton {
@@ -77,6 +178,9 @@ button:disabled {
   font-size: 18px;
   margin: 12px;
 }
+
+.playerLobbyRoomActions { width: 100%; display: flex; justify-content: center; }
+.playerLobbyRoomActions .roomActionGroup { justify-content: center; }
 
 /* Compact lobby layout */
 .lobbyTopBar {
@@ -1405,24 +1509,63 @@ button:disabled {
 
 <h1>WR vs CB</h1>
 
+<div id="modeSelectScreen">
+  <div class="modeSelectHero">
+    <div class="modeSelectEyebrow">WR vs CB</div>
+    <h2>CHOOSE YOUR GAME</h2>
+    <p>Pick how you want to play. You can set up your player and account here, or make changes again before joining a game.</p>
+  </div>
+
+  <div id="identityHomeSlot" class="identitySlot">
+    <div id="playerIdentityPanel">
+      <button id="customizeButton" type="button">CUSTOMIZE CHARACTER</button>
+      <div id="playerNameGroup">
+        <label for="playerNameInput">PLAYER NAME</label>
+        <input
+          id="playerNameInput"
+          placeholder="Enter your name"
+          maxlength="16"
+          autocomplete="nickname"
+        >
+        <button id="savePlayerNameButton">SET NAME</button>
+      </div>
+      <div id="accountToolbar">
+        <div class="accountToolbarText">
+          <div class="accountEyebrow">PLAYER ACCOUNT</div>
+          <div id="accountStatus">Playing as a guest — sign in to save your character and career stats.</div>
+        </div>
+        <div class="accountToolbarButtons">
+          <button id="accountOpenButton" type="button">SIGN IN / CREATE ACCOUNT</button>
+          <button id="accountCareerButton" type="button" style="display:none;">MY CAREER</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modeSelectButtons">
+    <button id="fullGameModeButton" class="modeSelectButton" type="button">
+      <strong>FULL GAME</strong>
+      <span>Four quarters, full scoring, field goals, and the QB clock.</span>
+    </button>
+    <button id="oneDriveModeButton" class="modeSelectButton" type="button">
+      <strong>1 DRIVE</strong>
+      <span>Jump into the shorter, continuous-play game mode.</span>
+    </button>
+    <button id="franchiseButton" class="modeSelectButton" type="button">
+      <strong>FRANCHISE</strong>
+      <span>Pick a team and begin or continue your season.</span>
+    </button>
+  </div>
+</div>
+
 <div id="lobby">
-  <h2>Game Lobby</h2>
+  <div class="lobbyHeader">
+    <h2 id="lobbyModeTitle">FULL GAME SETUP</h2>
+    <button id="backToModeSelectButton" type="button">BACK TO MAIN MENU</button>
+  </div>
+  <div id="identityLobbySlot" class="identitySlot"></div>
 
   <div class="lobbyTopBar">
-    <button id="customizeButton">CUSTOMIZE CHARACTER</button>
-    <button id="franchiseButton" type="button">FRANCHISE MODE</button>
-
-    <div id="playerNameGroup">
-      <label for="playerNameInput">PLAYER NAME</label>
-      <input
-        id="playerNameInput"
-        placeholder="Enter your name"
-        maxlength="16"
-        autocomplete="nickname"
-      >
-      <button id="savePlayerNameButton">SET NAME</button>
-    </div>
-
     <div class="roomActionGroup">
       <button id="createButton">Create Room</button>
       <div id="roomCode" class="roomCodeBadge" aria-live="polite"></div>
@@ -1434,17 +1577,6 @@ button:disabled {
     </div>
   </div>
 
-  <div id="accountToolbar">
-    <div class="accountToolbarText">
-      <div class="accountEyebrow">PLAYER ACCOUNT</div>
-      <div id="accountStatus">Playing as a guest — sign in to save your character and career stats.</div>
-    </div>
-    <div class="accountToolbarButtons">
-      <button id="accountOpenButton" type="button">SIGN IN / CREATE ACCOUNT</button>
-      <button id="accountCareerButton" type="button" style="display:none;">MY CAREER</button>
-    </div>
-  </div>
-
   <div class="lobbySetupGrid">
     <div class="modeOptions">
     <h3>Choose Game Mode</h3>
@@ -1453,7 +1585,7 @@ button:disabled {
 
     <select id="gameModeSelect">
       <option value="full">Full Game</option>
-      <option value="classic">Classic</option>
+      <option value="classic">1 Drive</option>
     </select>
 
     <p id="gameModeDescription">
@@ -1611,7 +1743,7 @@ button:disabled {
     <span>5 PLAYERS PER TEAM</span>
   </div>
 
-  <button id="franchiseMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO GAME LOBBY</button>
+  <button id="franchiseMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO MAIN MENU</button>
 </div>
 
 <div id="franchiseTeamScreen" class="franchiseScreen">
@@ -1658,7 +1790,7 @@ button:disabled {
 
   <div class="franchiseHubButtons">
     <button id="franchiseHubMenuButton" class="franchiseSecondaryButton" type="button">FRANCHISE MENU</button>
-    <button id="franchiseHubLobbyButton" class="franchisePrimaryButton" type="button">RETURN TO GAME LOBBY</button>
+    <button id="franchiseHubLobbyButton" class="franchisePrimaryButton" type="button">RETURN TO MAIN MENU</button>
   </div>
 </div>
 
@@ -1975,6 +2107,16 @@ const socket = window.io({
 });
 
 const lobby = document.getElementById("lobby");
+const modeSelectScreen = document.getElementById("modeSelectScreen");
+const playerIdentityPanel = document.getElementById("playerIdentityPanel");
+const identityHomeSlot = document.getElementById("identityHomeSlot");
+const identityLobbySlot = document.getElementById("identityLobbySlot");
+const fullGameModeButton = document.getElementById("fullGameModeButton");
+const oneDriveModeButton = document.getElementById("oneDriveModeButton");
+const backToModeSelectButton = document.getElementById("backToModeSelectButton");
+const lobbyModeTitle = document.getElementById("lobbyModeTitle");
+let selectedEntryMode = "full";
+let customizeReturnTarget = "home";
 const gameScreen = document.getElementById("gameScreen");
 const pregameIntroOverlay = document.getElementById("pregameIntroOverlay");
 const introTeamTitle = document.getElementById("introTeamTitle");
@@ -2029,6 +2171,36 @@ const aimInfo = document.getElementById("aimInfo");
 
 const gameModeSelect = document.getElementById("gameModeSelect");
 const gameModeDescription = document.getElementById("gameModeDescription");
+
+function showModeSelectScreen() {
+  selectedEntryMode = gameModeSelect.value === "classic" ? "classic" : "full";
+  modeSelectScreen.style.display = "block";
+  lobby.style.display = "none";
+  gameScreen.style.display = "none";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
+  identityHomeSlot.appendChild(playerIdentityPanel);
+}
+
+function showGameSetup(mode) {
+  selectedEntryMode = mode === "classic" ? "classic" : "full";
+  gameModeSelect.value = selectedEntryMode;
+  gameModeSelect.disabled = false;
+  updateGameModeDescription();
+  lobbyModeTitle.textContent = selectedEntryMode === "classic" ? "1 DRIVE SETUP" : "FULL GAME SETUP";
+  modeSelectScreen.style.display = "none";
+  lobby.style.display = "block";
+  gameScreen.style.display = "none";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
+  identityLobbySlot.appendChild(playerIdentityPanel);
+}
+
+fullGameModeButton.addEventListener("click", () => showGameSetup("full"));
+oneDriveModeButton.addEventListener("click", () => showGameSetup("classic"));
+backToModeSelectButton.addEventListener("click", showModeSelectScreen);
 
 const lobbyChatPanel = document.getElementById("lobbyChatPanel");
 const playerNameInput = document.getElementById("playerNameInput");
@@ -2868,6 +3040,7 @@ function loadAppearanceEditor() {
 }
 
 function showCustomizationScreen() {
+  customizeReturnTarget = lobby.style.display === "block" ? "setup" : "home";
   if (!roomCode && socket.connected === false) {
     customizeStatus.textContent =
       "You can customize now. Your character will be saved when you join a room.";
@@ -2878,6 +3051,7 @@ function showCustomizationScreen() {
   editingAppearance = { ...currentAppearance };
   loadAppearanceEditor();
 
+  modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
   customizeScreen.style.display = "block";
@@ -2886,7 +3060,11 @@ function showCustomizationScreen() {
 
 function returnToLobby() {
   customizeScreen.style.display = "none";
-  lobby.style.display = "block";
+  if (customizeReturnTarget === "setup") {
+    showGameSetup(selectedEntryMode);
+  } else {
+    showModeSelectScreen();
+  }
 }
 
 customizeButton.onclick = showCustomizationScreen;
@@ -2978,6 +3156,7 @@ function hideFranchiseScreens() {
 }
 
 function showFranchiseMenu() {
+  modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
   customizeScreen.style.display = "none";
@@ -3031,6 +3210,7 @@ function showFranchiseHub() {
     return;
   }
 
+  modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
   customizeScreen.style.display = "none";
@@ -3058,10 +3238,7 @@ newFranchiseButton.addEventListener("click", () => {
 });
 continueFranchiseButton.addEventListener("click", showFranchiseHub);
 const franchiseMenuBackButton = document.getElementById("franchiseMenuBackButton");
-franchiseMenuBackButton.addEventListener("click", () => {
-  hideFranchiseScreens();
-  lobby.style.display = "block";
-});
+franchiseMenuBackButton.addEventListener("click", showModeSelectScreen);
 const franchiseTeamBackButton = document.getElementById("franchiseTeamBackButton");
 franchiseTeamBackButton.addEventListener("click", showFranchiseMenu);
 franchiseTeamGrid.addEventListener("click", event => {
@@ -3087,10 +3264,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   showFranchiseHub();
 });
 document.getElementById("franchiseHubMenuButton").addEventListener("click", showFranchiseMenu);
-document.getElementById("franchiseHubLobbyButton").addEventListener("click", () => {
-  hideFranchiseScreens();
-  lobby.style.display = "block";
-});
+document.getElementById("franchiseHubLobbyButton").addEventListener("click", showModeSelectScreen);
 
 renderFranchiseTeams();
 refreshFranchiseMenu();
@@ -3192,7 +3366,7 @@ setInterval(() => {
 function updateGameModeDescription() {
   if (gameModeSelect.value === "classic") {
     gameModeDescription.textContent =
-      "Classic: continuous play, first down at midfield, then a touchdown. No quarters, field goals, or QB clock. Touchdowns are worth 7.";
+      "1 Drive: continuous play, first down at midfield, then a touchdown. No quarters, field goals, or QB clock. Touchdowns are worth 7.";
   } else {
     gameModeDescription.textContent =
       "Full Game: four quarters, touchdowns, field goals, a QB clock, and the full scoring and possession rules.";
@@ -4035,7 +4209,7 @@ function updateScoreboard(data) {
   overtimeNumber = data.overtimeNumber || 0;
 
   if (currentGameMode === "classic") {
-    quarterInfo.textContent = "CLASSIC MODE";
+    quarterInfo.textContent = "1 DRIVE";
     qbClockElement.style.display = "none";
   } else {
     qbClockElement.style.display = "block";
@@ -4556,6 +4730,7 @@ socket.on("roomUpdate", data => {
     currentGameMode = data.gameMode;
     gameModeSelect.value = currentGameMode;
     gameModeSelect.disabled = true;
+    lobbyModeTitle.textContent = currentGameMode === "classic" ? "1 DRIVE SETUP" : "FULL GAME SETUP";
     updateGameModeDescription();
   }
 
