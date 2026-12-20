@@ -1024,6 +1024,13 @@ function checkForTackle(room) {
       ) <= TACKLE_DISTANCE
     ) {
       getPlayerStats(room, defender.id).tackles++;
+      recordGameHighlight(room, {
+        type: "tackle",
+        team: defender.team || otherTeam(room.possessionTeam),
+        playerName: getPlayerStatName(room, defender.id),
+        detail: `${getPlayerStatName(room, defender.id)} brought down ${getPlayerStatName(room, carrier.id)}.`,
+        priority: 18
+      });
       endPlay(room, "tackled");
       return;
     }
@@ -1113,6 +1120,23 @@ function getPlayerStatName(room, playerId) {
   return "Player";
 }
 
+function recordGameHighlight(room, highlight) {
+  if (!room || !highlight) return;
+  if (!Array.isArray(room.gameHighlights)) room.gameHighlights = [];
+
+  room.gameHighlights.push({
+    type: String(highlight.type || "play"),
+    team: highlight.team || "-",
+    playerName: highlight.playerName || "",
+    detail: String(highlight.detail || "A big play in the game."),
+    yards: Number.isFinite(Number(highlight.yards)) ? Number(highlight.yards) : 0,
+    priority: Number.isFinite(Number(highlight.priority)) ? Number(highlight.priority) : 0
+  });
+
+  // Keep the postgame package focused on the most recent meaningful moments.
+  if (room.gameHighlights.length > 24) room.gameHighlights.shift();
+}
+
 function buildGameStats(room) {
   const ids = new Set([
     ...Object.keys(room.players),
@@ -1168,7 +1192,8 @@ function finishGame(room) {
     winner: room.gameWinner,
     teamAScore: room.teamAScore,
     teamBScore: room.teamBScore,
-    stats: buildGameStats(room)
+    stats: buildGameStats(room),
+    highlights: Array.isArray(room.gameHighlights) ? room.gameHighlights : []
   });
 
   updateRoom(room);
@@ -1517,6 +1542,26 @@ function endPlay(room, reason) {
 
   const resultReason = tackledAtEndZone ? "touchdown" : reason;
 
+  if (resultReason === "touchdown" && scorerId) {
+    const scoringTeam = carrier?.team || room.possessionTeam;
+    const scorerName = getPlayerStatName(room, scorerId);
+    recordGameHighlight(room, {
+      type: "touchdown",
+      team: scoringTeam,
+      playerName: scorerName,
+      detail: `${scorerName} scored a touchdown for Team ${scoringTeam}!`,
+      priority: 100
+    });
+  } else if (reason === "sack") {
+    recordGameHighlight(room, {
+      type: "sack",
+      team: otherTeam(room.possessionTeam),
+      playerName: "Defense",
+      detail: `The defense brought down the quarterback for a sack.`,
+      priority: 35
+    });
+  }
+
   const spotlightId = scorerId || room.lastCompletion?.receiverId || null;
   const spotlightPlayer = spotlightId ? getPlayer(room, spotlightId) : null;
   const spotlightStats = spotlightId ? getPlayerStats(room, spotlightId) : null;
@@ -1660,6 +1705,13 @@ function throwPass(room, target, bullet = false) {
         const passInfo = room.currentPass;
 
         getPlayerStats(room, interceptor.id).defensiveInterceptions++;
+        recordGameHighlight(room, {
+          type: "interception",
+          team: interceptor.team,
+          playerName: getPlayerStatName(room, interceptor.id),
+          detail: `${getPlayerStatName(room, interceptor.id)} came up with a huge interception for Team ${interceptor.team}!`,
+          priority: 90
+        });
         if (passInfo?.passerId) {
           getPlayerStats(room, passInfo.passerId).qbInterceptions++;
         }
@@ -1735,6 +1787,19 @@ function throwPass(room, target, bullet = false) {
             passerId: passInfo.passerId,
             receiverId: caughtBy.id
           };
+
+          if (yards >= 8) {
+            const passerName = getPlayerStatName(room, passInfo.passerId);
+            const receiverName = getPlayerStatName(room, caughtBy.id);
+            recordGameHighlight(room, {
+              type: "completion",
+              team: caughtBy.team || passInfo.offenseTeam,
+              playerName: receiverName,
+              yards,
+              detail: `${passerName} connected with ${receiverName} for ${yards} yards.`,
+              priority: Math.min(85, 25 + yards)
+            });
+          }
         }
         room.currentPass = null;
 
@@ -2219,6 +2284,7 @@ function startNewRoomGame(room) {
   room.teamBScore = 0;
   room.gameOver = false;
   room.gameWinner = null;
+  room.gameHighlights = [];
 
   resetDriveAt(room, getOwnEnd("A"));
   syncRoles(room);
@@ -2267,6 +2333,7 @@ io.on("connection", socket => {
       aiPlayers: {},
       pendingAppearances: {},
       playerStats: {},
+      gameHighlights: [],
       currentPass: null,
       lastCompletion: null,
       pendingAIRoute: null,
@@ -3050,6 +3117,17 @@ io.on("connection", socket => {
     room.playStarted = false;
     room.playEnded = true;
     room.driveOver = true;
+
+    const kickerName = getPlayerStatName(room, socket.id);
+    recordGameHighlight(room, {
+      type: made ? "fieldGoalMade" : "fieldGoalMissed",
+      team: room.possessionTeam,
+      playerName: kickerName,
+      detail: made
+        ? `${kickerName} made a ${Math.round(distanceYards)}-yard field goal for Team ${room.possessionTeam}.`
+        : `${kickerName}'s ${Math.round(distanceYards)}-yard field goal attempt was no good.`,
+      priority: made ? 55 : 22
+    });
 
     io.to(room.code).emit("playEnded", {
       reason: made ? "fieldGoalMade" : "fieldGoalMissed"
