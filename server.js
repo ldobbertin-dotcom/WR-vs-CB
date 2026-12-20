@@ -174,11 +174,12 @@ const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
 const AI_WR_CARRY_SPEED = 6.2;
-const AI_CB_COVER_SPEED = 5.1;
-const AI_CB_CHASE_SPEED = 5.5;
+const AI_CB_COVER_SPEED = 5.7;
+const AI_CB_PASS_SPEED = 5.9;
+const AI_CB_CARRY_CHASE_SPEED = 6.8;
 const AI_CB_RETURN_SPEED = 6.4;
 const AI_WR_RETURN_CHASE_SPEED = 6.1;
-const AI_CB_REACTION_DELAY_MS = 300;
+const AI_CB_REACTION_DELAY_MS = 200;
 const INTERCEPTION_PAUSE_MS = 1800;
 const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
 const AI_QB_THROW_DELAY_MS = 2500;
@@ -2374,11 +2375,11 @@ function updateAI(room) {
       // instead of continuing to shadow the receiver.
       targetX = room.passTarget.x;
       targetY = room.passTarget.y;
-      speed = AI_CB_CHASE_SPEED;
+      speed = AI_CB_PASS_SPEED;
     } else if (carrier) {
       targetX = carrier.x;
       targetY = carrier.y;
-      speed = AI_CB_CHASE_SPEED;
+      speed = AI_CB_CARRY_CHASE_SPEED;
     } else {
       const receivers = getReceivers(room);
 
@@ -2398,8 +2399,8 @@ function updateAI(room) {
         });
 
         // Trail the receiver instead of trying to sit directly in front of him.
-        targetX = receiver.x - direction * 28;
-        targetY = receiver.y + (receiver.y < 250 ? 28 : -28);
+        targetX = receiver.x - direction * 16;
+        targetY = receiver.y + (receiver.y < 250 ? 18 : -18);
         speed = AI_CB_COVER_SPEED;
 
       } else {
