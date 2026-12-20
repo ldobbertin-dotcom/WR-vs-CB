@@ -902,20 +902,21 @@ button:disabled {
 #kickTarget {
   position: absolute;
   top: 0;
-  height: 100%;
-  background: #27ae60;
-  left: 46%;
-  width: 8%;
+  bottom: 0;
+  left: 25%;
+  width: 20%;
+  background: rgba(39,174,96,.55);
+  border-left: 2px solid #9cffb8;
+  border-right: 2px solid #9cffb8;
 }
 
 #kickPointer {
   position: absolute;
-  top: 0;
-  left: 0;
-  width: 5px;
-  height: 100%;
-  background: #ffeb3b;
-  box-shadow: 0 0 5px black;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg,#e8b323,#ffed76);
+  box-shadow: 0 0 9px rgba(255,220,70,.65);
+  pointer-events: none;
 }
 
 #kickButton {
@@ -1453,16 +1454,16 @@ button:disabled {
   <div id="fieldGoalPanel">
     <h3>Field Goal Attempt</h3>
 
-    <p id="kickDistance">Choose when to start the kick meter.</p>
+    <p id="kickDistance">Hold KICK to build power, then release.</p>
 
-    <button id="startKickButton">START KICK METER</button>
+    <button id="startKickButton">READY TO KICK</button>
 
     <div id="kickMeter">
       <div id="kickTarget"></div>
       <div id="kickPointer"></div>
     </div>
 
-    <button id="kickButton" disabled>KICK!</button>
+    <button id="kickButton" disabled>KICK! (HOLD)</button>
     <div id="kickMessage"></div>
   </div>
 
@@ -1813,10 +1814,11 @@ let qbTimeLeft = 10;
 
 let kickActive = false;
 let kickPosition = 0;
-let kickDirection = 1;
 let kickAnimation = null;
 let kickLastTime = 0;
-let kickSpeed = 0.0015;
+let kickCharging = false;
+let kickChargeStart = 0;
+let kickChargeDuration = 1800;
 let fieldGoalMode = false;
 
 const FIELD_START = 100;
@@ -4799,100 +4801,66 @@ function startFieldGoal() {
   if (!fieldGoalMode || kickActive) return;
 
   kickActive = true;
+  kickCharging = false;
   kickPosition = 0;
-  kickDirection = 1;
-  kickLastTime = performance.now();
+  kickLastTime = 0;
 
-  const targetEnd = offenseDirection === 1
-    ? FIELD_END
-    : FIELD_START;
-
-  const yards = Math.max(
-    0,
-    Math.round(
-      Math.abs(targetEnd - lineOfScrimmage) /
-      PIXELS_PER_YARD
-    )
-  );
+  const targetEnd = offenseDirection === 1 ? FIELD_END : FIELD_START;
+  const yards = Math.max(0, Math.round(
+    Math.abs(targetEnd - lineOfScrimmage) / PIXELS_PER_YARD
+  ));
+  const totalDistance = yards + 17;
+  const idealPower = Math.max(0.25, Math.min(0.92, totalDistance / 65));
+  const tolerance = Math.max(0.09, 0.22 - totalDistance * 0.0015);
 
   kickDistance.textContent =
-    "Approximate kick distance: " +
-    (yards + 17) + " yards.";
+    "Kick distance: " + totalDistance + " yards. Hold KICK, then release near the green zone.";
 
-  const distanceFactor = Math.max(1, yards / 25);
-
-  kickSpeed = 0.0015 * distanceFactor;
-
-  kickTarget.style.left = "46%";
-  kickTarget.style.width = "8%";
+  kickTarget.style.left = Math.max(0, (idealPower - tolerance) * 100) + "%";
+  kickTarget.style.width = Math.min(100, tolerance * 200) + "%";
+  kickPointer.style.width = "0%";
 
   kickButton.disabled = false;
   startKickButton.disabled = true;
-
-  kickMessage.textContent =
-    "Stop the meter in the green zone!";
-
-  gameStatus.textContent =
-    "FIELD GOAL ATTEMPT — PLAY HAS NOT STARTED";
+  kickMessage.textContent = "Hold the KICK button to build power. Release to kick.";
+  gameStatus.textContent = "FIELD GOAL ATTEMPT — HOLD AND RELEASE TO KICK";
 }
 
-function animateKick(timestamp) {
-  if (!kickActive) return;
+function updateKickCharge(timestamp) {
+  if (!kickCharging || !kickActive) return;
+  kickPosition = Math.min(1, (timestamp - kickChargeStart) / kickChargeDuration);
+  kickPointer.style.width = (kickPosition * 100) + "%";
+  if (kickPosition < 1) kickAnimation = requestAnimationFrame(updateKickCharge);
+}
 
-  const delta = Math.min(
-    50,
-    timestamp - kickLastTime
-  );
-
-  kickLastTime = timestamp;
-
-  kickPosition +=
-    kickDirection * kickSpeed * delta;
-
-  if (kickPosition >= 1) {
-    kickPosition = 1;
-    kickDirection = -1;
-  }
-
-  if (kickPosition <= 0) {
-    kickPosition = 0;
-    kickDirection = 1;
-  }
-
-  kickPointer.style.left =
-    "calc(" + (kickPosition * 100) + "% - 2px)";
-
-  kickAnimation =
-    requestAnimationFrame(animateKick);
+function releaseKick() {
+  if (!kickCharging || !kickActive || !fieldGoalMode) return;
+  kickCharging = false;
+  if (kickAnimation) cancelAnimationFrame(kickAnimation);
+  kickButton.disabled = true;
+  kickMessage.textContent = "KICKING...";
+  socket.emit("fieldGoal", kickPosition);
 }
 
 startKickButton.onclick = () => {
   startFieldGoal();
-
-  if (kickActive) {
-    if (kickAnimation) {
-      cancelAnimationFrame(kickAnimation);
-    }
-
-    kickAnimation =
-      requestAnimationFrame(animateKick);
-  }
 };
 
-kickButton.onclick = () => {
-  if (!kickActive || !fieldGoalMode) return;
+kickButton.addEventListener("pointerdown", event => {
+  if (!kickActive || !fieldGoalMode || kickButton.disabled) return;
+  event.preventDefault();
+  kickCharging = true;
+  kickChargeStart = performance.now();
+  kickPosition = 0;
+  kickPointer.style.width = "0%";
+  kickAnimation = requestAnimationFrame(updateKickCharge);
+});
 
-  kickActive = false;
-
-  if (kickAnimation) {
-    cancelAnimationFrame(kickAnimation);
-  }
-
-  kickButton.disabled = true;
-  kickMessage.textContent = "KICKING...";
-
-  socket.emit("fieldGoal", kickPosition);
-};
+kickButton.addEventListener("pointerup", releaseKick);
+kickButton.addEventListener("pointercancel", releaseKick);
+kickButton.addEventListener("pointerleave", event => {
+  if (kickCharging && event.buttons === 0) releaseKick();
+});
 
 function gameLoop(timestamp) {
   if (lastFrameTime === null) {
