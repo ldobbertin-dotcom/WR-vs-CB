@@ -753,8 +753,20 @@ button:disabled {
 }
 #stadiumShell.night #field { filter: brightness(.76) saturate(.88); }
 #stadiumShell.day #field { filter: none; }
+#stadiumShell.afternoon {
+  background: radial-gradient(ellipse at 50% 40%, rgba(246,174,91,.22), transparent 68%),
+    repeating-linear-gradient(90deg, #4b4b52 0 8px, #353b47 8px 16px);
+  border-color: #d49a61;
+}
+#stadiumShell.afternoon #field { filter: sepia(.08) saturate(1.06) brightness(.98); }
 #stadiumShell.rain #field { filter: brightness(.88) saturate(.82); }
 #stadiumShell.snow #field { filter: brightness(.94) saturate(.8); }
+#stadiumShell.day.rain #field { filter: brightness(.90) saturate(.82); }
+#stadiumShell.day.snow #field { filter: brightness(.96) saturate(.78); }
+#stadiumShell.afternoon.rain #field { filter: brightness(.78) saturate(.78); }
+#stadiumShell.afternoon.snow #field { filter: brightness(.88) saturate(.78); }
+#stadiumShell.night.rain #field { filter: brightness(.56) saturate(.70); }
+#stadiumShell.night.snow #field { filter: brightness(.70) saturate(.68); }
 #stadiumShell .weatherOverlay {
   position: absolute;
   z-index: 5;
@@ -845,6 +857,33 @@ button:disabled {
 #pregameIntroOverlay .introBackdrop { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 50% 39%,#183c5b 0%,#081a2a 38%,#020711 78%); }
 #pregameIntroOverlay .introBackdrop::before { content:""; position:absolute; inset:-45%; background:repeating-linear-gradient(112deg,transparent 0 13%,rgba(112,190,255,.075) 14%,transparent 16% 28%); transform:translateX(-30%); animation:introStadiumSweep 5.5s linear infinite; }
 #pregameIntroOverlay .introBackdrop::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 88%,transparent 0%,rgba(0,0,0,.12) 45%,rgba(0,0,0,.68) 100%); pointer-events:none; }
+#pregameIntroOverlay .introWeatherOverlay { position:absolute; inset:0; pointer-events:none; z-index:2; }
+#pregameIntroOverlay.franchise-noon { background:#cfe8f6; color:#173047; }
+#pregameIntroOverlay.franchise-noon .introBackdrop { background:radial-gradient(ellipse at 50% 30%,#f7fcff 0%,#c6e3f1 52%,#8fb7d0 100%); }
+#pregameIntroOverlay.franchise-noon .introBackdrop::before { background:repeating-linear-gradient(112deg,transparent 0 13%,rgba(255,255,255,.32) 14%,transparent 16% 28%); }
+#pregameIntroOverlay.franchise-noon .introBackdrop::after { background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(20,54,76,.20)); }
+#pregameIntroOverlay.franchise-noon .introTunnelOpening { background:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.96),rgba(150,192,216,.82) 58%,#46677e 100%); box-shadow:inset 0 0 70px rgba(18,54,76,.25); }
+#pregameIntroOverlay.franchise-noon .introTunnelCeiling { background:repeating-linear-gradient(90deg,transparent 0 18%,rgba(27,68,92,.09) 18.5% 19%,transparent 19.5% 36%),linear-gradient(180deg,#e9f5fb,#b8d4e4 75%,rgba(88,133,158,.15)); }
+#pregameIntroOverlay.franchise-noon .introTunnelWall { background:repeating-linear-gradient(180deg,rgba(28,69,94,.10) 0 2px,transparent 2px 58px),linear-gradient(90deg,#7e9daf,#d2e5ee 58%,#6c899d); }
+#pregameIntroOverlay.franchise-noon .introTunnelWall.right { background:repeating-linear-gradient(180deg,rgba(28,69,94,.10) 0 2px,transparent 2px 58px),linear-gradient(270deg,#7e9daf,#d2e5ee 58%,#6c899d); }
+#pregameIntroOverlay.franchise-noon .introTunnelFloor { background:repeating-linear-gradient(180deg,transparent 0 24%,rgba(255,255,255,.22) 24.5% 25%,transparent 25.5% 49%),linear-gradient(180deg,rgba(72,107,127,.15),#6c8798 38%,#344d5d); }
+#pregameIntroOverlay.franchise-noon .introTopline,
+#pregameIntroOverlay.franchise-noon #introProgress { color:#19364c; text-shadow:none; }
+#pregameIntroOverlay.franchise-noon #introTeamTitle,
+#pregameIntroOverlay.franchise-noon #introPlayerName { color:#173047; text-shadow:0 2px 10px rgba(255,255,255,.6); }
+#pregameIntroOverlay.franchise-noon .introPlayerInfo { background:linear-gradient(90deg,transparent,rgba(241,249,253,.9) 13%,rgba(241,249,253,.9) 87%,transparent); border-color:rgba(32,76,104,.4); }
+#pregameIntroOverlay.franchise-noon #introPlayerPosition { text-shadow:none; }
+#pregameIntroOverlay.franchise-afternoon .introBackdrop { background:radial-gradient(ellipse at 50% 30%,#f8d6a7 0%,#ba7c70 48%,#293449 100%); }
+#pregameIntroOverlay.franchise-afternoon .introBackdrop::before { background:repeating-linear-gradient(112deg,transparent 0 13%,rgba(255,218,167,.18) 14%,transparent 16% 28%); }
+#pregameIntroOverlay.franchise-afternoon .introTunnelOpening { background:radial-gradient(ellipse at 50% 38%,rgba(255,221,174,.72),rgba(63,57,68,.92) 67%,#151b29 100%); }
+#pregameIntroOverlay.franchise-afternoon .introTunnelCeiling { background:repeating-linear-gradient(90deg,transparent 0 18%,rgba(248,195,140,.1) 18.5% 19%,transparent 19.5% 36%),linear-gradient(180deg,#59475a,#302b3c 75%,rgba(5,15,25,.15)); }
+#pregameIntroOverlay.franchise-afternoon .introTopline,
+#pregameIntroOverlay.franchise-afternoon #introProgress { color:#fff0d9; }
+#pregameIntroOverlay.franchise-weather-rain .introWeatherOverlay { background:repeating-linear-gradient(108deg,transparent 0 17px,rgba(219,237,255,.24) 18px 19px,transparent 20px 34px); background-size:120px 180px; animation:stadiumRain .42s linear infinite; opacity:.34; }
+#pregameIntroOverlay.franchise-weather-snow .introWeatherOverlay { background-image:radial-gradient(circle,rgba(255,255,255,.95) 0 2px,transparent 2.8px),radial-gradient(circle,rgba(255,255,255,.8) 0 1.5px,transparent 2.5px); background-size:83px 91px,127px 119px; animation:stadiumSnow 5s linear infinite; opacity:.6; }
+#introGameInfo { position:absolute; z-index:8; top:51px; left:12px; right:12px; color:#e1edf7; font-size:11px; font-weight:1000; letter-spacing:1.8px; text-shadow:0 2px 12px #000; }
+#pregameIntroOverlay.franchise-noon #introGameInfo { color:#23465f; text-shadow:none; }
+#pregameIntroOverlay.franchise-afternoon #introGameInfo { color:#fff0d9; }
 .introLight { position:absolute; top:-18%; width:36vw; height:120%; pointer-events:none; filter:blur(25px); opacity:.24; background:linear-gradient(180deg,rgba(169,220,255,.95),transparent 72%); transform-origin:top center; }
 .introLight.left { left:5%; transform:rotate(25deg); animation:introLightLeft 4s ease-in-out infinite alternate; }
 .introLight.right { right:5%; transform:rotate(-25deg); animation:introLightRight 4.5s ease-in-out infinite alternate; }
@@ -929,6 +968,59 @@ button:disabled {
   border-radius: 12px;
   box-shadow: 0 5px 16px rgba(0,0,0,.28);
 }
+#gameScreen.franchise-noon #scoreboard {
+  color: #183047;
+  background: linear-gradient(115deg, #f5fbff, #c7e0f0 48%, #f8fcff);
+  border-color: #94b6cb;
+  box-shadow: 0 5px 18px rgba(14,49,74,.25);
+}
+#gameScreen.franchise-afternoon #scoreboard {
+  color: #2d2630;
+  background: linear-gradient(115deg, #f3d3a5, #c47b54 48%, #f0c58b);
+  border-color: #e4a36b;
+  box-shadow: 0 5px 18px rgba(47,30,29,.28);
+}
+#gameScreen.franchise-night #scoreboard {
+  color: #edf6ff;
+  background: linear-gradient(120deg, #030912, #112944 48%, #030912);
+  border: 2px solid #80baf0;
+  box-shadow: 0 0 0 2px rgba(82,157,226,.18), 0 0 24px rgba(68,151,229,.24);
+}
+#gameScreen.franchise-noon .scoreTeam,
+#gameScreen.franchise-afternoon .scoreTeam,
+#gameScreen.franchise-night .scoreTeam {
+  border-color: var(--team-color, #71879a);
+}
+#gameScreen.franchise-noon .scoreTeam { color: #173047; background: rgba(255,255,255,.78); }
+#gameScreen.franchise-afternoon .scoreTeam { color: #30242c; background: rgba(255,245,228,.74); }
+#gameScreen.franchise-night .scoreTeam { color: #f0f7ff; background: rgba(1,8,16,.82); }
+#gameScreen.franchise-noon #quarterInfo { color: #a36622; }
+#gameScreen.franchise-afternoon #quarterInfo { color: #fff1c5; }
+#gameScreen.franchise-night #quarterInfo { color: #8ed0ff; text-shadow: 0 0 12px #5dbdff; }
+#gameScreen.franchise-noon #possessionInfo { color: #36536b; }
+#gameScreen.franchise-afternoon #possessionInfo { color: #fff4e4; }
+#gameScreen.franchise-night #possessionInfo { color: #bddcf7; }
+#gameScreen.franchise-noon #qbClock { color: #9c641d; background: rgba(28,64,89,.08); }
+#gameScreen.franchise-afternoon #qbClock { color: #fff0c0; }
+#gameScreen.franchise-night #qbClock { color: #ffdc82; }
+#teamALabel, #teamBLabel { max-width: 100%; font-size: clamp(9px, 1.5vw, 13px); line-height: 1.15; overflow-wrap: anywhere; }
+#franchiseGameRibbon {
+  display: none;
+  width: min(900px,100%);
+  margin: 8px auto 5px;
+  padding: 9px 12px;
+  border: 1px solid #8aa8bd;
+  border-radius: 8px;
+  background: linear-gradient(90deg,#142a3d,#233d53,#142a3d);
+  color: #eff7ff;
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: 1.5px;
+  text-align: center;
+}
+#gameScreen.franchise-noon #franchiseGameRibbon { color:#173047; background:linear-gradient(90deg,#e8f5fc,#fff,#d8ebf5); border-color:#9ebdce; }
+#gameScreen.franchise-afternoon #franchiseGameRibbon { color:#402b30; background:linear-gradient(90deg,#f6d8af,#e6a06f,#f8d9a8); border-color:#d99c69; }
+#gameScreen.franchise-night #franchiseGameRibbon { color:#d8edff; background:linear-gradient(90deg,#030a13,#17375b,#030a13); border-color:#5ea9e8; box-shadow:0 0 15px #4d9ddd33; }
 
 .scoreTeam {
   min-width: 0;
@@ -1661,6 +1753,15 @@ button:disabled {
 }
 .franchiseWeekStatus.upcoming { color: #9db3c4; }
 .franchiseWeekStatus.final { color: #7be0a1; }
+.franchiseWeekMeta {
+  grid-column: 1 / -1;
+  color: #d0dfeb;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .7px;
+  text-align: left;
+}
+.franchiseWeekCard.current .franchiseWeekMeta { color: #f2d06b; }
 .franchiseWeekPlayButton {
   grid-column: 1 / -1;
   justify-self: stretch;
@@ -2201,6 +2302,7 @@ button:disabled {
     <div class="introBackdrop">
       <div class="introLight left"></div>
       <div class="introLight right"></div>
+      <div class="introWeatherOverlay" aria-hidden="true"></div>
     </div>
     <div class="introTunnel" aria-hidden="true">
       <div class="introTunnelCeiling"></div>
@@ -2215,6 +2317,7 @@ button:disabled {
         <span class="introLive">LIVE</span>
       </div>
       <div id="introTeamTitle">TEAM A</div>
+      <div id="introGameInfo"></div>
       <div class="introRunnerStage">
         <canvas id="introPlayerCanvas" width="520" height="600"></canvas>
       </div>
@@ -2241,10 +2344,11 @@ button:disabled {
     <div class="spotlightStats" id="spotlightStats"></div>
   </div>
 
+  <div id="franchiseGameRibbon" aria-live="polite"></div>
   <div id="scoreboard">
     <div class="scoreTeam has-possession" id="teamACard">
       <span class="teamPossessionLabel" id="teamAPossessionLabel">BALL</span>
-      <span>TEAM A</span>
+      <span id="teamALabel">TEAM A</span>
       <span class="scoreNumber" id="teamAScore">0</span>
     </div>
 
@@ -2257,7 +2361,7 @@ button:disabled {
 
     <div class="scoreTeam" id="teamBCard">
       <span class="teamPossessionLabel" id="teamBPossessionLabel">&nbsp;</span>
-      <span>TEAM B</span>
+      <span id="teamBLabel">TEAM B</span>
       <span class="scoreNumber" id="teamBScore">0</span>
     </div>
   </div>
@@ -2482,6 +2586,7 @@ const gameModeSelect = document.getElementById("gameModeSelect");
 const gameModeDescription = document.getElementById("gameModeDescription");
 
 function showModeSelectScreen() {
+  if (!pendingFranchiseMatch) clearFranchisePresentation();
   selectedEntryMode = gameModeSelect.value === "classic" ? "classic" : "full";
   modeSelectScreen.style.display = "block";
   lobby.style.display = "none";
@@ -2550,7 +2655,8 @@ const touchdownReplayOverlay = document.getElementById("touchdownReplayOverlay")
 const skipTouchdownReplayButton = document.getElementById("skipTouchdownReplayButton");
 
 stadiumWeatherSelect.addEventListener("change", () => {
-  stadiumShell.classList.remove("day", "night", "rain", "snow");
+  if (pendingFranchiseMatch) return;
+  stadiumShell.classList.remove("day", "afternoon", "night", "rain", "snow");
   stadiumShell.classList.add(stadiumWeatherSelect.value);
 });
 
@@ -3469,6 +3575,42 @@ function generateLeagueRosters() {
   return rosters;
 }
 
+function randomFranchiseKickoffTime() {
+  const roll = Math.random();
+  if (roll < 0.65) return "noon";
+  if (roll < 0.88) return "afternoon";
+  return "night";
+}
+
+function randomFranchiseWeather() {
+  const roll = Math.random();
+  if (roll < 0.72) return "clear";
+  if (roll < 0.91) return "rain";
+  return "snow";
+}
+
+function franchiseKickoffLabel(value) {
+  return ({ noon: "12:00 PM", afternoon: "4:00 PM", night: "8:00 PM" })[value] || "12:00 PM";
+}
+
+function franchiseWeatherLabel(value) {
+  return ({ clear: "CLEAR", rain: "RAIN", snow: "SNOW" })[value] || "CLEAR";
+}
+
+function addMissingFranchiseGameConditions(schedule) {
+  for (const week of schedule || []) {
+    for (const game of week.games || []) {
+      if (!["noon", "afternoon", "night"].includes(game.kickoffTime)) {
+        game.kickoffTime = randomFranchiseKickoffTime();
+      }
+      if (!["clear", "rain", "snow"].includes(game.weather)) {
+        game.weather = randomFranchiseWeather();
+      }
+    }
+  }
+  return schedule;
+}
+
 function generateRoundRobinSchedule() {
   const rotation = FRANCHISE_TEAMS.map(team => team.id);
   const weeks = [];
@@ -3490,7 +3632,9 @@ function generateRoundRobinSchedule() {
         awayTeamId,
         played: false,
         homeScore: null,
-        awayScore: null
+        awayScore: null,
+        kickoffTime: randomFranchiseKickoffTime(),
+        weather: randomFranchiseWeather()
       });
     }
     weeks.push({ week, games });
@@ -3534,7 +3678,9 @@ function loadFranchiseSave() {
       gamesPlayed: Math.max(0, Math.min(15, Number(saved.gamesPlayed) || 0)),
       createdAt: saved.createdAt || new Date().toISOString(),
       rosters: hasValidFranchiseRosters(saved.rosters) ? saved.rosters : generateLeagueRosters(),
-      schedule: hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule(),
+      schedule: addMissingFranchiseGameConditions(
+        hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule()
+      ),
       selectedPlayerId: saved.selectedPlayerId || null,
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null
     };
@@ -3828,6 +3974,7 @@ function renderFranchiseSchedule(team) {
           <span>${side}</span>
         </div>
         <div class="franchiseWeekStatus ${statusClass}">${status}</div>
+        <div class="franchiseWeekMeta">${franchiseKickoffLabel(game.kickoffTime)} KICKOFF &nbsp; • &nbsp; ${franchiseWeatherLabel(game.weather)}</div>
         ${playButton}
       </div>
     `;
@@ -3894,8 +4041,14 @@ function showFranchiseHub() {
   const previousResultText = lastResult
     ? ` Last week: ${lastResult.result} ${lastResult.userScore}-${lastResult.opponentScore}. The other league games were simulated.`
     : "";
+  const nextScheduledGame = activeFranchise.schedule.find(item => item.week === week)?.games.find(
+    game => game.homeTeamId === team.id || game.awayTeamId === team.id
+  );
+  const nextMatchConditions = nextScheduledGame
+    ? ` Kickoff: ${franchiseKickoffLabel(nextScheduledGame.kickoffTime)} • Weather: ${franchiseWeatherLabel(nextScheduledGame.weather)}.`
+    : "";
   notice.textContent = week <= 15
-    ? `Week ${week} is next. You will play one full game against your scheduled opponent; the other seven league games are simulated after your game.${previousResultText}`
+    ? `Week ${week} is next. You will play one full game against your scheduled opponent; the other seven league games are simulated after your game.${nextMatchConditions}${previousResultText}`
     : "The 15-game regular season is complete. The top eight teams qualify for the playoffs; playoff games will be added next.";
 
   const playNextButton = document.getElementById("franchisePlayWeekOverviewButton");
@@ -3926,6 +4079,68 @@ function buildFranchiseRoomRosterNames(userTeamId, opponentTeamId) {
   };
 }
 
+function applyFranchisePresentation(match) {
+  if (!match) return;
+  const userTeam = FRANCHISE_TEAMS.find(team => team.id === match.userTeamId || team.id === activeFranchise?.teamId);
+  const opponent = FRANCHISE_TEAMS.find(team => team.id === match.opponentId);
+  const time = ["noon", "afternoon", "night"].includes(match.kickoffTime) ? match.kickoffTime : "noon";
+  const weather = ["clear", "rain", "snow"].includes(match.weather) ? match.weather : "clear";
+  const daypartClass = time === "noon" ? "franchise-noon" : `franchise-${time}`;
+  const timeOfDayClass = time === "noon" ? "day" : time;
+  const gameScreenElement = document.getElementById("gameScreen");
+  const introElement = document.getElementById("pregameIntroOverlay");
+  const stadiumControls = document.getElementById("stadiumControls");
+
+  gameScreenElement.classList.remove("franchise-noon", "franchise-afternoon", "franchise-night");
+  gameScreenElement.classList.add(daypartClass);
+  introElement.classList.remove("franchise-noon", "franchise-afternoon", "franchise-night", "franchise-weather-rain", "franchise-weather-snow");
+  introElement.classList.add(daypartClass);
+  if (weather !== "clear") introElement.classList.add(`franchise-weather-${weather}`);
+
+  stadiumShell.classList.remove("day", "afternoon", "night", "rain", "snow");
+  stadiumShell.classList.add(timeOfDayClass);
+  if (weather !== "clear") stadiumShell.classList.add(weather);
+  stadiumWeatherSelect.disabled = true;
+  stadiumControls.style.display = "none";
+
+  const weatherText = franchiseWeatherLabel(weather);
+  const kickoffText = `${franchiseKickoffLabel(time)} ${time === "noon" ? "NOON" : time.toUpperCase()} KICKOFF`;
+  const matchupText = userTeam && opponent
+    ? `${userTeam.city.toUpperCase()} ${userTeam.name.toUpperCase()} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`
+    : "FRANCHISE GAME DAY";
+  const ribbonText = `WEEK ${match.week}  •  ${kickoffText}  •  ${weatherText}  •  ${match.isHome ? "HOME" : "AWAY"}`;
+  document.getElementById("franchiseGameRibbon").textContent = `${matchupText}  |  ${ribbonText}`;
+  document.getElementById("franchiseGameRibbon").style.display = "block";
+  document.getElementById("introGameInfo").textContent = `${matchupText}  •  ${ribbonText}`;
+
+  const teamALabel = document.getElementById("teamALabel");
+  const teamBLabel = document.getElementById("teamBLabel");
+  const teamACard = document.getElementById("teamACard");
+  const teamBCard = document.getElementById("teamBCard");
+  teamALabel.textContent = userTeam ? `${userTeam.city} ${userTeam.name}`.toUpperCase() : "TEAM A";
+  teamBLabel.textContent = opponent ? `${opponent.city} ${opponent.name}`.toUpperCase() : "TEAM B";
+  if (userTeam) teamACard.style.setProperty("--team-color", userTeam.color);
+  if (opponent) teamBCard.style.setProperty("--team-color", opponent.color);
+}
+
+function clearFranchisePresentation() {
+  const gameScreenElement = document.getElementById("gameScreen");
+  const introElement = document.getElementById("pregameIntroOverlay");
+  gameScreenElement.classList.remove("franchise-noon", "franchise-afternoon", "franchise-night");
+  introElement.classList.remove("franchise-noon", "franchise-afternoon", "franchise-night", "franchise-weather-rain", "franchise-weather-snow");
+  document.getElementById("franchiseGameRibbon").style.display = "none";
+  document.getElementById("introGameInfo").textContent = "";
+  document.getElementById("teamALabel").textContent = "TEAM A";
+  document.getElementById("teamBLabel").textContent = "TEAM B";
+  document.getElementById("teamACard").style.removeProperty("--team-color");
+  document.getElementById("teamBCard").style.removeProperty("--team-color");
+  stadiumShell.classList.remove("day", "afternoon", "rain", "snow");
+  stadiumShell.classList.add("night");
+  stadiumWeatherSelect.value = "night";
+  stadiumWeatherSelect.disabled = false;
+  document.getElementById("stadiumControls").style.display = "flex";
+}
+
 function startFranchiseWeek(gameId = null) {
   if (!activeFranchise || pendingFranchiseMatch) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
@@ -3947,16 +4162,27 @@ function startFranchiseWeek(gameId = null) {
     gameId: game.id,
     week: currentWeek,
     opponentId,
+    userTeamId: userTeam.id,
+    kickoffTime: game.kickoffTime || "noon",
+    weather: game.weather || "clear",
+    isHome: game.homeTeamId === userTeam.id,
     completed: false,
     saved: false
   };
 
   selectedEntryMode = "full";
   gameModeSelect.value = "full";
-  showGameSetup("full");
+  gameModeSelect.disabled = true;
+  modeSelectScreen.style.display = "none";
+  lobby.style.display = "none";
+  gameScreen.style.display = "block";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
   lobbyModeTitle.textContent = `FRANCHISE • WEEK ${currentWeek} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
-  document.getElementById("roomInfo").textContent = "Setting up your Franchise matchup...";
+  document.getElementById("roomInfo").textContent = "Starting your Franchise presentation...";
   status.textContent = `Week ${currentWeek}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
+  applyFranchisePresentation(pendingFranchiseMatch);
 
   const playerPosition = player.position.toLowerCase();
   const settings = {
@@ -3969,13 +4195,21 @@ function startFranchiseWeek(gameId = null) {
     franchiseMode: true,
     franchisePlayerName: player.name,
     franchisePlayerRole: playerPosition,
-    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponentId)
+    franchiseAppearance: currentAppearance,
+    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponentId),
+    franchiseKickoffTime: pendingFranchiseMatch.kickoffTime,
+    franchiseWeather: pendingFranchiseMatch.weather,
+    franchiseWeek: pendingFranchiseMatch.week
   };
 
   socket.emit("createRoom", settings, response => {
     if (response && response.success === false) {
-      status.textContent = response.message || "Could not create the Franchise game.";
+      const failureMessage = response.message || "Could not create the Franchise game.";
       pendingFranchiseMatch = null;
+      clearFranchisePresentation();
+      gameScreen.style.display = "none";
+      showFranchiseHub();
+      document.getElementById("franchiseHubNotice").textContent = failureMessage;
     }
   });
 }
@@ -5172,17 +5406,22 @@ socket.on("roomCreated", data => {
     "Room Code: " + roomCode;
 
   status.textContent = pendingFranchiseMatch
-    ? `Franchise Week ${pendingFranchiseMatch.week} is ready. You are playing as your selected roster player on Team A. Press SPACE to start.`
+    ? `Week ${pendingFranchiseMatch.week} presentation is starting...`
     : "Room created. Choose your team and position.";
 
   if (pendingFranchiseMatch) {
-    document.querySelector(".lobbySetupGrid").style.display = "none";
-    document.querySelector(".lobbyChoiceGrid").style.display = "none";
+    lobby.style.display = "none";
+    gameScreen.style.display = "block";
+    customizeScreen.style.display = "none";
+    endScreen.style.display = "none";
+    modeSelectScreen.style.display = "none";
+    hideFranchiseScreens();
+    applyFranchisePresentation(pendingFranchiseMatch);
+  } else {
+    showChatPanel();
   }
 
   gameModeSelect.disabled = true;
-  showChatPanel();
-
   socket.emit("updateAppearance", currentAppearance);
 });
 
@@ -5381,7 +5620,14 @@ function showIntroductionPlayer() {
   const player = introRoster[introIndex];
   const currentIndex = introIndex;
   introPanel.dataset.team = player.team === "B" ? "B" : "A";
-  introTeamTitle.textContent = "TEAM " + player.team + " WALKOUT";
+  if (pendingFranchiseMatch) {
+    const team = FRANCHISE_TEAMS.find(item => item.id === (player.team === "B" ? pendingFranchiseMatch.opponentId : pendingFranchiseMatch.userTeamId));
+    introTeamTitle.textContent = team ? `${team.city.toUpperCase()} ${team.name.toUpperCase()} WALKOUT` : `TEAM ${player.team} WALKOUT`;
+    if (team) introPanel.style.setProperty("--intro-accent", team.color);
+  } else {
+    introTeamTitle.textContent = "TEAM " + player.team + " WALKOUT";
+    introPanel.style.removeProperty("--intro-accent");
+  }
   introPlayerName.textContent = player.name || "PLAYER";
   introPlayerPosition.textContent = player.position || "PLAYER";
   introProgress.textContent =
@@ -5462,6 +5708,7 @@ readyButton.onclick = () => {
 socket.on("pregameIntroductionsStart", data => {
   postgameReplayClipsByPlayer.clear();
   endClientIntroductions();
+  if (pendingFranchiseMatch) applyFranchisePresentation(pendingFranchiseMatch);
   // Load everyone into the game screen before showing the introductions.
   // The overlay then plays on top of the field instead of holding players
   // in the lobby until the introductions finish.
@@ -6135,6 +6382,7 @@ document.getElementById("backButton").onclick = () => {
     backButton.textContent = "BACK TO LOBBY";
     restartButton.style.display = "inline-block";
     pendingFranchiseMatch = null;
+    clearFranchisePresentation();
     playStarted = false;
     playEnded = false;
     countdownStarted = false;
