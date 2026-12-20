@@ -691,23 +691,60 @@ button:disabled {
 
 
 /* Pregame introductions and player broadcast spotlight */
-#pregameIntroOverlay { position:fixed; inset:0; z-index:10000; display:none; align-items:center; justify-content:center; padding:18px; }
-#pregameIntroOverlay .introBackdrop { position:absolute; inset:0; background:radial-gradient(ellipse at center,rgba(27,65,96,.96),rgba(4,10,20,.99)); }
-#pregameIntroOverlay .introPanel { position:relative; width:min(520px,94vw); text-align:center; color:#fff; padding:26px 22px; border:2px solid #d5ad45; border-radius:16px; background:linear-gradient(145deg,#14283c,#07111d); box-shadow:0 18px 65px #000b; }
-.introEyebrow { color:#e7c66a; font-weight:900; letter-spacing:4px; font-size:12px; }
-#introTeamTitle { font-size:34px; font-weight:1000; margin:8px 0 0; }
-#introPlayerCanvas { display:block; width:180px; height:180px; margin:4px auto; background:radial-gradient(circle,#31516b,#122438 70%); border-radius:50%; }
-#introPlayerName { font-size:30px; font-weight:1000; text-transform:uppercase; letter-spacing:1px; }
-#introPlayerPosition { color:#f0ca62; font-size:15px; font-weight:900; letter-spacing:3px; margin-top:4px; }
-#introProgress { color:#bdcbd8; font-size:12px; margin:14px 0; }
-#skipIntroductionsButton { background:#d7a936; color:#101820; font-weight:1000; padding:12px 22px; border-radius:7px; }
+#pregameIntroOverlay { position:fixed; inset:0; z-index:10000; display:none; align-items:center; justify-content:center; padding:18px; overflow:hidden; background:#030914; }
+#pregameIntroOverlay .introBackdrop { position:absolute; inset:0; overflow:hidden; background:radial-gradient(ellipse at 50% 48%,rgba(25,62,91,.88),rgba(5,13,25,.97) 58%,#02050b 100%); }
+#pregameIntroOverlay .introBackdrop::before { content:""; position:absolute; inset:-40%; background:repeating-linear-gradient(112deg,transparent 0 13%,rgba(104,185,255,.07) 14%,transparent 16% 28%); transform:translateX(-30%); animation:introStadiumSweep 5.5s linear infinite; }
+#pregameIntroOverlay .introBackdrop::after { content:""; position:absolute; left:-10%; right:-10%; bottom:-22%; height:43%; background:repeating-linear-gradient(90deg,rgba(255,255,255,.12) 0 2px,transparent 2px 22px),linear-gradient(180deg,rgba(28,69,97,.25),rgba(3,8,15,.95)); transform:perspective(260px) rotateX(28deg); transform-origin:bottom; opacity:.5; }
+.introLight { position:absolute; top:-20%; width:34vw; height:120%; pointer-events:none; filter:blur(24px); opacity:.22; background:linear-gradient(180deg,rgba(161,218,255,.9),transparent 70%); transform-origin:top center; }
+.introLight.left { left:8%; transform:rotate(27deg); animation:introLightLeft 4s ease-in-out infinite alternate; }
+.introLight.right { right:8%; transform:rotate(-27deg); animation:introLightRight 4.5s ease-in-out infinite alternate; }
+#pregameIntroOverlay .introPanel { position:relative; z-index:2; width:min(720px,96vw); min-height:470px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#fff; padding:24px 28px 20px; border:1px solid rgba(211,226,241,.38); border-top:4px solid #d5ad45; background:linear-gradient(145deg,rgba(17,38,58,.94),rgba(3,10,20,.96)); box-shadow:0 24px 90px #000c,0 0 55px rgba(83,164,224,.12); overflow:hidden; }
+#pregameIntroOverlay .introPanel::before { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(115deg,transparent 20%,rgba(255,255,255,.055) 48%,transparent 64%); transform:translateX(-110%); animation:introPanelGlint 5s ease-in-out infinite; }
+#pregameIntroOverlay .introPanel[data-team="A"] { --intro-accent:#54b7ff; --intro-accent-soft:rgba(47,153,230,.28); }
+#pregameIntroOverlay .introPanel[data-team="B"] { --intro-accent:#ff665f; --intro-accent-soft:rgba(230,67,67,.27); }
+.introTopline { position:absolute; top:0; left:0; right:0; display:flex; justify-content:space-between; align-items:center; padding:11px 17px; background:rgba(0,0,0,.25); color:#a9bdce; font-size:10px; font-weight:900; letter-spacing:2px; }
+.introLive { color:#ff6d66; }
+.introLive::before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; border-radius:50%; background:#ff625b; box-shadow:0 0 10px #ff625b; animation:introLivePulse 1.2s infinite; }
+.introEyebrow { position:relative; color:#e7c66a; font-weight:900; letter-spacing:5px; font-size:11px; margin-top:17px; }
+#introTeamTitle { position:relative; font-size:clamp(32px,6vw,48px); line-height:1; font-weight:1000; letter-spacing:2px; margin:9px 0 0; text-shadow:0 4px 20px #000; }
+.introPlayerStage { position:relative; width:230px; height:205px; margin:5px auto -3px; display:grid; place-items:center; }
+.introPlayerStage::before { content:""; position:absolute; width:176px; height:176px; border-radius:50%; border:1px solid rgba(255,255,255,.12); box-shadow:0 0 0 13px rgba(255,255,255,.025),0 0 50px var(--intro-accent-soft,rgba(70,150,210,.25)); animation:introHaloPulse 2.4s ease-in-out infinite; }
+.introPlayerStage::after { content:""; position:absolute; bottom:8px; left:24px; right:24px; height:20px; border-radius:50%; background:var(--intro-accent-soft,rgba(70,150,210,.25)); filter:blur(15px); }
+#introPlayerCanvas { position:relative; z-index:1; display:block; width:190px; height:190px; margin:0 auto; filter:drop-shadow(0 10px 15px rgba(0,0,0,.45)); }
+.introPlayerInfo { position:relative; width:min(510px,100%); padding:12px 18px 11px; background:linear-gradient(90deg,transparent,rgba(0,0,0,.48) 16%,rgba(0,0,0,.48) 84%,transparent); border-top:1px solid rgba(255,255,255,.14); border-bottom:1px solid rgba(255,255,255,.14); }
+#introPlayerName { font-size:clamp(25px,4vw,36px); line-height:1.05; font-weight:1000; text-transform:uppercase; letter-spacing:1.5px; text-shadow:0 3px 15px #000; }
+#introPlayerPosition { color:var(--intro-accent,#f0ca62); font-size:13px; font-weight:1000; letter-spacing:4px; margin-top:7px; }
+#introProgress { color:#bdcbd8; font-size:10px; font-weight:900; letter-spacing:2px; margin:13px 0 7px; }
+.introProgressTrack { width:min(430px,85%); height:4px; margin:0 auto 13px; overflow:hidden; background:rgba(255,255,255,.14); }
+#introProgressFill { width:0%; height:100%; background:linear-gradient(90deg,#e4b748,var(--intro-accent,#57baff)); transition:width .25s ease; box-shadow:0 0 12px var(--intro-accent,#57baff); }
+.introBottomline { color:#91a6b8; font-size:9px; font-weight:900; letter-spacing:3px; margin-bottom:13px; }
+#skipIntroductionsButton { position:relative; z-index:2; background:rgba(215,169,54,.96); color:#101820; border:1px solid #f3d477; font-weight:1000; letter-spacing:1px; padding:10px 20px; border-radius:4px; box-shadow:0 4px 14px #0006; cursor:pointer; }
+#skipIntroductionsButton:hover { background:#f0c85f; transform:translateY(-1px); }
+.introPlayerReveal { animation:introPlayerReveal .48s cubic-bezier(.2,.8,.2,1) both; }
 #playerSpotlight { position:fixed; left:18px; bottom:18px; z-index:90; display:none; width:min(350px,calc(100vw - 36px)); padding:13px 17px; color:#fff; background:linear-gradient(110deg,#102a43,#07111c); border-left:5px solid #e7bd50; box-shadow:0 8px 28px #0009; animation:spotlightIn .25s ease-out; pointer-events:none; }
 .spotlightTeam { color:#e8c45c; font-size:11px; font-weight:900; letter-spacing:2px; }
 .spotlightName { font-size:23px; font-weight:1000; text-transform:uppercase; }
 .spotlightPosition { font-size:11px; color:#b9c8d5; font-weight:800; letter-spacing:1.5px; }
 .spotlightStats { margin-top:7px; font-size:12px; font-weight:800; color:#fff; }
 @keyframes spotlightIn { from { transform:translateX(-18px); opacity:0; } to { transform:translateX(0); opacity:1; } }
-@media(max-width:600px) { #pregameIntroOverlay .introPanel { padding:20px 14px; } #introPlayerName {font-size:24px;} #playerSpotlight {left:8px;bottom:8px;} }
+@keyframes introStadiumSweep { from { transform:translateX(-22%) rotate(0); } to { transform:translateX(22%) rotate(0); } }
+@keyframes introLightLeft { from { opacity:.12; transform:rotate(18deg) translateX(-12px); } to { opacity:.34; transform:rotate(37deg) translateX(25px); } }
+@keyframes introLightRight { from { opacity:.14; transform:rotate(-37deg) translateX(22px); } to { opacity:.32; transform:rotate(-17deg) translateX(-14px); } }
+@keyframes introPanelGlint { 0%,45% { transform:translateX(-110%); } 75%,100% { transform:translateX(110%); } }
+@keyframes introLivePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+@keyframes introHaloPulse { 0%,100% { transform:scale(.96); opacity:.65; } 50% { transform:scale(1.04); opacity:1; } }
+@keyframes introPlayerReveal { from { opacity:0; transform:translateY(25px) scale(.94); filter:blur(5px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+@media(max-width:600px) {
+  #pregameIntroOverlay { padding:9px; }
+  #pregameIntroOverlay .introPanel { width:100%; min-height:420px; padding:21px 12px 15px; }
+  .introPlayerStage { height:184px; margin-top:7px; }
+  #introPlayerCanvas { width:170px; height:170px; }
+  #introProgress { margin-top:10px; }
+  #playerSpotlight {left:8px;bottom:8px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  #pregameIntroOverlay *, #pregameIntroOverlay *::before, #pregameIntroOverlay *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
 
 /* Broadcast-style scoreboard */
 #scoreboard {
@@ -1290,14 +1327,27 @@ button:disabled {
   <h2>WR vs CB</h2>
 
   <div id="pregameIntroOverlay" style="display:none;">
-    <div class="introBackdrop"></div>
-    <div class="introPanel">
+    <div class="introBackdrop">
+      <div class="introLight left"></div>
+      <div class="introLight right"></div>
+    </div>
+    <div class="introPanel" data-team="A">
+      <div class="introTopline">
+        <span>WR vs CB  •  GAME DAY BROADCAST</span>
+        <span class="introLive">LIVE</span>
+      </div>
       <div class="introEyebrow">WELCOME TO GAME DAY</div>
       <div id="introTeamTitle">TEAM A</div>
-      <canvas id="introPlayerCanvas" width="180" height="180"></canvas>
-      <div id="introPlayerName">PLAYER</div>
-      <div id="introPlayerPosition">POSITION</div>
+      <div class="introPlayerStage">
+        <canvas id="introPlayerCanvas" width="190" height="190"></canvas>
+      </div>
+      <div class="introPlayerInfo" id="introPlayerInfo">
+        <div id="introPlayerName">PLAYER</div>
+        <div id="introPlayerPosition">POSITION</div>
+      </div>
       <div id="introProgress">STARTING LINEUP</div>
+      <div class="introProgressTrack"><div id="introProgressFill"></div></div>
+      <div class="introBottomline">THE FIELD IS SET  •  THE GAME IS NEXT</div>
       <button id="skipIntroductionsButton" type="button">SKIP INTRODUCTIONS</button>
     </div>
   </div>
@@ -1699,6 +1749,8 @@ let gameOver = false;
 let introRoster = [];
 let introIndex = 0;
 let introAdvanceTimer = null;
+let introAnimationFrame = null;
+let introPlayerStartedAt = 0;
 let spotlightTimer = null;
 
 const TOUCHDOWN_REPLAY_CAPTURE_MS = 2600;
@@ -3040,24 +3092,93 @@ document.querySelectorAll(".roleButton").forEach(button => {
   };
 });
 
+function stopIntroductionAnimation() {
+  if (introAnimationFrame) cancelAnimationFrame(introAnimationFrame);
+  introAnimationFrame = null;
+}
+
+function animateIntroductionAvatar(player, timestamp) {
+  const introCtx = introPlayerCanvas.getContext("2d");
+  const elapsed = timestamp - introPlayerStartedAt;
+  const walkDuration = 900;
+  const walkPhase = timestamp / 125;
+  const walkActive = elapsed < walkDuration;
+  const verticalLift = Math.max(0, 1 - Math.min(1, elapsed / 420));
+
+  introCtx.clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
+  introCtx.save();
+  introCtx.translate(0, verticalLift * 13);
+  drawAvatar(introCtx, 95, 96, {
+    ...player,
+    visualMoving: walkActive,
+    visualPhase: walkPhase,
+    visualReaction: null,
+    visualReactionUntil: 0
+  }, 3.35);
+  introCtx.restore();
+
+  if (walkActive) {
+    introAnimationFrame = requestAnimationFrame(nextTimestamp =>
+      animateIntroductionAvatar(player, nextTimestamp)
+    );
+  } else {
+    introAnimationFrame = null;
+  }
+}
+
 function showIntroductionPlayer() {
-  if (!introRoster.length || introIndex >= introRoster.length) return;
+  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
+  introAdvanceTimer = null;
+  stopIntroductionAnimation();
+
+  const introPanel = pregameIntroOverlay.querySelector(".introPanel");
+  const introPlayerInfo = document.getElementById("introPlayerInfo");
+  const introProgressFill = document.getElementById("introProgressFill");
+
+  if (!introRoster.length || introIndex >= introRoster.length) {
+    introPanel.dataset.team = "A";
+    introTeamTitle.textContent = "THE MATCHUP IS SET";
+    introPlayerName.textContent = "READY FOR KICKOFF";
+    introPlayerPosition.textContent = "THE FIELD IS YOURS";
+    introProgress.textContent = "STARTING LINEUP COMPLETE";
+    introProgressFill.style.width = "100%";
+    introPlayerCanvas.getContext("2d").clearRect(
+      0, 0, introPlayerCanvas.width, introPlayerCanvas.height
+    );
+    introPlayerInfo.classList.remove("introPlayerReveal");
+    void introPlayerInfo.offsetWidth;
+    introPlayerInfo.classList.add("introPlayerReveal");
+    return;
+  }
+
   const player = introRoster[introIndex];
+  const currentIndex = introIndex;
+  introPanel.dataset.team = player.team === "B" ? "B" : "A";
   introTeamTitle.textContent = "TEAM " + player.team;
   introPlayerName.textContent = player.name || "PLAYER";
   introPlayerPosition.textContent = player.position || "PLAYER";
-  introProgress.textContent = "STARTING LINEUP  •  " + (introIndex + 1) + " / " + introRoster.length;
-  const introCtx = introPlayerCanvas.getContext("2d");
-  introCtx.clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
-  drawAvatar(introCtx, 90, 91, { ...player, visualMoving:false, visualPhase:0, visualReaction:null, visualReactionUntil:0 }, 3.2);
+  introProgress.textContent =
+    "STARTING LINEUP  •  " + (currentIndex + 1) + " / " + introRoster.length;
+  introProgressFill.style.width =
+    (((currentIndex + 1) / introRoster.length) * 100) + "%";
+
+  introPlayerInfo.classList.remove("introPlayerReveal");
+  void introPlayerInfo.offsetWidth;
+  introPlayerInfo.classList.add("introPlayerReveal");
+
+  introPlayerStartedAt = performance.now();
+  introAnimationFrame = requestAnimationFrame(timestamp =>
+    animateIntroductionAvatar(player, timestamp)
+  );
+
   introIndex++;
-  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
   introAdvanceTimer = setTimeout(showIntroductionPlayer, 1250);
 }
 
 function endClientIntroductions() {
   if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
   introAdvanceTimer = null;
+  stopIntroductionAnimation();
   pregameIntroOverlay.style.display = "none";
 }
 
@@ -3105,6 +3226,7 @@ readyButton.onclick = () => {
 };
 
 socket.on("pregameIntroductionsStart", data => {
+  endClientIntroductions();
   // Load everyone into the game screen before showing the introductions.
   // The overlay then plays on top of the field instead of holding players
   // in the lobby until the introductions finish.
