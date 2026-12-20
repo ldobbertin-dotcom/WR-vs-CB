@@ -1502,6 +1502,228 @@ button:disabled {
   .franchiseHubStat strong { font-size: 19px; }
 }
 
+
+
+/* Franchise Mode: centered main-menu tile and season hub */
+#franchiseButton {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+#franchiseButton strong,
+#franchiseButton span {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.franchiseHubTabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 900px;
+  margin: 20px auto 14px;
+}
+.franchiseHubTab {
+  margin: 0;
+  padding: 12px 8px;
+  color: #dce7ef;
+  background: #1a3041;
+  border: 1px solid #536e82;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 1000;
+  letter-spacing: .7px;
+}
+.franchiseHubTab.active {
+  color: #18232c;
+  background: linear-gradient(135deg, #f2d06b, #c28d27);
+  border-color: #ffe9a0;
+}
+.franchiseHubPanel {
+  max-width: 900px;
+  margin: 0 auto;
+  text-align: left;
+}
+.franchisePanelHeading {
+  margin: 18px 0 5px;
+  color: #f2d06b;
+  font-size: 20px;
+  letter-spacing: .7px;
+  text-align: center;
+}
+.franchisePanelSubheading {
+  margin: 0 auto 16px;
+  color: #b9cbd8;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.franchiseOverviewCard {
+  padding: 17px;
+  border: 1px solid #496276;
+  border-radius: 10px;
+  background: #102130;
+  color: #d4e0e8;
+  line-height: 1.55;
+  text-align: center;
+}
+.franchiseRosterGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+  margin: 16px 0;
+}
+.franchisePlayerCard {
+  min-width: 0;
+  padding: 14px 8px;
+  border: 1px solid #536b7d;
+  border-top: 4px solid var(--team-color, #d5ae4e);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #20394d, #0d1b28);
+  text-align: center;
+}
+.franchisePlayerNumber {
+  color: #f2d06b;
+  font-size: 10px;
+  font-weight: 1000;
+  letter-spacing: 1px;
+}
+.franchisePlayerPosition {
+  margin: 5px 0 9px;
+  color: #a9c4d8;
+  font-size: 20px;
+  font-weight: 1000;
+}
+.franchisePlayerName {
+  min-height: 34px;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 900;
+  overflow-wrap: anywhere;
+}
+.franchiseNoOverallNote {
+  margin: 10px auto 0;
+  color: #bdcbd6;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.franchiseScheduleList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 15px 0;
+}
+.franchiseWeekCard {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #435c70;
+  border-radius: 8px;
+  background: #102130;
+}
+.franchiseWeekCard.current {
+  border-color: #eac765;
+  box-shadow: inset 0 0 0 1px #eac76555;
+}
+.franchiseWeekNumber {
+  color: #f2d06b;
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: .5px;
+}
+.franchiseWeekOpponent { min-width: 0; }
+.franchiseWeekOpponent strong {
+  display: block;
+  color: #fff;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.franchiseWeekOpponent span {
+  display: block;
+  margin-top: 3px;
+  color: #9fb2c1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .7px;
+}
+.franchiseWeekStatus {
+  color: #b8c7d2;
+  font-size: 10px;
+  font-weight: 1000;
+  letter-spacing: .6px;
+  text-align: right;
+  white-space: nowrap;
+}
+.franchiseWeekStatus.upcoming { color: #9db3c4; }
+.franchiseWeekStatus.final { color: #7be0a1; }
+.franchiseStandingsWrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #445d71;
+  border-radius: 9px;
+  background: #0e1d29;
+}
+.franchiseStandingsTable {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.franchiseStandingsTable th,
+.franchiseStandingsTable td {
+  padding: 10px 9px;
+  border-bottom: 1px solid #30475a;
+  text-align: center;
+  white-space: nowrap;
+}
+.franchiseStandingsTable th {
+  position: sticky;
+  top: 0;
+  color: #f2d06b;
+  background: #20384b;
+  font-size: 10px;
+  letter-spacing: .7px;
+}
+.franchiseStandingsTable td:nth-child(2),
+.franchiseStandingsTable th:nth-child(2) { text-align: left; }
+.franchiseStandingsTable tr:last-child td { border-bottom: 0; }
+.franchiseStandingsTable tr.playoffTeam td:first-child {
+  border-left: 4px solid #55c98b;
+}
+.franchiseStandingsTable tr.userTeam {
+  background: #f2d06b18;
+  font-weight: 1000;
+}
+.franchisePlayoffLegend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 10px 2px 0;
+  color: #adbfcc;
+  font-size: 11px;
+}
+.franchisePlayoffDot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: #55c98b;
+}
+@media (max-width: 700px) {
+  .franchiseRosterGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .franchisePlayerCard:last-child { grid-column: 1 / -1; }
+  .franchiseScheduleList { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .franchiseHubTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .franchiseWeekCard { grid-template-columns: 48px minmax(0, 1fr) auto; padding: 9px 7px; gap: 6px; }
+  .franchiseWeekStatus { font-size: 9px; }
+}
+
 </style>
 </head>
 
@@ -1771,7 +1993,7 @@ button:disabled {
   <div class="franchiseHero">
     <div class="franchiseEyebrow">Franchise Central</div>
     <h2>YOUR FRANCHISE</h2>
-    <p>Your team has been selected and your franchise save has been created.</p>
+    <p>Your roster, 15-game schedule, and league standings are ready.</p>
   </div>
 
   <div id="franchiseHubTeamBanner" class="franchiseHubTeamBanner">
@@ -1786,7 +2008,43 @@ button:disabled {
     <div class="franchiseHubStat"><strong id="franchiseHubProgress">0 / 15</strong><span>GAMES PLAYED</span></div>
   </div>
 
-  <p id="franchiseHubNotice">Your franchise is saved in this browser. The next build step is setting up your five-player roster, the 15-game schedule, and the season standings.</p>
+  <div class="franchiseHubTabs" role="tablist" aria-label="Franchise sections">
+    <button class="franchiseHubTab active" type="button" data-franchise-view="overview" role="tab" aria-selected="true">OVERVIEW</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="standings" role="tab" aria-selected="false">STANDINGS</button>
+  </div>
+
+  <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
+    <h3 class="franchisePanelHeading">SEASON 1</h3>
+    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your five-player roster and 15-game schedule have been created.</div>
+    <div class="franchiseFormatBar">
+      <span>16 TEAMS</span>
+      <span>15 WEEKS</span>
+      <span>TOP 8 MAKE PLAYOFFS</span>
+      <span>5 PLAYERS PER TEAM</span>
+    </div>
+  </section>
+
+  <section id="franchiseRosterPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">YOUR FIVE-PLAYER ROSTER</h3>
+    <p class="franchisePanelSubheading">These five players stay on your team for the entire season. You can make one roster change each offseason.</p>
+    <div id="franchiseRosterGrid" class="franchiseRosterGrid"></div>
+    <p class="franchiseNoOverallNote">Every player has equal ability. There are no overall ratings or player upgrades.</p>
+  </section>
+
+  <section id="franchiseSchedulePanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">15-GAME REGULAR-SEASON SCHEDULE</h3>
+    <p class="franchisePanelSubheading">You play every other team exactly once. Each week has one matchup for every team.</p>
+    <div id="franchiseScheduleList" class="franchiseScheduleList"></div>
+  </section>
+
+  <section id="franchiseStandingsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">LEAGUE STANDINGS</h3>
+    <p class="franchisePanelSubheading">The top eight teams qualify for the playoffs. Standings update when franchise game results are connected.</p>
+    <div id="franchiseStandingsWrap" class="franchiseStandingsWrap"></div>
+    <div class="franchisePlayoffLegend"><span class="franchisePlayoffDot"></span> Top 8 playoff positions</div>
+  </section>
 
   <div class="franchiseHubButtons">
     <button id="franchiseHubMenuButton" class="franchiseSecondaryButton" type="button">FRANCHISE MENU</button>
@@ -3100,6 +3358,98 @@ const FRANCHISE_TEAMS = [
   { id: "orlando-inferno", city: "Orlando", name: "Inferno", mark: "OI", color: "#cb5948" }
 ];
 
+const FRANCHISE_FIRST_NAMES = [
+  "Alex", "Avery", "Blake", "Cameron", "Casey", "Charlie", "Dakota", "Drew",
+  "Elliot", "Emerson", "Finley", "Hayden", "Jordan", "Kai", "Logan", "Micah",
+  "Morgan", "Parker", "Quinn", "Reese", "Riley", "Rowan", "Sam", "Sawyer",
+  "Shawn", "Taylor", "Terry", "Adrian", "Andre", "Austin", "Carter", "Cole",
+  "Damian", "Evan", "Gavin", "Isaiah", "Jalen", "Jesse", "Landon", "Malik",
+  "Mason", "Nico", "Noah", "Owen", "Preston", "Ronan", "Tanner", "Tyler"
+];
+const FRANCHISE_LAST_NAMES = [
+  "Adams", "Anderson", "Baker", "Bennett", "Brooks", "Bryant", "Campbell", "Carter",
+  "Clark", "Coleman", "Collins", "Cooper", "Cox", "Davis", "Edwards", "Evans",
+  "Foster", "Garcia", "Gray", "Green", "Hall", "Harris", "Hayes", "Henderson",
+  "Hill", "Howard", "Jackson", "James", "Jenkins", "Johnson", "Jones", "Kelly",
+  "King", "Lee", "Lewis", "Long", "Martin", "Miller", "Mitchell", "Moore",
+  "Morgan", "Morris", "Nelson", "Parker", "Perry", "Peterson", "Phillips", "Powell",
+  "Price", "Reed", "Richardson", "Rivera", "Roberts", "Robinson", "Rogers", "Ross",
+  "Russell", "Sanders", "Scott", "Simmons", "Stewart", "Taylor", "Thomas", "Thompson",
+  "Turner", "Walker", "Ward", "Washington", "White", "Williams", "Wilson", "Wright",
+  "Young", "Barnes", "Bishop", "Chavez", "Dixon", "Ellis", "Fisher", "Gibson"
+];
+
+function generateLeagueRosters() {
+  const usedNames = new Set();
+  const rosters = {};
+  const positions = ["QB", "WR", "WR", "CB", "CB"];
+
+  for (const team of FRANCHISE_TEAMS) {
+    rosters[team.id] = positions.map((position, index) => {
+      let name = "";
+      let attempts = 0;
+      do {
+        const first = FRANCHISE_FIRST_NAMES[Math.floor(Math.random() * FRANCHISE_FIRST_NAMES.length)];
+        const last = FRANCHISE_LAST_NAMES[Math.floor(Math.random() * FRANCHISE_LAST_NAMES.length)];
+        name = `${first} ${last}`;
+        attempts++;
+      } while (usedNames.has(name) && attempts < 300);
+      usedNames.add(name);
+      return {
+        id: `${team.id}-player-${index + 1}`,
+        name,
+        position
+      };
+    });
+  }
+
+  return rosters;
+}
+
+function generateRoundRobinSchedule() {
+  const rotation = FRANCHISE_TEAMS.map(team => team.id);
+  const weeks = [];
+
+  // The circle method creates 15 rounds. Each team plays once per week
+  // and faces every other team exactly once across the season.
+  for (let week = 1; week <= 15; week++) {
+    const games = [];
+    for (let i = 0; i < 8; i++) {
+      let homeTeamId = rotation[i];
+      let awayTeamId = rotation[15 - i];
+      if ((week + i) % 2 === 0) {
+        [homeTeamId, awayTeamId] = [awayTeamId, homeTeamId];
+      }
+      games.push({
+        id: `s1-w${week}-${i + 1}`,
+        week,
+        homeTeamId,
+        awayTeamId,
+        played: false,
+        homeScore: null,
+        awayScore: null
+      });
+    }
+    weeks.push({ week, games });
+    rotation.splice(1, 0, rotation.pop());
+  }
+
+  return weeks;
+}
+
+function hasValidFranchiseRosters(rosters) {
+  return Boolean(rosters && FRANCHISE_TEAMS.every(team =>
+    Array.isArray(rosters[team.id]) &&
+    rosters[team.id].length === 5 &&
+    rosters[team.id].every(player => player && player.name && player.position)
+  ));
+}
+
+function hasValidFranchiseSchedule(schedule) {
+  return Array.isArray(schedule) && schedule.length === 15 &&
+    schedule.every((week, index) => Array.isArray(week.games) && week.games.length === 8 && week.week === index + 1);
+}
+
 let selectedFranchiseTeam = null;
 let activeFranchise = loadFranchiseSave();
 
@@ -3110,16 +3460,23 @@ function loadFranchiseSave() {
     const saved = JSON.parse(raw);
     const team = FRANCHISE_TEAMS.find(item => item.id === saved.teamId);
     if (!team) return null;
-    return {
-      version: 1,
+
+    const normalized = {
+      version: 2,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
       losses: Math.max(0, Number(saved.losses) || 0),
       ties: Math.max(0, Number(saved.ties) || 0),
       gamesPlayed: Math.max(0, Math.min(15, Number(saved.gamesPlayed) || 0)),
-      createdAt: saved.createdAt || new Date().toISOString()
+      createdAt: saved.createdAt || new Date().toISOString(),
+      rosters: hasValidFranchiseRosters(saved.rosters) ? saved.rosters : generateLeagueRosters(),
+      schedule: hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule()
     };
+
+    // Upgrade saves created by the first Franchise Mode build.
+    localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(normalized));
+    return normalized;
   } catch (error) {
     console.warn("[franchise] Could not load local franchise save:", error.message);
     return null;
@@ -3128,6 +3485,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
+    save.version = 2;
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     return true;
@@ -3139,6 +3497,72 @@ function saveFranchiseSave(save) {
 
 function franchiseTeamForSave(save) {
   return save ? FRANCHISE_TEAMS.find(team => team.id === save.teamId) || null : null;
+}
+
+function getFranchiseStandings(save) {
+  const table = FRANCHISE_TEAMS.map(team => ({
+    team,
+    gamesPlayed: 0,
+    wins: 0,
+    losses: 0,
+    ties: 0,
+    pointsFor: 0,
+    pointsAgainst: 0
+  }));
+  const byId = Object.fromEntries(table.map(row => [row.team.id, row]));
+
+  for (const week of (save.schedule || [])) {
+    for (const game of (week.games || [])) {
+      if (!game.played || !Number.isFinite(Number(game.homeScore)) || !Number.isFinite(Number(game.awayScore))) continue;
+      const home = byId[game.homeTeamId];
+      const away = byId[game.awayTeamId];
+      if (!home || !away) continue;
+      const homeScore = Number(game.homeScore);
+      const awayScore = Number(game.awayScore);
+      home.gamesPlayed++;
+      away.gamesPlayed++;
+      home.pointsFor += homeScore;
+      home.pointsAgainst += awayScore;
+      away.pointsFor += awayScore;
+      away.pointsAgainst += homeScore;
+      if (homeScore > awayScore) {
+        home.wins++;
+        away.losses++;
+      } else if (awayScore > homeScore) {
+        away.wins++;
+        home.losses++;
+      } else {
+        home.ties++;
+        away.ties++;
+      }
+    }
+  }
+
+  return table.sort((a, b) => {
+    const aPct = a.gamesPlayed ? (a.wins + a.ties * 0.5) / a.gamesPlayed : 0;
+    const bPct = b.gamesPlayed ? (b.wins + b.ties * 0.5) / b.gamesPlayed : 0;
+    const aDiff = a.pointsFor - a.pointsAgainst;
+    const bDiff = b.pointsFor - b.pointsAgainst;
+    return bPct - aPct || bDiff - aDiff || b.pointsFor - a.pointsFor || a.team.name.localeCompare(b.team.name);
+  });
+}
+
+function getFranchiseCurrentWeek(save) {
+  const teamSchedule = (save.schedule || []).map(week => ({
+    week: week.week,
+    game: week.games.find(game => game.homeTeamId === save.teamId || game.awayTeamId === save.teamId)
+  })).filter(item => item.game);
+  const next = teamSchedule.find(item => !item.game.played);
+  return next ? next.week : 16;
+}
+
+function syncFranchiseTeamRecord(save) {
+  const teamStats = getFranchiseStandings(save).find(row => row.team.id === save.teamId);
+  if (!teamStats) return;
+  save.wins = teamStats.wins;
+  save.losses = teamStats.losses;
+  save.ties = teamStats.ties;
+  save.gamesPlayed = teamStats.gamesPlayed;
 }
 
 function refreshFranchiseMenu() {
@@ -3203,6 +3627,88 @@ function selectFranchiseTeam(teamId) {
   franchiseTeamMessage.textContent = "";
 }
 
+function setFranchiseView(viewName) {
+  const validViews = ["overview", "roster", "schedule", "standings"];
+  const view = validViews.includes(viewName) ? viewName : "overview";
+  document.querySelectorAll(".franchiseHubTab").forEach(button => {
+    const active = button.dataset.franchiseView === view;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  validViews.forEach(name => {
+    const panel = document.getElementById(`franchise${name[0].toUpperCase()}${name.slice(1)}Panel`);
+    if (panel) panel.hidden = name !== view;
+  });
+}
+
+function renderFranchiseRoster(team) {
+  const roster = activeFranchise.rosters?.[team.id] || [];
+  const container = document.getElementById("franchiseRosterGrid");
+  container.innerHTML = roster.map((player, index) => `
+    <div class="franchisePlayerCard" style="--team-color:${team.color}">
+      <div class="franchisePlayerNumber">PLAYER ${String(index + 1).padStart(2, "0")}</div>
+      <div class="franchisePlayerPosition">${player.position}</div>
+      <div class="franchisePlayerName">${player.name}</div>
+    </div>
+  `).join("");
+}
+
+function renderFranchiseSchedule(team) {
+  const container = document.getElementById("franchiseScheduleList");
+  const currentWeek = getFranchiseCurrentWeek(activeFranchise);
+  const rows = (activeFranchise.schedule || []).map(week => {
+    const game = week.games.find(item => item.homeTeamId === team.id || item.awayTeamId === team.id);
+    if (!game) return "";
+    const isHome = game.homeTeamId === team.id;
+    const opponentId = isHome ? game.awayTeamId : game.homeTeamId;
+    const opponent = FRANCHISE_TEAMS.find(item => item.id === opponentId);
+    if (!opponent) return "";
+    const side = isHome ? "HOME" : "AWAY";
+    const status = game.played
+      ? `FINAL ${isHome ? game.homeScore : game.awayScore}-${isHome ? game.awayScore : game.homeScore}`
+      : "UPCOMING";
+    const statusClass = game.played ? "final" : "upcoming";
+    return `
+      <div class="franchiseWeekCard ${week.week === currentWeek ? "current" : ""}">
+        <div class="franchiseWeekNumber">WEEK ${week.week}</div>
+        <div class="franchiseWeekOpponent">
+          <strong>${isHome ? "vs." : "@"} ${opponent.city} ${opponent.name}</strong>
+          <span>${side}</span>
+        </div>
+        <div class="franchiseWeekStatus ${statusClass}">${status}</div>
+      </div>
+    `;
+  });
+  container.innerHTML = rows.join("");
+}
+
+function renderFranchiseStandings(team) {
+  const standings = getFranchiseStandings(activeFranchise);
+  const rows = standings.map((row, index) => {
+    const teamName = `${row.team.city} ${row.team.name}`;
+    const diff = row.pointsFor - row.pointsAgainst;
+    const diffText = diff > 0 ? `+${diff}` : String(diff);
+    const record = `${row.wins}-${row.losses}-${row.ties}`;
+    const classes = [index < 8 ? "playoffTeam" : "", row.team.id === team.id ? "userTeam" : ""].filter(Boolean).join(" ");
+    return `<tr class="${classes}">
+      <td>${index + 1}</td>
+      <td>${teamName}${row.team.id === team.id ? " (YOU)" : ""}</td>
+      <td>${record}</td>
+      <td>${row.gamesPlayed}</td>
+      <td>${row.pointsFor}</td>
+      <td>${row.pointsAgainst}</td>
+      <td>${diffText}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("franchiseStandingsWrap").innerHTML = `
+    <table class="franchiseStandingsTable">
+      <thead><tr><th>RK</th><th>TEAM</th><th>W-L-T</th><th>GP</th><th>PF</th><th>PA</th><th>DIFF</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  `;
+}
+
 function showFranchiseHub() {
   const team = franchiseTeamForSave(activeFranchise);
   if (!team) {
@@ -3210,6 +3716,7 @@ function showFranchiseHub() {
     return;
   }
 
+  syncFranchiseTeamRecord(activeFranchise);
   modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
@@ -3227,6 +3734,17 @@ function showFranchiseHub() {
   document.getElementById("franchiseHubSeason").textContent = String(activeFranchise.season);
   document.getElementById("franchiseHubRecord").textContent = `${activeFranchise.wins}-${activeFranchise.losses}-${activeFranchise.ties}`;
   document.getElementById("franchiseHubProgress").textContent = `${activeFranchise.gamesPlayed} / 15`;
+
+  const week = getFranchiseCurrentWeek(activeFranchise);
+  const notice = document.getElementById("franchiseHubNotice");
+  notice.textContent = week <= 15
+    ? `Your five-player roster is ready. Week ${week} is next, and you will face every other team once. The schedule and standings are saved in this browser. Franchise games will be connected to the playable field game in a later step.`
+    : "The 15-game regular season is complete. Your final standings are ready for the playoff stage, which will be added next.";
+
+  renderFranchiseRoster(team);
+  renderFranchiseSchedule(team);
+  renderFranchiseStandings(team);
+  setFranchiseView("overview");
 }
 
 franchiseButton.addEventListener("click", showFranchiseMenu);
@@ -3248,20 +3766,25 @@ franchiseTeamGrid.addEventListener("click", event => {
 confirmFranchiseTeamButton.addEventListener("click", () => {
   if (!selectedFranchiseTeam) return;
   const newSave = {
-    version: 1,
+    version: 2,
     teamId: selectedFranchiseTeam.id,
     season: 1,
     wins: 0,
     losses: 0,
     ties: 0,
     gamesPlayed: 0,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    rosters: generateLeagueRosters(),
+    schedule: generateRoundRobinSchedule()
   };
   if (!saveFranchiseSave(newSave)) {
     franchiseTeamMessage.textContent = "Your browser could not save this franchise. Check its storage settings and try again.";
     return;
   }
   showFranchiseHub();
+});
+document.querySelectorAll(".franchiseHubTab").forEach(button => {
+  button.addEventListener("click", () => setFranchiseView(button.dataset.franchiseView));
 });
 document.getElementById("franchiseHubMenuButton").addEventListener("click", showFranchiseMenu);
 document.getElementById("franchiseHubLobbyButton").addEventListener("click", showModeSelectScreen);
