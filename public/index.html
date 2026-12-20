@@ -1125,6 +1125,58 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Player accounts and saved career profile */
+#accountToolbar {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  width:min(900px,96vw); margin:10px auto 16px; padding:12px 16px;
+  border:1px solid #526b7e; border-radius:10px;
+  background:linear-gradient(110deg,#20384b,#142433); text-align:left;
+}
+.accountToolbarText { min-width:0; }
+.accountEyebrow { color:#f0ce6b; font-size:11px; font-weight:1000; letter-spacing:2px; margin-bottom:4px; }
+#accountStatus { color:#d6e2eb; font-size:13px; line-height:1.35; }
+.accountToolbarButtons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
+#accountToolbar button { margin:0; white-space:nowrap; background:#d5a83f; color:#17202a; font-size:12px; padding:10px 13px; }
+#accountCareerButton { background:#367da8 !important; color:white !important; }
+#accountModal {
+  display:none; position:fixed; inset:0; z-index:10050; align-items:center; justify-content:center;
+  padding:16px; background:rgba(3,9,15,.82); backdrop-filter:blur(4px);
+}
+#accountCard {
+  position:relative; width:min(540px,96vw); max-height:92vh; overflow:auto;
+  padding:24px 22px 20px; border:1px solid #71899b; border-radius:14px;
+  background:linear-gradient(145deg,#20394d,#0d1b28 75%); box-shadow:0 20px 55px #000b;
+  text-align:left; color:#edf4f8;
+}
+#accountCard h2 { margin:0 35px 7px 0; color:#f0ce6b; text-align:left; letter-spacing:1px; }
+#accountCard p { color:#c6d3dd; font-size:13px; line-height:1.45; }
+#accountCloseButton {
+  position:absolute; top:12px; right:12px; margin:0; padding:4px 10px;
+  background:#3a5267; color:white; font-size:22px; line-height:1.2;
+}
+.accountField { display:block; margin:12px 0 5px; color:#c9d9e5; font-size:12px; font-weight:900; letter-spacing:.6px; }
+#accountCard input { display:block; width:100%; margin:0; padding:12px; border:1px solid #60788b; border-radius:6px; background:#f1f5f7; color:#10202d; font-size:15px; }
+.accountActions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+.accountActions button { flex:1 1 130px; margin:0; background:#238c55; }
+#accountSignInButton { background:#317faf; }
+#accountSignOutButton { background:#a94444; }
+#accountMessage { min-height:20px; margin-top:12px; color:#f0ce6b; font-size:13px; line-height:1.4; }
+#accountWelcome { margin:12px 0; color:#fff; font-weight:900; font-size:18px; }
+#careerStatsGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:15px 0; }
+.careerStat { padding:10px 8px; border:1px solid #455f73; border-radius:7px; background:#142838; text-align:center; }
+.careerStat strong { display:block; color:#f0ce6b; font-size:20px; font-weight:1000; }
+.careerStat span { display:block; margin-top:3px; color:#c7d5df; font-size:10px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; }
+#accountCareerNote { color:#9fb3c2; font-size:11px; }
+@media (max-width:620px) {
+  #accountToolbar { align-items:stretch; flex-direction:column; }
+  .accountToolbarButtons { justify-content:stretch; }
+  .accountToolbarButtons button { flex:1; }
+  #accountCard { padding:22px 15px 16px; }
+  #careerStatsGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
 </style>
 </head>
 
@@ -1157,6 +1209,17 @@ button:disabled {
         <input id="roomInput" placeholder="Enter room code" maxlength="4">
         <button id="joinButton">Join Room</button>
       </div>
+    </div>
+  </div>
+
+  <div id="accountToolbar">
+    <div class="accountToolbarText">
+      <div class="accountEyebrow">PLAYER ACCOUNT</div>
+      <div id="accountStatus">Playing as a guest — sign in to save your character and career stats.</div>
+    </div>
+    <div class="accountToolbarButtons">
+      <button id="accountOpenButton" type="button">SIGN IN / CREATE ACCOUNT</button>
+      <button id="accountCareerButton" type="button" style="display:none;">MY CAREER</button>
     </div>
   </div>
 
@@ -1565,10 +1628,50 @@ button:disabled {
   <button id="restartButton">RESTART DRIVE</button>
 </div>
 
+<div id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+  <div id="accountCard">
+    <button id="accountCloseButton" type="button" aria-label="Close account window">×</button>
+    <h2 id="accountModalTitle">PLAYER ACCOUNT</h2>
+    <div id="accountSignedOut">
+      <p>Create an account to keep your character customization and career stats when you come back.</p>
+      <label class="accountField" for="accountEmailInput">EMAIL</label>
+      <input id="accountEmailInput" type="email" autocomplete="email" placeholder="you@example.com" required>
+      <label class="accountField" for="accountPasswordInput">PASSWORD</label>
+      <input id="accountPasswordInput" type="password" autocomplete="current-password" minlength="8" placeholder="At least 8 characters" required>
+      <label class="accountField" for="accountCreateNameInput">PLAYER NAME (FOR NEW ACCOUNTS)</label>
+      <input id="accountCreateNameInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Choose your player name">
+      <div class="accountActions">
+        <button id="accountSignInButton" type="button">SIGN IN</button>
+        <button id="accountCreateButton" type="button">CREATE ACCOUNT</button>
+      </div>
+    </div>
+    <div id="accountSignedIn" style="display:none;">
+      <div id="accountWelcome"></div>
+      <div id="careerStatsGrid"></div>
+      <p id="accountCareerNote">Career totals update when a completed game ends. Only games played while signed in are saved.</p>
+      <div class="accountActions">
+        <button id="accountSignOutButton" type="button">SIGN OUT</button>
+      </div>
+    </div>
+    <div id="accountMessage" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
 <script src="/socket.io/socket.io.js"></script>
 
-<script>
-const socket = io();
+<script type="module">
+import { authClient } from "/auth-client.bundle.js";
+
+const socket = window.io({
+  auth: async callback => {
+    try {
+      const result = await authClient.token();
+      callback(result?.data?.token ? { token: result.data.token } : {});
+    } catch (error) {
+      callback({});
+    }
+  }
+});
 
 const lobby = document.getElementById("lobby");
 const gameScreen = document.getElementById("gameScreen");
@@ -2525,6 +2628,7 @@ pantsSelect.addEventListener("change", () => {
 
 saveAppearanceButton.onclick = () => {
   currentAppearance = { ...editingAppearance };
+  saveSignedInProfile().catch(error => showAccountMessage(error.message));
 
   if (roomCode && socket.connected) {
     socket.emit("updateAppearance", currentAppearance);
@@ -2758,10 +2862,12 @@ savePlayerNameButton.onclick = () => {
   if (!roomCode) {
     status.textContent =
       "Name saved for the room you create or join.";
+    saveSignedInProfile().catch(error => showAccountMessage(error.message));
     return;
   }
 
   socket.emit("setLobbyChatName", requestedName);
+  saveSignedInProfile().catch(error => showAccountMessage(error.message));
   status.textContent = "Player name updated.";
 };
 
@@ -4432,6 +4538,14 @@ socket.on("gameOver", data => {
 
   endScreen.style.display = "flex";
   startPostgamePresentation(data);
+
+  // The server emits gameOver only after the career save has completed.
+  // Refresh the account panel so its totals include this game immediately.
+  if (signedInAccount) {
+    refreshAccountState().catch(error => {
+      console.warn("[account] Could not refresh career totals:", error.message);
+    });
+  }
 });
 
 socket.on("playerLeft", () => {
@@ -5486,6 +5600,277 @@ function gameLoop(timestamp) {
 }
 
 gameLoop();
+
+// --------------------------------------------------
+// NEON PLAYER ACCOUNTS
+// --------------------------------------------------
+const accountModal = document.getElementById("accountModal");
+const accountOpenButton = document.getElementById("accountOpenButton");
+const accountCareerButton = document.getElementById("accountCareerButton");
+const accountCloseButton = document.getElementById("accountCloseButton");
+const accountStatus = document.getElementById("accountStatus");
+const accountSignedOut = document.getElementById("accountSignedOut");
+const accountSignedIn = document.getElementById("accountSignedIn");
+const accountEmailInput = document.getElementById("accountEmailInput");
+const accountPasswordInput = document.getElementById("accountPasswordInput");
+const accountCreateNameInput = document.getElementById("accountCreateNameInput");
+const accountSignInButton = document.getElementById("accountSignInButton");
+const accountCreateButton = document.getElementById("accountCreateButton");
+const accountSignOutButton = document.getElementById("accountSignOutButton");
+const accountWelcome = document.getElementById("accountWelcome");
+const careerStatsGrid = document.getElementById("careerStatsGrid");
+const accountMessage = document.getElementById("accountMessage");
+
+let signedInAccount = null;
+let savedPlayerProfile = null;
+let accountBusy = false;
+
+function showAccountMessage(message = "") {
+  accountMessage.textContent = String(message || "");
+}
+
+function openAccountModal() {
+  showAccountMessage("");
+  accountModal.style.display = "flex";
+}
+
+function closeAccountModal() {
+  accountModal.style.display = "none";
+}
+
+function accountErrorMessage(error, fallback) {
+  return error?.message || error?.error?.message || fallback;
+}
+
+async function getNeonAccessToken() {
+  const result = await authClient.token();
+  if (result?.error) throw new Error(result.error.message || "Could not verify your sign-in.");
+  const token = result?.data?.token;
+  if (!token) throw new Error("Your sign-in session is not ready. Please sign in again.");
+  return token;
+}
+
+async function accountApi(path, options = {}) {
+  const token = await getNeonAccessToken();
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`,
+      ...(options.headers || {})
+    }
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
+  return payload;
+}
+
+function renderCareerStats(profile) {
+  const items = [
+    ["games_played", "Games"],
+    ["wins", "Wins"],
+    ["losses", "Losses"],
+    ["ties", "Ties"],
+    ["passing_yards", "Pass yards"],
+    ["passing_touchdowns", "Pass TDs"],
+    ["passing_interceptions", "QB INTs"],
+    ["catches", "Catches"],
+    ["receiving_yards", "Rec. yards"],
+    ["receiving_touchdowns", "Rec. TDs"],
+    ["tackles", "Tackles"],
+    ["defensive_interceptions", "Def. INTs"]
+  ];
+
+  careerStatsGrid.replaceChildren();
+  for (const [key, label] of items) {
+    const card = document.createElement("div");
+    card.className = "careerStat";
+    const value = document.createElement("strong");
+    value.textContent = Number(profile?.[key] || 0).toLocaleString();
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    card.append(value, caption);
+    careerStatsGrid.append(card);
+  }
+}
+
+function applySavedProfile(profile) {
+  savedPlayerProfile = profile || null;
+  if (!profile) return;
+
+  const savedName = String(profile.display_name || "Player").slice(0, 16);
+  playerNameInput.value = savedName;
+  desiredChatName = savedName;
+
+  currentAppearance = {
+    ...DEFAULT_APPEARANCE,
+    ...(profile.appearance && typeof profile.appearance === "object" ? profile.appearance : {})
+  };
+  editingAppearance = { ...currentAppearance };
+  loadAppearanceEditor();
+
+  if (roomCode && socket.connected) {
+    socket.emit("setLobbyChatName", savedName);
+    socket.emit("updateAppearance", currentAppearance);
+  }
+}
+
+function renderAccountState() {
+  const signedIn = Boolean(signedInAccount);
+  accountSignedOut.style.display = signedIn ? "none" : "block";
+  accountSignedIn.style.display = signedIn ? "block" : "none";
+  accountCareerButton.style.display = signedIn ? "inline-block" : "none";
+  accountOpenButton.textContent = signedIn ? "ACCOUNT" : "SIGN IN / CREATE ACCOUNT";
+
+  if (signedIn) {
+    const playerName = savedPlayerProfile?.display_name || signedInAccount.name || "Player";
+    accountStatus.textContent = `Signed in as ${playerName}. Character and career totals are saved.`;
+    accountWelcome.textContent = `WELCOME, ${playerName.toUpperCase()}`;
+    renderCareerStats(savedPlayerProfile || {});
+  } else {
+    accountStatus.textContent = "Playing as a guest — sign in to save your character and career stats.";
+  }
+}
+
+async function authenticateCurrentSocket() {
+  const token = await getNeonAccessToken();
+  return new Promise((resolve, reject) => {
+    socket.emit("authenticateAccount", token, result => {
+      if (result?.success) resolve(true);
+      else reject(new Error(result?.message || "The game could not link your account."));
+    });
+  });
+}
+
+async function refreshAccountState() {
+  const sessionResult = await authClient.getSession();
+  if (sessionResult?.error) throw new Error(sessionResult.error.message || "Could not check your sign-in.");
+  const user = sessionResult?.data?.user || null;
+
+  if (!user) {
+    signedInAccount = null;
+    savedPlayerProfile = null;
+    renderAccountState();
+    return;
+  }
+
+  signedInAccount = user;
+  await authenticateCurrentSocket();
+  const payload = await accountApi("/api/profile");
+  applySavedProfile(payload.profile);
+  renderAccountState();
+}
+
+async function saveSignedInProfile() {
+  if (!signedInAccount) return;
+  const payload = await accountApi("/api/profile", {
+    method: "PUT",
+    body: JSON.stringify({
+      displayName: playerNameInput.value.trim(),
+      appearance: currentAppearance
+    })
+  });
+  applySavedProfile(payload.profile);
+  renderAccountState();
+}
+
+accountOpenButton.addEventListener("click", openAccountModal);
+accountCareerButton.addEventListener("click", openAccountModal);
+accountCloseButton.addEventListener("click", closeAccountModal);
+accountModal.addEventListener("click", event => {
+  if (event.target === accountModal) closeAccountModal();
+});
+
+accountSignInButton.addEventListener("click", async () => {
+  if (accountBusy) return;
+  const email = accountEmailInput.value.trim();
+  const password = accountPasswordInput.value;
+  if (!email || !password) {
+    showAccountMessage("Enter your email and password.");
+    return;
+  }
+
+  accountBusy = true;
+  accountSignInButton.disabled = true;
+  accountCreateButton.disabled = true;
+  showAccountMessage("Signing in...");
+  try {
+    const result = await authClient.signIn.email({ email, password });
+    if (result?.error) throw new Error(result.error.message || "Sign-in failed.");
+    await refreshAccountState();
+    showAccountMessage("Signed in. Your character and career profile are ready.");
+  } catch (error) {
+    showAccountMessage(accountErrorMessage(error, "Could not sign in. Check your details and try again."));
+  } finally {
+    accountBusy = false;
+    accountSignInButton.disabled = false;
+    accountCreateButton.disabled = false;
+  }
+});
+
+accountCreateButton.addEventListener("click", async () => {
+  if (accountBusy) return;
+  const email = accountEmailInput.value.trim();
+  const password = accountPasswordInput.value;
+  const name = accountCreateNameInput.value.trim() || playerNameInput.value.trim() || "Player";
+  if (!email || !password) {
+    showAccountMessage("Enter an email and password to create your account.");
+    return;
+  }
+  if (password.length < 8) {
+    showAccountMessage("Use a password with at least 8 characters.");
+    return;
+  }
+
+  accountBusy = true;
+  accountSignInButton.disabled = true;
+  accountCreateButton.disabled = true;
+  showAccountMessage("Creating your account...");
+  try {
+    const result = await authClient.signUp.email({ email, password, name });
+    if (result?.error) throw new Error(result.error.message || "Account creation failed.");
+
+    // Some configurations return a user without an active session; sign in once in that case.
+    const session = await authClient.getSession();
+    if (!session?.data?.user) {
+      const signInResult = await authClient.signIn.email({ email, password });
+      if (signInResult?.error) throw new Error(signInResult.error.message || "Account created. Please sign in.");
+    }
+
+    await refreshAccountState();
+    showAccountMessage("Account created. Your player profile is saved.");
+  } catch (error) {
+    showAccountMessage(accountErrorMessage(error, "Could not create your account. Try another email."));
+  } finally {
+    accountBusy = false;
+    accountSignInButton.disabled = false;
+    accountCreateButton.disabled = false;
+  }
+});
+
+accountSignOutButton.addEventListener("click", async () => {
+  if (accountBusy) return;
+  accountBusy = true;
+  accountSignOutButton.disabled = true;
+  try {
+    await authClient.signOut();
+    socket.emit("clearAccountAuth");
+    signedInAccount = null;
+    savedPlayerProfile = null;
+    renderAccountState();
+    showAccountMessage("You are signed out. Guest games will not update career totals.");
+  } catch (error) {
+    showAccountMessage(accountErrorMessage(error, "Could not sign out."));
+  } finally {
+    accountBusy = false;
+    accountSignOutButton.disabled = false;
+  }
+});
+
+refreshAccountState().catch(error => {
+  console.warn("[account] Could not restore saved profile:", error.message);
+  renderAccountState();
+});
 </script>
 </body>
 </html>
