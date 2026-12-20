@@ -277,6 +277,30 @@ button:disabled {
   padding: 18px;
 }
 
+#postgameShow {
+  width: min(900px, 96vw);
+  margin: 10px auto 16px;
+  padding: 22px clamp(16px, 3vw, 30px);
+  border: 1px solid rgba(116, 171, 207, .55);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 0%, #24445b 0%, #102536 48%, #09131d 100%);
+  box-shadow: 0 14px 42px #0009;
+  text-align: center;
+}
+.postgameEyebrow { color: #e9c45c; font-size: 11px; font-weight: 1000; letter-spacing: 3px; }
+#postgameSpeaker { margin-top: 17px; color: #8ecbfa; font-size: 12px; font-weight: 1000; letter-spacing: 2px; text-transform: uppercase; }
+#postgameLine { min-height: 76px; display: flex; align-items: center; justify-content: center; max-width: 780px; margin: 10px auto; font-size: clamp(19px, 3.2vw, 29px); line-height: 1.28; font-weight: 900; }
+#postgameHighlight { min-height: 28px; color: #f3d77e; font-size: 13px; font-weight: 800; }
+.postgameBottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; color: #9db1c1; font-size: 10px; font-weight: 900; letter-spacing: 1px; }
+#skipPostgameButton { border: 1px solid #efcf75; border-radius: 5px; padding: 10px 14px; background: #d7a936; color: #111b23; font-weight: 1000; cursor: pointer; }
+#skipPostgameButton:hover { background: #f0c85f; }
+#mvpRevealCard { display: none; width: min(900px, 96vw); margin: 10px auto 18px; padding: 22px 16px; border: 2px solid #d9b64b; border-radius: 14px; text-align: center; background: radial-gradient(circle at 50% 0%, #69521b 0%, #172b3a 55%, #09131d 100%); box-shadow: 0 0 32px #d8b44735; }
+#mvpRevealCard .mvpEyebrow { color: #ffdf75; font-size: 12px; font-weight: 1000; letter-spacing: 4px; }
+#mvpName { margin: 10px 0 4px; color: white; font-size: clamp(30px, 5vw, 48px); font-weight: 1000; text-transform: uppercase; text-shadow: 0 4px 15px #000; }
+#mvpTeam { color: #f0ce6b; font-size: 13px; font-weight: 1000; letter-spacing: 2px; }
+#mvpStats { max-width: 760px; margin: 12px auto 0; color: #e5edf4; font-size: 15px; line-height: 1.5; font-weight: 800; }
+#gameStatsHeading, #statsContainer { display: none; }
+
 #statsContainer {
   width: min(1100px, 96vw);
   max-height: 55vh;
@@ -1482,7 +1506,23 @@ button:disabled {
 <div id="endScreen">
   <h1 id="endTitle">GAME OVER</h1>
   <div id="finalScore"></div>
-  <h2>GAME STATS</h2>
+  <div id="postgameShow" aria-live="polite">
+    <div class="postgameEyebrow">POSTGAME REPORT</div>
+    <div id="postgameSpeaker">ANNOUNCER 1</div>
+    <div id="postgameLine">What a game. Let's take a look at the biggest moments.</div>
+    <div id="postgameHighlight"></div>
+    <div class="postgameBottom">
+      <span id="postgameProgress">GAME RECAP</span>
+      <button id="skipPostgameButton" type="button">SKIP TO MVP »</button>
+    </div>
+  </div>
+  <div id="mvpRevealCard">
+    <div class="mvpEyebrow">MOST VALUABLE PLAYER</div>
+    <div id="mvpName">GAME MVP</div>
+    <div id="mvpTeam"></div>
+    <div id="mvpStats"></div>
+  </div>
+  <h2 id="gameStatsHeading">GAME STATS</h2>
   <div id="statsContainer"></div>
   <button id="backButton">BACK TO LOBBY</button>
   <button id="restartButton">RESTART DRIVE</button>
@@ -1521,6 +1561,18 @@ const endScreen = document.getElementById("endScreen");
 const endTitle = document.getElementById("endTitle");
 const restartButton = document.getElementById("restartButton");
 const statsContainer = document.getElementById("statsContainer");
+const postgameShow = document.getElementById("postgameShow");
+const postgameSpeaker = document.getElementById("postgameSpeaker");
+const postgameLine = document.getElementById("postgameLine");
+const postgameHighlight = document.getElementById("postgameHighlight");
+const postgameProgress = document.getElementById("postgameProgress");
+const skipPostgameButton = document.getElementById("skipPostgameButton");
+const mvpRevealCard = document.getElementById("mvpRevealCard");
+const mvpName = document.getElementById("mvpName");
+const mvpTeam = document.getElementById("mvpTeam");
+const mvpStats = document.getElementById("mvpStats");
+const gameStatsHeading = document.getElementById("gameStatsHeading");
+const backButton = document.getElementById("backButton");
 const aimInfo = document.getElementById("aimInfo");
 
 const gameModeSelect = document.getElementById("gameModeSelect");
@@ -1777,6 +1829,12 @@ let quarter = 1;
 let overtime = false;
 let overtimeNumber = 0;
 let gameOver = false;
+let postgameScript = [];
+let postgameScriptIndex = 0;
+let postgameTimer = null;
+let postgameSpeechToken = 0;
+let currentPostgameData = null;
+let postgameVoices = [];
 let introRoster = [];
 let introIndex = 0;
 let introAdvanceTimer = null;
@@ -2764,6 +2822,229 @@ function renderGameStats(stats) {
   table.appendChild(tbody);
   statsContainer.appendChild(table);
 }
+
+function getPlayerActivity(player) {
+  return [
+    "tackles", "catches", "receivingYards", "passingYards",
+    "defensiveInterceptions", "qbInterceptions",
+    "passingTouchdowns", "receivingTouchdowns"
+  ].reduce((sum, key) => sum + (Number(player?.[key]) || 0), 0);
+}
+
+function getPlayerGameRating(player) {
+  const stats = player || {};
+  return (Number(stats.passingYards) || 0) * 0.045 +
+    (Number(stats.passingTouchdowns) || 0) * 8 +
+    (Number(stats.catches) || 0) * 1.5 +
+    (Number(stats.receivingYards) || 0) * 0.06 +
+    (Number(stats.receivingTouchdowns) || 0) * 8 +
+    (Number(stats.defensiveInterceptions) || 0) * 9 +
+    (Number(stats.tackles) || 0) * 1.25 -
+    (Number(stats.qbInterceptions) || 0) * 2;
+}
+
+function formatPlayerGameStats(player) {
+  const stats = player || {};
+  const parts = [];
+  const passingYards = Number(stats.passingYards) || 0;
+  const passingTouchdowns = Number(stats.passingTouchdowns) || 0;
+  const catches = Number(stats.catches) || 0;
+  const receivingYards = Number(stats.receivingYards) || 0;
+  const receivingTouchdowns = Number(stats.receivingTouchdowns) || 0;
+  const interceptions = Number(stats.defensiveInterceptions) || 0;
+  const quarterbackInterceptions = Number(stats.qbInterceptions) || 0;
+  const tackles = Number(stats.tackles) || 0;
+
+  if (passingYards) parts.push(`${passingYards} passing yards`);
+  if (passingTouchdowns) parts.push(`${passingTouchdowns} passing ${passingTouchdowns === 1 ? "touchdown" : "touchdowns"}`);
+  if (catches || receivingYards) parts.push(`${catches} ${catches === 1 ? "catch" : "catches"} for ${receivingYards} receiving yards`);
+  if (receivingTouchdowns) parts.push(`${receivingTouchdowns} receiving ${receivingTouchdowns === 1 ? "touchdown" : "touchdowns"}`);
+  if (interceptions) parts.push(`${interceptions} ${interceptions === 1 ? "interception" : "interceptions"}`);
+  if (quarterbackInterceptions) parts.push(`${quarterbackInterceptions} ${quarterbackInterceptions === 1 ? "interception thrown" : "interceptions thrown"}`);
+  if (tackles) parts.push(`${tackles} ${tackles === 1 ? "tackle" : "tackles"}`);
+
+  return parts.length ? parts.join(", ") : "an important all-around performance";
+}
+
+function buildPostgameScript(data) {
+  const stats = Array.isArray(data.stats) ? data.stats : [];
+  const activePlayers = stats
+    .filter(player => getPlayerActivity(player) > 0)
+    .sort((a, b) => getPlayerGameRating(b) - getPlayerGameRating(a));
+
+  const mvp = activePlayers[0] || stats[0] || {
+    name: "Team Effort", team: "-"
+  };
+
+  const highlights = (Array.isArray(data.highlights) ? data.highlights : [])
+    .slice()
+    .sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0));
+
+  const lines = [];
+  const scoreText = `Team A ${data.teamAScore} to Team B ${data.teamBScore}`;
+  if (data.winner === "TIE") {
+    lines.push({ speaker: 0, text: `What a battle! We finish all even, ${scoreText}.`, highlight: "FINAL SCORE" });
+  } else {
+    lines.push({ speaker: 0, text: `That's the final! Team ${data.winner} takes the win, ${scoreText}.`, highlight: "FINAL SCORE" });
+  }
+
+  lines.push({
+    speaker: 1,
+    text: "Let's look back at some of the plays and performances that shaped this game.",
+    highlight: "THE BIG MOMENTS"
+  });
+
+  const selectedHighlights = highlights.slice(0, 4);
+  selectedHighlights.forEach((play, index) => {
+    const name = play.playerName || "The team";
+    let text = play.detail || "A huge moment in this game.";
+    let label = "KEY PLAY";
+
+    if (play.type === "touchdown") label = "TOUCHDOWN";
+    else if (play.type === "interception") label = "GAME-CHANGING INTERCEPTION";
+    else if (play.type === "completion") label = `${Number(play.yards) || 0}-YARD COMPLETION`;
+    else if (play.type === "fieldGoalMade") label = "FIELD GOAL";
+    else if (play.type === "fieldGoalMissed") label = "FIELD GOAL ATTEMPT";
+    else if (play.type === "tackle") label = "BIG DEFENSIVE STOP";
+    else if (play.type === "sack") label = "SACK";
+
+    if (!play.detail && play.team) text = `${name} made a big play for Team ${play.team}.`;
+    lines.push({ speaker: index % 2, text, highlight: label });
+  });
+
+  const otherStandouts = activePlayers
+    .filter(player => player.id !== mvp.id)
+    .slice(0, 2);
+  otherStandouts.forEach((player, index) => {
+    lines.push({
+      speaker: index % 2,
+      text: `And a great game from ${player.name} of Team ${player.team}. They finished with ${formatPlayerGameStats(player)}.`,
+      highlight: "PLAYER SPOTLIGHT"
+    });
+  });
+
+  lines.push({
+    speaker: 0,
+    text: "And now, it's time to name tonight's most valuable player.",
+    highlight: "THE MVP ANNOUNCEMENT"
+  });
+  lines.push({
+    speaker: 1,
+    text: `Your GAME MVP is ${mvp.name}${mvp.team === "AI" ? "" : ` of Team ${mvp.team}`}!`,
+    highlight: "YOUR GAME MVP"
+  });
+  lines.push({
+    speaker: 0,
+    text: `${mvp.name} had a standout performance with ${formatPlayerGameStats(mvp)}. Congratulations!`,
+    highlight: "MOST VALUABLE PLAYER"
+  });
+
+  return { lines, mvp };
+}
+
+function loadPostgameVoices() {
+  if (typeof speechSynthesis === "undefined") return [];
+  const voices = speechSynthesis.getVoices();
+  const englishVoices = voices.filter(voice => /^en([-_]|$)/i.test(voice.lang || ""));
+  postgameVoices = englishVoices.length ? englishVoices : voices;
+  return postgameVoices;
+}
+
+function finishPostgameShow() {
+  if (postgameTimer) {
+    clearTimeout(postgameTimer);
+    postgameTimer = null;
+  }
+  postgameSpeechToken++;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+
+  postgameShow.style.display = "none";
+  mvpRevealCard.style.display = "block";
+  gameStatsHeading.style.display = "block";
+  statsContainer.style.display = "block";
+  backButton.style.display = "inline-block";
+  restartButton.style.display = "none";
+}
+
+function playNextPostgameLine() {
+  if (postgameScriptIndex >= postgameScript.length) {
+    finishPostgameShow();
+    return;
+  }
+
+  const line = postgameScript[postgameScriptIndex];
+  const lineNumber = postgameScriptIndex + 1;
+  postgameSpeaker.textContent = line.speaker === 0 ? "ANNOUNCER 1" : "ANNOUNCER 2";
+  postgameLine.textContent = line.text;
+  postgameHighlight.textContent = line.highlight || "";
+  postgameProgress.textContent = `POSTGAME ${lineNumber} / ${postgameScript.length}`;
+
+  const token = ++postgameSpeechToken;
+  const advance = () => {
+    if (token !== postgameSpeechToken) return;
+    postgameScriptIndex++;
+    postgameTimer = setTimeout(() => {
+      postgameTimer = null;
+      playNextPostgameLine();
+    }, 550);
+  };
+
+  if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") {
+    const words = line.text.split(/\s+/).length;
+    postgameTimer = setTimeout(advance, Math.max(3000, words * 350));
+    return;
+  }
+
+  loadPostgameVoices();
+  const utterance = new SpeechSynthesisUtterance(line.text);
+  const voice = postgameVoices[line.speaker] || postgameVoices[0];
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang || "en-US";
+  utterance.rate = line.speaker === 0 ? 0.96 : 1.02;
+  utterance.pitch = line.speaker === 0 ? 0.88 : 1.12;
+  utterance.volume = 1;
+  let advanced = false;
+  const finishLine = () => {
+    if (advanced || token !== postgameSpeechToken) return;
+    advanced = true;
+    if (postgameTimer) clearTimeout(postgameTimer);
+    postgameTimer = null;
+    advance();
+  };
+  utterance.onend = finishLine;
+  utterance.onerror = finishLine;
+  const estimatedSpeechTime = Math.max(5000, line.text.split(/\s+/).length * 430);
+  postgameTimer = setTimeout(finishLine, estimatedSpeechTime);
+  speechSynthesis.speak(utterance);
+}
+
+function startPostgamePresentation(data) {
+  currentPostgameData = data;
+  const result = buildPostgameScript(data);
+  postgameScript = result.lines;
+  postgameScriptIndex = 0;
+
+  mvpName.textContent = result.mvp.name || "Team Effort";
+  mvpTeam.textContent = result.mvp.team === "AI"
+    ? "AI QUARTERBACK  •  GAME MVP"
+    : result.mvp.team && result.mvp.team !== "-"
+      ? `TEAM ${result.mvp.team}  •  GAME MVP`
+      : "GAME MVP";
+  mvpStats.textContent = formatPlayerGameStats(result.mvp);
+
+  postgameShow.style.display = "block";
+  mvpRevealCard.style.display = "none";
+  gameStatsHeading.style.display = "none";
+  statsContainer.style.display = "none";
+  backButton.style.display = "none";
+  restartButton.style.display = "none";
+
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  loadPostgameVoices();
+  playNextPostgameLine();
+}
+
+skipPostgameButton.addEventListener("click", finishPostgameShow);
 
 function clearBallVisuals() {
   ball = null;
@@ -3830,8 +4111,8 @@ socket.on("gameOver", data => {
 
   renderGameStats(data.stats || []);
 
-  restartButton.style.display = "none";
   endScreen.style.display = "flex";
+  startPostgamePresentation(data);
 });
 
 socket.on("playerLeft", () => {
@@ -3850,6 +4131,15 @@ socket.on("playerLeft", () => {
 
   callingPlayers = {};
 
+  if (postgameTimer) clearTimeout(postgameTimer);
+  postgameTimer = null;
+  postgameSpeechToken++;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  postgameShow.style.display = "block";
+  mvpRevealCard.style.display = "none";
+  gameStatsHeading.style.display = "none";
+  statsContainer.style.display = "none";
+  backButton.style.display = "inline-block";
   endScreen.style.display = "none";
   customizeScreen.style.display = "none";
   lobby.style.display = "block";
