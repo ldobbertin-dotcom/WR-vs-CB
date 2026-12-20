@@ -173,12 +173,13 @@ const QB_OFFSET = 55;
 const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
+const AI_WR_PASS_TARGET_SPEED = 10.2;
 const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 5.7;
 const AI_CB_PASS_SPEED = 5.9;
 const AI_CB_CARRY_CHASE_SPEED = 6.8;
-const AI_CB_RETURN_SPEED = 6.4;
-const AI_WR_RETURN_CHASE_SPEED = 6.1;
+const AI_CB_RETURN_SPEED = 5.5;
+const AI_WR_RETURN_CHASE_SPEED = 6.35;
 const AI_CB_REACTION_DELAY_MS = 200;
 const INTERCEPTION_PAUSE_MS = 1800;
 const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
@@ -366,11 +367,13 @@ function getFranchiseAINames(room, team, position) {
 
   let options = [...names];
   if (team === "A" && room.franchisePlayerName) {
-    if (position === "wr" && room.franchisePlayerPosition === "WR") {
-      options = options.filter(name => name !== room.franchisePlayerName);
+    if (position === "wr") {
+      if (room.franchisePlayerPosition === "WR") {
+        options = options.filter(name => name !== room.franchisePlayerName);
+      } else if (room.franchisePlayerPosition === "CB") {
+        options = options.slice(0, 1);
+      }
     }
-    // The selected human is also the second defensive back whenever their
-    // team is on defense, so only one AI cornerback is needed for Team A.
     if (position === "cb") {
       if (room.franchisePlayerPosition === "CB") {
         options = options.filter(name => name !== room.franchisePlayerName);
@@ -424,6 +427,17 @@ function getEffectiveRole(room, player) {
 
   if (player.offensiveRole === "alltimeqb") {
     return "qb";
+  }
+
+  // A franchise player selected from the CB roster is controlled on defense.
+  // When that team has possession, the same player fills the second receiver
+  // spot so the human remains involved on every possession.
+  if (
+    room.franchiseMode &&
+    player.team === "A" &&
+    player.offensiveRole === "cb"
+  ) {
+    return player.team === room.possessionTeam ? "wr" : "cb";
   }
 
   if (player.team === room.possessionTeam) {
@@ -529,7 +543,7 @@ function hasHumanQB(room) {
 
 function getReceivers(room) {
   const humans = getOffensivePlayers(room).filter(
-    p => p.offensiveRole === "wr"
+    p => getEffectiveRole(room, p) === "wr"
   );
   const ai = getAIReceivers(room);
   return [...humans, ...ai].sort(
@@ -789,6 +803,9 @@ function setAIRoute(receiver, route) {
   receiver.routeStep = 0;
   receiver.routeStartX = receiver.x;
   receiver.routeStartY = receiver.y;
+  receiver.routeFinished = false;
+  receiver.vx = 0;
+  receiver.vy = 0;
 }
 
 function assignNextAIRoute(room) {
@@ -1560,8 +1577,8 @@ async function finishGame(room) {
 async function beginNextPossession(room, spot, options = {}) {
   if (room.gameOver) return;
 
-  const previousTeam = room.possessionTeam;
-  const nextTeam = otherTeam(previousTeam);
+  const previousTeam = options.completedPossessionTeam || room.possessionTeam;
+  const nextTeam = options.nextPossessionTeam || otherTeam(previousTeam);
 
   if (isClassic(room)) {
     room.possessionTeam = nextTeam;
@@ -1661,7 +1678,7 @@ async function beginNextPossession(room, spot, options = {}) {
 }
 
 
-function scheduleTouchdownNextPossession(room, spot) {
+function scheduleTouchdownNextPossession(room, spot, possessionOptions = {}) {
   clearTimeout(room.touchdownTimer);
 
   room.touchdownTimer = setTimeout(() => {
@@ -1670,7 +1687,7 @@ function scheduleTouchdownNextPossession(room, spot) {
     // A room may have been removed while the celebration was playing.
     if (rooms[room.code] !== room || room.gameOver) return;
 
-    beginNextPossession(room, spot);
+    beginNextPossession(room, spot, possessionOptions);
   }, TOUCHDOWN_POSSESSION_DELAY_MS);
 }
 
@@ -1716,16 +1733,22 @@ function finishDown(room, reason) {
         points: 7
       });
 
-      // A return touchdown ends the return team's possession just like
-      // any other touchdown, so rotate from the scoring team to its opponent.
+      // The intercepted team's drive is the possession that just ended.
+      // Award the next scheduled possession to the team that returned the pick,
+      // otherwise the original offense can receive back-to-back possessions.
+      // This keeps the one-possession-per-team-per-quarter format consistent.
       room.possessionTeam = returningTeam;
 
       // Keep the scorer on the field while the touchdown popup and
-      // two-second celebration play before the next possession begins.
+      // celebration play before the next possession begins.
       updateRoom(room);
       scheduleTouchdownNextPossession(
         room,
-        getTargetEnd(returningTeam)
+        getTargetEnd(returningTeam),
+        {
+          completedPossessionTeam: originalOffense,
+          nextPossessionTeam: returningTeam
+        }
       );
       return;
     }
@@ -2019,7 +2042,24 @@ function throwPass(room, target, bullet = false, targetReceiverId = null) {
   room.ballInFlight = true;
   room.ballPosition = { x: ballX, y: ballY };
   room.passTarget = passTarget;
-  room.passTargetReceiverId = typeof targetReceiverId === "string" ? targetReceiverId : null;
+
+  let intendedReceiverId = typeof targetReceiverId === "string" ? targetReceiverId : null;
+  if (!intendedReceiverId) {
+    // Franchise has one human-controlled player and AI receivers. When the
+    // human QB throws into a receiver's area, send the nearest AI WR to the
+    // actual ball target instead of letting that receiver keep running the route.
+    const closestReceiver = getReceivers(room)
+      .map(receiver => ({
+        receiver,
+        distance: Math.hypot(receiver.x - passTarget.x, receiver.y - passTarget.y)
+      }))
+      .sort((a, b) => a.distance - b.distance)[0];
+
+    if (closestReceiver?.receiver?.isAI) {
+      intendedReceiverId = closestReceiver.receiver.id;
+    }
+  }
+  room.passTargetReceiverId = intendedReceiverId;
   room.interceptionSpot = null;
   room.currentPass = {
     passerId: qb.id,
@@ -2250,7 +2290,7 @@ function updateAIReceiverOne(room, now, receiver) {
         receiver,
         room.passTarget.x,
         room.passTarget.y,
-        AI_WR_SPEED
+        AI_WR_PASS_TARGET_SPEED
       )
     ) {
       broadcastPlayerMove(room, receiver);
@@ -2276,9 +2316,34 @@ function updateAIReceiverOne(room, now, receiver) {
 
   if (
     room.hasCaughtBall ||
+    receiver.routeFinished ||
     !receiver.route ||
     !receiver.route.points.length
   ) return;
+
+  // When a route reaches the red-zone area, finish straight ahead and stop
+  // once the receiver reaches the goal line. Do not keep switching routes
+  // or trying to run beyond the field, which caused the end-zone jitter.
+  if (getDistanceToTargetYards(room.possessionTeam, receiver.x) <= 12) {
+    const stopX = targetEnd - direction * 4;
+    const oldX = receiver.x;
+    const oldY = receiver.y;
+    const remaining = Math.abs(stopX - receiver.x);
+    if (remaining <= 5) {
+      receiver.routeFinished = true;
+      receiver.vx = 0;
+      receiver.vy = 0;
+      return;
+    }
+
+    if (moveToward(receiver, stopX, receiver.y, AI_WR_SPEED, FIELD_START + 5, FIELD_END - 5)) {
+      receiver.vx = (receiver.x - oldX) * 20;
+      receiver.vy = (receiver.y - oldY) * 20;
+      receiver.lastMoveAt = now;
+      broadcastPlayerMove(room, receiver);
+    }
+    return;
+  }
 
   let step = receiver.routeStep || 0;
 
@@ -2302,14 +2367,6 @@ function updateAIReceiverOne(room, now, receiver) {
   );
 
   targetY = Math.max(25, Math.min(475, targetY));
-
-  // Once the receiver gets within 12 yards of the goal line, stop
-  // following lateral route waypoints and attack the end zone directly.
-  // This prevents routes from getting stuck running sideways on the goal line.
-  if (getDistanceToTargetYards(room.possessionTeam, receiver.x) <= 12) {
-    targetX = targetEnd + direction * 40;
-    targetY = receiver.y;
-  }
 
   const distance = Math.hypot(
     targetX - receiver.x,
@@ -2503,12 +2560,14 @@ function createAIPlayers(room) {
     if (room.franchiseMode && team === "A") {
       if (room.franchisePlayerPosition === "WR") {
         receiverNames = receiverNames.filter(name => name !== room.franchisePlayerName);
-      }
-      if (room.franchisePlayerPosition === "CB") {
+      } else if (room.franchisePlayerPosition === "CB") {
+        // The selected CB becomes WR2 while Team A is on offense.
+        receiverNames = receiverNames.slice(0, 1);
         cornerbackNames = cornerbackNames.filter(name => name !== room.franchisePlayerName);
-      } else {
-        // The human becomes a defender when Team A is on defense. Count that
-        // avatar as one of Team A's two cornerbacks for the field formation.
+      }
+
+      if (room.franchisePlayerPosition !== "CB") {
+        // A selected QB or WR becomes the second CB whenever Team A defends.
         cornerbackNames = cornerbackNames.slice(0, 1);
       }
     }
@@ -2535,6 +2594,7 @@ function createAIPlayers(room) {
         routeStep: 0,
         routeStartX: 0,
         routeStartY: 0,
+        routeFinished: false,
         appearance: {
           hairColor: "black",
           hairLength: "short",
@@ -3490,7 +3550,7 @@ io.on("connection", socket => {
     if (
       !caller ||
       caller.team !== room.possessionTeam ||
-      caller.offensiveRole !== "wr"
+      getEffectiveRole(room, caller) !== "wr"
     ) return;
 
     const isBullet = Boolean(data && data.bullet);
