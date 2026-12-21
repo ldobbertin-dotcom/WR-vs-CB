@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WR vs CB — Website Statistics</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px; min-height: 100vh;
+      background: #121d29; color: #f4f7fb;
+      font-family: Arial, sans-serif;
+    }
+    .wrap { width: min(900px, 100%); margin: 28px auto; }
+    .eyebrow { color: #f2d06b; font-size: 11px; font-weight: 800; letter-spacing: 3px; }
+    h1 { margin: 8px 0; font-size: clamp(30px, 5vw, 42px); }
+    .sub { color: #b9c8d6; line-height: 1.55; max-width: 680px; }
+    .panel {
+      margin-top: 22px; padding: 20px; border: 1px solid #40566a;
+      border-radius: 14px; background: #1b2b3a;
+    }
+    label { display: block; margin-bottom: 8px; font-weight: 700; }
+    input {
+      width: 100%; padding: 13px; border-radius: 8px; border: 1px solid #60778d;
+      background: #0f1a25; color: white; font-size: 16px;
+    }
+    button {
+      border: 0; border-radius: 8px; padding: 12px 16px; margin-top: 12px;
+      background: #247bb8; color: white; font-weight: 800; cursor: pointer;
+    }
+    button.secondary { background: #40566a; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #message { min-height: 20px; color: #ffd778; font-size: 14px; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
+    .toolbar button { margin-top: 0; }
+    .updated { color: #aebdcb; font-size: 13px; }
+    .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin-top:16px; }
+    .stat {
+      padding:18px; border:1px solid #40566a; border-radius:12px;
+      background:linear-gradient(145deg, #20374a, #192a39);
+      min-height:128px;
+    }
+    .stat small { display:block; color:#b9c8d6; font-weight:700; letter-spacing:.7px; text-transform:uppercase; }
+    .value { display:block; margin:10px 0 5px; font-size:clamp(30px, 5vw, 40px); font-weight:900; font-variant-numeric:tabular-nums; }
+    .detail { color:#aebdcb; font-size:13px; }
+    .privacy { margin-top:18px; color:#9fb0bf; font-size:13px; line-height:1.5; }
+    [hidden] { display:none !important; }
+    @media (max-width:560px) {
+      body { padding:16px; }
+      .wrap { margin:12px auto; }
+      .grid { grid-template-columns:1fr; }
+      .stat { min-height:110px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="eyebrow">WR VS CB • PRIVATE ADMIN</div>
+    <h1>Website Statistics</h1>
+    <p class="sub">See how many browsers have visited the game recently and how many are online now.</p>
+
+    <section class="panel" id="loginPanel">
+      <label for="adminKey">Website stats access key</label>
+      <input id="adminKey" type="password" autocomplete="current-password" placeholder="Enter your private access key">
+      <button id="loginButton" type="button">UNLOCK STATISTICS</button>
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="dashboard" hidden>
+      <div class="panel toolbar">
+        <span class="updated" id="lastUpdated">Not loaded yet</span>
+        <div>
+          <button class="secondary" id="refreshButton" type="button">REFRESH</button>
+          <button class="secondary" id="logoutButton" type="button">LOCK</button>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="stat">
+          <small>Online now</small>
+          <strong class="value" id="onlineNow">—</strong>
+          <span class="detail">Seen in the last 2 minutes</span>
+        </article>
+        <article class="stat">
+          <small>Unique visitors · last 24 hours</small>
+          <strong class="value" id="unique24">—</strong>
+          <span class="detail" id="visits24">— visits</span>
+        </article>
+        <article class="stat">
+          <small>Unique visitors · today</small>
+          <strong class="value" id="uniqueToday">—</strong>
+          <span class="detail" id="visitsToday">— visits · Central Time</span>
+        </article>
+        <article class="stat">
+          <small>Unique visitors · last 7 days</small>
+          <strong class="value" id="unique7">—</strong>
+          <span class="detail" id="visits7">— visits</span>
+        </article>
+        <article class="stat">
+          <small>Unique visitors · last 30 days</small>
+          <strong class="value" id="unique30">—</strong>
+          <span class="detail" id="visits30">— visits</span>
+        </article>
+        <article class="stat">
+          <small>Unique visitors · all time</small>
+          <strong class="value" id="uniqueAll">—</strong>
+          <span class="detail" id="visitsAll">— visits</span>
+        </article>
+      </div>
+      <p class="privacy">Counts are based on a random ID saved in each browser. The analytics tables do not store visitor names, email addresses, or IP addresses. A person using multiple browsers or clearing browser storage may count as more than one unique visitor. A visit is counted once per browser every 30 minutes.</p>
+      <p id="dashboardMessage" class="privacy" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const KEY_NAME = "wrvscb_site_stats_admin_key";
+      const loginPanel = document.getElementById("loginPanel");
+      const dashboard = document.getElementById("dashboard");
+      const keyInput = document.getElementById("adminKey");
+      const loginButton = document.getElementById("loginButton");
+      const message = document.getElementById("message");
+      const dashboardMessage = document.getElementById("dashboardMessage");
+      const lastUpdated = document.getElementById("lastUpdated");
+      let accessKey = "";
+      let refreshTimer = null;
+
+      function number(value) {
+        return Number(value || 0).toLocaleString();
+      }
+
+      function showLogin(text = "") {
+        loginPanel.hidden = false;
+        dashboard.hidden = true;
+        message.textContent = text;
+        if (refreshTimer) window.clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+
+      function showDashboard() {
+        loginPanel.hidden = true;
+        dashboard.hidden = false;
+      }
+
+      async function loadStats() {
+        if (!accessKey) return;
+        dashboardMessage.textContent = "Updating statistics…";
+        try {
+          const response = await fetch("/api/analytics/stats", {
+            headers: { Authorization: "Bearer " + accessKey },
+            cache: "no-store"
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            sessionStorage.removeItem(KEY_NAME);
+            accessKey = "";
+            showLogin(data.error || "Please enter your access key again.");
+            return;
+          }
+          if (!response.ok) throw new Error(data.error || "Could not load website statistics.");
+
+          document.getElementById("onlineNow").textContent = number(data.onlineNow);
+          document.getElementById("unique24").textContent = number(data.last24Hours?.uniqueVisitors);
+          document.getElementById("visits24").textContent = number(data.last24Hours?.visits) + " visits";
+          document.getElementById("uniqueToday").textContent = number(data.today?.uniqueVisitors);
+          document.getElementById("visitsToday").textContent = number(data.today?.visits) + " visits · Central Time";
+          document.getElementById("unique7").textContent = number(data.last7Days?.uniqueVisitors);
+          document.getElementById("visits7").textContent = number(data.last7Days?.visits) + " visits";
+          document.getElementById("unique30").textContent = number(data.last30Days?.uniqueVisitors);
+          document.getElementById("visits30").textContent = number(data.last30Days?.visits) + " visits";
+          document.getElementById("uniqueAll").textContent = number(data.allTime?.uniqueVisitors);
+          document.getElementById("visitsAll").textContent = number(data.allTime?.visits) + " visits";
+          lastUpdated.textContent = "Updated " + new Date(data.refreshedAt).toLocaleString();
+          dashboardMessage.textContent = "Statistics are up to date.";
+        } catch (error) {
+          dashboardMessage.textContent = error.message;
+        }
+      }
+
+      async function unlock(key) {
+        if (!key) {
+          message.textContent = "Enter the private access key you added in Render.";
+          return;
+        }
+        loginButton.disabled = true;
+        message.textContent = "Checking access…";
+        accessKey = key;
+        try {
+          const response = await fetch("/api/analytics/stats", {
+            headers: { Authorization: "Bearer " + accessKey },
+            cache: "no-store"
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || "Could not unlock the dashboard.");
+          sessionStorage.setItem(KEY_NAME, accessKey);
+          showDashboard();
+          await loadStats();
+          if (refreshTimer) window.clearInterval(refreshTimer);
+          refreshTimer = window.setInterval(loadStats, 60000);
+        } catch (error) {
+          accessKey = "";
+          message.textContent = error.message;
+        } finally {
+          loginButton.disabled = false;
+        }
+      }
+
+      loginButton.addEventListener("click", () => unlock(keyInput.value.trim()));
+      keyInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") unlock(keyInput.value.trim());
+      });
+      document.getElementById("refreshButton").addEventListener("click", loadStats);
+      document.getElementById("logoutButton").addEventListener("click", () => {
+        sessionStorage.removeItem(KEY_NAME);
+        accessKey = "";
+        keyInput.value = "";
+        showLogin("Dashboard locked.");
+      });
+
+      const savedKey = sessionStorage.getItem(KEY_NAME);
+      if (savedKey) unlock(savedKey);
+    })();
+  </script>
+</body>
+</html>
