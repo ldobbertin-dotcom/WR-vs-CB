@@ -4555,7 +4555,13 @@ function makeFranchiseReporterQuestion(save, game) {
   const gameLines = Array.isArray(game?.recap?.playerStats) ? game.recap.playerStats : [];
   const teamLines = roster.map(player => ({
     player,
-    line: gameLines.find(line => line.playerId === player.id || line.name === player.name) || {}
+    // Match the permanent roster ID first. Name matching is only a fallback,
+    // because two generated players can share a name.
+    line: gameLines.find(line => line.playerId === player.id) ||
+      gameLines.find(line => line.position === player.position &&
+        String(line.name || "").trim().toLocaleLowerCase() === String(player.name || "").trim().toLocaleLowerCase()) ||
+      gameLines.find(line =>
+        String(line.name || "").trim().toLocaleLowerCase() === String(player.name || "").trim().toLocaleLowerCase()) || {}
   }));
   const receivers = teamLines.filter(entry => entry.player.position === "WR");
   const corners = teamLines.filter(entry => entry.player.position === "CB");
@@ -5223,29 +5229,53 @@ function franchisePlayedGameLines(save, data, homeTeamId, awayTeamId) {
     [teamAId]: makeBlankTeamLines(teamAId),
     [teamBId]: makeBlankTeamLines(teamBId)
   };
+  const passingKeys = new Set(["passingYards", "passingTouchdowns", "qbInterceptions"]);
+
   for (const stat of (Array.isArray(data.stats) ? data.stats : [])) {
+    const statId = String(stat.id || stat.playerId || "").trim().toUpperCase();
     const statTeam = String(stat.team || "").trim().toUpperCase();
-    const teamId = statTeam === "A" ? teamAId : statTeam === "B" ? teamBId : null;
+
+    // Franchise automatic QBs use server IDs rather than roster player IDs.
+    // Use that ID to identify the correct team even if an older server sends
+    // an incomplete team label.
+    const teamId = statId === "AUTO_QB_A" ? teamAId
+      : statId === "AUTO_QB_B" ? teamBId
+      : statTeam === "A" ? teamAId
+      : statTeam === "B" ? teamBId
+      : null;
     if (!teamId) continue;
 
-    // Prefer an exact player ID/name match. If the in-game player label differs
-    // from the saved Franchise roster name, the team's QB is still uniquely
-    // identifiable by position, so don't silently leave his passing line at 0.
+    const teamRosterLines = result[teamId];
+    const quarterbackLine = teamRosterLines.find(item => item.position === "QB");
     const statName = String(stat.name || "").trim().toLocaleLowerCase();
-    let line = result[teamId].find(item =>
-      (stat.playerId && item.playerId === stat.playerId) ||
-      (stat.id && item.playerId === stat.id) ||
-      (statName && item.name.trim().toLocaleLowerCase() === statName)
-    );
     const statPosition = String(stat.position || stat.role || "").trim().toUpperCase();
-    if (!line && statPosition === "QB") {
-      line = result[teamId].find(item => item.position === "QB");
-    }
-    if (!line) continue;
 
+    let line = teamRosterLines.find(item =>
+      (stat.playerId && item.playerId === stat.playerId) ||
+      (stat.id && item.playerId === stat.id)
+    );
+    if (!line && statName && statPosition) {
+      line = teamRosterLines.find(item => item.position === statPosition &&
+        item.name.trim().toLocaleLowerCase() === statName);
+    }
+    if (!line && statName) {
+      line = teamRosterLines.find(item => item.name.trim().toLocaleLowerCase() === statName);
+    }
+    if (statId === "AUTO_QB_A" || statId === "AUTO_QB_B" || statPosition === "QB") {
+      line = quarterbackLine || line;
+    }
+
+    // Passing statistics belong to the team's QB, not whichever human player
+    // happened to be controlling a CB/WR when the game ended. Keep all other
+    // statistics attached to the matching player (tackles stay with the CB,
+    // catches and receiving yards stay with the receiver).
     for (const key of FRANCHISE_STAT_KEYS) {
       if (key === "gamesPlayed") continue;
-      line[key] += Number(stat[key]) || 0;
+      if (passingKeys.has(key)) {
+        if (quarterbackLine) quarterbackLine[key] += Number(stat[key]) || 0;
+      } else if (line) {
+        line[key] += Number(stat[key]) || 0;
+      }
     }
   }
   return result;
@@ -5283,10 +5313,21 @@ function rebuildFranchiseStatSplitsFromRecaps(save) {
     recapCount++;
     for (const line of game.recap.playerStats) {
       const teamId = [game.homeTeamId, game.awayTeamId].find(id =>
-        (save.rosters?.[id] || []).some(player => player.id === line.playerId || player.name === line.name)
+        (save.rosters?.[id] || []).some(player => player.id === line.playerId)
+      ) || [game.homeTeamId, game.awayTeamId].find(id =>
+        (save.rosters?.[id] || []).some(player =>
+          String(player.name || "").trim().toLocaleLowerCase() === String(line.name || "").trim().toLocaleLowerCase() &&
+          (!line.position || player.position === line.position)
+        )
       );
       if (!teamId) continue;
-      const player = (save.rosters?.[teamId] || []).find(item => item.id === line.playerId || item.name === line.name);
+      const rosterForTeam = save.rosters?.[teamId] || [];
+      const player = rosterForTeam.find(item => item.id === line.playerId) ||
+        rosterForTeam.find(item => item.position === line.position &&
+          String(item.name || "").trim().toLocaleLowerCase() === String(line.name || "").trim().toLocaleLowerCase()) ||
+        rosterForTeam.find(item =>
+          String(item.name || "").trim().toLocaleLowerCase() === String(line.name || "").trim().toLocaleLowerCase()
+        );
       if (!player) continue;
       if (!map[player.id]) map[player.id] = emptyFranchisePlayerStats();
       for (const key of FRANCHISE_STAT_KEYS) {
@@ -5313,9 +5354,94 @@ function rebuildFranchiseStatSplitsFromRecaps(save) {
   save.statsSplitNeedsRebuild = false;
 }
 
+function repairFranchisePassingStatOwnership(save) {
+  if (!save || !save.rosters || Number(save.passingStatsOwnershipVersion) >= 1) return false;
+
+  const passingKeys = ["passingYards", "passingTouchdowns", "qbInterceptions"];
+  let repaired = false;
+  let repairedRecaps = false;
+
+  const repairStatsMap = statsMap => {
+    if (!statsMap || typeof statsMap !== "object") return;
+    for (const [teamId, roster] of Object.entries(save.rosters)) {
+      const qb = (roster || []).find(player => player.position === "QB");
+      if (!qb) continue;
+      for (const player of (roster || [])) {
+        if (player.id === qb.id) continue;
+        const misplaced = statsMap[player.id];
+        if (!misplaced || typeof misplaced !== "object") continue;
+        for (const key of passingKeys) {
+          const amount = Number(misplaced[key]) || 0;
+          if (!amount) continue;
+          if (!statsMap[qb.id]) statsMap[qb.id] = emptyFranchisePlayerStats();
+          statsMap[qb.id][key] = (Number(statsMap[qb.id][key]) || 0) + amount;
+          misplaced[key] = 0;
+          repaired = true;
+        }
+      }
+    }
+  };
+
+  repairStatsMap(save.playerStats);
+  repairStatsMap(save.regularSeasonPlayerStats);
+  repairStatsMap(save.postseasonPlayerStats);
+
+  const repairGame = game => {
+    const lines = game?.recap?.playerStats;
+    if (!game?.played || !Array.isArray(lines)) return;
+
+    for (const teamId of [game.homeTeamId, game.awayTeamId]) {
+      const roster = save.rosters?.[teamId] || [];
+      const qb = roster.find(player => player.position === "QB");
+      if (!qb) continue;
+
+      let qbLine = lines.find(line => line.playerId === qb.id) ||
+        lines.find(line => line.position === "QB" &&
+          String(line.name || "").trim().toLocaleLowerCase() === String(qb.name || "").trim().toLocaleLowerCase());
+      if (!qbLine) {
+        qbLine = {
+          playerId: qb.id,
+          name: qb.name,
+          position: "QB",
+          ...emptyFranchisePlayerStats(),
+          gamesPlayed: 1
+        };
+        lines.push(qbLine);
+      }
+
+      for (const line of lines) {
+        const player = roster.find(item => item.id === line.playerId) ||
+          roster.find(item => item.position === line.position && item.name === line.name);
+        if (!player || player.id === qb.id) continue;
+        for (const key of passingKeys) {
+          const amount = Number(line[key]) || 0;
+          if (!amount) continue;
+          qbLine[key] = (Number(qbLine[key]) || 0) + amount;
+          line[key] = 0;
+          repaired = true;
+          repairedRecaps = true;
+        }
+      }
+    }
+  };
+
+  for (const week of (save.schedule || [])) {
+    for (const game of (week.games || [])) repairGame(game);
+  }
+  for (const round of (save.playoffs?.rounds || [])) {
+    for (const game of (round.matches || [])) repairGame(game);
+  }
+
+  save.passingStatsOwnershipVersion = 1;
+  if (repairedRecaps) save.statsSplitNeedsRebuild = true;
+  return repaired;
+}
+
+const franchisePassingStatsRepaired = repairFranchisePassingStatOwnership(activeFranchise);
+
 const franchiseNeedsStatsSplitRebuild = Boolean(activeFranchise?.statsSplitNeedsRebuild);
 rebuildFranchiseStatSplitsFromRecaps(activeFranchise);
-if (franchiseNeedsStatsSplitRebuild) saveFranchiseSave(activeFranchise);
+if (franchiseNeedsStatsSplitRebuild || franchisePassingStatsRepaired) saveFranchiseSave(activeFranchise);
 
 function franchiseOffenseAwardScore(entry) {
   const stats = entry.stats;
