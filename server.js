@@ -656,6 +656,50 @@ function sanitizeFranchiseRosterNames(raw) {
   return result;
 }
 
+function sanitizeFranchisePlayerRatings(raw, rosterNames) {
+  if (!raw || typeof raw !== "object" || !rosterNames) return {};
+  // Roster names are normalized to 16 characters by cleanChatName(). Normalize
+  // the incoming ratings keys the same way so longer saved names still match.
+  const ratingsByCleanName = {};
+  for (const [rawName, value] of Object.entries(raw)) {
+    const cleanName = cleanChatName(rawName);
+    if (cleanName && value && typeof value === "object") {
+      ratingsByCleanName[cleanName] = value;
+    }
+  }
+  const validPositions = {};
+  for (const team of ["A", "B"]) {
+    const roster = rosterNames[team];
+    if (!roster) continue;
+    if (roster.qb) validPositions[roster.qb] = "QB";
+    for (const name of roster.wr || []) validPositions[name] = "WR";
+    for (const name of roster.cb || []) validPositions[name] = "CB";
+  }
+  const statKeys = {
+    QB: ["throwPower", "accuracy", "awareness"],
+    WR: ["speed", "catching", "routeRunning", "release"],
+    CB: ["speed", "coverage", "reaction", "ballSkills"]
+  };
+  const result = {};
+  for (const [name, position] of Object.entries(validPositions)) {
+    const source = ratingsByCleanName[name];
+    if (!source || typeof source !== "object") continue;
+    const ratings = {};
+    for (const key of statKeys[position]) {
+      const value = Number(source[key]);
+      ratings[key] = Number.isFinite(value) ? Math.max(40, Math.min(99, value)) : 80;
+    }
+    result[name] = { position, ...ratings };
+  }
+  return result;
+}
+
+function getFranchisePlayerRatings(room, player) {
+  if (!room?.franchiseMode || !player) return null;
+  const name = getPlayerStatName(room, player.id);
+  return room.franchisePlayerRatings?.[name] || player.franchiseRatings || null;
+}
+
 function assignChatName(room, socket, requestedName) {
   let name = cleanChatName(requestedName);
 
@@ -1490,8 +1534,20 @@ function resolvePassAtTarget(room, target) {
       closestReceiver.distance <= CATCH_DISTANCE &&
       closestDefender.distance <= 42;
 
+    const receiverRatings = getFranchisePlayerRatings(room, closestReceiver.player);
+    const defenderRatings = getFranchisePlayerRatings(room, closestDefender.player);
+    const receiverSkill = receiverRatings
+      ? (Number(receiverRatings.catching || 80) * 0.60 + Number(receiverRatings.routeRunning || 80) * 0.40)
+      : 80;
+    const defenderSkill = defenderRatings
+      ? (Number(defenderRatings.coverage || 80) * 0.45 + Number(defenderRatings.reaction || 80) * 0.30 + Number(defenderRatings.ballSkills || 80) * 0.25)
+      : 80;
+    const skillEdge = (receiverSkill - defenderSkill) * 0.0022;
+
     if (trueAIVsAIContest) {
-      if (Math.random() < (2 / 3)) {
+      // Keep contests uncertain; ratings shift the odds slightly rather than deciding the play.
+      const defenderChance = Math.max(0.55, Math.min(0.78, (2 / 3) - skillEdge));
+      if (Math.random() < defenderChance) {
         return {
           caughtBy: null,
           interceptor: closestDefender.player,
@@ -1506,13 +1562,13 @@ function resolvePassAtTarget(room, target) {
       };
     }
 
-    // Other contests use the existing positioning-based catch probability.
+    // Positioning remains most important; player skills provide a small edge.
     const positioningDifference =
       closestDefender.distance - closestReceiver.distance;
 
     const receiverChance = Math.max(
-      0.42,
-      Math.min(0.68, 0.56 + positioningDifference * 0.012)
+      0.40,
+      Math.min(0.70, 0.56 + positioningDifference * 0.012 + skillEdge)
     );
 
     if (Math.random() < receiverChance) {
@@ -2338,8 +2394,12 @@ function chooseAIQBTargetReceiver(room, qb, receivers) {
     // More separation is better. Slightly prefer a receiver who has advanced
     // through the route. Randomness avoids perfectly repetitive choices while
     // still letting a clearly open receiver win the decision.
+    const qbRatings = getFranchisePlayerRatings(room, qb);
+    const awarenessMultiplier = qbRatings
+      ? Math.max(0.88, Math.min(1.12, 1 + ((Number(qbRatings.awareness) || 80) - 80) * 0.003))
+      : 1;
     const score =
-      Math.min(140, nearestDefender) * 1.0 +
+      Math.min(140, nearestDefender) * awarenessMultiplier +
       routeProgress * 12 -
       qbDistance * 0.035 +
       Math.random() * 10;
@@ -2364,18 +2424,26 @@ function chooseAIQBTargetReceiver(room, qb, receivers) {
   return best.receiver;
 }
 
-function applyAIQBAccuracy(qb, target) {
-  // The automatic AI quarterback gets a small amount of aim variation.
-  // Longer throws have a wider margin for error. Human-controlled QBs
-  // never pass through this adjustment.
-  if (!qb || !qb.isAutomatic) return target;
+function applyAIQBAccuracy(room, qb, target) {
+  // Automatic QBs already have aim variation. A human-controlled Franchise QB
+  // receives only a tiny rating-based accuracy variation so aiming still matters.
+  if (!qb) return target;
+  const ratings = getFranchisePlayerRatings(room, qb);
+  const humanFranchiseQB = Boolean(room?.franchiseMode && !qb.isAutomatic && ratings?.position === "QB");
+  if (!qb.isAutomatic && !humanFranchiseQB) return target;
 
   const distance = Math.hypot(
     target.x - qb.x,
     target.y - qb.y
   );
 
-  const maxError = Math.min(48, distance * 0.06);
+  const accuracy = Number(ratings?.accuracy) || 80;
+  const accuracyFactor = ratings
+    ? Math.max(0.92, Math.min(1.18, 1.12 - (accuracy - 70) * 0.004))
+    : 1;
+  const errorRatio = qb.isAutomatic ? 0.06 : 0.025;
+  const errorLimit = qb.isAutomatic ? 48 : 14;
+  const maxError = Math.min(errorLimit, distance * errorRatio * accuracyFactor);
   const errorDistance = Math.sqrt(Math.random()) * maxError;
   const errorAngle = Math.random() * Math.PI * 2;
 
@@ -2424,11 +2492,17 @@ function throwPass(room, target, bullet = false, targetReceiverId = null) {
     !Number.isFinite(requestedTarget.y)
   ) return;
 
-  const passTarget = applyAIQBAccuracy(qb, requestedTarget);
+  const passTarget = applyAIQBAccuracy(room, qb, requestedTarget);
 
   clearQBTimer(room);
 
-  const passSpeed = bullet ? BULLET_SPEED : BALL_SPEED;
+  const basePassSpeed = bullet ? BULLET_SPEED : BALL_SPEED;
+  const qbRatings = getFranchisePlayerRatings(room, qb);
+  const throwPower = Number(qbRatings?.throwPower) || 80;
+  const throwPowerMultiplier = qbRatings
+    ? Math.max(0.97, Math.min(1.03, 1 + (throwPower - 80) * 0.0012))
+    : 1;
+  const passSpeed = basePassSpeed * throwPowerMultiplier;
   const startedAt = Date.now();
 
   let ballX = ballStartX;
@@ -2991,6 +3065,7 @@ function createAIPlayers(room) {
         joinOrder: 900 + slot,
         ready: true,
         isAI: true,
+        franchiseRatings: room.franchisePlayerRatings?.[name] || null,
         speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[name]?.speedMultiplier) || 1)),
         lastMoveAt: Date.now(),
         route: null,
@@ -3024,6 +3099,7 @@ function createAIPlayers(room) {
         joinOrder: 950 + slot,
         ready: true,
         isAI: true,
+        franchiseRatings: room.franchisePlayerRatings?.[name] || null,
         speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[name]?.speedMultiplier) || 1)),
         lastMoveAt: Date.now(),
         appearance: {
@@ -3228,6 +3304,9 @@ io.on("connection", socket => {
     const franchiseRosterNames = settings.franchiseMode === true
       ? sanitizeFranchiseRosterNames(settings.franchiseRosterNames)
       : null;
+    const franchisePlayerRatings = franchiseRosterNames
+      ? sanitizeFranchisePlayerRatings(settings.franchisePlayerRatings, franchiseRosterNames)
+      : {};
     const franchisePlayerEffects = {};
     if (franchiseRosterNames && settings.franchisePlayerEffects && typeof settings.franchisePlayerEffects === "object") {
       const validRosterNames = [
@@ -3285,6 +3364,7 @@ io.on("connection", socket => {
       franchiseMode,
       franchiseRosterNames: franchiseMode ? franchiseRosterNames : null,
       franchisePlayerEffects: franchiseMode ? franchisePlayerEffects : {},
+      franchisePlayerRatings: franchiseMode ? franchisePlayerRatings : {},
       franchiseRouteChangeLocked: Boolean(franchiseMode && settings.franchiseRouteChangeLocked),
       franchiseOffensePlayerName: franchiseMode ? selectedFranchiseOffenseName : null,
       franchiseOffensePlayerRole: franchiseMode ? selectedFranchiseOffenseRole : null,
