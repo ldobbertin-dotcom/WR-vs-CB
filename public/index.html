@@ -1776,32 +1776,44 @@ button:disabled {
 }
 .franchiseWeekPlayButton:hover { filter: brightness(1.08); }
 .franchisePlayerSelectRow {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 17px auto 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: min(760px, 100%);
+  margin: 18px auto 10px;
 }
-.franchisePlayerSelectRow label {
+.franchiseControlChoice {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #516a7e;
+  border-radius: 9px;
+  background: #142635;
+  text-align: left;
+}
+.franchiseControlChoice label {
+  display: block;
+  margin: 0 0 7px;
   color: #f2d06b;
   font-size: 11px;
   font-weight: 1000;
   letter-spacing: 1px;
 }
-#franchisePlayerSelect {
-  width: min(100%, 360px);
+.franchiseControlChoice select {
+  width: 100%;
   margin: 0;
   color: #17202a;
   background: #edf2f5;
   font-weight: 700;
 }
 .franchisePlayerSelectHint {
-  max-width: 560px;
+  max-width: 640px;
   margin: 0 auto 10px;
   color: #c8d7e2;
   font-size: 12px;
   line-height: 1.45;
+}
+@media (max-width: 600px) {
+  .franchisePlayerSelectRow { grid-template-columns: 1fr; }
 }
 #franchisePlayWeekOverviewButton {
   display: block;
@@ -2173,10 +2185,16 @@ button:disabled {
     <h3 class="franchisePanelHeading">SEASON 1</h3>
     <div id="franchiseHubNotice" class="franchiseOverviewCard">Your five-player roster and 15-game schedule have been created.</div>
     <div class="franchisePlayerSelectRow">
-      <label for="franchisePlayerSelect">PLAY AS</label>
-      <select id="franchisePlayerSelect" aria-label="Choose the player to control in Franchise games"></select>
+      <div class="franchiseControlChoice">
+        <label for="franchiseOffensePlayerSelect">OFFENSE PLAYER</label>
+        <select id="franchiseOffensePlayerSelect" aria-label="Choose an offense player to control or simulate offense"></select>
+      </div>
+      <div class="franchiseControlChoice">
+        <label for="franchiseDefensePlayerSelect">DEFENSE PLAYER</label>
+        <select id="franchiseDefensePlayerSelect" aria-label="Choose a defense player to control or simulate defense"></select>
+      </div>
     </div>
-    <p class="franchisePlayerSelectHint">Choose a DEFENSE • CB player to control a cornerback. That player fills the second receiver spot when your team has the ball. QB and WR selections automatically switch to CB when your team defends.</p>
+    <p class="franchisePlayerSelectHint">Choose a player on each side independently. Select NONE to let the AI simulate that entire side of the ball.</p>
     <button id="franchisePlayWeekOverviewButton" type="button">PLAY NEXT GAME</button>
     <div class="franchiseFormatBar">
       <span>16 TEAMS</span>
@@ -3791,13 +3809,6 @@ function getFranchiseCurrentWeek(save) {
   return next ? next.week : 16;
 }
 
-function selectedFranchisePlayer(save = activeFranchise) {
-  const roster = save?.rosters?.[save.teamId] || [];
-  return roster.find(player => player.id === save.selectedPlayerId) ||
-    roster.find(player => player.position === "QB") ||
-    roster[0] || null;
-}
-
 function franchiseScoreForCPU() {
   // Equal-rated teams: use a balanced set of football-style final scores.
   const scores = [0, 3, 7, 10, 13, 14, 17, 20, 21, 24, 27, 28, 31, 34];
@@ -3955,16 +3966,40 @@ function renderFranchiseRoster(team) {
 }
 
 function renderFranchisePlayerSelect(team) {
-  const select = document.getElementById("franchisePlayerSelect");
+  const offenseSelect = document.getElementById("franchiseOffensePlayerSelect");
+  const defenseSelect = document.getElementById("franchiseDefensePlayerSelect");
   const roster = activeFranchise.rosters?.[team.id] || [];
-  if (!roster.some(player => player.id === activeFranchise.selectedPlayerId)) {
-    activeFranchise.selectedPlayerId = roster.find(player => player.position === "QB")?.id || roster[0]?.id || null;
+  const offensePlayers = roster.filter(player => player.position === "QB" || player.position === "WR");
+  const defensePlayers = roster.filter(player => player.position === "CB");
+
+  const defaultOffense = offensePlayers.find(player => player.position === "QB") || offensePlayers[0];
+  const defaultDefense = defensePlayers[0];
+  if (!activeFranchise.selectedOffensePlayerId) {
+    activeFranchise.selectedOffensePlayerId = defaultOffense?.id || "none";
   }
-  select.innerHTML = roster.map(player => `
-    <option value="${player.id}" ${player.id === activeFranchise.selectedPlayerId ? "selected" : ""}>
-      ${player.position === "CB" ? "DEFENSE • CB" : "OFFENSE • " + player.position} — ${player.name}
-    </option>
-  `).join("");
+  if (!activeFranchise.selectedDefensePlayerId) {
+    activeFranchise.selectedDefensePlayerId = defaultDefense?.id || "none";
+  }
+
+  offenseSelect.innerHTML = [
+    `<option value="none">NONE — SIMULATE OFFENSE</option>`,
+    ...offensePlayers.map(player => `<option value="${player.id}">${player.position} — ${player.name}</option>`)
+  ].join("");
+  defenseSelect.innerHTML = [
+    `<option value="none">NONE — SIMULATE DEFENSE</option>`,
+    ...defensePlayers.map(player => `<option value="${player.id}">CB — ${player.name}</option>`)
+  ].join("");
+
+  const validOffenseIds = new Set(offensePlayers.map(player => player.id));
+  const validDefenseIds = new Set(defensePlayers.map(player => player.id));
+  if (activeFranchise.selectedOffensePlayerId !== "none" && !validOffenseIds.has(activeFranchise.selectedOffensePlayerId)) {
+    activeFranchise.selectedOffensePlayerId = defaultOffense?.id || "none";
+  }
+  if (activeFranchise.selectedDefensePlayerId !== "none" && !validDefenseIds.has(activeFranchise.selectedDefensePlayerId)) {
+    activeFranchise.selectedDefensePlayerId = defaultDefense?.id || "none";
+  }
+  offenseSelect.value = activeFranchise.selectedOffensePlayerId;
+  defenseSelect.value = activeFranchise.selectedDefensePlayerId;
 }
 
 function renderFranchiseSchedule(team) {
@@ -4260,8 +4295,16 @@ function startFranchiseWeek(gameId = null) {
 
   const opponentId = game.homeTeamId === userTeam.id ? game.awayTeamId : game.homeTeamId;
   const opponent = FRANCHISE_TEAMS.find(item => item.id === opponentId);
-  const player = selectedFranchisePlayer();
-  if (!opponent || !player) return;
+  const roster = activeFranchise.rosters?.[userTeam.id] || [];
+  const offensePlayer = roster.find(player => player.id === activeFranchise.selectedOffensePlayerId) || null;
+  const defensePlayer = roster.find(player => player.id === activeFranchise.selectedDefensePlayerId) || null;
+  const validOffensePlayer = offensePlayer && (offensePlayer.position === "QB" || offensePlayer.position === "WR")
+    ? offensePlayer
+    : null;
+  const validDefensePlayer = defensePlayer && defensePlayer.position === "CB"
+    ? defensePlayer
+    : null;
+  if (!opponent) return;
 
   pendingFranchiseMatch = {
     gameId: game.id,
@@ -4289,17 +4332,17 @@ function startFranchiseWeek(gameId = null) {
   status.textContent = `Week ${currentWeek}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
   applyFranchisePresentation(pendingFranchiseMatch);
 
-  const playerPosition = player.position.toLowerCase();
   const settings = {
     gameMode: "full",
-    chatName: player.name,
+    chatName: validOffensePlayer?.name || validDefensePlayer?.name || "Franchise Coach",
     aiReceiverAEnabled: true,
     aiCornerbackAEnabled: true,
     aiReceiverBEnabled: true,
     aiCornerbackBEnabled: true,
     franchiseMode: true,
-    franchisePlayerName: player.name,
-    franchisePlayerRole: playerPosition,
+    franchiseOffensePlayerName: validOffensePlayer?.name || "",
+    franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
+    franchiseDefensePlayerName: validDefensePlayer?.name || "",
     franchiseAppearance: currentAppearance,
     franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponentId),
     franchiseKickoffTime: pendingFranchiseMatch.kickoffTime,
@@ -4335,9 +4378,15 @@ franchiseScheduleList.addEventListener("click", event => {
 
 document.getElementById("franchisePlayWeekOverviewButton").addEventListener("click", startCurrentFranchiseWeek);
 
-document.getElementById("franchisePlayerSelect").addEventListener("change", event => {
+document.getElementById("franchiseOffensePlayerSelect").addEventListener("change", event => {
   if (!activeFranchise) return;
-  activeFranchise.selectedPlayerId = event.target.value;
+  activeFranchise.selectedOffensePlayerId = event.target.value;
+  saveFranchiseSave(activeFranchise);
+});
+
+document.getElementById("franchiseDefensePlayerSelect").addEventListener("change", event => {
+  if (!activeFranchise) return;
+  activeFranchise.selectedDefensePlayerId = event.target.value;
   saveFranchiseSave(activeFranchise);
 });
 
@@ -5413,7 +5462,16 @@ function updateStartPrompt() {
 function updateMyRoleFromPlayers() {
   const me = players.find(p => p.id === socket.id);
 
-  if (!me) return;
+  if (!me) {
+    // In Franchise, a NONE selection hides the controlled avatar while that
+    // side is simulated. Clear the previous side's controls so a selected QB
+    // or WR cannot keep acting after possession changes to defense (or vice versa).
+    if (pendingFranchiseMatch) {
+      myRole = null;
+      myOffensiveRole = null;
+    }
+    return;
+  }
 
   myRole = me.role;
   myOffensiveRole = me.offensiveRole || myOffensiveRole;
@@ -6137,6 +6195,9 @@ socket.on("playerMoved", data => {
 
   player.targetX = data.x;
   player.targetY = data.y;
+  if (data.routeName !== undefined && data.routeName !== null) {
+    player.routeName = data.routeName;
+  }
 });
 
 socket.on("receiverCalling", data => {
@@ -6956,58 +7017,43 @@ function smoothRemotePlayers(deltaMs) {
 }
 
 function drawRoutePreview() {
-  if (
-    !routePreview ||
-    !routePreview.points ||
-    routePreview.points.length < 2
-  ) return;
+  if (!routePreview || playStarted || playEnded) return;
 
-  if (playEnded) return;
+  const routes = Array.isArray(routePreview)
+    ? routePreview
+    : [routePreview]; // Backward compatibility for older saved room payloads.
+  const routeColors = ["#ffeb3b", "#65e6ff"];
 
-  const points = routePreview.points;
+  routes.forEach((route, routeIndex) => {
+    if (!route?.points || route.points.length < 2) return;
+    const points = route.points;
+    const routeColor = routeColors[routeIndex % routeColors.length];
 
-  ctx.save();
-
-  ctx.strokeStyle = "#ffeb3b";
-  ctx.lineWidth = 4;
-  ctx.setLineDash([10, 8]);
-
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y);
-  }
-
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  for (let i = 1; i < points.length; i++) {
+    ctx.save();
+    ctx.strokeStyle = routeColor;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 8]);
     ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
 
-    ctx.arc(
-      points[i].x,
-      points[i].y,
-      5,
-      0,
-      Math.PI * 2
-    );
+    for (let i = 1; i < points.length; i++) {
+      ctx.beginPath();
+      ctx.arc(points[i].x, points[i].y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = routeColor;
+      ctx.fill();
+    }
 
-    ctx.fillStyle = "#ffeb3b";
-    ctx.fill();
-  }
-
-  ctx.fillStyle = "#ffeb3b";
-  ctx.font = "bold 15px Arial";
-  ctx.textAlign = "left";
-
-  ctx.fillText(
-    "AI WR: " + routePreview.name,
-    points[0].x + 12,
-    points[0].y + 35
-  );
-
-  ctx.restore();
+    ctx.fillStyle = routeColor;
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "left";
+    ctx.fillText(route.name || "ROUTE", points[0].x + 12, points[0].y + (routeIndex === 0 ? 34 : 52));
+    ctx.restore();
+  });
 }
 
 function captureTouchdownReplayFrame() {
@@ -7247,8 +7293,8 @@ function drawField(replayFrame = null, drawingContext = ctx) {
 
       if (player.isAutomatic) label = "AUTO QB";
       if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
-      if (playerId.startsWith("AI_WR")) label = "AI WR " + player.team;
-      if (playerId.startsWith("AI_CB")) label = "AI CB " + player.team;
+      if (playerId.startsWith("AI_WR")) label = player.routeName || "WR " + player.team;
+      if (playerId.startsWith("AI_CB")) label = "CB " + player.team;
       if (player.id === renderBallCarrier && renderInterceptionReturnActive) {
         label = "RETURNER";
       }
