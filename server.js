@@ -465,17 +465,17 @@ const AI_WR_SPEED = 6.2;
 const AI_WR_PASS_TARGET_SPEED = 6.4;
 const AI_WR_CARRY_SPEED = 6.2;
 // Base coverage values remain unchanged against human-controlled receivers.
-const AI_CB_COVER_SPEED = 5.9;
-const AI_CB_PASS_SPEED = 6.1;
+const AI_CB_COVER_SPEED = 5.6;
+const AI_CB_PASS_SPEED = 5.85;
 // In AI-vs-AI matchups, corners play over the top and get a small speed edge.
 // This specifically prevents automatic deep routes from becoming free wins.
-const AI_CB_AI_WR_COVER_SPEED = 6.45;
-const AI_CB_AI_WR_PASS_SPEED = 6.75;
-const AI_CB_AI_WR_LEAD = 22;
+const AI_CB_AI_WR_COVER_SPEED = 6.0;
+const AI_CB_AI_WR_PASS_SPEED = 6.2;
+const AI_CB_AI_WR_LEAD = 12;
 const AI_CB_CARRY_CHASE_SPEED = 6.8;
 const AI_CB_RETURN_SPEED = 5.5;
 const AI_WR_RETURN_CHASE_SPEED = 6.35;
-const AI_CB_REACTION_DELAY_MS = 50;
+const AI_CB_REACTION_DELAY_MS = 150;
 const INTERCEPTION_PAUSE_MS = 1800;
 const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
 const AI_QB_THROW_DELAY_MS = 2500;
