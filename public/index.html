@@ -1610,7 +1610,7 @@ button:disabled {
 }
 .franchiseHubTabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   max-width: 900px;
   margin: 20px auto 14px;
@@ -1635,6 +1635,56 @@ button:disabled {
   max-width: 900px;
   margin: 0 auto;
   text-align: left;
+}
+.franchisePlayoffBracket {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+.franchisePlayoffRound {
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid #425c70;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1a3041, #102130);
+}
+.franchisePlayoffRound h4 {
+  margin: 2px 0 11px;
+  color: #f2d06b;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+.franchisePlayoffMatch {
+  margin: 9px 0;
+  padding: 9px;
+  border: 1px solid #40596b;
+  border-radius: 8px;
+  background: #0c1a26;
+}
+.franchisePlayoffTeam {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 5px;
+  border-radius: 5px;
+  color: #dce7ef;
+  font-size: 11px;
+  font-weight: 800;
+}
+.franchisePlayoffTeam.winner {
+  color: #ffe18a;
+  background: rgba(242, 208, 107, .12);
+}
+.franchisePlayoffSeed { min-width: 18px; color: #93a9ba; font-size: 10px; }
+.franchisePlayoffScore { margin-left: auto; color: #fff; font-variant-numeric: tabular-nums; }
+.franchisePlayoffMatchMeta { margin: 6px 0 0; color: #9cb0bf; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-align: center; }
+.franchisePlayoffMatch button { width: 100%; margin: 7px 0 0; padding: 8px; font-size: 10px; font-weight: 900; background: #bd922d; color: #15202a; }
+.franchisePlayoffWaiting { display: grid; min-height: 92px; place-items: center; padding: 12px; border: 1px dashed #435b6f; border-radius: 8px; color: #9eb0bd; font-size: 11px; text-align: center; }
+.franchiseChampionBanner { margin: 15px 0 0; padding: 16px; border: 2px solid #d9b64b; border-radius: 10px; color: #ffdf75; background: radial-gradient(circle at 50% 0%, #69521b 0%, #172b3a 75%); text-align: center; font-size: 18px; font-weight: 1000; letter-spacing: 1px; }
+@media (max-width: 760px) {
+  .franchisePlayoffBracket { grid-template-columns: 1fr; }
 }
 .franchisePanelHeading {
   margin: 18px 0 5px;
@@ -2179,6 +2229,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="standings" role="tab" aria-selected="false">STANDINGS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="playoffs" role="tab" aria-selected="false">PLAYOFFS</button>
   </div>
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
@@ -2222,6 +2273,13 @@ button:disabled {
     <p class="franchisePanelSubheading">The top eight teams qualify for the playoffs. Standings update after your game and the weekly league simulations are complete.</p>
     <div id="franchiseStandingsWrap" class="franchiseStandingsWrap"></div>
     <div class="franchisePlayoffLegend"><span class="franchisePlayoffDot"></span> Top 8 playoff positions</div>
+  </section>
+
+  <section id="franchisePlayoffsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">POSTSEASON BRACKET</h3>
+    <p id="franchisePlayoffsStatus" class="franchisePanelSubheading">The top eight teams qualify after the 15-game regular season.</p>
+    <div id="franchisePlayoffBracket" class="franchisePlayoffBracket"></div>
+    <div id="franchiseChampionBanner" class="franchiseChampionBanner" hidden></div>
   </section>
 
   <div class="franchiseHubButtons">
@@ -3706,7 +3764,7 @@ function loadFranchiseSave() {
     if (!team) return null;
 
     const normalized = {
-      version: 3,
+      version: 4,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -3719,7 +3777,10 @@ function loadFranchiseSave() {
         hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule()
       ),
       selectedPlayerId: saved.selectedPlayerId || null,
-      lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null
+      lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
+      playoffs: saved.playoffs && typeof saved.playoffs === "object" && Array.isArray(saved.playoffs.rounds)
+        ? saved.playoffs
+        : null
     };
 
     const savedRoster = normalized.rosters[team.id] || [];
@@ -3738,7 +3799,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 3;
+    save.version = 4;
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     return true;
@@ -3828,9 +3889,187 @@ function simulateOtherGamesForWeek(save, weekNumber, userGameId) {
   }
 }
 
+function franchisePlayoffScoreForCPU() {
+  let homeScore = franchiseScoreForCPU();
+  let awayScore = franchiseScoreForCPU();
+  if (homeScore === awayScore) {
+    if (Math.random() < 0.5) homeScore += 3;
+    else awayScore += 3;
+  }
+  return { homeScore, awayScore };
+}
+
+function createFranchisePlayoffRound(id, name, matches) {
+  return {
+    id,
+    name,
+    complete: false,
+    matches: matches.map((match, index) => ({
+      id: `playoff-${id}-${index + 1}`,
+      homeTeamId: match.homeTeamId,
+      awayTeamId: match.awayTeamId,
+      homeSeed: match.homeSeed,
+      awaySeed: match.awaySeed,
+      played: false,
+      simulated: false,
+      homeScore: null,
+      awayScore: null,
+      winnerId: null
+    }))
+  };
+}
+
+function createFranchisePlayoffObject(save) {
+  const standings = getFranchiseStandings(save);
+  const seeds = standings.slice(0, 8).map(row => row.team.id);
+  const seedByTeam = Object.fromEntries(seeds.map((teamId, index) => [teamId, index + 1]));
+  const seedGamePairs = [[0, 7], [3, 4], [1, 6], [2, 5]];
+  const quarterfinalMatches = seedGamePairs.map(([homeIndex, awayIndex]) => ({
+    homeTeamId: seeds[homeIndex],
+    awayTeamId: seeds[awayIndex],
+    homeSeed: homeIndex + 1,
+    awaySeed: awayIndex + 1
+  }));
+  return {
+    status: "active",
+    userQualified: seeds.includes(save.teamId),
+    seedings: seeds,
+    seedByTeam,
+    championId: null,
+    rounds: [createFranchisePlayoffRound("quarterfinals", "QUARTERFINALS", quarterfinalMatches)]
+  };
+}
+
+function createNextFranchisePlayoffRound(save, completedRound) {
+  const previousMatches = completedRound.matches;
+  if (completedRound.id === "quarterfinals") {
+    return createFranchisePlayoffRound("semifinals", "SEMIFINALS", [
+      { homeTeamId: previousMatches[0].winnerId, awayTeamId: previousMatches[1].winnerId,
+        homeSeed: save.playoffs.seedByTeam[previousMatches[0].winnerId], awaySeed: save.playoffs.seedByTeam[previousMatches[1].winnerId] },
+      { homeTeamId: previousMatches[2].winnerId, awayTeamId: previousMatches[3].winnerId,
+        homeSeed: save.playoffs.seedByTeam[previousMatches[2].winnerId], awaySeed: save.playoffs.seedByTeam[previousMatches[3].winnerId] }
+    ]);
+  }
+  if (completedRound.id === "semifinals") {
+    return createFranchisePlayoffRound("championship", "CHAMPIONSHIP", [
+      { homeTeamId: previousMatches[0].winnerId, awayTeamId: previousMatches[1].winnerId,
+        homeSeed: save.playoffs.seedByTeam[previousMatches[0].winnerId], awaySeed: save.playoffs.seedByTeam[previousMatches[1].winnerId] }
+    ]);
+  }
+  return null;
+}
+
+function simulateFranchisePlayoffMatch(match) {
+  if (!match || match.played) return;
+  const score = franchisePlayoffScoreForCPU();
+  match.homeScore = score.homeScore;
+  match.awayScore = score.awayScore;
+  match.winnerId = score.homeScore > score.awayScore ? match.homeTeamId : match.awayTeamId;
+  match.played = true;
+  match.simulated = true;
+}
+
+function processFranchisePlayoffProgress(save) {
+  if (!save?.playoffs) return;
+  const userTeamId = save.teamId;
+  let guard = 0;
+
+  while (guard++ < 4) {
+    const round = save.playoffs.rounds[save.playoffs.rounds.length - 1];
+    if (!round || round.complete) return;
+
+    // Simulate every matchup that does not involve the user's team. The
+    // user's matchup remains playable until they win or are eliminated.
+    for (const match of round.matches) {
+      if (!match.played && match.homeTeamId !== userTeamId && match.awayTeamId !== userTeamId) {
+        simulateFranchisePlayoffMatch(match);
+      }
+    }
+
+    if (round.matches.some(match => !match.played)) return;
+
+    round.complete = true;
+    if (round.id === "championship") {
+      save.playoffs.status = "complete";
+      save.playoffs.championId = round.matches[0]?.winnerId || null;
+      return;
+    }
+
+    const nextRound = createNextFranchisePlayoffRound(save, round);
+    if (!nextRound) return;
+    save.playoffs.rounds.push(nextRound);
+  }
+}
+
+function ensureFranchisePlayoffs(save) {
+  if (!save || getFranchiseCurrentWeek(save) <= 15) return;
+  let changed = false;
+  if (!save.playoffs) {
+    save.playoffs = createFranchisePlayoffObject(save);
+    changed = true;
+  }
+  const beforeRounds = save.playoffs.rounds.length;
+  const beforeState = JSON.stringify(save.playoffs);
+  processFranchisePlayoffProgress(save);
+  if (changed || beforeRounds !== save.playoffs.rounds.length || beforeState !== JSON.stringify(save.playoffs)) {
+    saveFranchiseSave(save);
+  }
+}
+
+function getNextFranchisePlayoffMatch(save) {
+  if (!save?.playoffs || !save.playoffs.userQualified || save.playoffs.status === "complete") return null;
+  for (const round of save.playoffs.rounds) {
+    const match = round.matches.find(item =>
+      !item.played && (item.homeTeamId === save.teamId || item.awayTeamId === save.teamId)
+    );
+    if (match) return { round, match };
+  }
+  return null;
+}
+
+function recordFranchisePlayoffMatchResult(data, matchInfo) {
+  const playoffs = activeFranchise.playoffs;
+  const round = playoffs?.rounds.find(item => item.id === matchInfo.roundId);
+  const game = round?.matches.find(item => item.id === matchInfo.gameId);
+  if (!game || game.played) {
+    matchInfo.completed = true;
+    matchInfo.saved = Boolean(game?.played);
+    return false;
+  }
+
+  const teamAScore = Number(data.teamAScore);
+  const teamBScore = Number(data.teamBScore);
+  if (!Number.isFinite(teamAScore) || !Number.isFinite(teamBScore)) return false;
+
+  const userTeamIsHome = game.homeTeamId === activeFranchise.teamId;
+  game.homeScore = userTeamIsHome ? teamAScore : teamBScore;
+  game.awayScore = userTeamIsHome ? teamBScore : teamAScore;
+  game.winnerId = game.homeScore > game.awayScore ? game.homeTeamId : game.awayTeamId;
+  game.played = true;
+  game.simulated = false;
+
+  processFranchisePlayoffProgress(activeFranchise);
+  activeFranchise.lastResult = {
+    competition: "PLAYOFF",
+    round: round.name,
+    opponentId: matchInfo.opponentId,
+    result: game.winnerId === activeFranchise.teamId ? "WIN" : "LOSS",
+    userScore: teamAScore,
+    opponentScore: teamBScore
+  };
+
+  const saved = saveFranchiseSave(activeFranchise);
+  matchInfo.completed = true;
+  matchInfo.saved = saved;
+  return saved;
+}
+
 function recordFranchiseMatchResult(data) {
   if (!pendingFranchiseMatch || pendingFranchiseMatch.completed || !activeFranchise) return false;
   const match = pendingFranchiseMatch;
+  if (match.competition === "playoff") {
+    return recordFranchisePlayoffMatchResult(data, match);
+  }
   const week = activeFranchise.schedule.find(item => item.week === match.week);
   const game = week?.games.find(item => item.id === match.gameId);
   if (!game || game.played) {
@@ -3940,7 +4179,7 @@ function selectFranchiseTeam(teamId) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "schedule", "standings"];
+  const validViews = ["overview", "roster", "schedule", "standings", "playoffs"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -4063,6 +4302,85 @@ function renderFranchiseStandings(team) {
   `;
 }
 
+function franchisePlayoffTeamLabel(teamId) {
+  const team = FRANCHISE_TEAMS.find(item => item.id === teamId);
+  if (!team) return "TBD";
+  const seed = activeFranchise.playoffs?.seedByTeam?.[teamId];
+  return `${team.city} ${team.name}`;
+}
+
+function renderFranchisePlayoffs(team) {
+  const statusElement = document.getElementById("franchisePlayoffsStatus");
+  const bracketElement = document.getElementById("franchisePlayoffBracket");
+  const championElement = document.getElementById("franchiseChampionBanner");
+  const playoffs = activeFranchise.playoffs;
+  championElement.hidden = true;
+  championElement.textContent = "";
+
+  if (!playoffs) {
+    statusElement.textContent = "Finish all 15 regular-season games to determine the eight playoff teams.";
+    bracketElement.innerHTML = `<div class="franchisePlayoffWaiting">The playoff bracket will be created when the regular season ends.</div>`;
+    return;
+  }
+
+  const teamSeed = playoffs.seedings.indexOf(team.id) + 1;
+  if (!playoffs.userQualified) {
+    statusElement.textContent = "Your team did not finish in the top eight, so it did not qualify for the postseason. The league playoff results are simulated.";
+  } else if (playoffs.status === "complete") {
+    statusElement.textContent = teamSeed ? `You qualified as the No. ${teamSeed} seed. The postseason is complete.` : "The postseason is complete.";
+  } else {
+    statusElement.textContent = `You qualified as the No. ${teamSeed} seed. Win each round to reach the championship.`;
+  }
+
+  const roundConfig = [
+    { id: "quarterfinals", title: "QUARTERFINALS", placeholders: 4 },
+    { id: "semifinals", title: "SEMIFINALS", placeholders: 2 },
+    { id: "championship", title: "CHAMPIONSHIP", placeholders: 1 }
+  ];
+  bracketElement.innerHTML = roundConfig.map(config => {
+    const round = playoffs.rounds.find(item => item.id === config.id);
+    let cards;
+    if (!round) {
+      cards = Array.from({ length: config.placeholders }, () =>
+        `<div class="franchisePlayoffWaiting">Awaiting previous round</div>`
+      ).join("");
+    } else {
+      cards = round.matches.map(match => {
+        const homeTeam = FRANCHISE_TEAMS.find(item => item.id === match.homeTeamId);
+        const awayTeam = FRANCHISE_TEAMS.find(item => item.id === match.awayTeamId);
+        const userMatch = match.homeTeamId === team.id || match.awayTeamId === team.id;
+        const winnerHome = match.played && match.winnerId === match.homeTeamId;
+        const winnerAway = match.played && match.winnerId === match.awayTeamId;
+        const status = match.played ? (match.simulated ? "SIMULATED FINAL" : "FINAL") : (userMatch ? "YOUR MATCHUP" : "UPCOMING");
+        const playButton = userMatch && !match.played && playoffs.status !== "complete"
+          ? `<button type="button" data-franchise-playoff-game-id="${match.id}">PLAY ${round.name}</button>`
+          : "";
+        return `<div class="franchisePlayoffMatch">
+          <div class="franchisePlayoffTeam ${winnerHome ? "winner" : ""}">
+            <span class="franchisePlayoffSeed">${match.homeSeed ? `#${match.homeSeed}` : ""}</span>
+            <span>${homeTeam ? `${homeTeam.city} ${homeTeam.name}` : "TBD"}</span>
+            <span class="franchisePlayoffScore">${match.played ? match.homeScore : "—"}</span>
+          </div>
+          <div class="franchisePlayoffTeam ${winnerAway ? "winner" : ""}">
+            <span class="franchisePlayoffSeed">${match.awaySeed ? `#${match.awaySeed}` : ""}</span>
+            <span>${awayTeam ? `${awayTeam.city} ${awayTeam.name}` : "TBD"}</span>
+            <span class="franchisePlayoffScore">${match.played ? match.awayScore : "—"}</span>
+          </div>
+          <div class="franchisePlayoffMatchMeta">${status}</div>
+          ${playButton}
+        </div>`;
+      }).join("");
+    }
+    return `<div class="franchisePlayoffRound"><h4>${config.title}</h4>${cards}</div>`;
+  }).join("");
+
+  if (playoffs.status === "complete" && playoffs.championId) {
+    const champion = FRANCHISE_TEAMS.find(item => item.id === playoffs.championId);
+    championElement.textContent = `🏆 ${champion ? `${champion.city} ${champion.name}` : "FRANCHISE CHAMPIONS"} — SEASON ${activeFranchise.season} CHAMPIONS`;
+    championElement.hidden = false;
+  }
+}
+
 function showFranchiseHub() {
   const team = franchiseTeamForSave(activeFranchise);
   if (!team) {
@@ -4071,6 +4389,9 @@ function showFranchiseHub() {
   }
 
   syncFranchiseTeamRecord(activeFranchise);
+  if (getFranchiseCurrentWeek(activeFranchise) > 15) {
+    ensureFranchisePlayoffs(activeFranchise);
+  }
   modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
@@ -4101,18 +4422,36 @@ function showFranchiseHub() {
   const nextMatchConditions = nextScheduledGame
     ? ` Kickoff: ${franchiseKickoffLabel(nextScheduledGame.kickoffTime)} • Weather: ${franchiseWeatherLabel(nextScheduledGame.weather)}.`
     : "";
-  notice.textContent = week <= 15
-    ? `Week ${week} is next. You will play one full game against your scheduled opponent; the other seven league games are simulated after your game.${nextMatchConditions}${previousResultText}`
-    : "The 15-game regular season is complete. The top eight teams qualify for the playoffs; playoff games will be added next.";
+  const nextPlayoff = week > 15 ? getNextFranchisePlayoffMatch(activeFranchise) : null;
+  const playoffSeed = activeFranchise.playoffs?.seedings?.indexOf(team.id) + 1;
+  if (week <= 15) {
+    notice.textContent = `Week ${week} is next. You will play one full game against your scheduled opponent; the other seven league games are simulated after your game.${nextMatchConditions}${previousResultText}`;
+  } else if (!activeFranchise.playoffs?.userQualified) {
+    const championId = activeFranchise.playoffs?.championId;
+    const champion = FRANCHISE_TEAMS.find(item => item.id === championId);
+    notice.textContent = `The regular season is complete. Your team did not qualify for the playoffs.${champion ? ` The ${champion.city} ${champion.name} won the championship.` : ""}`;
+  } else if (activeFranchise.playoffs?.status === "complete") {
+    const champion = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.playoffs.championId);
+    notice.textContent = `The postseason is complete. You finished as the No. ${playoffSeed} seed.${champion ? ` The ${champion.city} ${champion.name} are your Season ${activeFranchise.season} champions.` : ""}`;
+  } else if (nextPlayoff) {
+    const opponentId = nextPlayoff.match.homeTeamId === team.id ? nextPlayoff.match.awayTeamId : nextPlayoff.match.homeTeamId;
+    const opponent = FRANCHISE_TEAMS.find(item => item.id === opponentId);
+    notice.textContent = `Regular season complete! You earned the No. ${playoffSeed} seed. Your next game is the ${nextPlayoff.round.name.toLowerCase()}${opponent ? ` against ${opponent.city} ${opponent.name}` : ""}. Win to advance.${previousResultText}`;
+  } else {
+    notice.textContent = "The regular season is complete. Check the Playoffs tab for the bracket.";
+  }
 
   const playNextButton = document.getElementById("franchisePlayWeekOverviewButton");
-  playNextButton.disabled = week > 15 || Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed);
-  playNextButton.textContent = week <= 15 ? `PLAY WEEK ${week}` : "REGULAR SEASON COMPLETE";
+  playNextButton.disabled = Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed) || (week > 15 && !nextPlayoff);
+  playNextButton.textContent = week <= 15
+    ? `PLAY WEEK ${week}`
+    : nextPlayoff ? `PLAY ${nextPlayoff.round.name}` : "SEASON COMPLETE";
 
   renderFranchiseRoster(team);
   renderFranchisePlayerSelect(team);
   renderFranchiseSchedule(team);
   renderFranchiseStandings(team);
+  renderFranchisePlayoffs(team);
   setFranchiseView("overview");
 }
 
@@ -4248,7 +4587,8 @@ function applyFranchisePresentation(match) {
   const matchupText = userTeam && opponent
     ? `${userTeam.city.toUpperCase()} ${userTeam.name.toUpperCase()} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`
     : "FRANCHISE GAME DAY";
-  const ribbonText = `WEEK ${match.week}  •  ${kickoffText}  •  ${weatherText}  •  ${match.isHome ? "HOME" : "AWAY"}`;
+  const competitionLabel = match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`;
+  const ribbonText = `${competitionLabel}  •  ${kickoffText}  •  ${weatherText}  •  ${match.isHome ? "HOME" : "AWAY"}`;
   document.getElementById("franchiseGameRibbon").textContent = `${matchupText}  |  ${ribbonText}`;
   document.getElementById("franchiseGameRibbon").style.display = "block";
   document.getElementById("introGameInfo").textContent = `${matchupText}  •  ${ribbonText}`;
@@ -4362,8 +4702,91 @@ function startFranchiseWeek(gameId = null) {
   });
 }
 
+function startFranchisePlayoffGame(round, game) {
+  if (!activeFranchise || pendingFranchiseMatch || !round || !game || game.played) return;
+  const userTeam = franchiseTeamForSave(activeFranchise);
+  if (!userTeam || (game.homeTeamId !== userTeam.id && game.awayTeamId !== userTeam.id)) return;
+
+  const opponentId = game.homeTeamId === userTeam.id ? game.awayTeamId : game.homeTeamId;
+  const opponent = FRANCHISE_TEAMS.find(item => item.id === opponentId);
+  const roster = activeFranchise.rosters?.[userTeam.id] || [];
+  const offensePlayer = roster.find(player => player.id === activeFranchise.selectedOffensePlayerId) || null;
+  const defensePlayer = roster.find(player => player.id === activeFranchise.selectedDefensePlayerId) || null;
+  const validOffensePlayer = offensePlayer && (offensePlayer.position === "QB" || offensePlayer.position === "WR") ? offensePlayer : null;
+  const validDefensePlayer = defensePlayer && defensePlayer.position === "CB" ? defensePlayer : null;
+  if (!opponent) return;
+
+  const playoffWeek = round.id === "quarterfinals" ? 16 : round.id === "semifinals" ? 17 : 18;
+  pendingFranchiseMatch = {
+    competition: "playoff",
+    roundId: round.id,
+    roundName: round.name,
+    gameId: game.id,
+    week: playoffWeek,
+    opponentId,
+    userTeamId: userTeam.id,
+    kickoffTime: "night",
+    weather: "clear",
+    isHome: game.homeTeamId === userTeam.id,
+    completed: false,
+    saved: false
+  };
+
+  selectedEntryMode = "full";
+  gameModeSelect.value = "full";
+  gameModeSelect.disabled = true;
+  modeSelectScreen.style.display = "none";
+  lobby.style.display = "none";
+  gameScreen.style.display = "block";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
+  lobbyModeTitle.textContent = `FRANCHISE • ${round.name} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
+  document.getElementById("roomInfo").textContent = "Starting your playoff presentation...";
+  status.textContent = `${round.name}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
+  applyFranchisePresentation(pendingFranchiseMatch);
+
+  const settings = {
+    gameMode: "full",
+    chatName: validOffensePlayer?.name || validDefensePlayer?.name || "Franchise Coach",
+    aiReceiverAEnabled: true,
+    aiCornerbackAEnabled: true,
+    aiReceiverBEnabled: true,
+    aiCornerbackBEnabled: true,
+    franchiseMode: true,
+    franchiseOffensePlayerName: validOffensePlayer?.name || "",
+    franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
+    franchiseDefensePlayerName: validDefensePlayer?.name || "",
+    franchiseAppearance: currentAppearance,
+    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponentId),
+    franchiseKickoffTime: pendingFranchiseMatch.kickoffTime,
+    franchiseWeather: pendingFranchiseMatch.weather,
+    franchiseWeek: 15
+  };
+
+  socket.emit("createRoom", settings, response => {
+    if (response && response.success === false) {
+      const failureMessage = response.message || "Could not create the Franchise playoff game.";
+      pendingFranchiseMatch = null;
+      clearFranchisePresentation();
+      gameScreen.style.display = "none";
+      showFranchiseHub();
+      document.getElementById("franchiseHubNotice").textContent = failureMessage;
+    }
+  });
+}
+
+function startCurrentFranchisePlayoffGame() {
+  const next = getNextFranchisePlayoffMatch(activeFranchise);
+  if (next) startFranchisePlayoffGame(next.round, next.match);
+}
+
 function startCurrentFranchiseWeek() {
   const week = getFranchiseCurrentWeek(activeFranchise);
+  if (week > 15) {
+    startCurrentFranchisePlayoffGame();
+    return;
+  }
   const team = franchiseTeamForSave(activeFranchise);
   const matchup = activeFranchise?.schedule?.find(item => item.week === week)?.games.find(
     game => game.homeTeamId === team?.id || game.awayTeamId === team?.id
@@ -4374,6 +4797,18 @@ function startCurrentFranchiseWeek() {
 franchiseScheduleList.addEventListener("click", event => {
   const button = event.target.closest("[data-franchise-game-id]");
   if (button) startFranchiseWeek(button.dataset.franchiseGameId);
+});
+
+document.getElementById("franchisePlayoffBracket").addEventListener("click", event => {
+  const button = event.target.closest("[data-franchise-playoff-game-id]");
+  if (!button || !activeFranchise?.playoffs) return;
+  for (const round of activeFranchise.playoffs.rounds) {
+    const match = round.matches.find(item => item.id === button.dataset.franchisePlayoffGameId);
+    if (match) {
+      startFranchisePlayoffGame(round, match);
+      break;
+    }
+  }
 });
 
 document.getElementById("franchisePlayWeekOverviewButton").addEventListener("click", startCurrentFranchiseWeek);
@@ -4411,7 +4846,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 3,
+    version: 4,
     teamId: selectedFranchiseTeam.id,
     season: 1,
     wins: 0,
@@ -4422,7 +4857,8 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     rosters: newRosters,
     schedule: generateRoundRobinSchedule(),
     selectedPlayerId: newTeamRoster.find(player => player.position === "QB")?.id || newTeamRoster[0]?.id || null,
-    lastResult: null
+    lastResult: null,
+    playoffs: null
   };
   if (!saveFranchiseSave(newSave)) {
     franchiseTeamMessage.textContent = "Your browser could not save this franchise. Check its storage settings and try again.";
@@ -6442,14 +6878,19 @@ socket.on("gameOver", data => {
     const saved = recordFranchiseMatchResult(data);
     const userTeamWon = Number(data.teamAScore) > Number(data.teamBScore);
     const tied = Number(data.teamAScore) === Number(data.teamBScore);
+    const resultStage = pendingFranchiseMatch.competition === "playoff"
+      ? pendingFranchiseMatch.roundName
+      : `WEEK ${pendingFranchiseMatch.week}`;
     endTitle.textContent = tied
-      ? `WEEK ${pendingFranchiseMatch.week} • TIE GAME`
+      ? `${resultStage} • TIE GAME`
       : userTeamWon
-        ? `WEEK ${pendingFranchiseMatch.week} • WIN!`
-        : `WEEK ${pendingFranchiseMatch.week} • LOSS`;
+        ? `${resultStage} • WIN!`
+        : `${resultStage} • LOSS`;
     document.getElementById("finalScore").textContent =
       `YOUR TEAM ${data.teamAScore} — ${data.teamBScore} OPPONENT` +
-      (saved ? "  •  STANDINGS UPDATED" : "  •  SAVE ISSUE — RESULT NOT CONFIRMED");
+      (saved
+        ? (pendingFranchiseMatch.competition === "playoff" ? "  •  BRACKET UPDATED" : "  •  STANDINGS UPDATED")
+        : "  •  SAVE ISSUE — RESULT NOT CONFIRMED");
     backButton.textContent = "RETURN TO FRANCHISE";
     restartButton.style.display = "none";
   } else {
