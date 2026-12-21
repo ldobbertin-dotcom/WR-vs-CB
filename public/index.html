@@ -1575,6 +1575,9 @@ button:disabled {
 .franchiseHubStat strong { display: block; color: #f2d06b; font-size: 23px; }
 .franchiseHubStat span { display: block; margin-top: 4px; color: #b8c8d4; font-size: 10px; font-weight: 900; letter-spacing: .8px; }
 #franchiseHubNotice { max-width: 680px; margin: 14px auto; color: #c6d5e1; line-height: 1.5; }
+.franchiseCloudStatus { max-width: 680px; margin: 10px auto 14px; color: #c6d5e1; line-height: 1.45; border-color: #52718a; }
+.franchiseCloudStatus[data-state="saved"] { border-color: #438b68; color: #c9f1d7; }
+.franchiseCloudStatus[data-state="error"] { border-color: #a75b55; color: #ffd4cf; }
 .franchiseHubButtons { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
 .franchiseHubButtons button { min-width: 190px; }
 @media (max-width: 800px) {
@@ -2355,6 +2358,7 @@ button:disabled {
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
     <h3 class="franchisePanelHeading">SEASON 1</h3>
     <div id="franchiseHubNotice" class="franchiseOverviewCard">Your five-player roster and 15-game schedule have been created.</div>
+    <div id="franchiseCloudStatus" class="franchiseOverviewCard franchiseCloudStatus" role="status">Sign in to your player account to sync Franchise progress across devices. This browser currently keeps a local copy.</div>
     <div class="franchisePlayerSelectRow">
       <div class="franchiseControlChoice">
         <label for="franchiseOffensePlayerSelect">OFFENSE PLAYER</label>
@@ -3763,6 +3767,214 @@ const franchiseScheduleList = document.getElementById("franchiseScheduleList");
 const confirmFranchiseTeamButton = document.getElementById("confirmFranchiseTeamButton");
 const franchiseTeamMessage = document.getElementById("franchiseTeamMessage");
 const FRANCHISE_STORAGE_KEY = "wrVsCbFranchiseSaveV1";
+const FRANCHISE_CLOUD_OWNER_KEY = "wrVsCbFranchiseCloudOwnerV1";
+let franchiseCloudAccountUserId = null;
+let franchiseCloudLoadedForUser = null;
+let franchiseCloudSyncPromise = null;
+let franchiseCloudSyncUserId = null;
+let franchiseCloudSaveTimer = null;
+let franchiseCloudSavePending = null;
+let franchiseCloudSaveInFlight = false;
+let franchiseCloudSaveActivePromise = null;
+
+function setFranchiseCloudStatus(message, state = "neutral") {
+  const element = document.getElementById("franchiseCloudStatus");
+  if (!element) return;
+  element.textContent = String(message || "");
+  element.dataset.state = state;
+}
+
+function franchiseSaveLooksValid(save) {
+  return Boolean(
+    save && typeof save === "object" &&
+    FRANCHISE_TEAMS.some(team => team.id === save.teamId) &&
+    hasValidFranchiseRosters(save.rosters) &&
+    hasValidFranchiseSchedule(save.schedule)
+  );
+}
+
+function queueFranchiseCloudSave(save) {
+  const userId = franchiseCloudAccountUserId;
+  if (!userId || franchiseCloudLoadedForUser !== userId) return;
+
+  try {
+    franchiseCloudSavePending = JSON.parse(JSON.stringify(save));
+    localStorage.setItem(FRANCHISE_CLOUD_OWNER_KEY, userId);
+    setFranchiseCloudStatus("Saved on this browser. Syncing your latest Franchise progress to your account...", "pending");
+    if (franchiseCloudSaveTimer) clearTimeout(franchiseCloudSaveTimer);
+    franchiseCloudSaveTimer = setTimeout(() => {
+      franchiseCloudSaveTimer = null;
+      flushFranchiseCloudSave();
+    }, 450);
+  } catch (error) {
+    console.warn("[franchise] Could not queue cloud save:", error.message);
+    setFranchiseCloudStatus("Your browser save is safe, but cloud sync could not be queued. Check available browser storage.", "error");
+  }
+}
+
+async function flushFranchiseCloudSave() {
+  if (franchiseCloudSaveInFlight) {
+    if (franchiseCloudSaveActivePromise) await franchiseCloudSaveActivePromise;
+    return;
+  }
+  if (!franchiseCloudSavePending) return;
+  const userId = franchiseCloudAccountUserId;
+  if (!userId || franchiseCloudLoadedForUser !== userId) return;
+
+  const snapshot = franchiseCloudSavePending;
+  franchiseCloudSavePending = null;
+  franchiseCloudSaveInFlight = true;
+
+  const activeRequest = (async () => {
+    try {
+      await accountApi("/api/franchise-save", {
+        method: "PUT",
+        body: JSON.stringify({ save: snapshot })
+      });
+      if (signedInAccount?.id === userId && !franchiseCloudSavePending) {
+        setFranchiseCloudStatus("CLOUD SAVE ON — your Franchise is synced to your account. You can continue on another device.", "saved");
+      }
+    } catch (error) {
+      if (!franchiseCloudSavePending) franchiseCloudSavePending = snapshot;
+      console.warn("[franchise] Cloud save failed:", error.message);
+      if (signedInAccount?.id === userId) {
+        setFranchiseCloudStatus("Cloud sync failed: " + error.message + " Your browser copy is still saved. We'll try again after your next change.", "error");
+      }
+    } finally {
+      franchiseCloudSaveInFlight = false;
+      if (franchiseCloudSavePending && signedInAccount?.id === userId && franchiseCloudLoadedForUser === userId) {
+        if (franchiseCloudSaveTimer) clearTimeout(franchiseCloudSaveTimer);
+        franchiseCloudSaveTimer = setTimeout(() => {
+          franchiseCloudSaveTimer = null;
+          flushFranchiseCloudSave();
+        }, 250);
+      }
+    }
+  })();
+  franchiseCloudSaveActivePromise = activeRequest;
+  try {
+    await activeRequest;
+  } finally {
+    if (franchiseCloudSaveActivePromise === activeRequest) franchiseCloudSaveActivePromise = null;
+  }
+}
+function installFranchiseCloudSave(save) {
+  if (!franchiseSaveLooksValid(save)) {
+    throw new Error("The cloud Franchise save is not a valid save for this version of the game.");
+  }
+  const key = FRANCHISE_STORAGE_KEY;
+  const oldRaw = localStorage.getItem(key);
+  try {
+    localStorage.setItem(key, JSON.stringify(save));
+    const normalized = loadFranchiseSave();
+    if (!normalized) throw new Error("The cloud Franchise save could not be loaded by the game.");
+    activeFranchise = normalized;
+    return normalized;
+  } catch (error) {
+    if (oldRaw === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, oldRaw);
+    throw error;
+  }
+}
+
+async function syncFranchiseSaveWithCloud(user) {
+  const userId = user?.id;
+  if (!userId) return;
+  if (franchiseCloudLoadedForUser === userId) return;
+  if (franchiseCloudSyncPromise && franchiseCloudSyncUserId === userId) {
+    return franchiseCloudSyncPromise;
+  }
+
+  franchiseCloudSyncUserId = userId;
+  franchiseCloudSyncPromise = (async () => {
+    setFranchiseCloudStatus("Checking for your saved Franchise in the cloud...", "pending");
+
+    let ownerId = localStorage.getItem(FRANCHISE_CLOUD_OWNER_KEY);
+    let localSave = activeFranchise || loadFranchiseSave();
+
+    // Never upload one account's local Franchise into a different account.
+    if (ownerId && ownerId !== userId) {
+      const oldRaw = localStorage.getItem(FRANCHISE_STORAGE_KEY);
+      if (oldRaw) {
+        try { localStorage.setItem(`${FRANCHISE_STORAGE_KEY}_backup_${ownerId}`, oldRaw); }
+        catch (error) { console.warn("[franchise] Could not make an old-account local backup:", error.message); }
+      }
+      localStorage.removeItem(FRANCHISE_STORAGE_KEY);
+      activeFranchise = null;
+      localSave = null;
+    }
+
+    const cloudPayload = await accountApi("/api/franchise-save");
+    if (signedInAccount?.id !== userId) return;
+
+    if (cloudPayload.save) {
+      if (!ownerId && localSave) {
+        const guestRaw = localStorage.getItem(FRANCHISE_STORAGE_KEY);
+        if (guestRaw) {
+          try { localStorage.setItem(`${FRANCHISE_STORAGE_KEY}_guest_backup`, guestRaw); }
+          catch (error) { console.warn("[franchise] Could not back up the guest Franchise before restoring cloud data:", error.message); }
+        }
+      }
+      if (!franchiseSaveLooksValid(cloudPayload.save)) {
+        throw new Error("A cloud save was found, but it doesn't match the current Franchise save format. Your local copy was left untouched.");
+      }
+      const localUpdated = ownerId === userId && localSave?.updatedAt
+        ? Date.parse(localSave.updatedAt) || 0
+        : 0;
+      const cloudUpdated = Date.parse(cloudPayload.updatedAt || cloudPayload.save.updatedAt || "") || 0;
+
+      if (localSave && ownerId === userId && localUpdated > cloudUpdated) {
+        localSave.updatedAt = new Date().toISOString();
+        activeFranchise = localSave;
+        localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(localSave));
+        await accountApi("/api/franchise-save", {
+          method: "PUT",
+          body: JSON.stringify({ save: localSave })
+        });
+      } else {
+        installFranchiseCloudSave(cloudPayload.save);
+      }
+      localStorage.setItem(FRANCHISE_CLOUD_OWNER_KEY, userId);
+      setFranchiseCloudStatus("CLOUD SAVE ON — your Franchise is synced to your account. You can continue on another device.", "saved");
+    } else if (localSave && (!ownerId || ownerId === userId)) {
+      // First sign-in: migrate the existing browser Franchise to the account.
+      if (!localSave.updatedAt) localSave.updatedAt = new Date().toISOString();
+      activeFranchise = localSave;
+      localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(localSave));
+      await accountApi("/api/franchise-save", {
+        method: "PUT",
+        body: JSON.stringify({ save: localSave })
+      });
+      localStorage.setItem(FRANCHISE_CLOUD_OWNER_KEY, userId);
+      setFranchiseCloudStatus("CLOUD SAVE ON — your existing browser Franchise has been uploaded to your account.", "saved");
+    } else {
+      activeFranchise = null;
+      localStorage.removeItem(FRANCHISE_STORAGE_KEY);
+      localStorage.setItem(FRANCHISE_CLOUD_OWNER_KEY, userId);
+      setFranchiseCloudStatus("CLOUD SAVE ON — this account doesn't have a Franchise yet. Your new Franchise will sync automatically.", "saved");
+    }
+
+    franchiseCloudLoadedForUser = userId;
+    refreshFranchiseMenu();
+    if (document.getElementById("franchiseHubScreen")?.style.display === "block" && activeFranchise) {
+      showFranchiseHub();
+    }
+  })().catch(error => {
+    if (signedInAccount?.id === userId) {
+      console.warn("[franchise] Cloud sync could not finish:", error.message);
+      setFranchiseCloudStatus("Cloud sync isn't ready: " + error.message + " Your browser save remains available.", "error");
+    }
+    throw error;
+  }).finally(() => {
+    if (franchiseCloudSyncUserId === userId) {
+      franchiseCloudSyncPromise = null;
+      franchiseCloudSyncUserId = null;
+    }
+  });
+
+  return franchiseCloudSyncPromise;
+}
+
 
 const FRANCHISE_TEAMS = [
   { id: "milwaukee-hounds", city: "Milwaukee", name: "Hounds", mark: "MH", color: "#c69b3c" },
@@ -3934,6 +4146,7 @@ function loadFranchiseSave() {
       ties: Math.max(0, Number(saved.ties) || 0),
       gamesPlayed: Math.max(0, Math.min(15, Number(saved.gamesPlayed) || 0)),
       createdAt: saved.createdAt || new Date().toISOString(),
+      updatedAt: typeof saved.updatedAt === "string" ? saved.updatedAt : null,
       rosters: hasValidFranchiseRosters(saved.rosters) ? saved.rosters : generateLeagueRosters(),
       schedule: addMissingFranchiseGameConditions(
         hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule(Math.max(1, Number(saved.season) || 1))
@@ -3973,8 +4186,10 @@ function loadFranchiseSave() {
 function saveFranchiseSave(save) {
   try {
     save.version = 8;
+    save.updatedAt = new Date().toISOString();
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
+    queueFranchiseCloudSave(save);
     return true;
   } catch (error) {
     console.warn("[franchise] Could not save franchise:", error.message);
@@ -5422,6 +5637,11 @@ function showFranchiseHub() {
   document.querySelector("#franchiseOverviewPanel .franchisePanelHeading").textContent = `SEASON ${activeFranchise.season}`;
   document.getElementById("franchiseHubRecord").textContent = `${activeFranchise.wins}-${activeFranchise.losses}-${activeFranchise.ties}`;
   document.getElementById("franchiseHubProgress").textContent = `${activeFranchise.gamesPlayed} / 15`;
+  if (!signedInAccount) {
+    setFranchiseCloudStatus("LOCAL SAVE ONLY — sign in to your player account to back up this Franchise and continue on another device.", "neutral");
+  } else if (franchiseCloudLoadedForUser === signedInAccount.id && !franchiseCloudSavePending && !franchiseCloudSaveInFlight) {
+    setFranchiseCloudStatus("CLOUD SAVE ON — your Franchise is linked to your signed-in account.", "saved");
+  }
 
   const week = getFranchiseCurrentWeek(activeFranchise);
   const notice = document.getElementById("franchiseHubNotice");
@@ -9237,16 +9457,24 @@ async function refreshAccountState() {
 
   if (!user) {
     signedInAccount = null;
+    franchiseCloudAccountUserId = null;
     savedPlayerProfile = null;
     renderAccountState();
     return;
   }
 
   signedInAccount = user;
+  franchiseCloudAccountUserId = user.id;
   await authenticateCurrentSocket();
   const payload = await accountApi("/api/profile");
   applySavedProfile(payload.profile);
   renderAccountState();
+  try {
+    await syncFranchiseSaveWithCloud(user);
+  } catch (error) {
+    // Account sign-in and ordinary games should still work if Franchise sync is temporarily unavailable.
+    console.warn("[franchise] Cloud save sync will need another try:", error.message);
+  }
 }
 
 async function saveSignedInProfile() {
@@ -9341,11 +9569,18 @@ accountSignOutButton.addEventListener("click", async () => {
   accountBusy = true;
   accountSignOutButton.disabled = true;
   try {
+    await flushFranchiseCloudSave();
     await authClient.signOut();
     socket.emit("clearAccountAuth");
     signedInAccount = null;
+    franchiseCloudAccountUserId = null;
     savedPlayerProfile = null;
+    franchiseCloudLoadedForUser = null;
+    if (franchiseCloudSaveTimer) clearTimeout(franchiseCloudSaveTimer);
+    franchiseCloudSaveTimer = null;
+    franchiseCloudSavePending = null;
     renderAccountState();
+    setFranchiseCloudStatus("Signed out — this browser still has its local Franchise copy. Sign back into the same account to sync it.", "neutral");
     showAccountMessage("You are signed out. Guest games will not update career totals.");
   } catch (error) {
     showAccountMessage(accountErrorMessage(error, "Could not sign out."));
@@ -9358,6 +9593,12 @@ accountSignOutButton.addEventListener("click", async () => {
 refreshAccountState().catch(error => {
   console.warn("[account] Could not restore saved profile:", error.message);
   renderAccountState();
+});
+
+window.addEventListener("online", () => {
+  if (signedInAccount && franchiseCloudLoadedForUser === signedInAccount.id && franchiseCloudSavePending) {
+    flushFranchiseCloudSave();
+  }
 });
 </script>
 
