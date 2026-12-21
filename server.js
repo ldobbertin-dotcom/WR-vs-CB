@@ -460,15 +460,18 @@ const QB_OFFSET = 55;
 const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
-// Receivers keep their normal running pace when adjusting to the thrown ball.
-// This avoids the near-teleporting burst from the previous pass-target speed.
+// Keep the receiver's pass adjustment close to normal running speed so a
+// deep throw does not give him an extra burst that the defender cannot match.
 const AI_WR_PASS_TARGET_SPEED = 6.4;
 const AI_WR_CARRY_SPEED = 6.2;
-// Slightly stronger coverage: improve positioning without returning to the
-// earlier lockdown-level speed. Interception-return speed stays slower than
-// the receiver chasing the returner.
+// Base coverage values remain unchanged against human-controlled receivers.
 const AI_CB_COVER_SPEED = 5.9;
 const AI_CB_PASS_SPEED = 6.1;
+// In AI-vs-AI matchups, corners play over the top and get a small speed edge.
+// This specifically prevents automatic deep routes from becoming free wins.
+const AI_CB_AI_WR_COVER_SPEED = 6.45;
+const AI_CB_AI_WR_PASS_SPEED = 6.75;
+const AI_CB_AI_WR_LEAD = 22;
 const AI_CB_CARRY_CHASE_SPEED = 6.8;
 const AI_CB_RETURN_SPEED = 5.5;
 const AI_WR_RETURN_CHASE_SPEED = 6.35;
@@ -2802,15 +2805,20 @@ function updateAI(room) {
       let speed;
 
       if (room.ballInFlight && room.passTarget) {
-        // Once the ball is thrown, both cornerbacks attack the same landing
-        // area. Keep a small vertical split so they do not stack on one spot,
-        // and do not reassign either defender to the other receiver mid-pass.
+        // Once the ball is thrown, both cornerbacks attack the landing area.
+        // AI-vs-AI deep throws get a stronger closing speed so the receiver
+        // cannot simply run through the catch point untouched.
         targetX = room.passTarget.x;
         targetY = Math.max(
           20,
           Math.min(480, room.passTarget.y + (index === 0 ? -10 : 10))
         );
-        speed = AI_CB_PASS_SPEED;
+        const passIsTargetedAtAIReceiver = aiReceivers.some(
+          receiver => receiver.id === room.passTargetReceiverId
+        );
+        speed = passIsTargetedAtAIReceiver
+          ? AI_CB_AI_WR_PASS_SPEED
+          : AI_CB_PASS_SPEED;
       } else if (carrier) {
         targetX = carrier.x;
         targetY = carrier.y;
@@ -2824,9 +2832,19 @@ function updateAI(room) {
           return b < a ? current : closest;
         });
         assignedReceivers.add(receiver.id);
-        targetX = receiver.x - direction * 16;
-        targetY = receiver.y + (receiver.y < 250 ? 18 : -18);
-        speed = AI_CB_COVER_SPEED;
+        if (receiver.isAI) {
+          // Play over the top of AI receivers instead of trailing behind them.
+          // The small cushion helps prevent go-routes from turning into
+          // automatic uncontested deep completions.
+          targetX = receiver.x + direction * AI_CB_AI_WR_LEAD;
+          targetY = receiver.y + (receiver.y < 250 ? 10 : -10);
+          speed = AI_CB_AI_WR_COVER_SPEED;
+        } else {
+          // Preserve the existing softer coverage against human receivers.
+          targetX = receiver.x - direction * 16;
+          targetY = receiver.y + (receiver.y < 250 ? 18 : -18);
+          speed = AI_CB_COVER_SPEED;
+        }
       } else {
         targetX = room.lineOfScrimmage + direction * 40;
         targetY = index === 0 ? 180 : 320;
