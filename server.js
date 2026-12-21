@@ -8,7 +8,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.json({ limit: "32kb" }));
+app.use(express.json({ limit: "6mb" }));
 app.use(express.static("public"));
 
 // Neon Managed Auth is hosted by Neon. These URLs are public endpoints, not secrets.
@@ -275,6 +275,91 @@ app.get("/api/analytics/stats", requireSiteStatsAdmin, async (req, res) => {
   } catch (error) {
     console.error("[analytics] Could not load website statistics:", error.message);
     return res.status(500).json({ error: "Could not load website statistics." });
+  }
+});
+
+// Cloud Franchise saves are private to the authenticated Neon account.
+// The full save is JSONB so future Franchise features can be stored without
+// repeated schema migrations. The server never trusts a client-supplied user ID.
+let franchiseSaveSchemaPromise = null;
+
+function ensureFranchiseSaveSchema() {
+  if (!pool) return Promise.reject(new Error("DATABASE_URL is not configured."));
+  if (!franchiseSaveSchemaPromise) {
+    franchiseSaveSchemaPromise = pool.query(`
+      CREATE TABLE IF NOT EXISTS public.franchise_saves (
+        user_id TEXT PRIMARY KEY,
+        save_data JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `).catch(error => {
+      franchiseSaveSchemaPromise = null;
+      throw error;
+    });
+  }
+  return franchiseSaveSchemaPromise;
+}
+
+function validateFranchiseSavePayload(save) {
+  if (!save || typeof save !== "object" || Array.isArray(save)) return false;
+  if (typeof save.teamId !== "string" || !save.teamId.trim()) return false;
+  if (!save.rosters || typeof save.rosters !== "object" || Array.isArray(save.rosters)) return false;
+  if (!Array.isArray(save.schedule)) return false;
+  return true;
+}
+
+app.get("/api/franchise-save", requireAccountAuth, async (req, res) => {
+  try {
+    await ensureFranchiseSaveSchema();
+    const result = await pool.query(
+      `SELECT save_data, updated_at
+       FROM public.franchise_saves
+       WHERE user_id = $1`,
+      [req.accountUserId]
+    );
+    if (!result.rows.length) return res.json({ save: null, updatedAt: null });
+    return res.json({
+      save: result.rows[0].save_data,
+      updatedAt: result.rows[0].updated_at
+    });
+  } catch (error) {
+    console.error("[franchise] Could not load cloud save:", error.message);
+    return res.status(500).json({ error: "Could not load your Franchise cloud save." });
+  }
+});
+
+app.put("/api/franchise-save", requireAccountAuth, async (req, res) => {
+  const save = req.body?.save;
+  if (!validateFranchiseSavePayload(save)) {
+    return res.status(400).json({ error: "The Franchise save data is incomplete or invalid." });
+  }
+
+  let serialized;
+  try {
+    serialized = JSON.stringify(save);
+  } catch (error) {
+    return res.status(400).json({ error: "The Franchise save could not be read." });
+  }
+  if (Buffer.byteLength(serialized, "utf8") > 5 * 1024 * 1024) {
+    return res.status(413).json({ error: "This Franchise save is too large to sync." });
+  }
+
+  try {
+    await ensureFranchiseSaveSchema();
+    const result = await pool.query(
+      `INSERT INTO public.franchise_saves (user_id, save_data)
+       VALUES ($1, $2::jsonb)
+       ON CONFLICT (user_id) DO UPDATE SET
+         save_data = EXCLUDED.save_data,
+         updated_at = NOW()
+       RETURNING updated_at`,
+      [req.accountUserId, serialized]
+    );
+    return res.json({ success: true, updatedAt: result.rows[0]?.updated_at || new Date().toISOString() });
+  } catch (error) {
+    console.error("[franchise] Could not save cloud Franchise:", error.message);
+    return res.status(500).json({ error: "Could not save your Franchise to the cloud. Your browser save is still available." });
   }
 });
 
