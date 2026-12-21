@@ -408,6 +408,46 @@ button:disabled {
 .postgameBottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 17px; color: #9db1c1; font-size: 10px; font-weight: 900; letter-spacing: 1px; }
 #skipPostgameButton { border: 1px solid #efcf75; border-radius: 5px; padding: 10px 14px; background: #d7a936; color: #111b23; font-weight: 1000; cursor: pointer; }
 #skipPostgameButton:hover { background: #f0c85f; }
+#franchisePregameShow {
+  position: fixed;
+  inset: 0;
+  z-index: 15000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 18px 10px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(39,72,96,.97), rgba(5,12,20,.985) 72%);
+  color: #fff;
+}
+#franchisePregameCard {
+  width: min(1080px, 97vw);
+  margin: auto;
+  padding: 17px clamp(12px, 2vw, 24px) 18px;
+  border: 1px solid rgba(116,171,207,.62);
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 0%, #294b63 0%, #102536 50%, #09131d 100%);
+  box-shadow: 0 14px 42px #000b;
+  text-align: center;
+}
+#franchisePregameEyebrow { color:#e9c45c; font-size:11px; font-weight:1000; letter-spacing:3px; margin-bottom:8px; }
+#franchisePregameMatchup { margin:0 auto 14px; font-size:clamp(20px,3.3vw,32px); line-height:1.12; font-weight:1000; }
+#franchisePregameBooth { position:relative; width:100%; max-width:900px; height:300px; margin:0 auto; overflow:hidden; border:1px solid #aeb4bb; border-radius:10px; background:linear-gradient(180deg,#bfc3c8,#969da5); box-shadow:0 8px 24px #0009; }
+#franchisePregameCharacters { display:block; width:100%; height:100%; }
+#franchisePregameSpeaker { margin-top:13px; color:#8ecbfa; font-size:12px; font-weight:1000; letter-spacing:2px; text-transform:uppercase; }
+#franchisePregameLine { min-height:66px; display:flex; align-items:center; justify-content:center; max-width:880px; margin:8px auto; font-size:clamp(18px,2.6vw,26px); line-height:1.28; font-weight:900; }
+#franchisePregameHighlight { min-height:22px; color:#f3d77e; font-size:13px; font-weight:900; letter-spacing:.8px; }
+#franchisePregameBottom { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:15px; color:#9db1c1; font-size:10px; font-weight:900; letter-spacing:1px; }
+#skipFranchisePregameButton { border:1px solid #efcf75; border-radius:5px; padding:10px 14px; background:#d7a936; color:#111b23; font-weight:1000; cursor:pointer; }
+#skipFranchisePregameButton:hover { background:#f0c85f; }
+@media(max-width:640px) {
+  #franchisePregameCard { padding:12px 9px 14px; }
+  #franchisePregameBooth { height:230px; }
+  #franchisePregameLine { min-height:82px; }
+  #franchisePregameBottom { align-items:stretch; flex-direction:column; }
+  #skipFranchisePregameButton { width:100%; }
+}
+
 #mvpRevealCard { display: none; width: min(900px, 96vw); margin: 10px auto 18px; padding: 22px 16px; border: 2px solid #d9b64b; border-radius: 14px; text-align: center; background: radial-gradient(circle at 50% 0%, #69521b 0%, #172b3a 55%, #09131d 100%); box-shadow: 0 0 32px #d8b44735; }
 #mvpRevealCard .mvpEyebrow { color: #ffdf75; font-size: 12px; font-weight: 1000; letter-spacing: 4px; }
 .mvpPlayerCard { display: flex; align-items: center; justify-content: center; gap: 20px; width: min(650px, 100%); margin: 18px auto 4px; padding: 18px; border: 2px solid #e7c65e; border-radius: 13px; background: linear-gradient(120deg, #152d41, #0b1722 62%, #263b4a); box-shadow: 0 10px 28px #0008, inset 0 0 24px #f0c85f1b; text-align: left; }
@@ -2706,6 +2746,25 @@ button:disabled {
   <div>INTERCEPTION!<br>RUN!</div>
 </div>
 
+<div id="franchisePregameShow" aria-live="polite">
+  <div id="franchisePregameCard">
+    <div id="franchisePregameEyebrow">FRANCHISE PREGAME SHOW • LIVE</div>
+    <h2 id="franchisePregameMatchup">GAME PREVIEW</h2>
+    <div id="franchisePregameBooth">
+      <canvas id="franchisePregameCharacters" width="900" height="330" aria-label="The two WR vs CB studio announcers"></canvas>
+      <div class="announcerTag left" id="franchisePregameAnnouncerOneTag">ANNOUNCER 1</div>
+      <div class="announcerTag right" id="franchisePregameAnnouncerTwoTag">ANNOUNCER 2</div>
+    </div>
+    <div id="franchisePregameSpeaker">ANNOUNCER 1</div>
+    <div id="franchisePregameLine">Let's take a look at today's matchup.</div>
+    <div id="franchisePregameHighlight">KEYS TO THE GAME</div>
+    <div id="franchisePregameBottom">
+      <span id="franchisePregameProgress">PREGAME 1 / 6 • PRESS SPACE TO SKIP</span>
+      <button id="skipFranchisePregameButton" type="button">SKIP PREGAME SHOW »</button>
+    </div>
+  </div>
+</div>
+
 <div id="endScreen">
   <h1 id="endTitle">GAME OVER</h1>
   <div id="finalScore"></div>
@@ -2843,6 +2902,18 @@ const postgameReplayPanel = document.getElementById("postgameReplayPanel");
 const postgameReplayTitle = document.getElementById("postgameReplayTitle");
 const postgameReplayCanvas = document.getElementById("postgameReplayCanvas");
 const postgameReplayCtx = postgameReplayCanvas.getContext("2d");
+const franchisePregameShow = document.getElementById("franchisePregameShow");
+const franchisePregameEyebrow = document.getElementById("franchisePregameEyebrow");
+const franchisePregameCharacters = document.getElementById("franchisePregameCharacters");
+const franchisePregameSpeaker = document.getElementById("franchisePregameSpeaker");
+const franchisePregameLine = document.getElementById("franchisePregameLine");
+const franchisePregameHighlight = document.getElementById("franchisePregameHighlight");
+const franchisePregameProgress = document.getElementById("franchisePregameProgress");
+const franchisePregameMatchup = document.getElementById("franchisePregameMatchup");
+const franchisePregameAnnouncerOneTag = document.getElementById("franchisePregameAnnouncerOneTag");
+const franchisePregameAnnouncerTwoTag = document.getElementById("franchisePregameAnnouncerTwoTag");
+const skipFranchisePregameButton = document.getElementById("skipFranchisePregameButton");
+
 const mvpRevealCard = document.getElementById("mvpRevealCard");
 const mvpName = document.getElementById("mvpName");
 const mvpTeam = document.getElementById("mvpTeam");
@@ -3157,6 +3228,12 @@ let postgameTimer = null;
 let postgameSpeechToken = 0;
 let currentPostgameData = null;
 let postgameVoices = [];
+let franchisePregameScript = [];
+let franchisePregameScriptIndex = 0;
+let franchisePregameTimer = null;
+let franchisePregameSpeechToken = 0;
+let franchisePregameOnComplete = null;
+
 let introRoster = [];
 let introIndex = 0;
 let introAdvanceTimer = null;
@@ -5887,6 +5964,315 @@ function clearFranchisePresentation() {
   document.getElementById("stadiumControls").style.display = "flex";
 }
 
+function franchisePregameRecordText(row) {
+  if (!row) return "0-0-0";
+  return `${row.wins}-${row.losses}-${row.ties}`;
+}
+
+function buildFranchisePregameScript(match) {
+  const userTeam = FRANCHISE_TEAMS.find(team => team.id === match.userTeamId);
+  const opponent = FRANCHISE_TEAMS.find(team => team.id === match.opponentId);
+  if (!userTeam || !opponent || !activeFranchise) return [];
+
+  const standings = getFranchiseStandings(activeFranchise);
+  const userStandingIndex = standings.findIndex(row => row.team.id === userTeam.id);
+  const opponentStandingIndex = standings.findIndex(row => row.team.id === opponent.id);
+  const userStanding = standings[userStandingIndex];
+  const opponentStanding = standings[opponentStandingIndex];
+  const entries = getFranchisePlayerEntries(activeFranchise, activeFranchise.playerStats || {});
+  const teamPlayers = teamId => entries.filter(entry => entry.team.id === teamId);
+  const best = (teamId, position, stat) => teamPlayers(teamId)
+    .filter(entry => entry.player.position === position)
+    .sort((a, b) => (Number(b.stats[stat]) || 0) - (Number(a.stats[stat]) || 0))[0] || null;
+  const leagueLeader = stat => entries
+    .filter(entry => (Number(entry.stats[stat]) || 0) > 0)
+    .sort((a, b) => (Number(b.stats[stat]) || 0) - (Number(a.stats[stat]) || 0))[0] || null;
+  const qbA = best(userTeam.id, "QB", "passingYards");
+  const wrA = best(userTeam.id, "WR", "receivingYards");
+  const cbA = best(userTeam.id, "CB", "defensiveInterceptions");
+  const qbB = best(opponent.id, "QB", "passingYards");
+  const wrB = best(opponent.id, "WR", "receivingYards");
+  const cbB = best(opponent.id, "CB", "defensiveInterceptions");
+  const recordA = franchisePregameRecordText(userStanding);
+  const recordB = franchisePregameRecordText(opponentStanding);
+  const phase = match.competition === "playoff" ? match.roundName.toUpperCase() : `WEEK ${match.week}`;
+  const kickoff = franchiseKickoffLabel(match.kickoffTime);
+  const weather = franchiseWeatherLabel(match.weather);
+  const homeName = match.isHome ? `${userTeam.city} ${userTeam.name}` : `${opponent.city} ${opponent.name}`;
+  const awayName = match.isHome ? `${opponent.city} ${opponent.name}` : `${userTeam.city} ${userTeam.name}`;
+  const lines = [];
+
+  lines.push({
+    speaker: 0,
+    text: `Welcome to the WR versus CB pregame show. Today, the ${userTeam.city} ${userTeam.name} take on the ${opponent.city} ${opponent.name} in Season ${activeFranchise.season}, ${phase}.`,
+    highlight: "TODAY'S MATCHUP"
+  });
+  lines.push({
+    speaker: 1,
+    text: `The ${homeName} are at home, with the ${awayName} on the road. The ${userTeam.name} come in at ${recordA}, while the ${opponent.name} are ${recordB}. Kickoff is at ${kickoff}, and the forecast calls for ${weather.toLowerCase()} conditions.`,
+    highlight: "THE SETTING"
+  });
+
+  if (qbA && (Number(qbA.stats.passingYards) || 0) > 0) {
+    lines.push({
+      speaker: 0,
+      text: `One player to watch for ${userTeam.name} is quarterback ${qbA.player.name}. He has thrown for ${Number(qbA.stats.passingYards) || 0} yards this season. The offense will look to get him comfortable early.`,
+      highlight: `${userTeam.name.toUpperCase()} • OFFENSIVE KEY`
+    });
+  } else if (wrA && (Number(wrA.stats.receivingYards) || 0) > 0) {
+    lines.push({
+      speaker: 0,
+      text: `Keep an eye on ${wrA.player.name} for ${userTeam.name}. He leads the team's receivers with ${Number(wrA.stats.receivingYards) || 0} yards, and getting him involved could be a major key.`,
+      highlight: `${userTeam.name.toUpperCase()} • OFFENSIVE KEY`
+    });
+  } else {
+    lines.push({
+      speaker: 0,
+      text: `For ${userTeam.name}, the first key is establishing a rhythm. This roster has equal player abilities, so execution and taking advantage of opportunities will matter most.`,
+      highlight: `${userTeam.name.toUpperCase()} • KEY TO THE GAME`
+    });
+  }
+
+  if (wrB && (Number(wrB.stats.receivingYards) || 0) > 0) {
+    lines.push({
+      speaker: 1,
+      text: `The ${opponent.name} have a weapon of their own in ${wrB.player.name}, who has ${Number(wrB.stats.receivingYards) || 0} receiving yards this season. The ${userTeam.name} secondary will need to know where he is on every snap.`,
+      highlight: `${opponent.name.toUpperCase()} • PLAYER TO WATCH`
+    });
+  } else if (qbB && (Number(qbB.stats.passingYards) || 0) > 0) {
+    lines.push({
+      speaker: 1,
+      text: `The opposing quarterback, ${qbB.player.name}, has already thrown for ${Number(qbB.stats.passingYards) || 0} yards. If the ${userTeam.name} can pressure the passing game and limit big plays, that could swing this matchup.`,
+      highlight: `${opponent.name.toUpperCase()} • PLAYER TO WATCH`
+    });
+  } else {
+    lines.push({
+      speaker: 1,
+      text: `For the ${opponent.name}, watch their connection between the quarterback and receivers. The defense that makes the key stop could control the game.`,
+      highlight: `${opponent.name.toUpperCase()} • KEY TO THE GAME`
+    });
+  }
+
+  const passLeader = leagueLeader("passingYards");
+  const receivingLeader = leagueLeader("receivingYards");
+  const pickLeader = leagueLeader("defensiveInterceptions");
+  const headline = receivingLeader || passLeader || pickLeader;
+  if (headline) {
+    const statLabel = headline === receivingLeader ? "receiving yards" : headline === passLeader ? "passing yards" : "defensive interceptions";
+    const value = Number(headline.stats[headline === receivingLeader ? "receivingYards" : headline === passLeader ? "passingYards" : "defensiveInterceptions"]) || 0;
+    lines.push({
+      speaker: 0,
+      text: `Around the league, ${headline.player.name} of the ${headline.team.name} is setting the pace with ${value} ${statLabel}. The season leaderboard is starting to take shape, and every game can change that race.`,
+      highlight: "AROUND THE LEAGUE"
+    });
+  } else {
+    lines.push({
+      speaker: 0,
+      text: `Around the league, the season is still taking shape. Every result is an opportunity for a team or player to make an early statement.`,
+      highlight: "AROUND THE LEAGUE"
+    });
+  }
+
+  if (match.competition === "playoff") {
+    lines.push({
+      speaker: 1,
+      text: `And now the stakes are simple: this is the ${match.roundName.toLowerCase()}. Win and move on. Lose and the season is over. Both teams know there is no tomorrow for the team that comes up short.`,
+      highlight: "WIN OR GO HOME"
+    });
+  } else if (match.week >= 15) {
+    lines.push({
+      speaker: 1,
+      text: `This is the final week of the regular season. The playoff field and seeding are on the line, so there is no better time to deliver a big performance.`,
+      highlight: "THE PLAYOFF PICTURE"
+    });
+  } else if (match.week >= 11) {
+    const userQualifiedRange = userStandingIndex >= 0 && userStandingIndex < 8;
+    const opponentQualifiedRange = opponentStandingIndex >= 0 && opponentStandingIndex < 8;
+    lines.push({
+      speaker: 1,
+      text: `With the playoff race moving into its final stretch, the ${userTeam.name} are ${userQualifiedRange ? "currently inside" : "currently outside"} the top eight, and the ${opponent.name} are ${opponentQualifiedRange ? "inside" : "outside"} the playoff places. This matchup could have a real impact on the race.`,
+      highlight: "PLAYOFF RACE WATCH"
+    });
+  } else {
+    const ordinal = value => value === 1 ? "1st" : value === 2 ? "2nd" : value === 3 ? "3rd" : `${value}th`;
+    const userRankText = userStanding?.gamesPlayed ? `ranked ${ordinal(userStandingIndex + 1)}` : "just getting their season underway";
+    const opponentRankText = opponentStanding?.gamesPlayed ? `ranked ${ordinal(opponentStandingIndex + 1)}` : "just getting their season underway";
+    lines.push({
+      speaker: 1,
+      text: `There is plenty of season left, but every result matters. The ${userTeam.name} are ${userRankText}, while the ${opponent.name} are ${opponentRankText}. A win can give either side valuable momentum.`,
+      highlight: "SEASON STORYLINE"
+    });
+  }
+
+  if (cbA && (Number(cbA.stats.defensiveInterceptions) || 0) > 0) {
+    lines.push({
+      speaker: 0,
+      text: `One last key: ${userTeam.name} cornerback ${cbA.player.name} has ${Number(cbA.stats.defensiveInterceptions) || 0} interceptions this season. If he can make a play on the ball today, it could change everything.`,
+      highlight: "DEFENSIVE X-FACTOR"
+    });
+  } else if (cbB && (Number(cbB.stats.defensiveInterceptions) || 0) > 0) {
+    lines.push({
+      speaker: 0,
+      text: `Watch ${opponent.name} cornerback ${cbB.player.name}, who has recorded ${Number(cbB.stats.defensiveInterceptions) || 0} interceptions this year. The ${userTeam.name} will need to be careful with the football.`,
+      highlight: "DEFENSIVE X-FACTOR"
+    });
+  }
+
+  lines.push({
+    speaker: 1,
+    text: `Those are the storylines and keys to the game. The ${userTeam.name} and the ${opponent.name} are ready. Let's send it down to the field for kickoff!`,
+    highlight: "KICKOFF IS NEXT"
+  });
+  return lines;
+}
+
+function finishFranchisePregameBroadcast() {
+  if (franchisePregameTimer) clearTimeout(franchisePregameTimer);
+  franchisePregameTimer = null;
+  franchisePregameSpeechToken++;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  franchisePregameShow.style.display = "none";
+  const callback = franchisePregameOnComplete;
+  franchisePregameOnComplete = null;
+  if (typeof callback === "function") callback();
+}
+
+function playNextFranchisePregameLine() {
+  if (franchisePregameScriptIndex >= franchisePregameScript.length) {
+    finishFranchisePregameBroadcast();
+    return;
+  }
+  const line = franchisePregameScript[franchisePregameScriptIndex];
+  const lineNumber = franchisePregameScriptIndex + 1;
+  franchisePregameSpeaker.textContent = line.speaker === 0 ? "ANNOUNCER 1" : "ANNOUNCER 2";
+  franchisePregameLine.textContent = line.text;
+  franchisePregameHighlight.textContent = line.highlight || "";
+  franchisePregameProgress.textContent = `PREGAME ${lineNumber} / ${franchisePregameScript.length} • PRESS SPACE TO SKIP`;
+  franchisePregameAnnouncerOneTag.classList.toggle("active", line.speaker === 0);
+  franchisePregameAnnouncerTwoTag.classList.toggle("active", line.speaker === 1);
+  drawPostgameAnnouncers(line.speaker, franchisePregameCharacters);
+
+  const token = ++franchisePregameSpeechToken;
+  const advance = () => {
+    if (token !== franchisePregameSpeechToken) return;
+    franchisePregameScriptIndex++;
+    franchisePregameTimer = setTimeout(() => {
+      franchisePregameTimer = null;
+      playNextFranchisePregameLine();
+    }, 450);
+  };
+
+  if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined") {
+    franchisePregameTimer = setTimeout(advance, Math.max(2700, line.text.split(/\s+/).length * 320));
+    return;
+  }
+
+  loadPostgameVoices();
+  const utterance = new SpeechSynthesisUtterance(line.text);
+  const voice = postgameVoices[line.speaker] || postgameVoices[0];
+  if (voice) utterance.voice = voice;
+  utterance.lang = voice?.lang || "en-US";
+  utterance.rate = line.speaker === 0 ? 0.96 : 1.02;
+  utterance.pitch = line.speaker === 0 ? 0.88 : 1.12;
+  utterance.volume = 1;
+  let advanced = false;
+  const finishLine = () => {
+    if (advanced || token !== franchisePregameSpeechToken) return;
+    advanced = true;
+    if (franchisePregameTimer) clearTimeout(franchisePregameTimer);
+    franchisePregameTimer = null;
+    advance();
+  };
+  utterance.onend = finishLine;
+  utterance.onerror = finishLine;
+  franchisePregameTimer = setTimeout(finishLine, Math.max(5000, line.text.split(/\s+/).length * 430));
+  speechSynthesis.speak(utterance);
+}
+
+function showFranchisePregameBroadcast(onComplete) {
+  const match = pendingFranchiseMatch;
+  const userTeam = match && FRANCHISE_TEAMS.find(team => team.id === match.userTeamId);
+  const opponent = match && FRANCHISE_TEAMS.find(team => team.id === match.opponentId);
+  if (!match || !userTeam || !opponent) {
+    if (typeof onComplete === "function") onComplete();
+    return;
+  }
+  franchisePregameOnComplete = onComplete;
+  franchisePregameScript = buildFranchisePregameScript(match);
+  franchisePregameScriptIndex = 0;
+  const gameLabel = match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`;
+  franchisePregameMatchup.textContent = `${userTeam.city} ${userTeam.name} VS. ${opponent.city} ${opponent.name}`;
+  franchisePregameEyebrow.textContent = `SEASON ${activeFranchise.season} • ${gameLabel} • PREGAME SHOW`;
+  franchisePregameShow.style.display = "flex";
+  drawPostgameAnnouncers(0, franchisePregameCharacters);
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  loadPostgameVoices();
+  playNextFranchisePregameLine();
+}
+
+skipFranchisePregameButton.addEventListener("click", finishFranchisePregameBroadcast);
+
+function launchPendingFranchiseGameRoom() {
+  if (!activeFranchise || !pendingFranchiseMatch) return;
+  const match = pendingFranchiseMatch;
+  const userTeam = FRANCHISE_TEAMS.find(team => team.id === match.userTeamId);
+  const opponent = FRANCHISE_TEAMS.find(team => team.id === match.opponentId);
+  if (!userTeam || !opponent) {
+    pendingFranchiseMatch = null;
+    showFranchiseHub();
+    return;
+  }
+  const roster = activeFranchise.rosters?.[userTeam.id] || [];
+  const offensePlayer = roster.find(player => player.id === activeFranchise.selectedOffensePlayerId) || null;
+  const defensePlayer = roster.find(player => player.id === activeFranchise.selectedDefensePlayerId) || null;
+  const validOffensePlayer = offensePlayer && (offensePlayer.position === "QB" || offensePlayer.position === "WR") ? offensePlayer : null;
+  const validDefensePlayer = defensePlayer && defensePlayer.position === "CB" ? defensePlayer : null;
+
+  selectedEntryMode = "full";
+  gameModeSelect.value = "full";
+  gameModeSelect.disabled = true;
+  modeSelectScreen.style.display = "none";
+  lobby.style.display = "none";
+  gameScreen.style.display = "block";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
+  const stageLabel = match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`;
+  lobbyModeTitle.textContent = `FRANCHISE • SEASON ${activeFranchise.season} • ${stageLabel} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
+  document.getElementById("roomInfo").textContent = "Starting your Franchise presentation...";
+  status.textContent = `${stageLabel}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
+  applyFranchisePresentation(match);
+
+  const settings = {
+    gameMode: "full",
+    chatName: validOffensePlayer?.name || validDefensePlayer?.name || "Franchise Coach",
+    aiReceiverAEnabled: true,
+    aiCornerbackAEnabled: true,
+    aiReceiverBEnabled: true,
+    aiCornerbackBEnabled: true,
+    franchiseMode: true,
+    franchiseOffensePlayerName: validOffensePlayer?.name || "",
+    franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
+    franchiseDefensePlayerName: validDefensePlayer?.name || "",
+    franchiseAppearance: currentAppearance,
+    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponent.id),
+    franchiseKickoffTime: match.kickoffTime,
+    franchiseWeather: match.weather,
+    franchiseWeek: match.week
+  };
+
+  socket.emit("createRoom", settings, response => {
+    if (response && response.success === false) {
+      const failureMessage = response.message || "Could not create the Franchise game.";
+      pendingFranchiseMatch = null;
+      clearFranchisePresentation();
+      gameScreen.style.display = "none";
+      showFranchiseHub();
+      document.getElementById("franchiseHubNotice").textContent = failureMessage;
+    }
+  });
+}
+
 function startFranchiseWeek(gameId = null) {
   if (!activeFranchise || pendingFranchiseMatch) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
@@ -5925,48 +6311,7 @@ function startFranchiseWeek(gameId = null) {
     saved: false
   };
 
-  selectedEntryMode = "full";
-  gameModeSelect.value = "full";
-  gameModeSelect.disabled = true;
-  modeSelectScreen.style.display = "none";
-  lobby.style.display = "none";
-  gameScreen.style.display = "block";
-  customizeScreen.style.display = "none";
-  endScreen.style.display = "none";
-  hideFranchiseScreens();
-  lobbyModeTitle.textContent = `FRANCHISE • SEASON ${activeFranchise.season} • WEEK ${currentWeek} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
-  document.getElementById("roomInfo").textContent = "Starting your Franchise presentation...";
-  status.textContent = `Week ${currentWeek}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
-  applyFranchisePresentation(pendingFranchiseMatch);
-
-  const settings = {
-    gameMode: "full",
-    chatName: validOffensePlayer?.name || validDefensePlayer?.name || "Franchise Coach",
-    aiReceiverAEnabled: true,
-    aiCornerbackAEnabled: true,
-    aiReceiverBEnabled: true,
-    aiCornerbackBEnabled: true,
-    franchiseMode: true,
-    franchiseOffensePlayerName: validOffensePlayer?.name || "",
-    franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
-    franchiseDefensePlayerName: validDefensePlayer?.name || "",
-    franchiseAppearance: currentAppearance,
-    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponentId),
-    franchiseKickoffTime: pendingFranchiseMatch.kickoffTime,
-    franchiseWeather: pendingFranchiseMatch.weather,
-    franchiseWeek: pendingFranchiseMatch.week
-  };
-
-  socket.emit("createRoom", settings, response => {
-    if (response && response.success === false) {
-      const failureMessage = response.message || "Could not create the Franchise game.";
-      pendingFranchiseMatch = null;
-      clearFranchisePresentation();
-      gameScreen.style.display = "none";
-      showFranchiseHub();
-      document.getElementById("franchiseHubNotice").textContent = failureMessage;
-    }
-  });
+  showFranchisePregameBroadcast(launchPendingFranchiseGameRoom);
 }
 
 function simulateCurrentFranchiseWeek(gameId = null) {
@@ -6060,48 +6405,7 @@ function startFranchisePlayoffGame(round, game) {
     saved: false
   };
 
-  selectedEntryMode = "full";
-  gameModeSelect.value = "full";
-  gameModeSelect.disabled = true;
-  modeSelectScreen.style.display = "none";
-  lobby.style.display = "none";
-  gameScreen.style.display = "block";
-  customizeScreen.style.display = "none";
-  endScreen.style.display = "none";
-  hideFranchiseScreens();
-  lobbyModeTitle.textContent = `FRANCHISE • SEASON ${activeFranchise.season} • ${round.name} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
-  document.getElementById("roomInfo").textContent = "Starting your playoff presentation...";
-  status.textContent = `${round.name}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
-  applyFranchisePresentation(pendingFranchiseMatch);
-
-  const settings = {
-    gameMode: "full",
-    chatName: validOffensePlayer?.name || validDefensePlayer?.name || "Franchise Coach",
-    aiReceiverAEnabled: true,
-    aiCornerbackAEnabled: true,
-    aiReceiverBEnabled: true,
-    aiCornerbackBEnabled: true,
-    franchiseMode: true,
-    franchiseOffensePlayerName: validOffensePlayer?.name || "",
-    franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
-    franchiseDefensePlayerName: validDefensePlayer?.name || "",
-    franchiseAppearance: currentAppearance,
-    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponentId),
-    franchiseKickoffTime: pendingFranchiseMatch.kickoffTime,
-    franchiseWeather: pendingFranchiseMatch.weather,
-    franchiseWeek: 15
-  };
-
-  socket.emit("createRoom", settings, response => {
-    if (response && response.success === false) {
-      const failureMessage = response.message || "Could not create the Franchise playoff game.";
-      pendingFranchiseMatch = null;
-      clearFranchisePresentation();
-      gameScreen.style.display = "none";
-      showFranchiseHub();
-      document.getElementById("franchiseHubNotice").textContent = failureMessage;
-    }
-  });
+  showFranchisePregameBroadcast(launchPendingFranchiseGameRoom);
 }
 
 function startCurrentFranchisePlayoffGame() {
@@ -6912,10 +7216,10 @@ function finishPostgameShow() {
   restartButton.style.display = "none";
 }
 
-function drawPostgameAnnouncers(activeSpeaker = 0) {
-  const ctx = announcerCharactersCtx;
-  const w = announcerCharacters.width;
-  const h = announcerCharacters.height;
+function drawPostgameAnnouncers(activeSpeaker = 0, targetCanvas = announcerCharacters) {
+  const ctx = targetCanvas.getContext("2d");
+  const w = targetCanvas.width;
+  const h = targetCanvas.height;
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#aeb4bb";
   ctx.fillRect(0, 0, w, h);
@@ -8445,6 +8749,12 @@ function hasMovementInput() {
 }
 
 document.addEventListener("keydown", event => {
+  if (franchisePregameShow.style.display !== "none" && event.code === "Space") {
+    event.preventDefault();
+    if (!event.repeat) finishFranchisePregameBroadcast();
+    return;
+  }
+
   if (
     gameOver &&
     endScreen.style.display !== "none" &&
