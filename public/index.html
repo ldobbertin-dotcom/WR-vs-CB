@@ -4347,6 +4347,8 @@ function loadFranchiseSave() {
       pendingManagementEvents: Array.isArray(saved.pendingManagementEvents) ? saved.pendingManagementEvents : [],
       managementHistory: Array.isArray(saved.managementHistory) ? saved.managementHistory : [],
       managementEventsSeen: Array.isArray(saved.managementEventsSeen) ? saved.managementEventsSeen : [],
+      offFieldIncidentSeason: Math.max(1, Number(saved.offFieldIncidentSeason) || Math.max(1, Number(saved.season) || 1)),
+      offFieldIncidentsThisSeason: Math.max(0, Math.min(3, Math.floor(Number(saved.offFieldIncidentsThisSeason) || 0))),
       routeChangeLockGamesRemaining: Math.max(0, Number(saved.routeChangeLockGamesRemaining) || 0),
       fired: Boolean(saved.fired),
       coachingHistory: Array.isArray(saved.coachingHistory) ? saved.coachingHistory : []
@@ -4393,6 +4395,12 @@ function ensureFranchiseManagementState(save = activeFranchise) {
   if (!Array.isArray(save.managementHistory)) save.managementHistory = [];
   if (!Array.isArray(save.managementEventsSeen)) save.managementEventsSeen = [];
   if (!Array.isArray(save.coachingHistory)) save.coachingHistory = [];
+  const currentIncidentSeason = Math.max(1, Number(save.season) || 1);
+  if (Number(save.offFieldIncidentSeason) !== currentIncidentSeason) {
+    save.offFieldIncidentSeason = currentIncidentSeason;
+    save.offFieldIncidentsThisSeason = 0;
+  }
+  save.offFieldIncidentsThisSeason = Math.max(0, Math.min(3, Math.floor(Number(save.offFieldIncidentsThisSeason) || 0)));
   save.routeChangeLockGamesRemaining = Math.max(0, Number(save.routeChangeLockGamesRemaining) || 0);
   save.fired = Boolean(save.fired);
 }
@@ -4747,7 +4755,8 @@ function maybeStartFranchisePreGameEvent(match, continueToGame) {
     return;
   }
 
-  if (incidentCandidates.length) {
+  // Off-field incidents are limited to three per Franchise season (regular season + playoffs).
+  if (incidentCandidates.length && activeFranchise.offFieldIncidentsThisSeason < 3) {
     const player = incidentCandidates[Math.floor(Math.random() * incidentCandidates.length)];
     event = {
       type: "player_incident", title: "OFF-FIELD INCIDENT", eyebrow: "TEAM DISCIPLINE",
@@ -4758,6 +4767,8 @@ function maybeStartFranchisePreGameEvent(match, continueToGame) {
       ]
     };
     openFranchiseManagementEvent(event, choiceId => {
+      activeFranchise.offFieldIncidentSeason = Math.max(1, Number(match.season || activeFranchise.season) || 1);
+      activeFranchise.offFieldIncidentsThisSeason = Math.min(3, (Number(activeFranchise.offFieldIncidentsThisSeason) || 0) + 1);
       if (choiceId === "discipline") {
         activeFranchise.playerEffects[player.id] = { speedMultiplier: 0.93, gamesRemaining: 1, reason: "discipline" };
         activeFranchise.playerMorale[player.id] = Math.max(0, Math.min(100, (Number(activeFranchise.playerMorale[player.id]) || 60) - 7));
@@ -5944,6 +5955,8 @@ function startNextFranchiseSeason() {
   save.routeChangeLockGamesRemaining = 0;
   save.pendingManagementEvents = [];
   save.managementEventsSeen = [];
+  save.offFieldIncidentSeason = nextSeason;
+  save.offFieldIncidentsThisSeason = 0;
   save.fired = false;
   save.selectedPlayerId = save.rosters?.[save.teamId]?.find(player => player.position === "QB")?.id || save.rosters?.[save.teamId]?.[0]?.id || null;
   save.seasonStartedAt = new Date().toISOString();
