@@ -756,8 +756,9 @@ function getAICornerbacks(room, team = otherTeam(room.possessionTeam)) {
     .sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
 }
 
-function getAIReceiver(room, team = room.possessionTeam) {
-  return getAIReceivers(room, team)[0] || null;
+function getAIReceiver(room, team = room.possessionTeam, slot = 1) {
+  const receivers = getAIReceivers(room, team);
+  return receivers.find(receiver => Number(receiver.aiSlot || 1) === Number(slot)) || null;
 }
 
 function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
@@ -1084,12 +1085,18 @@ function assignNextAIRoute(room) {
   const receivers = getAIReceivers(room);
   if (!receivers.length) return;
 
+  const pendingRoutes = room.pendingAIRoutes && typeof room.pendingAIRoutes === "object"
+    ? room.pendingAIRoutes
+    : {};
+
   receivers.forEach((receiver, index) => {
-    const route = index === 0 && room.pendingAIRoute
-      ? room.pendingAIRoute
-      : chooseAIRoute(receiver.route?.name);
+    const slot = Number(receiver.aiSlot || index + 1);
+    const savedAudible = pendingRoutes[slot] || (slot === 1 ? room.pendingAIRoute : null);
+    const route = savedAudible || chooseAIRoute(receiver.route?.name);
     setAIRoute(receiver, route);
   });
+
+  room.pendingAIRoutes = {};
   room.pendingAIRoute = null;
 }
 
@@ -2250,6 +2257,55 @@ function endPlay(room, reason) {
   updateRoom(room);
 }
 
+function chooseAIQBTargetReceiver(room, qb, receivers) {
+  const eligible = (receivers || []).filter(Boolean);
+  if (!eligible.length) return null;
+  if (eligible.length === 1) return eligible[0];
+
+  const defenders = getDefenders(room).filter(Boolean);
+  const previousTargetId = room.lastAIQBTargetReceiverId || null;
+
+  const scored = eligible.map(receiver => {
+    const nearestDefender = defenders.length
+      ? Math.min(...defenders.map(defender => Math.hypot(
+          defender.x - receiver.x,
+          defender.y - receiver.y
+        )))
+      : 120;
+
+    const qbDistance = Math.hypot(receiver.x - qb.x, receiver.y - qb.y);
+    const routeLength = Math.max(1, receiver.route?.points?.length || 1);
+    const routeProgress = Math.min(1, (Number(receiver.routeStep) || 0) / routeLength);
+
+    // More separation is better. Slightly prefer a receiver who has advanced
+    // through the route. Randomness avoids perfectly repetitive choices while
+    // still letting a clearly open receiver win the decision.
+    const score =
+      Math.min(140, nearestDefender) * 1.0 +
+      routeProgress * 12 -
+      qbDistance * 0.035 +
+      Math.random() * 10;
+
+    return { receiver, score, nearestDefender };
+  }).sort((a, b) => b.score - a.score);
+
+  const best = scored[0];
+  const nextBest = scored[1];
+
+  // If the previous target is still the best option but the other receiver is
+  // close in openness, spread the passing opportunities rather than locking
+  // onto one route all game.
+  if (
+    best.receiver.id === previousTargetId &&
+    nextBest &&
+    nextBest.score >= best.score - 18
+  ) {
+    return nextBest.receiver;
+  }
+
+  return best.receiver;
+}
+
 function applyAIQBAccuracy(qb, target) {
   // The automatic AI quarterback gets a small amount of aim variation.
   // Longer throws have a wider margin for error. Human-controlled QBs
@@ -2727,7 +2783,6 @@ function updateAI(room) {
   }
 
   const aiReceivers = getAIReceivers(room);
-  const aiReceiver = aiReceivers[0] || null;
   const aiCornerbacks = getAICornerbacks(room);
   const direction = getDirection(room.possessionTeam);
 
@@ -2791,7 +2846,7 @@ function updateAI(room) {
   // Preserve AI-to-AI passing if there are no human receivers.
   if (
     !hasHumanQB(room) &&
-    aiReceiver &&
+    aiReceivers.length > 0 &&
     !getReceivers(room).some(p => !p.isAI) &&
     !room.ballInFlight &&
     !room.hasCaughtBall &&
@@ -2800,14 +2855,21 @@ function updateAI(room) {
     room.aiPassAt = now + 5000;
 
     const qb = getQB(room);
-    const target = calculateLeadTarget(
-      aiReceiver,
-      qb.x,
-      qb.y,
-      false
-    );
+    const targetReceiver = qb
+      ? chooseAIQBTargetReceiver(room, qb, aiReceivers)
+      : null;
 
-    throwPass(room, target, false, aiReceiver.id);
+    if (qb && targetReceiver) {
+      room.lastAIQBTargetReceiverId = targetReceiver.id;
+      const target = calculateLeadTarget(
+        targetReceiver,
+        qb.x,
+        qb.y,
+        false
+      );
+
+      throwPass(room, target, false, targetReceiver.id);
+    }
   }
 }
 
@@ -3011,6 +3073,9 @@ function startNewRoomGame(room) {
   room.gameOver = false;
   room.gameWinner = null;
   room.gameHighlights = [];
+  room.lastAIQBTargetReceiverId = null;
+  room.pendingAIRoutes = {};
+  room.pendingAIRoute = null;
 
   resetDriveAt(room, getOwnEnd("A"));
   syncRoles(room);
@@ -3132,6 +3197,8 @@ io.on("connection", socket => {
       currentPass: null,
       lastCompletion: null,
       pendingAIRoute: null,
+      pendingAIRoutes: {},
+      lastAIQBTargetReceiverId: null,
 
       gameMode: franchiseMode ? "full" : selectedMode,
       franchiseMode,
@@ -3690,7 +3757,7 @@ io.on("connection", socket => {
     startCountdown(room);
   });
 
-  socket.on("audibleAI", () => {
+  socket.on("audibleAI", data => {
     const room = getRoom(socket.data.roomCode);
     const player = room?.players[socket.id];
 
@@ -3731,22 +3798,30 @@ io.on("connection", socket => {
       return;
     }
 
-    const receiver = getAIReceiver(room);
+    const requestedSlot = Number(data?.slot);
+    const receiverSlot = requestedSlot === 2 ? 2 : 1;
+    const receiver = getAIReceiver(room, room.possessionTeam, receiverSlot);
     if (!receiver) {
       socket.emit("audibleResult", {
         success: false,
-        message: "Your offense does not have an AI receiver."
+        message: receiverSlot === 2
+          ? "Your offense does not have a Receiver 2 to audible."
+          : "Your offense does not have a Receiver 1 to audible."
       });
       return;
     }
 
     const route = chooseAIRoute(receiver.route?.name);
-    room.pendingAIRoute = route;
+    room.pendingAIRoutes = room.pendingAIRoutes && typeof room.pendingAIRoutes === "object"
+      ? room.pendingAIRoutes
+      : {};
+    room.pendingAIRoutes[receiverSlot] = route;
+    if (receiverSlot === 1) room.pendingAIRoute = route;
     setAIRoute(receiver, route);
 
     socket.emit("audibleResult", {
       success: true,
-      message: `AUDIBLE! AI RECEIVER: ${route.name}`
+      message: `AUDIBLE! ${receiver.name || `RECEIVER ${receiverSlot}`}: ${route.name}`
     });
 
     updateRoom(room);
@@ -3890,8 +3965,8 @@ io.on("connection", socket => {
     const isBullet = Boolean(data && data.bullet);
     let targetReceiver = caller;
 
-    if (data && data.target === "ai") {
-      targetReceiver = getAIReceiver(room);
+    if (data && (data.target === "ai" || data.target === "ai2")) {
+      targetReceiver = getAIReceiver(room, room.possessionTeam, data.target === "ai2" ? 2 : 1);
       if (!targetReceiver) return;
     }
 
