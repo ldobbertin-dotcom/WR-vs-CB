@@ -1469,15 +1469,17 @@ function resolvePassAtTarget(room, target) {
     .sort((a, b) => a.distance - b.distance)[0];
 
   if (closestReceiver && closestDefender) {
-    // When an AI receiver and AI cornerback are both right at the ball,
-    // give the defender a 2-in-3 chance to make the interception.
-    // This applies only when BOTH players are within normal catch distance;
-    // human-player contests and looser nearby coverage keep the existing odds.
+    // When an AI receiver is in catch range and an AI cornerback is
+    // within the defensive contest radius, give the cornerback a 2-in-3
+    // chance to make the interception. The cornerback radius is 42 pixels
+    // (the same limit used to identify a nearby defender below), so close
+    // coverage is not accidentally treated as an uncontested receiver catch.
+    // Human-player contests keep the existing positioning-based odds.
     const trueAIVsAIContest =
       closestReceiver.player.isAI === true &&
       closestDefender.player.isAI === true &&
       closestReceiver.distance <= CATCH_DISTANCE &&
-      closestDefender.distance <= CATCH_DISTANCE;
+      closestDefender.distance <= 42;
 
     if (trueAIVsAIContest) {
       if (Math.random() < (2 / 3)) {
