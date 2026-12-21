@@ -173,7 +173,9 @@ const QB_OFFSET = 55;
 const QB_LINE_GAP = 14;
 
 const AI_WR_SPEED = 6.2;
-const AI_WR_PASS_TARGET_SPEED = 10.2;
+// Receivers keep their normal running pace when adjusting to the thrown ball.
+// This avoids the near-teleporting burst from the previous pass-target speed.
+const AI_WR_PASS_TARGET_SPEED = 6.4;
 const AI_WR_CARRY_SPEED = 6.2;
 const AI_CB_COVER_SPEED = 5.7;
 const AI_CB_PASS_SPEED = 5.9;
@@ -361,30 +363,6 @@ function sanitizeFranchiseRosterNames(raw) {
   return result;
 }
 
-function getFranchiseAINames(room, team, position) {
-  const names = room.franchiseRosterNames?.[team]?.[position];
-  if (!Array.isArray(names)) return [];
-
-  let options = [...names];
-  if (team === "A" && room.franchisePlayerName) {
-    if (position === "wr") {
-      if (room.franchisePlayerPosition === "WR") {
-        options = options.filter(name => name !== room.franchisePlayerName);
-      } else if (room.franchisePlayerPosition === "CB") {
-        options = options.slice(0, 1);
-      }
-    }
-    if (position === "cb") {
-      if (room.franchisePlayerPosition === "CB") {
-        options = options.filter(name => name !== room.franchisePlayerName);
-      } else {
-        options = options.slice(0, 1);
-      }
-    }
-  }
-  return options;
-}
-
 function assignChatName(room, socket, requestedName) {
   let name = cleanChatName(requestedName);
 
@@ -429,15 +407,14 @@ function getEffectiveRole(room, player) {
     return "qb";
   }
 
-  // A franchise player selected from the CB roster is controlled on defense.
-  // When that team has possession, the same player fills the second receiver
-  // spot so the human remains involved on every possession.
-  if (
-    room.franchiseMode &&
-    player.team === "A" &&
-    player.offensiveRole === "cb"
-  ) {
-    return player.team === room.possessionTeam ? "wr" : "cb";
+  // Franchise control is selected independently for offense and defense.
+  // The one human avatar is only active on the selected side; the opposite
+  // side is handled by the AI when its selection is NONE.
+  if (room.franchiseMode && player.team === "A") {
+    if (room.possessionTeam === "A") {
+      return room.franchiseOffensePlayerRole || "inactive";
+    }
+    return room.franchiseDefensePlayerName ? "cb" : "inactive";
   }
 
   if (player.team === room.possessionTeam) {
@@ -471,10 +448,9 @@ function syncRoles(room) {
 }
 
 function getOffensivePlayers(room) {
-  return Object.values(room.players).filter(
-    p =>
-      p.team === room.possessionTeam ||
-      p.offensiveRole === "alltimeqb"
+  return Object.values(room.players).filter(p =>
+    p.offensiveRole === "alltimeqb" ||
+    (p.team === room.possessionTeam && getEffectiveRole(room, p) !== "inactive")
   );
 }
 
@@ -531,13 +507,9 @@ function getQB(room) {
 }
 
 function hasHumanQB(room) {
-  return Object.values(room.players).some(
-    p =>
-      p.offensiveRole === "alltimeqb" ||
-      (
-        p.team === room.possessionTeam &&
-        p.offensiveRole === "qb"
-      )
+  return Object.values(room.players).some(p =>
+    p.offensiveRole === "alltimeqb" ||
+    (p.team === room.possessionTeam && getEffectiveRole(room, p) === "qb")
   );
 }
 
@@ -553,7 +525,7 @@ function getReceivers(room) {
 
 function getDefenders(room) {
   const humans = Object.values(room.players).filter(
-    p => p.team !== room.possessionTeam && p.offensiveRole !== "alltimeqb"
+    p => p.team !== room.possessionTeam && getEffectiveRole(room, p) === "cb"
   );
   const ai = room.interceptionReturn
     ? getAIReceivers(room, room.interceptionOffense)
@@ -562,8 +534,13 @@ function getDefenders(room) {
 }
 
 function allPlayersReady(room) {
-  const players = Object.values(room.players);
+  if (room.franchiseMode) {
+    // Either side may be set to NONE, including both sides. Those plays are
+    // fully CPU-controlled and do not require a lobby player to be present.
+    return getReceivers(room).length > 0;
+  }
 
+  const players = Object.values(room.players);
   return players.length >= 1 &&
     players.length <= MAX_PLAYERS &&
     players.every(p => p.team && p.offensiveRole && p.ready) &&
@@ -571,6 +548,9 @@ function allPlayersReady(room) {
 }
 
 function canPlayerSeeRoute(room, viewer) {
+  // Franchise has a single local user, even when they choose NONE for both
+  // control positions. Show their team's pre-snap routes in that case too.
+  if (room.franchiseMode && room.possessionTeam === "A") return true;
   if (!viewer) return false;
 
   return (
@@ -580,76 +560,62 @@ function canPlayerSeeRoute(room, viewer) {
 }
 
 function getRoutePreview(room) {
-  const receiver = getAIReceiver(room);
-
-  if (
-    !receiver ||
-    !receiver.route ||
-    room.playEnded ||
-    room.hasCaughtBall
-  ) {
-    return null;
-  }
+  if (room.playEnded || room.hasCaughtBall) return [];
 
   const direction = getDirection(room.possessionTeam);
-  const points = [{ x: receiver.x, y: receiver.y }];
-  const firstStep = receiver.routeStep || 0;
+  return getAIReceivers(room).filter(receiver =>
+    receiver.route && Array.isArray(receiver.route.points) && receiver.route.points.length
+  ).map(receiver => {
+    const points = [{ x: receiver.x, y: receiver.y }];
+    const firstStep = receiver.routeStep || 0;
 
-  for (
-    let i = firstStep;
-    i < receiver.route.points.length;
-    i++
-  ) {
-    const waypoint = receiver.route.points[i];
+    for (let i = firstStep; i < receiver.route.points.length; i++) {
+      const waypoint = receiver.route.points[i];
+      points.push({
+        x: Math.max(
+          FIELD_MIN_X + 5,
+          Math.min(FIELD_MAX_X - 5, receiver.routeStartX + direction * waypoint[0])
+        ),
+        y: Math.max(25, Math.min(475, receiver.routeStartY + waypoint[1]))
+      });
+    }
 
-    points.push({
-      x: Math.max(
-        FIELD_START + 5,
-        Math.min(
-          FIELD_END - 5,
-          receiver.routeStartX + direction * waypoint[0]
-        )
-      ),
-      y: Math.max(
-        25,
-        Math.min(
-          475,
-          receiver.routeStartY + waypoint[1]
-        )
-      )
-    });
-  }
-
-  if (points.length < 2) return null;
-
-  return {
-    name: receiver.route.name,
-    points
-  };
+    return {
+      id: receiver.id,
+      name: receiver.route.name,
+      points
+    };
+  }).filter(route => route.points.length >= 2);
 }
 
 // Defenders see the AI receiver, but never receive its route data.
 function getVisiblePlayers(room, canSeeRoute) {
   // Attach each human player's saved lobby name to the player data sent
   // to everyone, so the field nameplates can display it.
-  const humanPlayers = Object.values(room.players).map(p => {
-    const { accountUserId, ...visiblePlayer } = p;
-    const displayName =
-      room.chatNames[p.id] ||
-      p.name ||
-      p.chatName ||
-      `Player ${p.joinOrder + 1}`;
+  const humanPlayers = Object.values(room.players)
+    .filter(p => getEffectiveRole(room, p) !== "inactive")
+    .map(p => {
+      const { accountUserId, ...visiblePlayer } = p;
+      const displayName = room.franchiseMode
+        ? getPlayerStatName(room, p.id)
+        : (room.chatNames[p.id] || p.name || p.chatName || `Player ${p.joinOrder + 1}`);
 
-    return {
-      ...visiblePlayer,
-      name: displayName,
-      chatName: displayName
-    };
-  });
+      return {
+        ...visiblePlayer,
+        name: displayName,
+        chatName: displayName,
+        fieldLabel: displayName
+      };
+    });
 
   const aiPlayers = getActiveAIPlayers(room).map(p => {
-    if (canSeeRoute || p.aiType !== "receiver") {
-      return { ...p };
+    if (p.aiType !== "receiver") return { ...p };
+
+    if (canSeeRoute) {
+      return {
+        ...p,
+        routeName: p.route?.name || p.name
+      };
     }
 
     const {
@@ -660,7 +626,7 @@ function getVisiblePlayers(room, canSeeRoute) {
       ...safePlayer
     } = p;
 
-    return safePlayer;
+    return { ...safePlayer, routeName: null };
   });
 
   const players = [
@@ -731,7 +697,7 @@ function roomInfo(room, viewer = null) {
     gameWinner: room.gameWinner,
 
     qbTimeLeft: room.qbTimeLeft,
-    routePreview: canSeeRoute ? getRoutePreview(room) : null,
+    routePreview: canSeeRoute ? getRoutePreview(room) : [],
 
     fieldGoalDecisionPending: room.fieldGoalDecisionPending,
     fieldGoalMode: room.fieldGoalMode,
@@ -741,7 +707,8 @@ function roomInfo(room, viewer = null) {
 }
 
 function updateRoom(room) {
-  // Generic room update contains no route information.
+  // Franchise broadcasts its own side's route previews; standard rooms keep
+  // route information scoped to the offense through the private update below.
   io.to(room.code).emit("roomUpdate", roomInfo(room));
 
   // Send route information only to the offense and All-Time QB.
@@ -759,13 +726,16 @@ function broadcastPlayerMove(room, player) {
   io.to(room.code).emit("playerMoved", {
     id: player.id,
     x: player.x,
-    y: player.y
+    y: player.y,
+    routeName: room.franchiseMode && room.possessionTeam === "A" && player.team === "A" && player.aiType === "receiver"
+      ? (player.route?.name || null)
+      : undefined
   });
 }
 
 function broadcastResetPositions(room) {
   const visiblePlayers = [
-    ...Object.values(room.players),
+    ...Object.values(room.players).filter(player => getEffectiveRole(room, player) !== "inactive"),
     ...getActiveAIPlayers(room)
   ];
 
@@ -1343,6 +1313,15 @@ function getPlayerStatName(room, playerId) {
 
   const human = room.players[playerId];
   if (human) {
+    if (room.franchiseMode && human.team === "A") {
+      if (room.interceptionReturn && room.ballCarrier === playerId) {
+        return room.franchiseDefensePlayerName || room.franchiseOffensePlayerName || "Player";
+      }
+      const activeRole = getEffectiveRole(room, human);
+      if (activeRole === "cb") return room.franchiseDefensePlayerName || "Player";
+      if (activeRole === "qb" || activeRole === "wr") return room.franchiseOffensePlayerName || "Player";
+      return room.franchiseOffensePlayerName || room.franchiseDefensePlayerName || "Player";
+    }
     return room.chatNames[playerId] || `Player ${human.joinOrder + 1}`;
   }
 
@@ -2325,7 +2304,9 @@ function updateAIReceiverOne(room, now, receiver) {
   // once the receiver reaches the goal line. Do not keep switching routes
   // or trying to run beyond the field, which caused the end-zone jitter.
   if (getDistanceToTargetYards(room.possessionTeam, receiver.x) <= 12) {
-    const stopX = targetEnd - direction * 4;
+    // Continue through the goal line and into the end zone instead of stopping
+    // just short of it. FIELD_MIN/MAX include the end-zone space on the canvas.
+    const stopX = targetEnd + direction * 42;
     const oldX = receiver.x;
     const oldY = receiver.y;
     const remaining = Math.abs(stopX - receiver.x);
@@ -2336,7 +2317,7 @@ function updateAIReceiverOne(room, now, receiver) {
       return;
     }
 
-    if (moveToward(receiver, stopX, receiver.y, AI_WR_SPEED, FIELD_START + 5, FIELD_END - 5)) {
+    if (moveToward(receiver, stopX, receiver.y, AI_WR_SPEED, FIELD_MIN_X + 5, FIELD_MAX_X - 5)) {
       receiver.vx = (receiver.x - oldX) * 20;
       receiver.vy = (receiver.y - oldY) * 20;
       receiver.lastMoveAt = now;
@@ -2362,8 +2343,8 @@ function updateAIReceiverOne(room, now, receiver) {
     waypoint[1];
 
   targetX = Math.max(
-    FIELD_START + 5,
-    Math.min(FIELD_END - 5, targetX)
+    FIELD_MIN_X + 5,
+    Math.min(FIELD_MAX_X - 5, targetX)
   );
 
   targetY = Math.max(25, Math.min(475, targetY));
@@ -2392,8 +2373,8 @@ function updateAIReceiverOne(room, now, receiver) {
       waypoint[1];
 
     targetX = Math.max(
-      FIELD_START + 5,
-      Math.min(FIELD_END - 5, targetX)
+      FIELD_MIN_X + 5,
+      Math.min(FIELD_MAX_X - 5, targetX)
     );
 
     targetY = Math.max(25, Math.min(475, targetY));
@@ -2558,17 +2539,11 @@ function createAIPlayers(room) {
       : (room[`aiCornerback${team}Enabled`] ? ["AI Cornerback"] : []);
 
     if (room.franchiseMode && team === "A") {
-      if (room.franchisePlayerPosition === "WR") {
-        receiverNames = receiverNames.filter(name => name !== room.franchisePlayerName);
-      } else if (room.franchisePlayerPosition === "CB") {
-        // The selected CB becomes WR2 while Team A is on offense.
-        receiverNames = receiverNames.slice(0, 1);
-        cornerbackNames = cornerbackNames.filter(name => name !== room.franchisePlayerName);
+      if (room.franchiseOffensePlayerRole === "wr" && room.franchiseOffensePlayerName) {
+        receiverNames = receiverNames.filter(name => name !== room.franchiseOffensePlayerName);
       }
-
-      if (room.franchisePlayerPosition !== "CB") {
-        // A selected QB or WR becomes the second CB whenever Team A defends.
-        cornerbackNames = cornerbackNames.slice(0, 1);
+      if (room.franchiseDefensePlayerName) {
+        cornerbackNames = cornerbackNames.filter(name => name !== room.franchiseDefensePlayerName);
       }
     }
 
@@ -2635,14 +2610,37 @@ function createAIPlayers(room) {
 
 function buildIntroductionRoster(room) {
   const roster = [];
-  for (const player of Object.values(room.players)) {
-    roster.push({
-      id: player.id,
-      name: getPlayerStatName(room, player.id),
-      team: player.team || "A",
-      position: String(player.offensiveRole || "player").toUpperCase(),
-      appearance: player.appearance || defaultAppearance()
-    });
+  if (room.franchiseMode) {
+    const human = Object.values(room.players)[0];
+    const appearance = human?.appearance || defaultAppearance();
+    if (room.franchiseOffensePlayerName && room.franchiseOffensePlayerRole) {
+      roster.push({
+        id: "FRANCHISE_OFFENSE_PLAYER",
+        name: room.franchiseOffensePlayerName,
+        team: "A",
+        position: room.franchiseOffensePlayerRole.toUpperCase(),
+        appearance
+      });
+    }
+    if (room.franchiseDefensePlayerName) {
+      roster.push({
+        id: "FRANCHISE_DEFENSE_PLAYER",
+        name: room.franchiseDefensePlayerName,
+        team: "A",
+        position: "CB",
+        appearance
+      });
+    }
+  } else {
+    for (const player of Object.values(room.players)) {
+      roster.push({
+        id: player.id,
+        name: getPlayerStatName(room, player.id),
+        team: player.team || "A",
+        position: String(player.offensiveRole || "player").toUpperCase(),
+        appearance: player.appearance || defaultAppearance()
+      });
+    }
   }
   for (const player of Object.values(room.aiPlayers || {})) {
     roster.push({
@@ -2798,23 +2796,31 @@ io.on("connection", socket => {
     const franchiseRosterNames = settings.franchiseMode === true
       ? sanitizeFranchiseRosterNames(settings.franchiseRosterNames)
       : null;
-    const selectedFranchisePosition = ["qb", "wr", "cb"].includes(settings.franchisePlayerRole)
-      ? settings.franchisePlayerRole
-      : null;
-    const selectedFranchiseName = cleanChatName(settings.franchisePlayerName);
-    const selectedPositionList = selectedFranchisePosition === "qb"
-      ? [franchiseRosterNames?.A?.qb]
-      : selectedFranchisePosition === "wr"
-        ? (franchiseRosterNames?.A?.wr || [])
-        : selectedFranchisePosition === "cb"
-          ? (franchiseRosterNames?.A?.cb || [])
-          : [];
+
+    const requestedOffenseRole = String(settings.franchiseOffensePlayerRole || "none").toLowerCase();
+    const requestedOffenseName = cleanChatName(settings.franchiseOffensePlayerName);
+    const requestedDefenseName = cleanChatName(settings.franchiseDefensePlayerName);
+
+    const offenseChoiceValid = requestedOffenseRole === "none" ||
+      (requestedOffenseRole === "qb" && requestedOffenseName === franchiseRosterNames?.A?.qb) ||
+      (requestedOffenseRole === "wr" && (franchiseRosterNames?.A?.wr || []).includes(requestedOffenseName));
+    const defenseChoiceValid = !requestedDefenseName ||
+      (franchiseRosterNames?.A?.cb || []).includes(requestedDefenseName);
+
     const franchiseMode = Boolean(
+      settings.franchiseMode === true &&
       franchiseRosterNames &&
-      selectedFranchisePosition &&
-      selectedFranchiseName &&
-      selectedPositionList.includes(selectedFranchiseName)
+      offenseChoiceValid &&
+      defenseChoiceValid
     );
+    const selectedFranchiseOffenseRole = franchiseMode && requestedOffenseRole !== "none"
+      ? requestedOffenseRole
+      : null;
+    const selectedFranchiseOffenseName = selectedFranchiseOffenseRole ? requestedOffenseName : null;
+    const selectedFranchiseDefenseName = franchiseMode && requestedDefenseName
+      ? requestedDefenseName
+      : null;
+    const franchiseChatName = selectedFranchiseOffenseName || selectedFranchiseDefenseName || "Franchise Coach";
 
     const room = {
       code,
@@ -2830,8 +2836,9 @@ io.on("connection", socket => {
       gameMode: franchiseMode ? "full" : selectedMode,
       franchiseMode,
       franchiseRosterNames: franchiseMode ? franchiseRosterNames : null,
-      franchisePlayerName: franchiseMode ? selectedFranchiseName : null,
-      franchisePlayerPosition: franchiseMode ? selectedFranchisePosition.toUpperCase() : null,
+      franchiseOffensePlayerName: franchiseMode ? selectedFranchiseOffenseName : null,
+      franchiseOffensePlayerRole: franchiseMode ? selectedFranchiseOffenseRole : null,
+      franchiseDefensePlayerName: franchiseMode ? selectedFranchiseDefenseName : null,
       franchisePresentation: franchiseMode ? {
         kickoffTime: ["noon", "afternoon", "night"].includes(settings.franchiseKickoffTime) ? settings.franchiseKickoffTime : "noon",
         weather: ["clear", "rain", "snow"].includes(settings.franchiseWeather) ? settings.franchiseWeather : "clear",
@@ -2904,11 +2911,14 @@ io.on("connection", socket => {
     createAIPlayers(room);
 
     if (franchiseMode) {
+      // Keep a hidden coach/avatar entry even when both selections are NONE.
+      // It lets the user advance the fully simulated game with Space, while
+      // getVisiblePlayers hides the avatar whenever its role is inactive.
       room.players[socket.id] = {
         id: socket.id,
         team: "A",
-        offensiveRole: selectedFranchisePosition,
-        role: selectedFranchisePosition,
+        offensiveRole: selectedFranchiseOffenseRole || "cb",
+        role: selectedFranchiseOffenseRole || "cb",
         x: 65,
         y: 250,
         vx: 0,
@@ -2936,7 +2946,7 @@ io.on("connection", socket => {
     assignChatName(
       room,
       socket,
-      franchiseMode ? selectedFranchiseName : settings.chatName
+      franchiseMode ? franchiseChatName : settings.chatName
     );
 
     if (typeof callback === "function") {
