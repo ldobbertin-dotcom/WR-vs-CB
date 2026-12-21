@@ -885,13 +885,25 @@ function getVisiblePlayers(room, canSeeRoute) {
   const humanPlayers = Object.values(room.players)
     .filter(p => getEffectiveRole(room, p) !== "inactive")
     .map(p => {
-      const { accountUserId, ...visiblePlayer } = p;
+      const {
+        accountUserId,
+        franchiseOffenseSpeedMultiplier,
+        franchiseDefenseSpeedMultiplier,
+        ...visiblePlayer
+      } = p;
       const displayName = room.franchiseMode
         ? getPlayerStatName(room, p.id)
         : (room.chatNames[p.id] || p.name || p.chatName || `Player ${p.joinOrder + 1}`);
 
+      const activeRole = getEffectiveRole(room, p);
+      const activeSpeedMultiplier = room.franchiseMode && p.team === "A"
+        ? (activeRole === "cb" || (room.interceptionReturn && room.ballCarrier === p.id)
+            ? p.franchiseDefenseSpeedMultiplier
+            : p.franchiseOffenseSpeedMultiplier)
+        : p.speedMultiplier;
       return {
         ...visiblePlayer,
+        speedMultiplier: Math.max(0.88, Math.min(1.04, Number(activeSpeedMultiplier) || 1)),
         name: displayName,
         chatName: displayName,
         fieldLabel: displayName
@@ -2559,7 +2571,7 @@ function updateAIReceiverOne(room, now, receiver) {
         receiver,
         room.passTarget.x,
         room.passTarget.y,
-        AI_WR_PASS_TARGET_SPEED
+        AI_WR_PASS_TARGET_SPEED * (receiver.speedMultiplier || 1)
       )
     ) {
       broadcastPlayerMove(room, receiver);
@@ -2575,7 +2587,7 @@ function updateAIReceiverOne(room, now, receiver) {
       receiver,
       carryTarget,
       250,
-      AI_WR_CARRY_SPEED
+      AI_WR_CARRY_SPEED * (receiver.speedMultiplier || 1)
     );
 
     broadcastPlayerMove(room, receiver);
@@ -2658,7 +2670,7 @@ function updateAIReceiverOne(room, now, receiver) {
       receiver,
       targetX,
       targetY,
-      AI_WR_SPEED
+      AI_WR_SPEED * (receiver.speedMultiplier || 1)
     )
   ) {
     receiver.vx = (receiver.x - oldX) * 20;
@@ -2694,7 +2706,7 @@ function updateAI(room) {
           returnCarrier,
           returnEnd + direction * 35,
           returnCarrier.y,
-          AI_CB_RETURN_SPEED
+          AI_CB_RETURN_SPEED * (returnCarrier.speedMultiplier || 1)
         )
       ) {
         broadcastPlayerMove(room, returnCarrier);
@@ -2705,7 +2717,7 @@ function updateAI(room) {
     const formerAIReceivers = getAIReceivers(room, room.interceptionOffense);
     for (const formerAIReceiver of formerAIReceivers) {
       if (formerAIReceiver.id === room.ballCarrier || !returnCarrier) continue;
-      if (moveToward(formerAIReceiver, returnCarrier.x, returnCarrier.y, AI_WR_RETURN_CHASE_SPEED)) {
+      if (moveToward(formerAIReceiver, returnCarrier.x, returnCarrier.y, AI_WR_RETURN_CHASE_SPEED * (formerAIReceiver.speedMultiplier || 1))) {
         broadcastPlayerMove(room, formerAIReceiver);
         checkForTackle(room);
       }
@@ -2766,6 +2778,7 @@ function updateAI(room) {
         speed = AI_CB_COVER_SPEED;
       }
 
+      speed *= cornerback.speedMultiplier || 1;
       if (moveToward(cornerback, targetX, targetY, speed)) {
         broadcastPlayerMove(room, cornerback);
         checkForTackle(room);
@@ -2835,6 +2848,7 @@ function createAIPlayers(room) {
         joinOrder: 900 + slot,
         ready: true,
         isAI: true,
+        speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[name]?.speedMultiplier) || 1)),
         lastMoveAt: Date.now(),
         route: null,
         routeStep: 0,
@@ -2867,6 +2881,7 @@ function createAIPlayers(room) {
         joinOrder: 950 + slot,
         ready: true,
         isAI: true,
+        speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[name]?.speedMultiplier) || 1)),
         lastMoveAt: Date.now(),
         appearance: {
           hairColor: "brown",
@@ -3067,6 +3082,20 @@ io.on("connection", socket => {
     const franchiseRosterNames = settings.franchiseMode === true
       ? sanitizeFranchiseRosterNames(settings.franchiseRosterNames)
       : null;
+    const franchisePlayerEffects = {};
+    if (franchiseRosterNames && settings.franchisePlayerEffects && typeof settings.franchisePlayerEffects === "object") {
+      const validRosterNames = [
+        franchiseRosterNames.A?.qb, ...(franchiseRosterNames.A?.wr || []), ...(franchiseRosterNames.A?.cb || []),
+        franchiseRosterNames.B?.qb, ...(franchiseRosterNames.B?.wr || []), ...(franchiseRosterNames.B?.cb || [])
+      ].filter(Boolean);
+      for (const [rawName, rawEffect] of Object.entries(settings.franchisePlayerEffects).slice(0, 10)) {
+        const name = cleanChatName(rawName);
+        const multiplier = Number(rawEffect?.speedMultiplier);
+        if (validRosterNames.includes(name) && Number.isFinite(multiplier)) {
+          franchisePlayerEffects[name] = { speedMultiplier: Math.max(0.88, Math.min(1.04, multiplier)) };
+        }
+      }
+    }
 
     const requestedOffenseRole = String(settings.franchiseOffensePlayerRole || "none").toLowerCase();
     const requestedOffenseName = cleanChatName(settings.franchiseOffensePlayerName);
@@ -3107,6 +3136,8 @@ io.on("connection", socket => {
       gameMode: franchiseMode ? "full" : selectedMode,
       franchiseMode,
       franchiseRosterNames: franchiseMode ? franchiseRosterNames : null,
+      franchisePlayerEffects: franchiseMode ? franchisePlayerEffects : {},
+      franchiseRouteChangeLocked: Boolean(franchiseMode && settings.franchiseRouteChangeLocked),
       franchiseOffensePlayerName: franchiseMode ? selectedFranchiseOffenseName : null,
       franchiseOffensePlayerRole: franchiseMode ? selectedFranchiseOffenseRole : null,
       franchiseDefensePlayerName: franchiseMode ? selectedFranchiseDefenseName : null,
@@ -3198,6 +3229,13 @@ io.on("connection", socket => {
         ready: true,
         joinOrder: room.nextJoinOrder++,
         accountUserId: socket.data.accountUserId || null,
+        franchiseOffenseSpeedMultiplier: Math.max(0.88, Math.min(1.04, Number(
+          room.franchisePlayerEffects?.[selectedFranchiseOffenseName]?.speedMultiplier
+        ) || 1)),
+        franchiseDefenseSpeedMultiplier: Math.max(0.88, Math.min(1.04, Number(
+          room.franchisePlayerEffects?.[selectedFranchiseDefenseName]?.speedMultiplier
+        ) || 1)),
+        speedMultiplier: 1,
         appearance: sanitizeAppearance(settings.franchiseAppearance || room.pendingAppearances[socket.id])
       };
     }
@@ -3665,6 +3703,14 @@ io.on("connection", socket => {
       room.gameOver ||
       room.interceptionReturn
     ) return;
+
+    if (room.franchiseMode && room.franchiseRouteChangeLocked) {
+      socket.emit("audibleResult", {
+        success: false,
+        message: "The offense's routes are locked for this game after a broken player promise."
+      });
+      return;
+    }
 
     const isHumanQB =
       player.offensiveRole === "alltimeqb" ||
