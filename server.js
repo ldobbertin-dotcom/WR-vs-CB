@@ -177,8 +177,11 @@ const AI_WR_SPEED = 6.2;
 // This avoids the near-teleporting burst from the previous pass-target speed.
 const AI_WR_PASS_TARGET_SPEED = 6.4;
 const AI_WR_CARRY_SPEED = 6.2;
-const AI_CB_COVER_SPEED = 5.7;
-const AI_CB_PASS_SPEED = 5.9;
+// Slightly stronger coverage: improve positioning without returning to the
+// earlier lockdown-level speed. Interception-return speed stays slower than
+// the receiver chasing the returner.
+const AI_CB_COVER_SPEED = 5.9;
+const AI_CB_PASS_SPEED = 6.1;
 const AI_CB_CARRY_CHASE_SPEED = 6.8;
 const AI_CB_RETURN_SPEED = 5.5;
 const AI_WR_RETURN_CHASE_SPEED = 6.35;
@@ -2464,15 +2467,16 @@ function updateAI(room) {
       let targetY;
       let speed;
 
-      if (room.ballInFlight && room.passTarget && index === 0) {
+      if (room.ballInFlight && room.passTarget) {
+        // Once the ball is thrown, both cornerbacks attack the same landing
+        // area. Keep a small vertical split so they do not stack on one spot,
+        // and do not reassign either defender to the other receiver mid-pass.
         targetX = room.passTarget.x;
-        targetY = room.passTarget.y;
+        targetY = Math.max(
+          20,
+          Math.min(480, room.passTarget.y + (index === 0 ? -10 : 10))
+        );
         speed = AI_CB_PASS_SPEED;
-      } else if (room.ballInFlight && room.passTarget && receivers.length) {
-        const otherReceiver = receivers.find(receiver => receiver.id !== room.passTargetReceiverId) || receivers[1] || receivers[0];
-        targetX = otherReceiver.x - direction * 16;
-        targetY = otherReceiver.y + (otherReceiver.y < 250 ? 18 : -18);
-        speed = AI_CB_COVER_SPEED;
       } else if (carrier) {
         targetX = carrier.x;
         targetY = carrier.y;
