@@ -2355,7 +2355,7 @@ button:disabled {
       <p><b>SPACE:</b> Start the play when everyone is READY. A defender can start when the offense is all AI.</p>
       <p><b>QB — Click the field:</b> Throw a pass.</p>
       <p><b>QB — Double-click:</b> Throw a bullet pass.</p>
-      <p><b>SHIFT before the snap:</b> Audible the AI receiver to a new route (QB or offensive player when using an AI QB).</p>
+      <p><b>SHIFT or SHIFT + 1:</b> Audible Receiver 1. <b>SHIFT + 2:</b> Audible Receiver 2 (before the snap).</p>
       <p><b>AI QB — Press 1:</b> Call for a pass to yourself.</p>
       <p><b>AI QB — Press 2:</b> Call for a pass to the AI receiver.</p>
       <p><b>AI QB — Double-tap 1 or 2:</b> Request a bullet pass.</p>
@@ -2795,7 +2795,7 @@ button:disabled {
   <div id="aimInfo"></div>
 
   <p>Move with WASD or arrow keys.</p>
-  <p>Press SPACE to start when everyone is READY. Press SHIFT before the snap to audible the AI receiver's route.</p>
+  <p>Press SPACE to start when everyone is READY. Before the snap, press SHIFT (or SHIFT+1) to audible Receiver 1, or SHIFT+2 to audible Receiver 2.</p>
   <p>Human QB: Click to pass. Double-click for a bullet pass.</p>
   <p>Against an AI QB: Press 1 for yourself or 2 for the AI receiver. Double-tap for a bullet pass.</p>
 </div>
@@ -7452,6 +7452,32 @@ socket.on("lobbyChatMessage", message => {
   receiveChatMessage(message);
 });
 
+document.addEventListener("keyup", event => {
+  if (event.key !== "Shift") return;
+
+  const targetTag = event.target?.tagName?.toLowerCase();
+  const typingInField =
+    targetTag === "input" ||
+    targetTag === "textarea" ||
+    targetTag === "select" ||
+    targetTag === "button" ||
+    event.target?.isContentEditable;
+
+  if (
+    !shiftAudibleNumberPressed &&
+    !typingInField &&
+    roomCode &&
+    !playStarted &&
+    !playEnded &&
+    !countdownStarted &&
+    !gameOver
+  ) {
+    socket.emit("audibleAI", { slot: 1 });
+  }
+
+  shiftAudibleNumberPressed = false;
+});
+
 function clearKeys() {
   Object.keys(keys).forEach(key => {
     keys[key] = false;
@@ -9383,6 +9409,8 @@ function hasMovementInput() {
   );
 }
 
+let shiftAudibleNumberPressed = false;
+
 document.addEventListener("keydown", event => {
   if (franchisePregameShow.style.display !== "none") {
     if (event.code === "Space") {
@@ -9418,6 +9446,18 @@ document.addEventListener("keydown", event => {
     event.target?.isContentEditable;
 
   if (key === "shift" && !event.repeat) {
+    // Wait until Shift is released so Shift+1 / Shift+2 can select a
+    // specific receiver without first changing Receiver 1 by accident.
+    shiftAudibleNumberPressed = false;
+    return;
+  }
+
+  if (
+    event.shiftKey &&
+    (event.code === "Digit1" || event.code === "Digit2") &&
+    !event.repeat
+  ) {
+    shiftAudibleNumberPressed = true;
     if (
       !typingInField &&
       roomCode &&
@@ -9426,8 +9466,9 @@ document.addEventListener("keydown", event => {
       !countdownStarted &&
       !gameOver
     ) {
-      socket.emit("audibleAI");
+      socket.emit("audibleAI", { slot: event.code === "Digit2" ? 2 : 1 });
     }
+    event.preventDefault();
     return;
   }
 
