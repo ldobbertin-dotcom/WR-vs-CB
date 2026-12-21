@@ -1967,6 +1967,74 @@ button:disabled {
   .franchiseWeekStatus { font-size: 9px; }
 }
 
+
+
+/* Franchise season statistics and awards */
+.franchiseHubTabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.franchiseStatLeaderGrid,
+.franchiseAwardGrid,
+.franchiseAllLeagueGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.franchiseStatLeaderCard,
+.franchiseAwardCard,
+.franchiseAllLeagueGroup {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #425c70;
+  border-radius: 9px;
+  background: linear-gradient(155deg, #1a3041, #0e1d29);
+}
+.franchiseStatLeaderCard h4,
+.franchiseAllLeagueGroup h4 {
+  margin: 0 0 10px;
+  color: #f2d06b;
+  font-size: 12px;
+  font-weight: 1000;
+  letter-spacing: .8px;
+}
+.franchiseStatLeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid #344d60;
+  color: #e1e9ef;
+  font-size: 12px;
+}
+.franchiseStatLeaderRow small,
+.franchiseAllLeaguePlayer span,
+.franchiseAllLeaguePlayer small {
+  display: block;
+  margin-top: 3px;
+  color: #aebfcd;
+  font-size: 10px;
+}
+.franchiseStatLeaderRow strong { color: #ffe08a; font-variant-numeric: tabular-nums; }
+.franchiseStatTableWrap { width: 100%; overflow-x: auto; border: 1px solid #344d60; border-radius: 8px; }
+.franchisePlayerStatsTable { min-width: 1050px; }
+.franchisePlayerStatsTable td:first-child { min-width: 145px; }
+.franchiseAwardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.franchiseAwardCard { border-top: 3px solid #d9b64b; }
+.franchiseAwardTitle { margin-bottom: 9px; color: #f2d06b; font-size: 11px; font-weight: 1000; letter-spacing: .8px; }
+.franchiseAwardCard strong { display: block; color: #fff; font-size: 17px; }
+.franchiseAwardCard span { display: block; margin-top: 4px; color: #d5e0e8; font-size: 11px; }
+.franchiseAwardCard small { display: block; margin-top: 9px; color: #aebfcd; font-size: 10px; line-height: 1.4; }
+.franchiseAllLeagueGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.franchiseAllLeaguePlayer { padding: 8px 0; border-top: 1px solid #344d60; color: #e5edf3; font-size: 11px; }
+.franchiseAllLeaguePlayer strong { display: block; }
+@media (max-width: 700px) {
+  .franchiseStatLeaderGrid,
+  .franchiseAwardGrid { grid-template-columns: 1fr; }
+  .franchiseAllLeagueGrid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .franchiseHubTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>
 </head>
 
@@ -2257,6 +2325,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="standings" role="tab" aria-selected="false">STANDINGS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="playoffs" role="tab" aria-selected="false">PLAYOFFS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="awards" role="tab" aria-selected="false">AWARDS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
   </div>
 
@@ -2311,6 +2380,13 @@ button:disabled {
     <p id="franchisePlayoffsStatus" class="franchisePanelSubheading">The top eight teams qualify after the 15-game regular season.</p>
     <div id="franchisePlayoffBracket" class="franchisePlayoffBracket"></div>
     <div id="franchiseChampionBanner" class="franchiseChampionBanner" hidden></div>
+  </section>
+
+  <section id="franchiseAwardsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">SEASON AWARDS</h3>
+    <p id="franchiseAwardsStatus" class="franchisePanelSubheading">Awards will be announced after the regular season.</p>
+    <div id="franchiseAwardsWrap"></div>
+    <div id="franchiseAllLeagueWrap"></div>
   </section>
 
   <section id="franchiseRecapsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
@@ -3803,8 +3879,9 @@ function loadFranchiseSave() {
     const team = FRANCHISE_TEAMS.find(item => item.id === saved.teamId);
     if (!team) return null;
 
+    const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 5,
+      version: 6,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -3818,7 +3895,15 @@ function loadFranchiseSave() {
       ),
       selectedPlayerId: saved.selectedPlayerId || null,
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
-      playerStats: saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {},
+      playerStats: loadedPlayerStats,
+      regularSeasonPlayerStats: saved.regularSeasonPlayerStats && typeof saved.regularSeasonPlayerStats === "object"
+        ? saved.regularSeasonPlayerStats
+        : {},
+      postseasonPlayerStats: saved.postseasonPlayerStats && typeof saved.postseasonPlayerStats === "object"
+        ? saved.postseasonPlayerStats
+        : {},
+      statsSplitNeedsRebuild: !(saved.regularSeasonPlayerStats && typeof saved.regularSeasonPlayerStats === "object"),
+      seasonAwards: saved.seasonAwards && typeof saved.seasonAwards === "object" ? saved.seasonAwards : null,
       playoffs: saved.playoffs && typeof saved.playoffs === "object" && Array.isArray(saved.playoffs.rounds)
         ? saved.playoffs
         : null
@@ -3840,7 +3925,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 5;
+    save.version = 6;
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     return true;
@@ -4047,7 +4132,7 @@ function processFranchisePlayoffProgress(save) {
 
 function ensureFranchisePlayoffs(save) {
   if (!save || getFranchiseCurrentWeek(save) <= 15) return;
-  let changed = false;
+  let changed = ensureFranchiseSeasonAwards(save);
   if (!save.playoffs) {
     save.playoffs = createFranchisePlayoffObject(save);
     changed = true;
@@ -4158,7 +4243,7 @@ function recordFranchiseMatchResult(data) {
 }
 
 const FRANCHISE_STAT_KEYS = [
-  "tackles", "catches", "receivingYards", "passingYards",
+  "gamesPlayed", "tackles", "catches", "receivingYards", "passingYards",
   "defensiveInterceptions", "qbInterceptions", "passingTouchdowns", "receivingTouchdowns"
 ];
 
@@ -4166,15 +4251,20 @@ function emptyFranchisePlayerStats() {
   return Object.fromEntries(FRANCHISE_STAT_KEYS.map(key => [key, 0]));
 }
 
-function addFranchisePlayerStats(save, teamId, gameLines) {
+function addFranchisePlayerStats(save, teamId, gameLines, period = "regular") {
   if (!save.playerStats || typeof save.playerStats !== "object") save.playerStats = {};
+  if (!save.regularSeasonPlayerStats || typeof save.regularSeasonPlayerStats !== "object") save.regularSeasonPlayerStats = {};
+  if (!save.postseasonPlayerStats || typeof save.postseasonPlayerStats !== "object") save.postseasonPlayerStats = {};
+  const periodMap = period === "postseason" ? save.postseasonPlayerStats : save.regularSeasonPlayerStats;
   const roster = save.rosters?.[teamId] || [];
   for (const line of (gameLines || [])) {
     const player = roster.find(item => item.id === line.playerId) || roster.find(item => item.name === line.name);
     if (!player) continue;
-    if (!save.playerStats[player.id]) save.playerStats[player.id] = emptyFranchisePlayerStats();
-    for (const key of FRANCHISE_STAT_KEYS) {
-      save.playerStats[player.id][key] = (Number(save.playerStats[player.id][key]) || 0) + (Number(line[key]) || 0);
+    for (const targetMap of [save.playerStats, periodMap]) {
+      if (!targetMap[player.id]) targetMap[player.id] = emptyFranchisePlayerStats();
+      for (const key of FRANCHISE_STAT_KEYS) {
+        targetMap[player.id][key] = (Number(targetMap[player.id][key]) || 0) + (Number(line[key]) || 0);
+      }
     }
   }
 }
@@ -4185,7 +4275,8 @@ function makeSimulatedFranchisePlayerStats(save, teamId) {
     playerId: player.id,
     name: player.name,
     position: player.position,
-    ...emptyFranchisePlayerStats()
+    ...emptyFranchisePlayerStats(),
+    gamesPlayed: 1
   }));
   const qb = lines.find(player => player.position === "QB");
   const receivers = lines.filter(player => player.position === "WR");
@@ -4212,23 +4303,182 @@ function makeSimulatedFranchisePlayerStats(save, teamId) {
 function franchisePlayedGameLines(save, data, homeTeamId, awayTeamId) {
   const teamAId = homeTeamId === save.teamId ? homeTeamId : awayTeamId;
   const teamBId = teamAId === homeTeamId ? awayTeamId : homeTeamId;
-  const teamARoster = save.rosters?.[teamAId] || [];
-  const teamBRoster = save.rosters?.[teamBId] || [];
-  const result = { [teamAId]: [], [teamBId]: [] };
+  const makeBlankTeamLines = teamId => (save.rosters?.[teamId] || []).map(player => ({
+    playerId: player.id,
+    name: player.name,
+    position: player.position,
+    ...emptyFranchisePlayerStats(),
+    gamesPlayed: 1
+  }));
+  const result = {
+    [teamAId]: makeBlankTeamLines(teamAId),
+    [teamBId]: makeBlankTeamLines(teamBId)
+  };
   for (const stat of (Array.isArray(data.stats) ? data.stats : [])) {
     const teamId = stat.team === "A" ? teamAId : stat.team === "B" ? teamBId : null;
     if (!teamId) continue;
-    const roster = teamId === teamAId ? teamARoster : teamBRoster;
-    const player = roster.find(item => item.name === stat.name);
-    if (!player) continue;
-    result[teamId].push({
-      playerId: player.id,
-      name: player.name,
-      position: player.position,
-      ...Object.fromEntries(FRANCHISE_STAT_KEYS.map(key => [key, Number(stat[key]) || 0]))
-    });
+    const line = result[teamId].find(item => item.name === stat.name);
+    if (!line) continue;
+    for (const key of FRANCHISE_STAT_KEYS) {
+      if (key === "gamesPlayed") continue;
+      line[key] += Number(stat[key]) || 0;
+    }
   }
   return result;
+}
+
+function getFranchisePlayerEntries(save, statsMap = save.playerStats) {
+  const entries = [];
+  for (const team of FRANCHISE_TEAMS) {
+    for (const player of (save.rosters?.[team.id] || [])) {
+      const stored = statsMap?.[player.id] || {};
+      entries.push({
+        player,
+        team,
+        stats: { ...emptyFranchisePlayerStats(), ...stored }
+      });
+    }
+  }
+  return entries;
+}
+
+function rebuildFranchiseStatSplitsFromRecaps(save) {
+  if (!save || !save.statsSplitNeedsRebuild) return;
+  const regular = {};
+  const postseason = {};
+  let recapCount = 0;
+  const addGameToMap = (map, game) => {
+    if (!game?.played) return;
+    for (const teamId of [game.homeTeamId, game.awayTeamId]) {
+      for (const player of (save.rosters?.[teamId] || [])) {
+        if (!map[player.id]) map[player.id] = emptyFranchisePlayerStats();
+        map[player.id].gamesPlayed += 1;
+      }
+    }
+    if (!Array.isArray(game.recap?.playerStats)) return;
+    recapCount++;
+    for (const line of game.recap.playerStats) {
+      const teamId = [game.homeTeamId, game.awayTeamId].find(id =>
+        (save.rosters?.[id] || []).some(player => player.id === line.playerId || player.name === line.name)
+      );
+      if (!teamId) continue;
+      const player = (save.rosters?.[teamId] || []).find(item => item.id === line.playerId || item.name === line.name);
+      if (!player) continue;
+      if (!map[player.id]) map[player.id] = emptyFranchisePlayerStats();
+      for (const key of FRANCHISE_STAT_KEYS) {
+        if (key === "gamesPlayed") continue;
+        map[player.id][key] += Number(line[key]) || 0;
+      }
+    }
+  };
+  for (const week of (save.schedule || [])) {
+    for (const game of (week.games || [])) addGameToMap(regular, game);
+  }
+  for (const round of (save.playoffs?.rounds || [])) {
+    for (const game of (round.matches || [])) addGameToMap(postseason, game);
+  }
+  if (recapCount) {
+    save.regularSeasonPlayerStats = regular;
+    save.postseasonPlayerStats = postseason;
+  } else {
+    // If an older save has no per-game recaps, preserve its available totals
+    // instead of replacing them with empty values.
+    save.regularSeasonPlayerStats = JSON.parse(JSON.stringify(save.playerStats || {}));
+    save.postseasonPlayerStats = {};
+  }
+  save.statsSplitNeedsRebuild = false;
+}
+
+const franchiseNeedsStatsSplitRebuild = Boolean(activeFranchise?.statsSplitNeedsRebuild);
+rebuildFranchiseStatSplitsFromRecaps(activeFranchise);
+if (franchiseNeedsStatsSplitRebuild) saveFranchiseSave(activeFranchise);
+
+function franchiseOffenseAwardScore(entry) {
+  const stats = entry.stats;
+  if (entry.player.position === "QB") {
+    return (stats.passingYards || 0) * 0.07 + (stats.passingTouchdowns || 0) * 25 - (stats.qbInterceptions || 0) * 10;
+  }
+  if (entry.player.position === "WR") {
+    return (stats.receivingYards || 0) * 0.08 + (stats.receivingTouchdowns || 0) * 30 + (stats.catches || 0) * 3;
+  }
+  return 0;
+}
+
+function franchiseDefenseAwardScore(entry) {
+  return (entry.stats.tackles || 0) * 2 + (entry.stats.defensiveInterceptions || 0) * 35;
+}
+
+function franchiseMvpScore(entry) {
+  return entry.player.position === "CB"
+    ? franchiseDefenseAwardScore(entry)
+    : franchiseOffenseAwardScore(entry);
+}
+
+function franchiseEntryAwardData(entry, score = 0) {
+  return {
+    playerId: entry.player.id,
+    playerName: entry.player.name,
+    position: entry.player.position,
+    teamId: entry.team.id,
+    score,
+    stats: { ...entry.stats }
+  };
+}
+
+function createFranchiseSeasonAwards(save) {
+  const entries = getFranchisePlayerEntries(save, save.regularSeasonPlayerStats || save.playerStats);
+  const sortBy = (list, scoreFn) => [...list].sort((a, b) =>
+    scoreFn(b) - scoreFn(a) || a.player.name.localeCompare(b.player.name)
+  );
+  const qbs = entries.filter(entry => entry.player.position === "QB");
+  const receivers = entries.filter(entry => entry.player.position === "WR");
+  const corners = entries.filter(entry => entry.player.position === "CB");
+  const best = (list, scoreFn) => {
+    const entry = sortBy(list, scoreFn)[0] || entries[0];
+    return entry ? franchiseEntryAwardData(entry, scoreFn(entry)) : null;
+  };
+  const allLeague = (list, scoreFn) => {
+    const ordered = sortBy(list, scoreFn);
+    return {
+      first: ordered.slice(0, list === qbs ? 1 : 2).map(entry => franchiseEntryAwardData(entry, scoreFn(entry))),
+      second: ordered.slice(list === qbs ? 1 : 2, list === qbs ? 2 : 4).map(entry => franchiseEntryAwardData(entry, scoreFn(entry)))
+    };
+  };
+  const passingScore = entry => (entry.stats.passingYards || 0) + (entry.stats.passingTouchdowns || 0) * 120 - (entry.stats.qbInterceptions || 0) * 70;
+  const receivingScore = entry => (entry.stats.receivingYards || 0) + (entry.stats.receivingTouchdowns || 0) * 180 + (entry.stats.catches || 0) * 12;
+  const defenseScore = entry => (entry.stats.tackles || 0) * 8 + (entry.stats.defensiveInterceptions || 0) * 250;
+  const mvp = best(entries, franchiseMvpScore);
+  const winners = [
+    { id: "mvp", title: "MOST VALUABLE PLAYER", winner: mvp, description: "The league's top overall regular-season performance." },
+    { id: "opoy", title: "OFFENSIVE PLAYER OF THE YEAR", winner: best([...qbs, ...receivers], franchiseOffenseAwardScore), description: "The strongest season by a quarterback or receiver." },
+    { id: "dpoy", title: "DEFENSIVE PLAYER OF THE YEAR", winner: best(corners, franchiseDefenseAwardScore), description: "The most productive defensive season." },
+    { id: "passing", title: "PASSING YARDS LEADER", winner: best(qbs, entry => entry.stats.passingYards || 0), description: "Most passing yards in the regular season." },
+    { id: "receiving", title: "RECEIVING YARDS LEADER", winner: best(receivers, entry => entry.stats.receivingYards || 0), description: "Most receiving yards in the regular season." },
+    { id: "interceptions", title: "INTERCEPTION LEADER", winner: best(corners, entry => entry.stats.defensiveInterceptions || 0), description: "Most defensive interceptions in the regular season." },
+    { id: "tackles", title: "TACKLES LEADER", winner: best(corners, entry => entry.stats.tackles || 0), description: "Most tackles in the regular season." }
+  ];
+  return {
+    season: save.season,
+    announcedAt: new Date().toISOString(),
+    winners,
+    firstTeam: {
+      QB: allLeague(qbs, passingScore).first,
+      WR: allLeague(receivers, receivingScore).first,
+      CB: allLeague(corners, defenseScore).first
+    },
+    secondTeam: {
+      QB: allLeague(qbs, passingScore).second,
+      WR: allLeague(receivers, receivingScore).second,
+      CB: allLeague(corners, defenseScore).second
+    }
+  };
+}
+
+function ensureFranchiseSeasonAwards(save) {
+  if (!save || getFranchiseCurrentWeek(save) <= 15) return false;
+  if (save.seasonAwards?.season === save.season) return false;
+  save.seasonAwards = createFranchiseSeasonAwards(save);
+  return true;
 }
 
 function createFranchiseGameRecap(save, game, homeLines, awayLines) {
@@ -4264,20 +4514,20 @@ function createFranchiseGameRecap(save, game, homeLines, awayLines) {
   };
 }
 
-function recordFranchiseSimulatedGame(save, game) {
+function recordFranchiseSimulatedGame(save, game, period = (Number(game.week) >= 1 && Number(game.week) <= 15 ? "regular" : "postseason")) {
   const homeLines = makeSimulatedFranchisePlayerStats(save, game.homeTeamId);
   const awayLines = makeSimulatedFranchisePlayerStats(save, game.awayTeamId);
-  addFranchisePlayerStats(save, game.homeTeamId, homeLines);
-  addFranchisePlayerStats(save, game.awayTeamId, awayLines);
+  addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
+  addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
   game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
 }
 
-function recordFranchisePlayedGame(save, game, data) {
+function recordFranchisePlayedGame(save, game, data, period = (Number(game.week) >= 1 && Number(game.week) <= 15 ? "regular" : "postseason")) {
   const teamLines = franchisePlayedGameLines(save, data, game.homeTeamId, game.awayTeamId);
   const homeLines = teamLines[game.homeTeamId] || [];
   const awayLines = teamLines[game.awayTeamId] || [];
-  addFranchisePlayerStats(save, game.homeTeamId, homeLines);
-  addFranchisePlayerStats(save, game.awayTeamId, awayLines);
+  addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
+  addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
   game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
 }
 
@@ -4305,12 +4555,70 @@ function renderFranchiseRecaps(team) {
     </article>`;
   }).join("") : `<div class="franchiseOverviewCard">No completed games yet. Play or simulate a game to create your first recap.</div>`;
 
-  const roster = activeFranchise.rosters?.[team.id] || [];
-  const statRows = roster.map(player => {
-    const stats = activeFranchise.playerStats?.[player.id] || emptyFranchisePlayerStats();
-    return `<tr><td>${player.name}</td><td>${player.position}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
+  const entries = getFranchisePlayerEntries(activeFranchise, activeFranchise.playerStats || {});
+  const leaders = [
+    { title: "PASSING YARDS", position: "QB", key: "passingYards" },
+    { title: "RECEIVING YARDS", position: "WR", key: "receivingYards" },
+    { title: "TACKLES", position: "CB", key: "tackles" },
+    { title: "DEFENSIVE INTERCEPTIONS", position: "CB", key: "defensiveInterceptions" }
+  ];
+  const leaderCards = leaders.map(category => {
+    const top = entries.filter(entry => entry.player.position === category.position)
+      .sort((a, b) => (b.stats[category.key] || 0) - (a.stats[category.key] || 0) || a.player.name.localeCompare(b.player.name))
+      .slice(0, 3);
+    return `<article class="franchiseStatLeaderCard"><h4>${category.title}</h4>${top.map((entry, index) =>
+      `<div class="franchiseStatLeaderRow"><span>${index + 1}. ${entry.player.name}<small>${entry.team.name}</small></span><strong>${entry.stats[category.key] || 0}</strong></div>`
+    ).join("")}</article>`;
   }).join("");
-  statContainer.innerHTML = `<table><thead><tr><th>PLAYER</th><th>POS</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table>`;
+  const statRows = entries.sort((a, b) => a.team.name.localeCompare(b.team.name) || a.player.position.localeCompare(b.player.position) || a.player.name.localeCompare(b.player.name)).map(entry => {
+    const stats = entry.stats;
+    return `<tr class="${entry.team.id === team.id ? "userTeam" : ""}"><td>${entry.team.city} ${entry.team.name}</td><td>${entry.player.name}</td><td>${entry.player.position}</td><td>${stats.gamesPlayed || 0}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
+  }).join("");
+  statContainer.innerHTML = `<div class="franchiseStatLeaderGrid">${leaderCards}</div>
+    <p class="franchisePanelSubheading">Full league totals for all 80 players. Totals include regular-season and playoff games; awards use regular-season statistics only.</p>
+    <div class="franchiseStatTableWrap"><table class="franchiseStandingsTable franchisePlayerStatsTable"><thead><tr><th>TEAM</th><th>PLAYER</th><th>POS</th><th>GP</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table></div>`;
+}
+
+function renderFranchiseAwards(team) {
+  const status = document.getElementById("franchiseAwardsStatus");
+  const winnersWrap = document.getElementById("franchiseAwardsWrap");
+  const allLeagueWrap = document.getElementById("franchiseAllLeagueWrap");
+  if (getFranchiseCurrentWeek(activeFranchise) <= 15) {
+    status.textContent = "Season awards are announced after all 15 regular-season games are complete. Award voting uses regular-season stats, not playoff stats.";
+    winnersWrap.innerHTML = `<div class="franchiseOverviewCard">Awards are still being decided. Keep playing or simulating the regular season to unlock the awards ceremony.</div>`;
+    allLeagueWrap.innerHTML = "";
+    return;
+  }
+  if (!activeFranchise.seasonAwards || activeFranchise.seasonAwards.season !== activeFranchise.season) {
+    activeFranchise.seasonAwards = createFranchiseSeasonAwards(activeFranchise);
+    saveFranchiseSave(activeFranchise);
+  }
+  const awards = activeFranchise.seasonAwards;
+  status.textContent = `Season ${awards.season} regular-season awards. Every winner is selected from statistics recorded across all 16 teams.`;
+  winnersWrap.innerHTML = `<div class="franchiseAwardGrid">${awards.winners.map(award => {
+    const winner = award.winner;
+    const winnerTeam = winner ? FRANCHISE_TEAMS.find(item => item.id === winner.teamId) : null;
+    const stat = winner?.stats || {};
+    const detail = winner?.position === "QB"
+      ? `${stat.passingYards || 0} pass yds • ${stat.passingTouchdowns || 0} pass TD • ${stat.qbInterceptions || 0} INT`
+      : winner?.position === "WR"
+        ? `${stat.receivingYards || 0} rec yds • ${stat.catches || 0} catches • ${stat.receivingTouchdowns || 0} TD`
+        : `${stat.tackles || 0} tackles • ${stat.defensiveInterceptions || 0} INT`;
+    return `<article class="franchiseAwardCard"><div class="franchiseAwardTitle">${award.title}</div><strong>${winner?.playerName || "TBD"}</strong><span>${winnerTeam ? `${winnerTeam.city} ${winnerTeam.name}` : "League"}</span><small>${winner ? detail : award.description}</small></article>`;
+  }).join("")}</div>`;
+
+  const renderAllLeagueGroup = (title, rows) => `<div class="franchiseAllLeagueGroup"><h4>${title}</h4>${(rows || []).length ? rows.map((winner, index) => {
+    const winnerTeam = FRANCHISE_TEAMS.find(item => item.id === winner.teamId);
+    const stats = winner.stats || {};
+    const detail = winner.position === "QB"
+      ? `${stats.passingYards || 0} pass yds • ${stats.passingTouchdowns || 0} TD`
+      : winner.position === "WR"
+        ? `${stats.receivingYards || 0} rec yds • ${stats.receivingTouchdowns || 0} TD`
+        : `${stats.tackles || 0} tackles • ${stats.defensiveInterceptions || 0} INT`;
+    return `<div class="franchiseAllLeaguePlayer"><strong>${index + 1}. ${winner.playerName}</strong><span>${winnerTeam ? `${winnerTeam.city} ${winnerTeam.name}` : ""}</span><small>${detail}</small></div>`;
+  }).join("") : `<p class="franchisePanelSubheading">No selections yet.</p>`}</div>`;
+  allLeagueWrap.innerHTML = `<h3 class="franchisePanelHeading">ALL-LEAGUE FIRST TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.firstTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.firstTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.firstTeam?.CB)}</div>
+    <h3 class="franchisePanelHeading" style="margin-top:20px">ALL-LEAGUE SECOND TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.secondTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.secondTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.secondTeam?.CB)}</div>`;
 }
 
 function syncFranchiseTeamRecord(save) {
@@ -4385,7 +4693,7 @@ function selectFranchiseTeam(teamId) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "recaps"];
+  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -4665,6 +4973,7 @@ function showFranchiseHub() {
   renderFranchiseSchedule(team);
   renderFranchiseStandings(team);
   renderFranchisePlayoffs(team);
+  renderFranchiseAwards(team);
   renderFranchiseRecaps(team);
   setFranchiseView("overview");
 }
