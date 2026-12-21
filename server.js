@@ -1,6 +1,6 @@
 const express = require("express");
 const http = require("http");
-const { randomUUID } = require("crypto");
+const { randomUUID, timingSafeEqual } = require("crypto");
 const { Pool } = require("pg");
 const { Server } = require("socket.io");
 
@@ -75,6 +75,208 @@ async function requireAccountAuth(req, res, next) {
     return res.status(401).json({ error: "Your sign-in expired. Please sign in again." });
   }
 }
+
+
+// Privacy-conscious website analytics. Only random browser IDs and timestamps
+// are stored; names, email addresses, and IP addresses are not written here.
+let analyticsSchemaPromise = null;
+
+function ensureAnalyticsSchema() {
+  if (!pool) {
+    return Promise.reject(new Error("DATABASE_URL is not configured."));
+  }
+
+  if (!analyticsSchemaPromise) {
+    analyticsSchemaPromise = (async () => {
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS public.site_analytics_visitors (
+          visitor_id UUID PRIMARY KEY,
+          first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          last_visit_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS public.site_analytics_visits (
+          id BIGSERIAL PRIMARY KEY,
+          visitor_id UUID NOT NULL REFERENCES public.site_analytics_visitors(visitor_id) ON DELETE CASCADE,
+          visited_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS site_analytics_visits_visited_at_idx
+        ON public.site_analytics_visits (visited_at DESC)
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS site_analytics_visits_visitor_time_idx
+        ON public.site_analytics_visits (visitor_id, visited_at DESC)
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS site_analytics_visitors_last_seen_idx
+        ON public.site_analytics_visitors (last_seen_at DESC)
+      `);
+    })().catch(error => {
+      analyticsSchemaPromise = null;
+      throw error;
+    });
+  }
+
+  return analyticsSchemaPromise;
+}
+
+function readAnalyticsVisitorId(req) {
+  const value = req.body?.visitorId;
+  if (typeof value !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    return null;
+  }
+  return value.toLowerCase();
+}
+
+function requireSiteStatsAdmin(req, res, next) {
+  const expectedKey = process.env.SITE_STATS_ADMIN_KEY || "";
+  if (Buffer.byteLength(expectedKey, "utf8") < 32) {
+    return res.status(503).json({
+      error: "The private stats dashboard is not configured. Add SITE_STATS_ADMIN_KEY in Render using a private key at least 32 characters long."
+    });
+  }
+
+  const match = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i);
+  if (!match) {
+    return res.status(401).json({ error: "Enter your website stats access key." });
+  }
+
+  const provided = Buffer.from(match[1], "utf8");
+  const expected = Buffer.from(expectedKey, "utf8");
+  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+    return res.status(401).json({ error: "That access key is not correct." });
+  }
+
+  next();
+}
+
+app.post("/api/analytics/visit", async (req, res) => {
+  if (!pool) {
+    return res.status(503).json({ error: "Website analytics needs the existing DATABASE_URL setting in Render." });
+  }
+
+  const visitorId = readAnalyticsVisitorId(req);
+  if (!visitorId) return res.status(400).json({ error: "Invalid visitor ID." });
+
+  try {
+    await ensureAnalyticsSchema();
+    await pool.query(`
+      WITH previous_visit AS (
+        SELECT last_visit_at
+        FROM public.site_analytics_visitors
+        WHERE visitor_id = $1::uuid
+      ), saved_visitor AS (
+        INSERT INTO public.site_analytics_visitors
+          (visitor_id, first_seen_at, last_seen_at, last_visit_at)
+        VALUES ($1::uuid, NOW(), NOW(), NOW())
+        ON CONFLICT (visitor_id) DO UPDATE SET
+          last_seen_at = NOW(),
+          last_visit_at = CASE
+            WHEN public.site_analytics_visitors.last_visit_at < NOW() - INTERVAL '30 minutes'
+              THEN NOW()
+            ELSE public.site_analytics_visitors.last_visit_at
+          END
+        RETURNING visitor_id
+      )
+      INSERT INTO public.site_analytics_visits (visitor_id, visited_at)
+      SELECT saved_visitor.visitor_id, NOW()
+      FROM saved_visitor
+      WHERE NOT EXISTS (
+        SELECT 1 FROM previous_visit
+        WHERE last_visit_at >= NOW() - INTERVAL '30 minutes'
+      )
+    `, [visitorId]);
+    return res.status(204).end();
+  } catch (error) {
+    console.error("[analytics] Could not record website visit:", error.message);
+    return res.status(503).json({ error: "Website analytics could not save this visit." });
+  }
+});
+
+app.post("/api/analytics/heartbeat", async (req, res) => {
+  if (!pool) {
+    return res.status(503).json({ error: "Website analytics needs the existing DATABASE_URL setting in Render." });
+  }
+
+  const visitorId = readAnalyticsVisitorId(req);
+  if (!visitorId) return res.status(400).json({ error: "Invalid visitor ID." });
+
+  try {
+    await ensureAnalyticsSchema();
+    await pool.query(`
+      UPDATE public.site_analytics_visitors
+      SET last_seen_at = NOW()
+      WHERE visitor_id = $1::uuid
+    `, [visitorId]);
+    return res.status(204).end();
+  } catch (error) {
+    console.error("[analytics] Could not update visitor heartbeat:", error.message);
+    return res.status(503).json({ error: "Website analytics could not update online visitors." });
+  }
+});
+
+app.get("/api/analytics/stats", requireSiteStatsAdmin, async (req, res) => {
+  if (!pool) {
+    return res.status(503).json({ error: "Website analytics needs the existing DATABASE_URL setting in Render." });
+  }
+
+  try {
+    await ensureAnalyticsSchema();
+    const [periods, online, totals] = await Promise.all([
+      pool.query(`
+        SELECT
+          COUNT(DISTINCT visitor_id) FILTER (WHERE visited_at >= NOW() - INTERVAL '24 hours') AS unique_24h,
+          COUNT(*) FILTER (WHERE visited_at >= NOW() - INTERVAL '24 hours') AS visits_24h,
+          COUNT(DISTINCT visitor_id) FILTER (
+            WHERE visited_at >= (date_trunc('day', NOW() AT TIME ZONE 'America/Chicago') AT TIME ZONE 'America/Chicago')
+          ) AS unique_today,
+          COUNT(*) FILTER (
+            WHERE visited_at >= (date_trunc('day', NOW() AT TIME ZONE 'America/Chicago') AT TIME ZONE 'America/Chicago')
+          ) AS visits_today,
+          COUNT(DISTINCT visitor_id) FILTER (WHERE visited_at >= NOW() - INTERVAL '7 days') AS unique_7d,
+          COUNT(*) FILTER (WHERE visited_at >= NOW() - INTERVAL '7 days') AS visits_7d,
+          COUNT(DISTINCT visitor_id) FILTER (WHERE visited_at >= NOW() - INTERVAL '30 days') AS unique_30d,
+          COUNT(*) FILTER (WHERE visited_at >= NOW() - INTERVAL '30 days') AS visits_30d
+        FROM public.site_analytics_visits
+      `),
+      pool.query(`
+        SELECT COUNT(DISTINCT visitor_id) AS online_now
+        FROM public.site_analytics_visitors
+        WHERE last_seen_at >= NOW() - INTERVAL '2 minutes'
+      `),
+      pool.query(`
+        SELECT
+          (SELECT COUNT(*) FROM public.site_analytics_visitors) AS unique_all_time,
+          (SELECT COUNT(*) FROM public.site_analytics_visits) AS visits_all_time
+      `)
+    ]);
+
+    const p = periods.rows[0] || {};
+    const o = online.rows[0] || {};
+    const t = totals.rows[0] || {};
+    const number = value => Number(value || 0);
+
+    return res.json({
+      onlineNow: number(o.online_now),
+      last24Hours: { uniqueVisitors: number(p.unique_24h), visits: number(p.visits_24h) },
+      today: { uniqueVisitors: number(p.unique_today), visits: number(p.visits_today) },
+      last7Days: { uniqueVisitors: number(p.unique_7d), visits: number(p.visits_7d) },
+      last30Days: { uniqueVisitors: number(p.unique_30d), visits: number(p.visits_30d) },
+      allTime: { uniqueVisitors: number(t.unique_all_time), visits: number(t.visits_all_time) },
+      onlineWindowMinutes: 2,
+      todayTimeZone: "America/Chicago",
+      refreshedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error("[analytics] Could not load website statistics:", error.message);
+    return res.status(500).json({ error: "Could not load website statistics." });
+  }
+});
 
 app.get("/api/profile", requireAccountAuth, async (req, res) => {
   try {
