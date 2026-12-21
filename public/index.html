@@ -437,6 +437,10 @@ button:disabled {
 #franchisePregameSpeaker { margin-top:13px; color:#8ecbfa; font-size:12px; font-weight:1000; letter-spacing:2px; text-transform:uppercase; }
 #franchisePregameLine { min-height:66px; display:flex; align-items:center; justify-content:center; max-width:880px; margin:8px auto; font-size:clamp(18px,2.6vw,26px); line-height:1.28; font-weight:900; }
 #franchisePregameHighlight { min-height:22px; color:#f3d77e; font-size:13px; font-weight:900; letter-spacing:.8px; }
+#franchisePregameNavigation { display:flex; justify-content:center; align-items:center; gap:12px; margin:13px auto 0; }
+#franchisePregameNavigation button { min-width:132px; border:1px solid #7892a8; border-radius:6px; padding:10px 16px; background:#203d53; color:#f3f7fb; font-weight:1000; letter-spacing:.5px; cursor:pointer; }
+#franchisePregameNavigation button:hover:not(:disabled) { background:#315b78; border-color:#a9c7df; }
+#franchisePregameNavigation button:disabled { opacity:.38; cursor:not-allowed; }
 #franchisePregameBottom { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:15px; color:#9db1c1; font-size:10px; font-weight:900; letter-spacing:1px; }
 #skipFranchisePregameButton { border:1px solid #efcf75; border-radius:5px; padding:10px 14px; background:#d7a936; color:#111b23; font-weight:1000; cursor:pointer; }
 #skipFranchisePregameButton:hover { background:#f0c85f; }
@@ -444,6 +448,8 @@ button:disabled {
   #franchisePregameCard { padding:12px 9px 14px; }
   #franchisePregameBooth { height:230px; }
   #franchisePregameLine { min-height:82px; }
+  #franchisePregameNavigation { width:100%; gap:8px; }
+  #franchisePregameNavigation button { min-width:0; flex:1; padding:11px 7px; }
   #franchisePregameBottom { align-items:stretch; flex-direction:column; }
   #skipFranchisePregameButton { width:100%; }
 }
@@ -2758,8 +2764,12 @@ button:disabled {
     <div id="franchisePregameSpeaker">ANNOUNCER 1</div>
     <div id="franchisePregameLine">Let's take a look at today's matchup.</div>
     <div id="franchisePregameHighlight">KEYS TO THE GAME</div>
+    <div id="franchisePregameNavigation" aria-label="Pregame talking point controls">
+      <button id="franchisePregamePreviousButton" type="button" aria-label="Replay previous talking point">← PREVIOUS</button>
+      <button id="franchisePregameNextButton" type="button" aria-label="Go to next talking point">NEXT →</button>
+    </div>
     <div id="franchisePregameBottom">
-      <span id="franchisePregameProgress">PREGAME 1 / 6 • PRESS SPACE TO SKIP</span>
+      <span id="franchisePregameProgress">PREGAME 1 / 6 • USE ARROWS TO CONTROL THE SHOW</span>
       <button id="skipFranchisePregameButton" type="button">SKIP PREGAME SHOW »</button>
     </div>
   </div>
@@ -2912,6 +2922,8 @@ const franchisePregameProgress = document.getElementById("franchisePregameProgre
 const franchisePregameMatchup = document.getElementById("franchisePregameMatchup");
 const franchisePregameAnnouncerOneTag = document.getElementById("franchisePregameAnnouncerOneTag");
 const franchisePregameAnnouncerTwoTag = document.getElementById("franchisePregameAnnouncerTwoTag");
+const franchisePregamePreviousButton = document.getElementById("franchisePregamePreviousButton");
+const franchisePregameNextButton = document.getElementById("franchisePregameNextButton");
 const skipFranchisePregameButton = document.getElementById("skipFranchisePregameButton");
 
 const mvpRevealCard = document.getElementById("mvpRevealCard");
@@ -6132,6 +6144,11 @@ function finishFranchisePregameBroadcast() {
   franchisePregameSpeechToken++;
   if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   franchisePregameShow.style.display = "none";
+  // A clicked skip button must not keep keyboard focus. Otherwise the next
+  // Space press can be consumed by the hidden button instead of the game.
+  if (document.activeElement === skipFranchisePregameButton) {
+    skipFranchisePregameButton.blur();
+  }
   const callback = franchisePregameOnComplete;
   franchisePregameOnComplete = null;
   if (typeof callback === "function") callback();
@@ -6142,12 +6159,22 @@ function playNextFranchisePregameLine() {
     finishFranchisePregameBroadcast();
     return;
   }
+  if (franchisePregameScriptIndex < 0) franchisePregameScriptIndex = 0;
+
   const line = franchisePregameScript[franchisePregameScriptIndex];
   const lineNumber = franchisePregameScriptIndex + 1;
   franchisePregameSpeaker.textContent = line.speaker === 0 ? "ANNOUNCER 1" : "ANNOUNCER 2";
   franchisePregameLine.textContent = line.text;
   franchisePregameHighlight.textContent = line.highlight || "";
-  franchisePregameProgress.textContent = `PREGAME ${lineNumber} / ${franchisePregameScript.length} • PRESS SPACE TO SKIP`;
+  franchisePregameProgress.textContent = `PREGAME ${lineNumber} / ${franchisePregameScript.length} • USE ARROWS TO CONTROL THE SHOW`;
+  franchisePregamePreviousButton.disabled = franchisePregameScriptIndex === 0;
+  franchisePregameNextButton.textContent = lineNumber === franchisePregameScript.length
+    ? "CONTINUE TO KICKOFF →"
+    : "NEXT →";
+  franchisePregameNextButton.setAttribute(
+    "aria-label",
+    lineNumber === franchisePregameScript.length ? "Continue to kickoff" : "Go to next talking point"
+  );
   franchisePregameAnnouncerOneTag.classList.toggle("active", line.speaker === 0);
   franchisePregameAnnouncerTwoTag.classList.toggle("active", line.speaker === 1);
   drawPostgameAnnouncers(line.speaker, franchisePregameCharacters);
@@ -6155,9 +6182,12 @@ function playNextFranchisePregameLine() {
   const token = ++franchisePregameSpeechToken;
   const advance = () => {
     if (token !== franchisePregameSpeechToken) return;
-    franchisePregameScriptIndex++;
+    // Keep the displayed index on the current line during the short pause.
+    // This lets a Previous/Next click reliably navigate from what is visible.
     franchisePregameTimer = setTimeout(() => {
+      if (token !== franchisePregameSpeechToken) return;
       franchisePregameTimer = null;
+      franchisePregameScriptIndex++;
       playNextFranchisePregameLine();
     }, 450);
   };
@@ -6189,6 +6219,26 @@ function playNextFranchisePregameLine() {
   speechSynthesis.speak(utterance);
 }
 
+function moveFranchisePregameTalkingPoint(direction) {
+  if (franchisePregameShow.style.display === "none" || !franchisePregameScript.length) return;
+  if (franchisePregameTimer) clearTimeout(franchisePregameTimer);
+  franchisePregameTimer = null;
+  franchisePregameSpeechToken++;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+
+  if (direction < 0) {
+    if (franchisePregameScriptIndex > 0) franchisePregameScriptIndex--;
+  } else {
+    if (franchisePregameScriptIndex >= franchisePregameScript.length - 1) {
+      finishFranchisePregameBroadcast();
+      return;
+    }
+    franchisePregameScriptIndex++;
+  }
+
+  playNextFranchisePregameLine();
+}
+
 function showFranchisePregameBroadcast(onComplete) {
   const match = pendingFranchiseMatch;
   const userTeam = match && FRANCHISE_TEAMS.find(team => team.id === match.userTeamId);
@@ -6210,6 +6260,8 @@ function showFranchisePregameBroadcast(onComplete) {
   playNextFranchisePregameLine();
 }
 
+franchisePregamePreviousButton.addEventListener("click", () => moveFranchisePregameTalkingPoint(-1));
+franchisePregameNextButton.addEventListener("click", () => moveFranchisePregameTalkingPoint(1));
 skipFranchisePregameButton.addEventListener("click", finishFranchisePregameBroadcast);
 
 function launchPendingFranchiseGameRoom() {
@@ -7904,6 +7956,11 @@ function endClientIntroductions() {
   introAdvanceTimer = null;
   stopIntroductionAnimation();
   pregameIntroOverlay.style.display = "none";
+  // Remove focus from the hidden skip button so Space works immediately
+  // for the next gameplay action after the tunnel presentation is skipped.
+  if (document.activeElement === skipIntroductionsButton) {
+    skipIntroductionsButton.blur();
+  }
 }
 
 skipIntroductionsButton.onclick = () => {
@@ -8749,10 +8806,17 @@ function hasMovementInput() {
 }
 
 document.addEventListener("keydown", event => {
-  if (franchisePregameShow.style.display !== "none" && event.code === "Space") {
-    event.preventDefault();
-    if (!event.repeat) finishFranchisePregameBroadcast();
-    return;
+  if (franchisePregameShow.style.display !== "none") {
+    if (event.code === "Space") {
+      event.preventDefault();
+      if (!event.repeat) finishFranchisePregameBroadcast();
+      return;
+    }
+    if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
+      event.preventDefault();
+      if (!event.repeat) moveFranchisePregameTalkingPoint(event.code === "ArrowLeft" ? -1 : 1);
+      return;
+    }
   }
 
   if (
