@@ -2035,6 +2035,16 @@ button:disabled {
 @media (max-width: 560px) {
   .franchiseHubTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.franchiseHistorySeasonCard { margin-bottom: 12px; }
+.franchiseHistorySeasonCard > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; cursor: pointer; }
+.franchiseHistorySeasonCard > summary strong { color: var(--team-color, inherit); }
+.franchiseHistorySeasonCard h4 { margin: 16px 0 8px; }
+.franchiseHistoryAwardRow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding: 7px 0; border-bottom: 1px solid rgba(128,128,128,.22); }
+.franchiseHistoryStatsDetails { margin-top: 14px; }
+.franchiseHistoryStatsDetails > summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
+#franchiseStartNextSeasonButton { margin-top: 12px; }
+#franchiseOffseasonPlayerSelect { width: 100%; max-width: 520px; }
 </style>
 </head>
 
@@ -2327,6 +2337,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="playoffs" role="tab" aria-selected="false">PLAYOFFS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="awards" role="tab" aria-selected="false">AWARDS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
   </div>
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
@@ -2396,6 +2407,22 @@ button:disabled {
     <h3 class="franchisePanelHeading" style="margin-top:24px">SEASON PLAYER STATS</h3>
     <p class="franchisePanelSubheading">Stats accumulate across games you play and games you simulate.</p>
     <div id="franchiseSeasonStatsWrap" class="franchiseStandingsWrap"></div>
+  </section>
+
+  <section id="franchiseHistoryPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">FRANCHISE HISTORY</h3>
+    <p id="franchiseOffseasonStatus" class="franchisePanelSubheading">Complete the regular season and playoffs to begin another season.</p>
+    <div class="franchiseOverviewCard" style="margin-bottom:16px">
+      <strong>OFFSEASON ROSTER MOVE</strong>
+      <p>Each offseason, you may replace one player on your team with a new player at the same position. This is optional; leave the selection on KEEP CURRENT ROSTER to make no change.</p>
+      <div class="franchiseControlChoice">
+        <label for="franchiseOffseasonPlayerSelect">PLAYER TO REPLACE</label>
+        <select id="franchiseOffseasonPlayerSelect"><option value="">KEEP CURRENT ROSTER</option></select>
+      </div>
+      <button id="franchiseStartNextSeasonButton" class="franchisePrimaryButton" type="button" disabled>SEASON IN PROGRESS</button>
+    </div>
+    <h3 class="franchisePanelHeading">PAST SEASONS</h3>
+    <div id="franchiseSeasonHistoryList" class="franchiseRecapList"></div>
   </section>
 
   <div class="franchiseHubButtons">
@@ -3822,7 +3849,7 @@ function addMissingFranchiseGameConditions(schedule) {
   return schedule;
 }
 
-function generateRoundRobinSchedule() {
+function generateRoundRobinSchedule(seasonNumber = 1) {
   const rotation = FRANCHISE_TEAMS.map(team => team.id);
   const weeks = [];
 
@@ -3837,7 +3864,7 @@ function generateRoundRobinSchedule() {
         [homeTeamId, awayTeamId] = [awayTeamId, homeTeamId];
       }
       games.push({
-        id: `s1-w${week}-${i + 1}`,
+        id: `s${seasonNumber}-w${week}-${i + 1}`,
         week,
         homeTeamId,
         awayTeamId,
@@ -3881,7 +3908,7 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 6,
+      version: 7,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -3891,7 +3918,7 @@ function loadFranchiseSave() {
       createdAt: saved.createdAt || new Date().toISOString(),
       rosters: hasValidFranchiseRosters(saved.rosters) ? saved.rosters : generateLeagueRosters(),
       schedule: addMissingFranchiseGameConditions(
-        hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule()
+        hasValidFranchiseSchedule(saved.schedule) ? saved.schedule : generateRoundRobinSchedule(Math.max(1, Number(saved.season) || 1))
       ),
       selectedPlayerId: saved.selectedPlayerId || null,
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
@@ -3904,6 +3931,8 @@ function loadFranchiseSave() {
         : {},
       statsSplitNeedsRebuild: !(saved.regularSeasonPlayerStats && typeof saved.regularSeasonPlayerStats === "object"),
       seasonAwards: saved.seasonAwards && typeof saved.seasonAwards === "object" ? saved.seasonAwards : null,
+      seasonHistory: Array.isArray(saved.seasonHistory) ? saved.seasonHistory : [],
+      lastOffseasonMove: saved.lastOffseasonMove && typeof saved.lastOffseasonMove === "object" ? saved.lastOffseasonMove : null,
       playoffs: saved.playoffs && typeof saved.playoffs === "object" && Array.isArray(saved.playoffs.rounds)
         ? saved.playoffs
         : null
@@ -3925,7 +3954,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 6;
+    save.version = 7;
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     return true;
@@ -3994,6 +4023,10 @@ function getFranchiseCurrentWeek(save) {
   })).filter(item => item.game);
   const next = teamSchedule.find(item => !item.game.played);
   return next ? next.week : 16;
+}
+
+function isFranchiseSeasonComplete(save) {
+  return Boolean(save && getFranchiseCurrentWeek(save) > 15 && save.playoffs?.status === "complete");
 }
 
 function franchiseScoreForCPU() {
@@ -4501,6 +4534,7 @@ function createFranchiseGameRecap(save, game, homeLines, awayLines) {
     ? `${line.name} (${line.position}) — ${line.passingYards ? `${line.passingYards} pass yds` : `${line.receivingYards || 0} rec yds`}${line.receivingTouchdowns ? `, ${line.receivingTouchdowns} rec TD` : ""}${line.passingTouchdowns ? `, ${line.passingTouchdowns} pass TD` : ""}`
     : "No standout stats recorded";
   return {
+    season: save.season,
     week: game.week || null,
     simulated: Boolean(game.simulated),
     homeTeamId: game.homeTeamId,
@@ -4621,6 +4655,194 @@ function renderFranchiseAwards(team) {
     <h3 class="franchisePanelHeading" style="margin-top:20px">ALL-LEAGUE SECOND TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.secondTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.secondTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.secondTeam?.CB)}</div>`;
 }
 
+function cloneFranchiseData(value) {
+  return JSON.parse(JSON.stringify(value ?? null));
+}
+
+function makeFranchiseReplacementPlayer(save, position, nextSeason) {
+  const usedNames = new Set();
+  for (const roster of Object.values(save.rosters || {})) {
+    for (const player of roster || []) usedNames.add(player.name);
+  }
+  let name = "";
+  let attempts = 0;
+  while ((!name || usedNames.has(name)) && attempts < 500) {
+    const first = FRANCHISE_FIRST_NAMES[Math.floor(Math.random() * FRANCHISE_FIRST_NAMES.length)];
+    const last = FRANCHISE_LAST_NAMES[Math.floor(Math.random() * FRANCHISE_LAST_NAMES.length)];
+    name = `${first} ${last}`;
+    attempts++;
+  }
+  if (usedNames.has(name)) name = `${name} ${nextSeason}`;
+  return {
+    id: `${save.teamId}-s${nextSeason}-replacement-${Date.now()}-${Math.floor(Math.random() * 1000000)}`,
+    name,
+    position
+  };
+}
+
+function createFranchiseSeasonArchive(save) {
+  const team = franchiseTeamForSave(save);
+  const teamStanding = getFranchiseStandings(save).find(row => row.team.id === save.teamId);
+  const championId = save.playoffs?.championId || null;
+  return {
+    season: save.season,
+    completedAt: new Date().toISOString(),
+    userTeamId: save.teamId,
+    userTeamName: team ? `${team.city} ${team.name}` : "Your Team",
+    teamRecord: teamStanding ? {
+      wins: teamStanding.wins,
+      losses: teamStanding.losses,
+      ties: teamStanding.ties,
+      pointsFor: teamStanding.pointsFor,
+      pointsAgainst: teamStanding.pointsAgainst
+    } : { wins: save.wins || 0, losses: save.losses || 0, ties: save.ties || 0 },
+    championId,
+    championName: FRANCHISE_TEAMS.find(item => item.id === championId)
+      ? `${FRANCHISE_TEAMS.find(item => item.id === championId).city} ${FRANCHISE_TEAMS.find(item => item.id === championId).name}`
+      : "Unknown",
+    standings: getFranchiseStandings(save).map(row => ({
+      teamId: row.team.id,
+      wins: row.wins,
+      losses: row.losses,
+      ties: row.ties,
+      gamesPlayed: row.gamesPlayed,
+      pointsFor: row.pointsFor,
+      pointsAgainst: row.pointsAgainst
+    })),
+    rosters: cloneFranchiseData(save.rosters),
+    playerStats: cloneFranchiseData(save.playerStats || {}),
+    regularSeasonPlayerStats: cloneFranchiseData(save.regularSeasonPlayerStats || {}),
+    postseasonPlayerStats: cloneFranchiseData(save.postseasonPlayerStats || {}),
+    seasonAwards: cloneFranchiseData(save.seasonAwards)
+  };
+}
+
+function renderFranchiseHistory(team) {
+  const status = document.getElementById("franchiseOffseasonStatus");
+  const playerSelect = document.getElementById("franchiseOffseasonPlayerSelect");
+  const startButton = document.getElementById("franchiseStartNextSeasonButton");
+  const historyWrap = document.getElementById("franchiseSeasonHistoryList");
+  const canAdvance = isFranchiseSeasonComplete(activeFranchise);
+  const roster = activeFranchise.rosters?.[team.id] || [];
+
+  playerSelect.innerHTML = [
+    `<option value="">KEEP CURRENT ROSTER</option>`,
+    ...roster.map(player => `<option value="${player.id}">${player.position} — ${player.name}</option>`)
+  ].join("");
+  playerSelect.disabled = !canAdvance;
+  startButton.disabled = !canAdvance;
+  startButton.textContent = canAdvance ? `START SEASON ${activeFranchise.season + 1}` : "SEASON IN PROGRESS";
+
+  if (canAdvance) {
+    const champion = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.playoffs?.championId);
+    status.textContent = `Season ${activeFranchise.season} is complete.${champion ? ` ${champion.city} ${champion.name} won the championship.` : " The postseason is complete."} You can keep your roster or replace one player before Season ${activeFranchise.season + 1}.`;
+  } else {
+    const week = getFranchiseCurrentWeek(activeFranchise);
+    status.textContent = week <= 15
+      ? `Season ${activeFranchise.season} is still in progress. Finish all 15 regular-season games and the playoffs to unlock Season ${activeFranchise.season + 1}.`
+      : `Season ${activeFranchise.season} regular season is complete, but the playoff bracket must finish before the next season can begin.`;
+  }
+
+  const history = [...(activeFranchise.seasonHistory || [])].sort((a, b) => b.season - a.season);
+  historyWrap.innerHTML = history.length ? history.map(archive => {
+    const record = archive.teamRecord || {};
+    const mvp = archive.seasonAwards?.winners?.find(award => award.id === "mvp")?.winner;
+    const champion = archive.championName || FRANCHISE_TEAMS.find(item => item.id === archive.championId)?.name || "Unknown";
+    const archiveRows = [];
+    for (const leagueTeam of FRANCHISE_TEAMS) {
+      for (const player of archive.rosters?.[leagueTeam.id] || []) {
+        const stats = { ...emptyFranchisePlayerStats(), ...(archive.playerStats?.[player.id] || {}) };
+        archiveRows.push(`<tr><td>${leagueTeam.city} ${leagueTeam.name}</td><td>${player.name}</td><td>${player.position}</td><td>${stats.gamesPlayed}</td><td>${stats.passingYards}</td><td>${stats.passingTouchdowns}</td><td>${stats.catches}</td><td>${stats.receivingYards}</td><td>${stats.receivingTouchdowns}</td><td>${stats.tackles}</td><td>${stats.defensiveInterceptions}</td></tr>`);
+      }
+    }
+    const awardRows = (archive.seasonAwards?.winners || []).map(award => {
+      const winner = award.winner;
+      const winnerTeam = winner ? FRANCHISE_TEAMS.find(item => item.id === winner.teamId) : null;
+      return winner ? `<div class="franchiseHistoryAwardRow"><strong>${award.title}</strong><span>${winner.playerName} — ${winnerTeam ? `${winnerTeam.city} ${winnerTeam.name}` : ""}</span></div>` : "";
+    }).join("");
+    const standingsRows = (archive.standings || []).map((row, index) => {
+      const leagueTeam = FRANCHISE_TEAMS.find(item => item.id === row.teamId);
+      return `<tr><td>${index + 1}</td><td>${leagueTeam ? `${leagueTeam.city} ${leagueTeam.name}` : row.teamId}</td><td>${row.wins}-${row.losses}-${row.ties}</td><td>${row.pointsFor || 0}</td><td>${row.pointsAgainst || 0}</td></tr>`;
+    }).join("");
+    return `<details class="franchiseOverviewCard franchiseHistorySeasonCard">
+      <summary><strong>SEASON ${archive.season}</strong><span>${archive.userTeamName || team.city + " " + team.name}: ${record.wins || 0}-${record.losses || 0}-${record.ties || 0}</span><span>CHAMPION: ${champion}</span></summary>
+      <p><strong>Season MVP:</strong> ${mvp ? `${mvp.playerName} (${mvp.position})` : "Not recorded"}</p>
+      <p><strong>Your team:</strong> ${record.pointsFor || 0} points scored, ${record.pointsAgainst || 0} allowed.</p>
+      <h4>SEASON AWARDS</h4>${awardRows || `<p>No award archive was saved for this season.</p>`}
+      <details class="franchiseHistoryStatsDetails"><summary>VIEW FINAL LEAGUE STANDINGS</summary><div class="franchiseStatTableWrap"><table class="franchiseStandingsTable"><thead><tr><th>SEED</th><th>TEAM</th><th>RECORD</th><th>PF</th><th>PA</th></tr></thead><tbody>${standingsRows}</tbody></table></div></details>
+      <details class="franchiseHistoryStatsDetails"><summary>VIEW ALL 80 PLAYER SEASON STATS</summary>
+        <div class="franchiseStatTableWrap"><table class="franchiseStandingsTable franchisePlayerStatsTable"><thead><tr><th>TEAM</th><th>PLAYER</th><th>POS</th><th>GP</th><th>PASS YDS</th><th>PASS TD</th><th>REC</th><th>REC YDS</th><th>REC TD</th><th>TACK</th><th>INT</th></tr></thead><tbody>${archiveRows.join("")}</tbody></table></div>
+      </details>
+    </details>`;
+  }).join("") : `<div class="franchiseOverviewCard">No completed seasons have been archived yet. Your first season will appear here after you finish the playoffs and start the next season.</div>`;
+}
+
+function startNextFranchiseSeason() {
+  if (!activeFranchise || !isFranchiseSeasonComplete(activeFranchise)) {
+    const status = document.getElementById("franchiseOffseasonStatus");
+    if (status) status.textContent = "Finish the regular season and the complete playoff bracket before starting another season.";
+    return false;
+  }
+  const save = cloneFranchiseData(activeFranchise);
+
+  if (!Array.isArray(save.seasonHistory)) save.seasonHistory = [];
+  if (!save.seasonHistory.some(item => Number(item.season) === Number(save.season))) {
+    save.seasonHistory.push(createFranchiseSeasonArchive(save));
+  }
+
+  const nextSeason = save.season + 1;
+  const roster = save.rosters?.[save.teamId] || [];
+  const outgoingId = document.getElementById("franchiseOffseasonPlayerSelect").value;
+  let moveSummary = null;
+  if (outgoingId) {
+    const index = roster.findIndex(player => player.id === outgoingId);
+    if (index >= 0) {
+      const outgoing = roster[index];
+      const incoming = makeFranchiseReplacementPlayer(save, outgoing.position, nextSeason);
+      roster[index] = incoming;
+      moveSummary = {
+        fromSeason: save.season,
+        toSeason: nextSeason,
+        playerOut: { ...outgoing },
+        playerIn: { ...incoming }
+      };
+      if (save.selectedOffensePlayerId === outgoing.id) save.selectedOffensePlayerId = "none";
+      if (save.selectedDefensePlayerId === outgoing.id) save.selectedDefensePlayerId = "none";
+      if (save.selectedPlayerId === outgoing.id) save.selectedPlayerId = null;
+    }
+  }
+
+  save.lastOffseasonMove = moveSummary;
+  save.season = nextSeason;
+  save.wins = 0;
+  save.losses = 0;
+  save.ties = 0;
+  save.gamesPlayed = 0;
+  save.schedule = generateRoundRobinSchedule(nextSeason);
+  save.playoffs = null;
+  save.seasonAwards = null;
+  save.playerStats = {};
+  save.regularSeasonPlayerStats = {};
+  save.postseasonPlayerStats = {};
+  save.statsSplitNeedsRebuild = false;
+  save.lastResult = null;
+  save.selectedPlayerId = save.rosters?.[save.teamId]?.find(player => player.position === "QB")?.id || save.rosters?.[save.teamId]?.[0]?.id || null;
+  save.seasonStartedAt = new Date().toISOString();
+
+  if (!saveFranchiseSave(save)) {
+    document.getElementById("franchiseOffseasonStatus").textContent = "The new season could not be saved. Check your browser storage and try again.";
+    return false;
+  }
+
+  showFranchiseHub();
+  const moveText = moveSummary
+    ? ` ${moveSummary.playerOut.name} was replaced by ${moveSummary.playerIn.name} (${moveSummary.playerIn.position}).`
+    : " Your roster stayed the same.";
+  document.getElementById("franchiseHubNotice").textContent = `Season ${nextSeason} has begun! Your record, schedule, stats, and playoff race have reset for the new year.${moveText}`;
+  setFranchiseView("overview");
+  return true;
+}
+
 function syncFranchiseTeamRecord(save) {
   const teamStats = getFranchiseStandings(save).find(row => row.team.id === save.teamId);
   if (!teamStats) return;
@@ -4693,7 +4915,7 @@ function selectFranchiseTeam(teamId) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps"];
+  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps", "history"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -4909,6 +5131,13 @@ function showFranchiseHub() {
   if (getFranchiseCurrentWeek(activeFranchise) > 15) {
     ensureFranchisePlayoffs(activeFranchise);
   }
+  if (isFranchiseSeasonComplete(activeFranchise)) {
+    if (!Array.isArray(activeFranchise.seasonHistory)) activeFranchise.seasonHistory = [];
+    if (!activeFranchise.seasonHistory.some(item => Number(item.season) === Number(activeFranchise.season))) {
+      activeFranchise.seasonHistory.push(createFranchiseSeasonArchive(activeFranchise));
+      saveFranchiseSave(activeFranchise);
+    }
+  }
   modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
@@ -4924,6 +5153,7 @@ function showFranchiseHub() {
   document.getElementById("franchiseHubTeamCity").textContent = team.city;
   document.getElementById("franchiseHubTeamName").textContent = team.name.toUpperCase();
   document.getElementById("franchiseHubSeason").textContent = String(activeFranchise.season);
+  document.querySelector("#franchiseOverviewPanel .franchisePanelHeading").textContent = `SEASON ${activeFranchise.season}`;
   document.getElementById("franchiseHubRecord").textContent = `${activeFranchise.wins}-${activeFranchise.losses}-${activeFranchise.ties}`;
   document.getElementById("franchiseHubProgress").textContent = `${activeFranchise.gamesPlayed} / 15`;
 
@@ -4975,6 +5205,7 @@ function showFranchiseHub() {
   renderFranchisePlayoffs(team);
   renderFranchiseAwards(team);
   renderFranchiseRecaps(team);
+  renderFranchiseHistory(team);
   setFranchiseView("overview");
 }
 
@@ -5110,7 +5341,9 @@ function applyFranchisePresentation(match) {
   const matchupText = userTeam && opponent
     ? `${userTeam.city.toUpperCase()} ${userTeam.name.toUpperCase()} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`
     : "FRANCHISE GAME DAY";
-  const competitionLabel = match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`;
+  const competitionLabel = match.competition === "playoff"
+    ? `SEASON ${match.season || activeFranchise?.season || 1} • ${match.roundName}`
+    : `SEASON ${match.season || activeFranchise?.season || 1} • WEEK ${match.week}`;
   const ribbonText = `${competitionLabel}  •  ${kickoffText}  •  ${weatherText}  •  ${match.isHome ? "HOME" : "AWAY"}`;
   document.getElementById("franchiseGameRibbon").textContent = `${matchupText}  |  ${ribbonText}`;
   document.getElementById("franchiseGameRibbon").style.display = "block";
@@ -5171,6 +5404,7 @@ function startFranchiseWeek(gameId = null) {
 
   pendingFranchiseMatch = {
     gameId: game.id,
+    season: activeFranchise.season,
     week: currentWeek,
     opponentId,
     userTeamId: userTeam.id,
@@ -5190,7 +5424,7 @@ function startFranchiseWeek(gameId = null) {
   customizeScreen.style.display = "none";
   endScreen.style.display = "none";
   hideFranchiseScreens();
-  lobbyModeTitle.textContent = `FRANCHISE • WEEK ${currentWeek} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
+  lobbyModeTitle.textContent = `FRANCHISE • SEASON ${activeFranchise.season} • WEEK ${currentWeek} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
   document.getElementById("roomInfo").textContent = "Starting your Franchise presentation...";
   status.textContent = `Week ${currentWeek}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
   applyFranchisePresentation(pendingFranchiseMatch);
@@ -5302,6 +5536,7 @@ function startFranchisePlayoffGame(round, game) {
   const playoffWeek = round.id === "quarterfinals" ? 16 : round.id === "semifinals" ? 17 : 18;
   pendingFranchiseMatch = {
     competition: "playoff",
+    season: activeFranchise.season,
     roundId: round.id,
     roundName: round.name,
     gameId: game.id,
@@ -5324,7 +5559,7 @@ function startFranchisePlayoffGame(round, game) {
   customizeScreen.style.display = "none";
   endScreen.style.display = "none";
   hideFranchiseScreens();
-  lobbyModeTitle.textContent = `FRANCHISE • ${round.name} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
+  lobbyModeTitle.textContent = `FRANCHISE • SEASON ${activeFranchise.season} • ${round.name} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
   document.getElementById("roomInfo").textContent = "Starting your playoff presentation...";
   status.textContent = `${round.name}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
   applyFranchisePresentation(pendingFranchiseMatch);
@@ -5435,7 +5670,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 5,
+    version: 7,
     teamId: selectedFranchiseTeam.id,
     season: 1,
     wins: 0,
@@ -5444,10 +5679,14 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     gamesPlayed: 0,
     createdAt: new Date().toISOString(),
     rosters: newRosters,
-    schedule: generateRoundRobinSchedule(),
+    schedule: generateRoundRobinSchedule(1),
     selectedPlayerId: newTeamRoster.find(player => player.position === "QB")?.id || newTeamRoster[0]?.id || null,
     lastResult: null,
     playerStats: {},
+    regularSeasonPlayerStats: {},
+    postseasonPlayerStats: {},
+    seasonHistory: [],
+    lastOffseasonMove: null,
     playoffs: null
   };
   if (!saveFranchiseSave(newSave)) {
@@ -5459,6 +5698,8 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
 document.querySelectorAll(".franchiseHubTab").forEach(button => {
   button.addEventListener("click", () => setFranchiseView(button.dataset.franchiseView));
 });
+document.getElementById("franchiseStartNextSeasonButton").addEventListener("click", startNextFranchiseSeason);
+
 document.getElementById("franchiseHubMenuButton").addEventListener("click", showFranchiseMenu);
 document.getElementById("franchiseHubLobbyButton").addEventListener("click", showModeSelectScreen);
 
