@@ -1599,6 +1599,29 @@ button:disabled {
 
 
 
+/* Keep the Franchise main-menu description inside its tile.
+   The older #franchiseButton rule sets white-space: nowrap, so explicitly
+   restore wrapping for this menu button and its text. */
+#modeSelectScreen .modeSelectButton {
+  min-width: 0;
+  white-space: normal;
+}
+#modeSelectScreen .modeSelectButton strong {
+  display: block;
+  width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+#modeSelectScreen .modeSelectButton span {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  text-align: center;
+}
+
 /* Franchise Mode: centered main-menu tile and season hub */
 #franchiseButton {
   align-items: center;
