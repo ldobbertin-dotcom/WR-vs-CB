@@ -1789,7 +1789,7 @@ button:disabled {
 }
 .franchiseRosterGrid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 9px;
   margin: 16px 0;
 }
@@ -1802,6 +1802,8 @@ button:disabled {
   background: linear-gradient(145deg, #20394d, #0d1b28);
   text-align: center;
 }
+.franchisePlayerStatus { display:inline-block; margin-top:6px; padding:3px 7px; border-radius:5px; background:#173b2b; color:#8ce5a9; font-size:9px; font-weight:1000; letter-spacing:.7px; }
+.franchisePlayerStatus.bench { background:#283b4b; color:#c0d0dc; }
 .franchisePlayerNumber {
   color: #f2d06b;
   font-size: 10px;
@@ -2135,6 +2137,27 @@ button:disabled {
 .franchiseDrillTrack { position:relative; height:24px; margin:20px 7px; border-radius:99px; background:#233d50; border:1px solid #6a8295; overflow:hidden; }
 .franchiseDrillTarget { position:absolute; left:43%; width:14%; top:0; bottom:0; background:rgba(242,208,107,.4); border-left:2px solid #f2d06b; border-right:2px solid #f2d06b; }
 .franchiseDrillMarker { position:absolute; left:0; top:1px; bottom:1px; width:7px; border-radius:5px; background:#fff; box-shadow:0 0 8px #fff; transform:translateX(-50%); }
+.franchiseDrillCountdown { min-height:44px; color:#f2d06b; font-size:34px; font-weight:1000; letter-spacing:2px; }
+.franchiseAccuracyCanvasWrap { width:100%; overflow:hidden; border:1px solid #587287; border-radius:9px; background:#0b412f; touch-action:none; }
+#franchiseAccuracyCanvas { display:block; width:100%; height:auto; cursor:crosshair; touch-action:none; }
+.franchiseDrillScore { margin:10px 0; color:#f2d06b; font-size:14px; font-weight:1000; }
+.franchisePowerGame { display:grid; grid-template-columns:100px 1fr; gap:16px; align-items:center; max-width:460px; margin:14px auto; }
+.franchisePowerTrack { position:relative; height:230px; width:72px; margin:auto; border:2px solid #9bb0bf; border-radius:12px; background:linear-gradient(90deg,#183247,#29465c); }
+.franchisePowerGreen { position:absolute; left:0; right:0; background:rgba(75,220,126,.45); border-top:2px solid #6bff9e; border-bottom:2px solid #6bff9e; box-shadow:0 0 12px #4bdf83; }
+.franchisePowerWeight { position:absolute; left:-8px; right:-8px; height:18px; transform:translateY(50%); border-radius:5px; border:2px solid #fff; background:linear-gradient(90deg,#aab7c2,#f2f6f8,#8c9eaa); box-shadow:0 2px 6px #0009; }
+.franchisePowerReadout { color:#e8f0f5; text-align:left; line-height:1.7; }
+.franchisePowerReadout strong { color:#f2d06b; }
+.franchiseLineupOverlay { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(3,10,17,.88); }
+.franchiseLineupOverlay[hidden] { display:none !important; }
+.franchiseLineupDialog { width:min(700px,100%); max-height:92vh; overflow:auto; padding:22px; border:2px solid #d9b64b; border-radius:14px; background:linear-gradient(155deg,#183348,#0b1925); box-shadow:0 18px 60px #000b; color:#fff; text-align:center; }
+.franchiseLineupDialog h2 { margin:0 0 7px; color:#f2d06b; }
+.franchiseLineupDialog p { color:#c0d0dc; font-size:13px; line-height:1.5; }
+.franchiseLineupGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:18px 0; text-align:left; }
+.franchiseLineupChoice label { display:block; margin-bottom:5px; color:#f2d06b; font-size:11px; font-weight:1000; }
+.franchiseLineupChoice select { width:100%; min-width:0; padding:10px; border-radius:7px; background:#f4f7fa; color:#172a38; }
+.franchiseLineupButtons { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+.franchiseLineupButtons button { flex:1 1 190px; }
+@media(max-width:560px) { .franchiseLineupGrid { grid-template-columns:1fr; } .franchisePowerGame { grid-template-columns:82px 1fr; } }
 .franchisePlayerOverall { display:inline-flex; align-items:center; justify-content:center; min-width:52px; padding:5px 8px; border-radius:7px; margin:8px auto 4px; background:#253f52; color:#f7d77c; font-weight:1000; font-size:18px; }
 .franchisePlayerPotential { color:#a9c4d8; font-size:11px; font-weight:800; margin-bottom:7px; }
 .franchisePlayerRatingList { display:grid; gap:4px; margin-top:9px; text-align:left; }
@@ -2440,7 +2463,7 @@ button:disabled {
     <span>16 TEAMS</span>
     <span>15-GAME REGULAR SEASON</span>
     <span>TOP 8 MAKE PLAYOFFS</span>
-    <span>5 PLAYERS PER TEAM</span>
+    <span>5 STARTERS + BENCH</span>
   </div>
 
   <button id="franchiseMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO MAIN MENU</button>
@@ -2502,7 +2525,7 @@ button:disabled {
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
     <h3 class="franchisePanelHeading">SEASON 1</h3>
-    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your five-player roster and 15-game schedule have been created.</div>
+    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your roster and 15-game schedule have been created. Start with five players and build your bench through the draft.</div>
     <div id="franchiseCloudStatus" class="franchiseOverviewCard franchiseCloudStatus" role="status">Sign in to your player account to sync Franchise progress across devices. This browser currently keeps a local copy.</div>
     <div class="franchisePlayerSelectRow">
       <div class="franchiseControlChoice">
@@ -2523,13 +2546,13 @@ button:disabled {
       <span>16 TEAMS</span>
       <span>15 WEEKS</span>
       <span>TOP 8 MAKE PLAYOFFS</span>
-      <span>5 PLAYERS PER TEAM</span>
+      <span>5 STARTERS + BENCH</span>
     </div>
   </section>
 
   <section id="franchiseRosterPanel" class="franchiseHubPanel" role="tabpanel" hidden>
-    <h3 class="franchisePanelHeading">YOUR FIVE-PLAYER ROSTER</h3>
-    <p class="franchisePanelSubheading">Your roster stays at one QB, two WRs, and two CBs. Each offseason, your one draft pick replaces a player at that same position.</p>
+    <h3 class="franchisePanelHeading">ROSTER & DEPTH CHART</h3>
+    <p class="franchisePanelSubheading">Your starting lineup is one QB, two WRs, and two CBs. Drafted rookies join your bench, and you choose your five starters before every game.</p>
     <div id="franchiseRosterGrid" class="franchiseRosterGrid"></div>
     <p class="franchiseNoOverallNote">Overall ratings are calculated from each player's individual skills. Potential sets their long-term ceiling.</p>
   </section>
@@ -2554,17 +2577,38 @@ button:disabled {
           <select id="franchiseTrainingStatSelect"></select>
         </div>
       </div>
-      <p class="franchiseTrainingRule">Training is optional. You can train once every two weeks, with one player and one stat per session. You cannot train the same player in back-to-back sessions. A session can improve the stat by 0, 1, or 2 points.</p>
+      <p class="franchiseTrainingRule">Training is optional. You can train once every two weeks, with one player and one stat per session. You cannot train the same player in back-to-back sessions. A session can improve the stat by 0, 1, or 2 points. Playable drills are available for QB accuracy, awareness, and throw power; WR and CB drills will come later.</p>
       <div class="franchiseTrainingActions">
         <button id="franchiseQuickTrainButton" class="franchisePrimaryButton" type="button">QUICK TRAIN (SIMULATE)</button>
         <button id="franchisePlayTrainingButton" class="franchiseSecondaryButton" type="button">PLAY TRAINING DRILL</button>
       </div>
       <div id="franchiseTrainingDrill" class="franchiseTrainingDrill" hidden>
-        <strong>SKILL TIMING DRILL</strong>
-        <p>Watch the marker and tap HIT when it reaches the gold target zone. Great timing earns 2 points, decent timing earns 1, and a miss earns 0.</p>
-        <div class="franchiseDrillTrack"><div class="franchiseDrillTarget"></div><div id="franchiseDrillMarker" class="franchiseDrillMarker"></div></div>
+        <div id="franchiseDrillCountdown" class="franchiseDrillCountdown">3</div>
+        <section id="franchiseQBAccuracyDrill" hidden>
+          <strong>QB ACCURACY • TARGET THROWING</strong>
+          <p>Drag from the QB to aim. The arrow direction sets placement and its length sets throw power. Release to throw. Hit as many targets as you can in eight attempts.</p>
+          <div class="franchiseAccuracyCanvasWrap"><canvas id="franchiseAccuracyCanvas" width="900" height="450" aria-label="Drag from the quarterback to aim a pass at the targets"></canvas></div>
+          <div id="franchiseAccuracyDrillScore" class="franchiseDrillScore">HITS 0 • THROWS 0 / 8</div>
+          <p id="franchiseAccuracyDrillStatus">Drag from the quarterback marker to aim your first pass.</p>
+        </section>
+        <section id="franchiseQBAwarenessDrill" hidden>
+          <strong>QB AWARENESS • QUICK READS</strong>
+          <p>Watch the marker and tap HIT when it reaches the gold target zone. Great timing earns 2 points, decent timing earns 1, and a miss earns 0.</p>
+          <div class="franchiseDrillTrack"><div class="franchiseDrillTarget"></div><div id="franchiseDrillMarker" class="franchiseDrillMarker"></div></div>
+          <div class="franchiseTrainingActions">
+            <button id="franchiseDrillHitButton" class="franchisePrimaryButton" type="button">HIT TIMING</button>
+          </div>
+        </section>
+        <section id="franchiseQBPowerDrill" hidden>
+          <strong>QB THROW POWER • WEIGHT REPS</strong>
+          <p>Use the UP and DOWN arrow keys to lift the weight into the green target, then lower it all the way back down. Complete as many clean reps as possible in 10 seconds.</p>
+          <div class="franchisePowerGame">
+            <div class="franchisePowerTrack"><div id="franchisePowerGreen" class="franchisePowerGreen"></div><div id="franchisePowerWeight" class="franchisePowerWeight"></div></div>
+            <div class="franchisePowerReadout"><div>TIME: <strong id="franchisePowerTime">10.0</strong></div><div>REPS: <strong id="franchisePowerReps">0</strong></div><div>PHASE: <strong id="franchisePowerPhase">LIFT</strong></div><p>↑ Raise the weight<br>↓ Lower it to reset</p></div>
+          </div>
+          <p id="franchisePowerStatus">Wait for the countdown, then start your first rep.</p>
+        </section>
         <div class="franchiseTrainingActions">
-          <button id="franchiseDrillHitButton" class="franchisePrimaryButton" type="button">HIT TIMING</button>
           <button id="franchiseDrillCancelButton" class="franchiseSecondaryButton" type="button">CANCEL</button>
         </div>
       </div>
@@ -2615,7 +2659,7 @@ button:disabled {
     <p id="franchiseOffseasonStatus" class="franchisePanelSubheading">Complete the regular season and playoffs to begin another season.</p>
     <div class="franchiseOverviewCard franchiseDraftCard" style="margin-bottom:16px">
       <strong>ONE-ROUND OFFSEASON DRAFT</strong>
-      <p>Every team gets one rookie. Draft order goes from the worst regular-season record to the best, with the champion picking last. Your rookie replaces the lowest-rated player at that position, keeping your five-player lineup intact.</p>
+      <p>Every team gets one rookie. Draft order goes from the worst regular-season record to the best, with the champion picking last. Your rookie joins your bench; you decide when to promote them into the starting lineup.</p>
       <div id="franchiseDraftStatus" class="franchiseDraftStatus">Finish the season to unlock the draft.</div>
       <div id="franchiseDraftBoard" class="franchiseDraftBoard"></div>
       <button id="franchiseStartNextSeasonButton" class="franchisePrimaryButton" type="button" disabled>SEASON IN PROGRESS</button>
@@ -2654,6 +2698,26 @@ button:disabled {
     <button id="franchiseHubMenuButton" class="franchiseSecondaryButton" type="button">FRANCHISE MENU</button>
     <button id="franchiseHubLobbyButton" class="franchisePrimaryButton" type="button">RETURN TO MAIN MENU</button>
   </div>
+
+<div id="franchiseLineupOverlay" class="franchiseLineupOverlay" hidden>
+  <div class="franchiseLineupDialog" role="dialog" aria-modal="true" aria-labelledby="franchiseLineupTitle">
+    <h2 id="franchiseLineupTitle">SET YOUR STARTING LINEUP</h2>
+    <p id="franchiseLineupSubtitle">Choose one QB, two WRs, and two CBs for this game. Everyone else stays on the bench.</p>
+    <div class="franchiseLineupGrid">
+      <div class="franchiseLineupChoice"><label for="franchiseLineupQB">STARTING QB</label><select id="franchiseLineupQB"></select></div>
+      <div class="franchiseLineupChoice"><label for="franchiseLineupWR1">STARTING WR 1</label><select id="franchiseLineupWR1"></select></div>
+      <div class="franchiseLineupChoice"><label for="franchiseLineupWR2">STARTING WR 2</label><select id="franchiseLineupWR2"></select></div>
+      <div class="franchiseLineupChoice"><label for="franchiseLineupCB1">STARTING CB 1</label><select id="franchiseLineupCB1"></select></div>
+      <div class="franchiseLineupChoice"><label for="franchiseLineupCB2">STARTING CB 2</label><select id="franchiseLineupCB2"></select></div>
+    </div>
+    <div id="franchiseLineupError" class="franchiseTrainingResult" role="status" aria-live="polite"></div>
+    <div class="franchiseLineupButtons">
+      <button id="franchiseLineupConfirmButton" class="franchisePrimaryButton" type="button">CONFIRM STARTING LINEUP</button>
+      <button id="franchiseLineupCancelButton" class="franchiseSecondaryButton" type="button">CANCEL</button>
+    </div>
+  </div>
+</div>
+
 </div>
 
 <!-- Character customization screen -->
@@ -4420,10 +4484,84 @@ function ensureFranchisePlayerRatings(save) {
   if (!save.trainingSessions || typeof save.trainingSessions !== "object") save.trainingSessions = {};
   if (!Array.isArray(save.draftHistory)) save.draftHistory = [];
   rebalanceFranchisePotential(save);
+  ensureFranchiseLineups(save);
   if (!save.viewedSections || typeof save.viewedSections !== "object") save.viewedSections = {};
   if (!save.lastTrainingPlayerId && Array.isArray(save.trainingHistory) && save.trainingHistory.length) {
     save.lastTrainingPlayerId = save.trainingHistory[save.trainingHistory.length - 1].playerId || null;
   }
+}
+
+function getFranchiseBestLineup(roster) {
+  const best = position => (roster || [])
+    .filter(player => player.position === position)
+    .slice().sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0));
+  return {
+    qb: best("QB")[0]?.id || null,
+    wr: best("WR").slice(0, 2).map(player => player.id),
+    cb: best("CB").slice(0, 2).map(player => player.id)
+  };
+}
+
+function ensureFranchiseLineups(save) {
+  if (!save || !save.rosters) return;
+  if (!save.startingLineups || typeof save.startingLineups !== "object") save.startingLineups = {};
+  if (!save.gameLineups || typeof save.gameLineups !== "object") save.gameLineups = {};
+  for (const team of FRANCHISE_TEAMS) {
+    const roster = save.rosters[team.id] || [];
+    const best = getFranchiseBestLineup(roster);
+    const current = save.startingLineups[team.id] || {};
+    const valid = (id, position) => roster.some(player => player.id === id && player.position === position);
+    const fill = (position, oldIds, count) => {
+      const kept = (Array.isArray(oldIds) ? oldIds : []).filter((id, index, all) =>
+        valid(id, position) && all.indexOf(id) === index
+      ).slice(0, count);
+      const fallback = roster.filter(player => player.position === position)
+        .slice().sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0));
+      for (const player of fallback) {
+        if (kept.length >= count) break;
+        if (!kept.includes(player.id)) kept.push(player.id);
+      }
+      return kept;
+    };
+    const qb = valid(current.qb, "QB") ? current.qb : best.qb;
+    const wr = fill("WR", current.wr, 2);
+    const cb = fill("CB", current.cb, 2);
+    save.startingLineups[team.id] = { qb, wr, cb };
+    const starterIds = new Set([qb, ...wr, ...cb].filter(Boolean));
+    for (const player of roster) {
+      player.isStarter = starterIds.has(player.id);
+      player.isBench = !player.isStarter;
+    }
+  }
+}
+
+function getFranchiseLineupForGame(save, teamId, gameId = null) {
+  const roster = save?.rosters?.[teamId] || [];
+  const saved = gameId && save?.gameLineups?.[gameId]
+    ? save.gameLineups[gameId]
+    : save?.startingLineups?.[teamId];
+  const best = getFranchiseBestLineup(roster);
+  const valid = (id, position) => roster.some(player => player.id === id && player.position === position);
+  const fill = (position, ids, count) => {
+    const kept = (Array.isArray(ids) ? ids : []).filter((id, index, all) => valid(id, position) && all.indexOf(id) === index).slice(0, count);
+    for (const player of roster.filter(item => item.position === position).slice().sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0))) {
+      if (kept.length >= count) break;
+      if (!kept.includes(player.id)) kept.push(player.id);
+    }
+    return kept;
+  };
+  return {
+    qb: valid(saved?.qb, "QB") ? saved.qb : best.qb,
+    wr: fill("WR", saved?.wr, 2),
+    cb: fill("CB", saved?.cb, 2)
+  };
+}
+
+function getFranchiseLineupPlayers(save, teamId, gameId = null) {
+  const roster = save?.rosters?.[teamId] || [];
+  const lineup = getFranchiseLineupForGame(save, teamId, gameId);
+  const ids = new Set([lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])]);
+  return roster.filter(player => ids.has(player.id));
 }
 
 function generateLeagueRosters() {
@@ -4558,11 +4696,14 @@ function balanceFranchiseScheduleHomeAway(schedule, seasonNumber = 1) {
 }
 
 function hasValidFranchiseRosters(rosters) {
-  return Boolean(rosters && FRANCHISE_TEAMS.every(team =>
-    Array.isArray(rosters[team.id]) &&
-    rosters[team.id].length === 5 &&
-    rosters[team.id].every(player => player && player.name && player.position)
-  ));
+  return Boolean(rosters && FRANCHISE_TEAMS.every(team => {
+    const roster = rosters[team.id];
+    return Array.isArray(roster) && roster.length >= 5 &&
+      roster.every(player => player && player.id && player.name && FRANCHISE_POSITION_STATS[player.position]) &&
+      roster.filter(player => player.position === "QB").length >= 1 &&
+      roster.filter(player => player.position === "WR").length >= 2 &&
+      roster.filter(player => player.position === "CB").length >= 2;
+  }));
 }
 
 function hasValidFranchiseSchedule(schedule) {
@@ -4583,7 +4724,7 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 11,
+      version: 12,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -4600,6 +4741,8 @@ function loadFranchiseSave() {
         Math.max(1, Number(saved.season) || 1)
       ),
       selectedPlayerId: saved.selectedPlayerId || null,
+      startingLineups: saved.startingLineups && typeof saved.startingLineups === "object" ? saved.startingLineups : {},
+      gameLineups: saved.gameLineups && typeof saved.gameLineups === "object" ? saved.gameLineups : {},
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
       playerStats: loadedPlayerStats,
       regularSeasonPlayerStats: saved.regularSeasonPlayerStats && typeof saved.regularSeasonPlayerStats === "object"
@@ -4654,7 +4797,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 11;
+    save.version = 12;
     ensureFranchisePlayerRatings(save);
     save.updatedAt = new Date().toISOString();
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
@@ -5188,6 +5331,21 @@ function franchiseScoreForCPU() {
   // Equal-rated teams: use a balanced set of football-style final scores.
   const scores = [0, 3, 7, 10, 13, 14, 17, 20, 21, 24, 27, 28, 31, 34];
   return scores[Math.floor(Math.random() * scores.length)];
+}
+
+function getFranchiseLineupOverall(save, teamId, gameId = null, bestForCPU = false) {
+  const roster = save?.rosters?.[teamId] || [];
+  const lineup = bestForCPU ? getFranchiseBestLineup(roster) : getFranchiseLineupForGame(save, teamId, gameId);
+  const ids = [lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])];
+  const players = ids.map(id => roster.find(player => player.id === id)).filter(Boolean);
+  if (!players.length) return 80;
+  return players.reduce((sum, player) => sum + (Number(player.overall) || 70), 0) / players.length;
+}
+
+function franchiseScoreWithLineup(baseScore, averageOverall) {
+  // Lineup quality matters in simulations, but only by a small margin.
+  const adjustment = Math.round((Number(averageOverall || 80) - 80) * 0.12);
+  return Math.max(0, Math.min(45, baseScore + adjustment));
 }
 
 function simulateOtherGamesForWeek(save, weekNumber, userGameId) {
@@ -6324,46 +6482,290 @@ function refreshFranchiseTrainingChoices() {
 }
 
 let franchiseTrainingDrillTimer = null;
+let franchiseTrainingCountdownTimer = null;
 let franchiseTrainingDrillPosition = 0;
 let franchiseTrainingDrillDirection = 1;
 let franchiseTrainingDrillActive = false;
+let franchiseTrainingDrillMode = "";
+let franchiseAccuracyTargets = [];
+let franchiseAccuracyAttempts = 0;
+let franchiseAccuracyHits = 0;
+let franchiseAccuracyAim = null;
+let franchiseAccuracyDragging = false;
+let franchiseAccuracyThrowTimeout = null;
+let franchisePowerPosition = 0;
+let franchisePowerPhase = "lift";
+let franchisePowerReps = 0;
+let franchisePowerTimeLeft = 10;
+let franchisePowerTargetLow = 40;
+let franchisePowerTargetHigh = 52;
+let franchisePowerCountdown = 3;
 
 function stopFranchiseTrainingDrill() {
   if (franchiseTrainingDrillTimer) clearInterval(franchiseTrainingDrillTimer);
+  if (franchiseTrainingCountdownTimer) clearInterval(franchiseTrainingCountdownTimer);
+  if (franchiseAccuracyThrowTimeout) clearTimeout(franchiseAccuracyThrowTimeout);
   franchiseTrainingDrillTimer = null;
+  franchiseTrainingCountdownTimer = null;
+  franchiseAccuracyThrowTimeout = null;
   franchiseTrainingDrillActive = false;
+  franchiseTrainingDrillMode = "";
+  franchiseAccuracyDragging = false;
   const panel = document.getElementById("franchiseTrainingDrill");
   if (panel) panel.hidden = true;
+}
+
+function beginFranchiseTrainingCountdown(onComplete) {
+  const count = document.getElementById("franchiseDrillCountdown");
+  franchisePowerCountdown = 3;
+  count.textContent = "3";
+  franchiseTrainingDrillActive = false;
+  franchiseTrainingCountdownTimer = setInterval(() => {
+    franchisePowerCountdown--;
+    if (franchisePowerCountdown > 0) {
+      count.textContent = String(franchisePowerCountdown);
+    } else {
+      clearInterval(franchiseTrainingCountdownTimer);
+      franchiseTrainingCountdownTimer = null;
+      count.textContent = "GO!";
+      onComplete();
+      setTimeout(() => { if (count) count.textContent = ""; }, 650);
+    }
+  }, 850);
 }
 
 function startFranchiseTrainingDrill() {
   const context = getFranchiseTrainingContext(activeFranchise);
   const panel = document.getElementById("franchiseTrainingDrill");
+  const position = document.getElementById("franchiseTrainingPositionSelect").value;
+  const stat = document.getElementById("franchiseTrainingStatSelect").value;
   const playerId = document.getElementById("franchiseTrainingPlayerSelect").value;
-  if (!context || activeFranchise.trainingSessions?.[context.key] || !playerId || playerId === activeFranchise.lastTrainingPlayerId) return;
+  if (!context || activeFranchise.trainingSessions?.[context.key] || !playerId || playerId === activeFranchise.lastTrainingPlayerId || position !== "QB") return;
   stopFranchiseTrainingDrill();
   panel.hidden = false;
-  franchiseTrainingDrillPosition = 0;
-  franchiseTrainingDrillDirection = 1;
-  franchiseTrainingDrillActive = true;
-  document.getElementById("franchiseDrillMarker").style.left = "0%";
-  document.getElementById("franchiseTrainingResult").textContent = "Drill started. Time your hit!";
-  franchiseTrainingDrillTimer = setInterval(() => {
-    if (!franchiseTrainingDrillActive) return;
-    franchiseTrainingDrillPosition += franchiseTrainingDrillDirection * 1.35;
-    if (franchiseTrainingDrillPosition >= 100) { franchiseTrainingDrillPosition = 100; franchiseTrainingDrillDirection = -1; }
-    if (franchiseTrainingDrillPosition <= 0) { franchiseTrainingDrillPosition = 0; franchiseTrainingDrillDirection = 1; }
-    document.getElementById("franchiseDrillMarker").style.left = `${franchiseTrainingDrillPosition}%`;
-  }, 16);
+  document.getElementById("franchiseQBAccuracyDrill").hidden = stat !== "accuracy";
+  document.getElementById("franchiseQBAwarenessDrill").hidden = stat !== "awareness";
+  document.getElementById("franchiseQBPowerDrill").hidden = stat !== "throwPower";
+  if (stat === "accuracy") {
+    franchiseTrainingDrillMode = "accuracy";
+    franchiseAccuracyTargets = [
+      { x: 0.27, y: 0.67, hit: false }, { x: 0.44, y: 0.50, hit: false },
+      { x: 0.64, y: 0.69, hit: false }, { x: 0.82, y: 0.48, hit: false },
+      { x: 0.34, y: 0.30, hit: false }, { x: 0.56, y: 0.24, hit: false },
+      { x: 0.76, y: 0.20, hit: false }, { x: 0.91, y: 0.72, hit: false }
+    ];
+    franchiseAccuracyAttempts = 0;
+    franchiseAccuracyHits = 0;
+    franchiseAccuracyAim = null;
+    document.getElementById("franchiseAccuracyDrillStatus").textContent = "Drag from the quarterback marker to aim your first pass.";
+    renderFranchiseAccuracyCanvas();
+    beginFranchiseTrainingCountdown(() => {
+      franchiseTrainingDrillActive = true;
+      document.getElementById("franchiseAccuracyDrillStatus").textContent = "Your turn! Drag from the QB to a target, then release to throw.";
+    });
+  } else if (stat === "awareness") {
+    franchiseTrainingDrillMode = "awareness";
+    franchiseTrainingDrillPosition = 0;
+    franchiseTrainingDrillDirection = 1;
+    document.getElementById("franchiseDrillMarker").style.left = "0%";
+    beginFranchiseTrainingCountdown(() => {
+      franchiseTrainingDrillActive = true;
+      document.getElementById("franchiseTrainingResult").textContent = "Read the marker and click HIT at the right moment.";
+      franchiseTrainingDrillTimer = setInterval(() => {
+        if (!franchiseTrainingDrillActive) return;
+        franchiseTrainingDrillPosition += franchiseTrainingDrillDirection * 1.35;
+        if (franchiseTrainingDrillPosition >= 100) { franchiseTrainingDrillPosition = 100; franchiseTrainingDrillDirection = -1; }
+        if (franchiseTrainingDrillPosition <= 0) { franchiseTrainingDrillPosition = 0; franchiseTrainingDrillDirection = 1; }
+        document.getElementById("franchiseDrillMarker").style.left = `${franchiseTrainingDrillPosition}%`;
+      }, 16);
+    });
+  } else if (stat === "throwPower") {
+    franchiseTrainingDrillMode = "power";
+    franchisePowerPosition = 0;
+    franchisePowerPhase = "lift";
+    franchisePowerReps = 0;
+    franchisePowerTimeLeft = 10;
+    setFranchisePowerTarget();
+    renderFranchisePowerDrill();
+    beginFranchiseTrainingCountdown(() => {
+      franchiseTrainingDrillActive = true;
+      document.getElementById("franchisePowerStatus").textContent = "GO! Use ↑ to lift into the green zone, then ↓ to lower the weight.";
+      franchiseTrainingDrillTimer = setInterval(() => {
+        franchisePowerTimeLeft = Math.max(0, franchisePowerTimeLeft - 0.1);
+        renderFranchisePowerDrill();
+        if (franchisePowerTimeLeft <= 0) {
+          const points = franchisePowerReps >= 3 ? 2 : franchisePowerReps >= 1 ? 1 : 0;
+          stopFranchiseTrainingDrill();
+          completeFranchiseTraining(points, "played");
+          document.getElementById("franchiseTrainingResult").textContent = `Throw power drill: ${franchisePowerReps} clean reps. ${points} training point${points === 1 ? "" : "s"} earned.`;
+        }
+      }, 100);
+    });
+  }
 }
 
 function resolveFranchiseTrainingDrill() {
-  if (!franchiseTrainingDrillActive) return;
+  if (!franchiseTrainingDrillActive || franchiseTrainingDrillMode !== "awareness") return;
   const accuracy = Math.abs(franchiseTrainingDrillPosition - 50);
   const points = accuracy <= 5 ? 2 : accuracy <= 17 ? 1 : 0;
   stopFranchiseTrainingDrill();
   completeFranchiseTraining(points, "played");
 }
+
+function getFranchiseAccuracyCanvasPoint(event) {
+  const canvas = document.getElementById("franchiseAccuracyCanvas");
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
+  };
+}
+
+function getFranchiseAccuracyQBPoint() { return { x: 105, y: 370 }; }
+
+function renderFranchiseAccuracyCanvas(ballPoint = null) {
+  const canvas = document.getElementById("franchiseAccuracyCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#0b563d"; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 2;
+  for (let x = 65; x < w; x += 105) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+  for (let y = 45; y < h; y += 90) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  ctx.setLineDash([8, 8]); ctx.strokeStyle = "rgba(255,255,255,.48)";
+  ctx.beginPath(); ctx.moveTo(0, h - 42); ctx.lineTo(w, h - 42); ctx.stroke(); ctx.setLineDash([]);
+  franchiseAccuracyTargets.forEach((target, i) => {
+    if (target.hit) return;
+    const x = target.x * w, y = target.y * h;
+    ctx.beginPath(); ctx.arc(x, y, 27, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,210,85,.18)"; ctx.fill();
+    ctx.lineWidth = 5; ctx.strokeStyle = "#ffd35a"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff3bf"; ctx.fill();
+    ctx.font = "bold 14px Arial"; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center";
+    ctx.fillText(String(i + 1), x, y - 37);
+  });
+  const qb = getFranchiseAccuracyQBPoint();
+  if (franchiseAccuracyAim) {
+    ctx.beginPath(); ctx.moveTo(qb.x, qb.y); ctx.lineTo(franchiseAccuracyAim.x, franchiseAccuracyAim.y);
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.stroke();
+    const angle = Math.atan2(franchiseAccuracyAim.y - qb.y, franchiseAccuracyAim.x - qb.x);
+    ctx.beginPath(); ctx.moveTo(franchiseAccuracyAim.x, franchiseAccuracyAim.y);
+    ctx.lineTo(franchiseAccuracyAim.x - 18 * Math.cos(angle - 0.45), franchiseAccuracyAim.y - 18 * Math.sin(angle - 0.45));
+    ctx.lineTo(franchiseAccuracyAim.x - 18 * Math.cos(angle + 0.45), franchiseAccuracyAim.y - 18 * Math.sin(angle + 0.45));
+    ctx.closePath(); ctx.fillStyle = "#fff"; ctx.fill();
+    const power = Math.round(Math.hypot(franchiseAccuracyAim.x - qb.x, franchiseAccuracyAim.y - qb.y) / Math.hypot(w, h) * 140);
+    ctx.font = "bold 18px Arial"; ctx.fillStyle = "#fff"; ctx.textAlign = "left";
+    ctx.fillText(`POWER ${Math.min(99, power)}%`, 18, 30);
+  }
+  ctx.beginPath(); ctx.arc(qb.x, qb.y, 23, 0, Math.PI * 2);
+  ctx.fillStyle = "#f2d06b"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke();
+  ctx.font = "bold 16px Arial"; ctx.fillStyle = "#152536"; ctx.textAlign = "center"; ctx.fillText("QB", qb.x, qb.y + 6);
+  if (ballPoint) {
+    ctx.beginPath(); ctx.arc(ballPoint.x, ballPoint.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = "#9c5c2a"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+  }
+  ctx.textAlign = "left";
+}
+
+function shootFranchiseAccuracyBall() {
+  if (!franchiseTrainingDrillActive || franchiseTrainingDrillMode !== "accuracy" || !franchiseAccuracyAim || franchiseAccuracyThrowTimeout) return;
+  const point = { ...franchiseAccuracyAim };
+  const w = 900, h = 450;
+  const target = franchiseAccuracyTargets.find(item => !item.hit && Math.hypot(point.x - item.x * w, point.y - item.y * h) <= 31);
+  franchiseAccuracyAttempts++;
+  if (target) target.hit = true;
+  if (target) franchiseAccuracyHits++;
+  document.getElementById("franchiseAccuracyDrillScore").textContent = `HITS ${franchiseAccuracyHits} • THROWS ${franchiseAccuracyAttempts} / 8`;
+  document.getElementById("franchiseAccuracyDrillStatus").textContent = target ? "ON TARGET! Choose another target." : "MISSED. Adjust your direction or power and try again.";
+  renderFranchiseAccuracyCanvas(point);
+  franchiseAccuracyAim = null;
+  franchiseAccuracyThrowTimeout = setTimeout(() => {
+    franchiseAccuracyThrowTimeout = null;
+    if (!franchiseTrainingDrillActive) return;
+    if (franchiseAccuracyAttempts >= 8 || franchiseAccuracyTargets.every(item => item.hit)) {
+      const points = franchiseAccuracyHits >= 4 ? 2 : franchiseAccuracyHits >= 2 ? 1 : 0;
+      stopFranchiseTrainingDrill();
+      completeFranchiseTraining(points, "played");
+      document.getElementById("franchiseTrainingResult").textContent = `Accuracy drill: ${franchiseAccuracyHits} targets hit in ${franchiseAccuracyAttempts} throws. ${points} training point${points === 1 ? "" : "s"} earned.`;
+      return;
+    }
+    renderFranchiseAccuracyCanvas();
+  }, 420);
+}
+
+function setFranchisePowerTarget() {
+  franchisePowerTargetLow = franchiseRandomInt(38, 72);
+  franchisePowerTargetHigh = franchisePowerTargetLow + 11;
+}
+
+function renderFranchisePowerDrill() {
+  const green = document.getElementById("franchisePowerGreen");
+  const weight = document.getElementById("franchisePowerWeight");
+  if (!green || !weight) return;
+  green.style.bottom = `${franchisePowerTargetLow}%`;
+  green.style.height = `${franchisePowerTargetHigh - franchisePowerTargetLow}%`;
+  weight.style.bottom = `${franchisePowerPosition}%`;
+  document.getElementById("franchisePowerTime").textContent = franchisePowerTimeLeft.toFixed(1);
+  document.getElementById("franchisePowerReps").textContent = String(franchisePowerReps);
+  document.getElementById("franchisePowerPhase").textContent = franchisePowerPhase === "lift" ? "LIFT" : "LOWER";
+}
+
+function handleFranchisePowerKey(event) {
+  if (!franchiseTrainingDrillActive || franchiseTrainingDrillMode !== "power") return;
+  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+  event.preventDefault();
+  if (franchisePowerPhase === "lift" && event.key === "ArrowUp") {
+    const previous = franchisePowerPosition;
+    franchisePowerPosition = Math.min(100, franchisePowerPosition + 4);
+    if (previous < franchisePowerTargetHigh && franchisePowerPosition >= franchisePowerTargetLow) {
+      if (franchisePowerPosition <= franchisePowerTargetHigh + 2) {
+        franchisePowerReps++;
+        franchisePowerPhase = "lower";
+        document.getElementById("franchisePowerStatus").textContent = "GOOD REP! Lower the weight all the way, then lift again.";
+        setFranchisePowerTarget();
+      } else {
+        document.getElementById("franchisePowerStatus").textContent = "You moved past the green zone. Lower the weight and try again.";
+        franchisePowerPhase = "lower";
+      }
+    }
+  } else if (franchisePowerPhase === "lower" && event.key === "ArrowDown") {
+    franchisePowerPosition = Math.max(0, franchisePowerPosition - 5);
+    if (franchisePowerPosition === 0) {
+      franchisePowerPhase = "lift";
+      document.getElementById("franchisePowerStatus").textContent = "Ready for the next rep. Aim for the green zone!";
+    }
+  }
+  renderFranchisePowerDrill();
+}
+
+document.getElementById("franchiseAccuracyCanvas").addEventListener("pointerdown", event => {
+  if (!franchiseTrainingDrillActive || franchiseTrainingDrillMode !== "accuracy" || franchiseAccuracyThrowTimeout) return;
+  const point = getFranchiseAccuracyCanvasPoint(event);
+  const qb = getFranchiseAccuracyQBPoint();
+  if (Math.hypot(point.x - qb.x, point.y - qb.y) > 54) return;
+  franchiseAccuracyDragging = true;
+  franchiseAccuracyAim = point;
+  event.currentTarget.setPointerCapture(event.pointerId);
+  renderFranchiseAccuracyCanvas();
+});
+document.getElementById("franchiseAccuracyCanvas").addEventListener("pointermove", event => {
+  if (!franchiseAccuracyDragging) return;
+  franchiseAccuracyAim = getFranchiseAccuracyCanvasPoint(event);
+  renderFranchiseAccuracyCanvas();
+});
+document.getElementById("franchiseAccuracyCanvas").addEventListener("pointerup", event => {
+  if (!franchiseAccuracyDragging) return;
+  franchiseAccuracyDragging = false;
+  franchiseAccuracyAim = getFranchiseAccuracyCanvasPoint(event);
+  shootFranchiseAccuracyBall();
+});
+document.getElementById("franchiseAccuracyCanvas").addEventListener("pointercancel", () => {
+  franchiseAccuracyDragging = false;
+  franchiseAccuracyAim = null;
+  renderFranchiseAccuracyCanvas();
+});
 
 function renderFranchiseTraining() {
   const status = document.getElementById("franchiseTrainingStatus");
@@ -6380,8 +6782,13 @@ function renderFranchiseTraining() {
   const completed = context ? activeFranchise.trainingSessions?.[context.key] : null;
   const lastPlayerBlocked = playerSelect.value && playerSelect.value === activeFranchise.lastTrainingPlayerId;
   const controlsDisabled = !context || Boolean(completed);
+  const hasQBDrill = positionSelect.value === "QB" && ["accuracy", "awareness", "throwPower"].includes(statSelect.value);
   quickButton.disabled = controlsDisabled || !playerSelect.value || lastPlayerBlocked;
-  playButton.disabled = controlsDisabled || !playerSelect.value || lastPlayerBlocked;
+  playButton.disabled = controlsDisabled || !playerSelect.value || lastPlayerBlocked || !hasQBDrill;
+  playButton.textContent = hasQBDrill
+    ? `PLAY ${FRANCHISE_STAT_LABELS[statSelect.value].toUpperCase()} DRILL`
+    : "WR / CB DRILLS COMING NEXT";
+  playButton.title = hasQBDrill ? "Play the matching quarterback mini-game" : "Playable drills for WR and CB will be added later";
   positionSelect.disabled = controlsDisabled;
   playerSelect.disabled = controlsDisabled;
   statSelect.disabled = controlsDisabled;
@@ -6392,7 +6799,7 @@ function renderFranchiseTraining() {
     status.textContent = `${context.label}: you have used this training window. Training is optional, so continue to your game whenever you are ready.`;
     result.textContent = `${completed.playerName} focused on ${FRANCHISE_STAT_LABELS[completed.stat]}: ${completed.points} point${completed.points === 1 ? "" : "s"} gained. Overall ${completed.oldOverall} → ${completed.newOverall}.`;
   } else {
-    status.textContent = `${context.label}: one optional training session is available. Choose one player and one stat, then simulate training or play the timing drill.`;
+    status.textContent = `${context.label}: one optional training session is available. Choose one player and one stat, then simulate training or play the matching QB drill.`;
     result.textContent = activeFranchise.lastTrainingPlayerId
       ? "The player trained last time is unavailable for this session."
       : "No training completed in this two-week window.";
@@ -6522,18 +6929,12 @@ function getFranchiseDraftLowestPlayer(roster, position) {
 
 function applyFranchiseDraftPick(save, teamId, prospect) {
   const roster = save.rosters?.[teamId];
-  if (!Array.isArray(roster) || !prospect) return null;
-  const outgoing = getFranchiseDraftLowestPlayer(roster, prospect.position);
-  if (!outgoing) return null;
-  const index = roster.findIndex(player => player.id === outgoing.id);
-  if (index < 0) return null;
-  roster[index] = cloneFranchiseData(prospect);
-  if (teamId === save.teamId) {
-    if (save.selectedOffensePlayerId === outgoing.id) save.selectedOffensePlayerId = "none";
-    if (save.selectedDefensePlayerId === outgoing.id) save.selectedDefensePlayerId = "none";
-    if (save.selectedPlayerId === outgoing.id) save.selectedPlayerId = null;
-  }
-  return { playerOut: cloneFranchiseData(outgoing), playerIn: cloneFranchiseData(prospect) };
+  if (!Array.isArray(roster) || !prospect || roster.some(player => player.id === prospect.id)) return null;
+  const rookie = cloneFranchiseData(prospect);
+  rookie.isStarter = false;
+  rookie.isBench = true;
+  roster.push(rookie);
+  return { playerOut: null, playerIn: cloneFranchiseData(rookie), addedToBench: true };
 }
 
 function franchiseDraftAutoPick(save, teamId) {
@@ -6565,7 +6966,7 @@ function selectFranchiseDraftProspect(save, teamId, prospectId, isCpu = false) {
     overall: prospect.overall,
     potential: prospect.potential,
     isCpu: Boolean(isCpu),
-    replacedPlayer: replacement.playerOut.name
+    addedToBench: true
   });
   state.complete = state.picks.length === state.order.length;
   return replacement;
@@ -6621,7 +7022,7 @@ function renderFranchiseDraft(save) {
     const isUser = teamId === save.teamId;
     const isOnClock = !state.complete && index === state.picks.length;
     const detail = pick
-      ? `${pick.playerName} • ${pick.position}`
+      ? `${pick.playerName} • ${pick.position} • BENCH`
       : isOnClock ? (isUser ? "YOUR PICK" : "ON THE CLOCK") : "WAITING TO PICK";
     return `<article class="franchiseDraftTeamCard ${pick ? "picked" : ""} ${isOnClock ? "on-clock" : ""} ${isUser ? "user-team" : ""}">
       <span class="franchiseDraftPickNumber">PICK #${index + 1}</span>
@@ -6685,7 +7086,7 @@ function handleFranchiseDraftSelection(prospectId) {
     low: Math.max(50, replacement.playerIn.overall - 4),
     high: Math.min(99, replacement.playerIn.overall + 4)
   };
-  document.getElementById("franchiseHubNotice").textContent = `You drafted ${replacement.playerIn.name} (${replacement.playerIn.position}). The rookie was listed at an estimated ${draftedRange.low}-${draftedRange.high} overall. The 16-team draft is complete.`;
+  document.getElementById("franchiseHubNotice").textContent = `You drafted ${replacement.playerIn.name} (${replacement.playerIn.position}, estimated ${draftedRange.low}-${draftedRange.high} OVR). The rookie has been added to your bench. The 16-team draft is complete.`;
 }
 
 function renderFranchiseHistory(team) {
@@ -6760,6 +7161,7 @@ function startNextFranchiseSeason() {
   if (save.draftState) save.draftHistory.push(cloneFranchiseData(save.draftState));
   save.draftState = null;
   save.trainingSessions = {};
+  save.gameLineups = {};
   save.trainingHistory = Array.isArray(save.trainingHistory) ? save.trainingHistory : [];
   save.season = nextSeason;
   save.wins = 0;
@@ -6792,7 +7194,7 @@ function startNextFranchiseSeason() {
 
   showFranchiseHub();
   const moveText = moveSummary
-    ? ` ${moveSummary.playerName} was drafted at ${moveSummary.position} (${moveSummary.overall} OVR, ${moveSummary.potential} POT).`
+    ? ` ${moveSummary.playerName} joined your bench at ${moveSummary.position} (${moveSummary.overall} OVR).`
     : " Your draft class was processed.";
   document.getElementById("franchiseHubNotice").textContent = `Season ${nextSeason} has begun! Your record, schedule, stats, training weeks, and playoff race have reset for the new year.${moveText}`;
   setFranchiseView("overview");
@@ -6951,24 +7353,35 @@ function setFranchiseView(viewName) {
 function renderFranchiseRoster(team) {
   const roster = activeFranchise.rosters?.[team.id] || [];
   const container = document.getElementById("franchiseRosterGrid");
-  container.innerHTML = roster.map((player, index) => `
-    <div class="franchisePlayerCard" style="--team-color:${team.color}">
+  const lineup = getFranchiseLineupForGame(activeFranchise, team.id);
+  const starterIds = new Set([lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])]);
+  container.innerHTML = roster.slice().sort((a, b) => {
+    const aStarter = starterIds.has(a.id) ? 0 : 1;
+    const bStarter = starterIds.has(b.id) ? 0 : 1;
+    return aStarter - bStarter || a.position.localeCompare(b.position) || b.overall - a.overall;
+  }).map((player, index) => {
+    const starter = starterIds.has(player.id);
+    return `
+    <div class="franchisePlayerCard ${starter ? "is-starter" : "is-bench"}" style="--team-color:${team.color}">
       <div class="franchisePlayerNumber">PLAYER ${String(index + 1).padStart(2, "0")}</div>
       <div class="franchisePlayerPosition">${player.position}</div>
       <div class="franchisePlayerName">${player.name}</div>
+      <div class="franchisePlayerStatus ${starter ? "" : "bench"}">${starter ? "STARTER" : "BENCH"}${player.isRookie ? " • ROOKIE" : ""}</div>
       <div class="franchisePlayerOverall">${player.overall} OVR</div>
-      <div class="franchisePlayerPotential">${player.potential} POTENTIAL${player.isRookie ? " • ROOKIE" : ""}</div>
+      <div class="franchisePlayerPotential">${player.potential} POTENTIAL</div>
       <div class="franchisePlayerRatingList">${(FRANCHISE_POSITION_STATS[player.position] || []).map(stat => `<div class="franchisePlayerRatingRow"><span>${FRANCHISE_STAT_LABELS[stat]}</span><strong>${player.ratings?.[stat] ?? 0}</strong></div>`).join("")}</div>
-    </div>
-  `).join("");
+    </div>`;
+  }).join("");
 }
 
 function renderFranchisePlayerSelect(team) {
   const offenseSelect = document.getElementById("franchiseOffensePlayerSelect");
   const defenseSelect = document.getElementById("franchiseDefensePlayerSelect");
   const roster = activeFranchise.rosters?.[team.id] || [];
-  const offensePlayers = roster.filter(player => player.position === "QB" || player.position === "WR");
-  const defensePlayers = roster.filter(player => player.position === "CB");
+  const lineup = getFranchiseLineupForGame(activeFranchise, team.id);
+  const starterIds = new Set([lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])]);
+  const offensePlayers = roster.filter(player => starterIds.has(player.id) && (player.position === "QB" || player.position === "WR"));
+  const defensePlayers = roster.filter(player => starterIds.has(player.id) && player.position === "CB");
 
   const defaultOffense = offensePlayers.find(player => player.position === "QB") || offensePlayers[0];
   const defaultDefense = defensePlayers[0];
@@ -7151,6 +7564,7 @@ function showFranchiseHub() {
   }
 
   syncFranchiseTeamRecord(activeFranchise);
+  ensureFranchiseLineups(activeFranchise);
   if (getFranchiseCurrentWeek(activeFranchise) > 15) {
     ensureFranchisePlayoffs(activeFranchise);
   }
@@ -7347,28 +7761,33 @@ function franchiseGameplaySpeedMultiplier(player) {
   return franchiseClamp(ratingMultiplier * moraleMultiplier, 0.88, 1.04);
 }
 
-function buildFranchiseRoomPlayerRatings(userTeamId, opponentTeamId) {
+function buildFranchiseRoomPlayerRatings(userTeamId, opponentTeamId, gameId = null) {
   const ratingsByName = {};
   for (const teamId of [userTeamId, opponentTeamId]) {
-    for (const player of activeFranchise.rosters?.[teamId] || []) {
-      ratingsByName[player.name] = { position: player.position, ...(player.ratings || {}) };
-    }
+    const lineupPlayers = teamId === userTeamId
+      ? getFranchiseLineupPlayers(activeFranchise, teamId, gameId)
+      : getFranchiseLineupPlayers({ ...activeFranchise, startingLineups: { ...activeFranchise.startingLineups, [teamId]: getFranchiseBestLineup(activeFranchise.rosters?.[teamId] || []) } }, teamId);
+    for (const player of lineupPlayers) ratingsByName[player.name] = { position: player.position, ...(player.ratings || {}) };
   }
   return ratingsByName;
 }
 
-function buildFranchiseRoomRosterNames(userTeamId, opponentTeamId) {
-  const makeNames = teamId => {
+function buildFranchiseRoomRosterNames(userTeamId, opponentTeamId, gameId = null) {
+  const makeNames = (teamId, isUserTeam) => {
     const roster = activeFranchise.rosters?.[teamId] || [];
+    const lineup = isUserTeam
+      ? getFranchiseLineupForGame(activeFranchise, teamId, gameId)
+      : getFranchiseBestLineup(roster);
+    const byId = id => roster.find(player => player.id === id);
     return {
-      qb: roster.find(player => player.position === "QB")?.name || "Quarterback",
-      wr: roster.filter(player => player.position === "WR").slice(0, 2).map(player => player.name),
-      cb: roster.filter(player => player.position === "CB").slice(0, 2).map(player => player.name)
+      qb: byId(lineup.qb)?.name || "Quarterback",
+      wr: (lineup.wr || []).map(byId).filter(Boolean).map(player => player.name).slice(0, 2),
+      cb: (lineup.cb || []).map(byId).filter(Boolean).map(player => player.name).slice(0, 2)
     };
   };
   return {
-    A: makeNames(userTeamId),
-    B: makeNames(opponentTeamId)
+    A: makeNames(userTeamId, true),
+    B: makeNames(opponentTeamId, false)
   };
 }
 
@@ -7736,8 +8155,10 @@ function launchPendingFranchiseGameRoom() {
     return;
   }
   const roster = activeFranchise.rosters?.[userTeam.id] || [];
-  const offensePlayer = roster.find(player => player.id === activeFranchise.selectedOffensePlayerId) || null;
-  const defensePlayer = roster.find(player => player.id === activeFranchise.selectedDefensePlayerId) || null;
+  const gameLineup = getFranchiseLineupForGame(activeFranchise, userTeam.id, match.gameId);
+  const starters = new Set([gameLineup.qb, ...(gameLineup.wr || []), ...(gameLineup.cb || [])]);
+  const offensePlayer = roster.find(player => player.id === activeFranchise.selectedOffensePlayerId && starters.has(player.id)) || null;
+  const defensePlayer = roster.find(player => player.id === activeFranchise.selectedDefensePlayerId && starters.has(player.id)) || null;
   const validOffensePlayer = offensePlayer && (offensePlayer.position === "QB" || offensePlayer.position === "WR") ? offensePlayer : null;
   const validDefensePlayer = defensePlayer && defensePlayer.position === "CB" ? defensePlayer : null;
 
@@ -7768,13 +8189,14 @@ function launchPendingFranchiseGameRoom() {
     franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
     franchiseDefensePlayerName: validDefensePlayer?.name || "",
     franchiseAppearance: currentAppearance,
-    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponent.id),
+    franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponent.id, match.gameId),
     franchisePlayerEffects: Object.fromEntries(
-      [userTeam.id, opponent.id].flatMap(teamId => (activeFranchise.rosters?.[teamId] || []).map(player => [
-        player.name, { speedMultiplier: franchiseGameplaySpeedMultiplier(player) }
-      ]))
+      [
+        ...getFranchiseLineupPlayers(activeFranchise, userTeam.id, match.gameId),
+        ...getFranchiseLineupPlayers({ ...activeFranchise, startingLineups: { ...activeFranchise.startingLineups, [opponent.id]: getFranchiseBestLineup(activeFranchise.rosters?.[opponent.id] || []) } }, opponent.id)
+      ].map(player => [player.name, { speedMultiplier: franchiseGameplaySpeedMultiplier(player) }])
     ),
-    franchisePlayerRatings: buildFranchiseRoomPlayerRatings(userTeam.id, opponent.id),
+    franchisePlayerRatings: buildFranchiseRoomPlayerRatings(userTeam.id, opponent.id, match.gameId),
     franchiseRouteChangeLocked: Number(activeFranchise.routeChangeLockGamesRemaining) > 0,
     franchiseKickoffTime: match.kickoffTime,
     franchiseWeather: match.weather,
@@ -7795,7 +8217,114 @@ function launchPendingFranchiseGameRoom() {
   });
 }
 
+let pendingFranchiseLineupAction = null;
+const franchiseLineupSelectIds = ["franchiseLineupQB", "franchiseLineupWR1", "franchiseLineupWR2", "franchiseLineupCB1", "franchiseLineupCB2"];
+
+function renderFranchiseLineupPicker() {
+  const roster = activeFranchise?.rosters?.[activeFranchise.teamId] || [];
+  if (!pendingFranchiseLineupAction) return;
+  const current = activeFranchise.startingLineups?.[activeFranchise.teamId] || getFranchiseBestLineup(roster);
+  const definitions = [
+    ["franchiseLineupQB", "QB", current.qb],
+    ["franchiseLineupWR1", "WR", current.wr?.[0]],
+    ["franchiseLineupWR2", "WR", current.wr?.[1]],
+    ["franchiseLineupCB1", "CB", current.cb?.[0]],
+    ["franchiseLineupCB2", "CB", current.cb?.[1]]
+  ];
+  for (const [id, position, selected] of definitions) {
+    const select = document.getElementById(id);
+    const players = roster.filter(player => player.position === position).slice().sort((a, b) => b.overall - a.overall);
+    select.innerHTML = players.map(player => `<option value="${player.id}">${player.name} • ${player.overall} OVR${player.isRookie ? " • ROOKIE" : ""}</option>`).join("");
+    if (players.some(player => player.id === selected)) select.value = selected;
+  }
+  updateFranchiseLineupOptionLocks();
+  const gameLabel = pendingFranchiseLineupAction.type === "playoff"
+    ? pendingFranchiseLineupAction.round?.name || "PLAYOFF GAME"
+    : pendingFranchiseLineupAction.type === "simulate"
+      ? `WEEK ${getFranchiseCurrentWeek(activeFranchise)} • SIMULATED GAME`
+      : `WEEK ${getFranchiseCurrentWeek(activeFranchise)} • GAME DAY`;
+  document.getElementById("franchiseLineupSubtitle").textContent = `${gameLabel}: choose one QB, two WRs, and two CBs. Everyone else stays on the bench for this game.`;
+  document.getElementById("franchiseLineupError").textContent = "";
+  document.getElementById("franchiseLineupOverlay").hidden = false;
+}
+
+function updateFranchiseLineupOptionLocks() {
+  const groups = [
+    ["franchiseLineupWR1", "franchiseLineupWR2"],
+    ["franchiseLineupCB1", "franchiseLineupCB2"]
+  ];
+  for (const group of groups) {
+    const selectedValues = group.map(id => document.getElementById(id).value);
+    group.forEach((id, index) => {
+      const select = document.getElementById(id);
+      Array.from(select.options).forEach(option => {
+        option.disabled = selectedValues.some((value, otherIndex) => otherIndex !== index && value === option.value);
+      });
+    });
+  }
+}
+
+function openFranchiseLineupSelection(type, details) {
+  if (!activeFranchise || pendingFranchiseLineupAction) return false;
+  pendingFranchiseLineupAction = { type, ...details };
+  renderFranchiseLineupPicker();
+  return true;
+}
+
+function confirmFranchiseLineupSelection() {
+  if (!pendingFranchiseLineupAction || !activeFranchise) return;
+  const lineup = {
+    qb: document.getElementById("franchiseLineupQB").value,
+    wr: [document.getElementById("franchiseLineupWR1").value, document.getElementById("franchiseLineupWR2").value],
+    cb: [document.getElementById("franchiseLineupCB1").value, document.getElementById("franchiseLineupCB2").value]
+  };
+  const roster = activeFranchise.rosters?.[activeFranchise.teamId] || [];
+  const positionsValid = roster.some(player => player.id === lineup.qb && player.position === "QB") &&
+    lineup.wr.every(id => roster.some(player => player.id === id && player.position === "WR")) &&
+    lineup.cb.every(id => roster.some(player => player.id === id && player.position === "CB"));
+  const allIds = [lineup.qb, ...lineup.wr, ...lineup.cb];
+  if (!positionsValid || allIds.some((id, index) => !id || allIds.indexOf(id) !== index)) {
+    document.getElementById("franchiseLineupError").textContent = "Choose five different players: one QB, two WRs, and two CBs.";
+    return;
+  }
+  const action = pendingFranchiseLineupAction;
+  activeFranchise.startingLineups[activeFranchise.teamId] = cloneFranchiseData(lineup);
+  if (!activeFranchise.gameLineups) activeFranchise.gameLineups = {};
+  activeFranchise.gameLineups[action.gameId] = cloneFranchiseData(lineup);
+  const starterIds = new Set(allIds);
+  for (const player of roster) {
+    player.isStarter = starterIds.has(player.id);
+    player.isBench = !player.isStarter;
+  }
+  if (!saveFranchiseSave(activeFranchise)) {
+    document.getElementById("franchiseLineupError").textContent = "Could not save the lineup. Please check browser storage and try again.";
+    return;
+  }
+  pendingFranchiseLineupAction = null;
+  document.getElementById("franchiseLineupOverlay").hidden = true;
+  renderFranchiseRoster(franchiseTeamForSave(activeFranchise));
+  renderFranchisePlayerSelect(franchiseTeamForSave(activeFranchise));
+  if (action.type === "play") startFranchiseWeekAfterLineup(action.gameId);
+  else if (action.type === "simulate") simulateCurrentFranchiseWeekAfterLineup(action.gameId);
+  else if (action.type === "playoff") startFranchisePlayoffGameAfterLineup(action.round, action.game);
+}
+
+function cancelFranchiseLineupSelection() {
+  pendingFranchiseLineupAction = null;
+  document.getElementById("franchiseLineupOverlay").hidden = true;
+}
+
 function startFranchiseWeek(gameId = null) {
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return;
+  const team = franchiseTeamForSave(activeFranchise);
+  const weekNumber = getFranchiseCurrentWeek(activeFranchise);
+  const week = activeFranchise.schedule.find(item => item.week === weekNumber);
+  const game = week?.games.find(item => item.homeTeamId === team?.id || item.awayTeamId === team?.id);
+  if (!game || game.played || (gameId && game.id !== gameId)) return;
+  openFranchiseLineupSelection("play", { gameId: game.id });
+}
+
+function startFranchiseWeekAfterLineup(gameId = null) {
   if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
   if (!userTeam) return;
@@ -7848,6 +8377,16 @@ function simulateCurrentFranchiseWeek(gameId = null) {
   const week = activeFranchise.schedule.find(item => item.week === weekNumber);
   const game = week?.games.find(item => item.homeTeamId === userTeam?.id || item.awayTeamId === userTeam?.id);
   if (!game || game.played || (gameId && game.id !== gameId)) return false;
+  return openFranchiseLineupSelection("simulate", { gameId: game.id });
+}
+
+function simulateCurrentFranchiseWeekAfterLineup(gameId = null) {
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return false;
+  const userTeam = franchiseTeamForSave(activeFranchise);
+  const weekNumber = getFranchiseCurrentWeek(activeFranchise);
+  const week = activeFranchise.schedule.find(item => item.week === weekNumber);
+  const game = week?.games.find(item => item.homeTeamId === userTeam?.id || item.awayTeamId === userTeam?.id);
+  if (!game || game.played || (gameId && game.id !== gameId)) return false;
   const opponentId = game.homeTeamId === userTeam.id ? game.awayTeamId : game.homeTeamId;
   const matchForEvent = {
     gameId: game.id, season: activeFranchise.season, week: weekNumber,
@@ -7872,8 +8411,13 @@ function simulateCurrentFranchiseWeekNow(gameId = null) {
   if (!game || game.played || (gameId && game.id !== gameId)) return false;
 
   const userIsHome = game.homeTeamId === userTeam.id;
-  const homeScore = franchiseScoreForCPU();
-  const awayScore = franchiseScoreForCPU();
+  const rawHomeScore = franchiseScoreForCPU();
+  const rawAwayScore = franchiseScoreForCPU();
+  const opponentId = userIsHome ? game.awayTeamId : game.homeTeamId;
+  const userLineupOverall = getFranchiseLineupOverall(activeFranchise, userTeam.id, game.id, false);
+  const opponentLineupOverall = getFranchiseLineupOverall(activeFranchise, opponentId, null, true);
+  const homeScore = franchiseScoreWithLineup(rawHomeScore, userIsHome ? userLineupOverall : opponentLineupOverall);
+  const awayScore = franchiseScoreWithLineup(rawAwayScore, userIsHome ? opponentLineupOverall : userLineupOverall);
   // Regular-season ties are allowed, matching the standings rules.
   game.homeScore = homeScore;
   game.awayScore = awayScore;
@@ -7921,6 +8465,13 @@ function simulateCurrentFranchiseWeekNow(gameId = null) {
 }
 
 function startFranchisePlayoffGame(round, game) {
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch || !round || !game || game.played) return;
+  const userTeam = franchiseTeamForSave(activeFranchise);
+  if (!userTeam || (game.homeTeamId !== userTeam.id && game.awayTeamId !== userTeam.id)) return;
+  return openFranchiseLineupSelection("playoff", { gameId: game.id, round, game });
+}
+
+function startFranchisePlayoffGameAfterLineup(round, game) {
   if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch || !round || !game || game.played) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
   if (!userTeam || (game.homeTeamId !== userTeam.id && game.awayTeamId !== userTeam.id)) return;
@@ -8050,6 +8601,8 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     rosters: newRosters,
     schedule: generateRoundRobinSchedule(1),
     selectedPlayerId: newTeamRoster.find(player => player.position === "QB")?.id || newTeamRoster[0]?.id || null,
+    startingLineups: {},
+    gameLineups: {},
     lastResult: null,
     playerStats: {},
     regularSeasonPlayerStats: {},
@@ -8092,21 +8645,29 @@ document.querySelectorAll(".franchiseHubTab").forEach(button => {
 });
 document.getElementById("franchiseStartNextSeasonButton").addEventListener("click", startNextFranchiseSeason);
 document.getElementById("franchiseTrainingPositionSelect").addEventListener("change", () => {
+  stopFranchiseTrainingDrill();
   refreshFranchiseTrainingChoices();
   renderFranchiseTraining();
 });
-document.getElementById("franchiseTrainingPlayerSelect").addEventListener("change", () => renderFranchiseTraining());
-document.getElementById("franchiseTrainingStatSelect").addEventListener("change", () => renderFranchiseTraining());
+document.getElementById("franchiseTrainingPlayerSelect").addEventListener("change", () => { stopFranchiseTrainingDrill(); renderFranchiseTraining(); });
+document.getElementById("franchiseTrainingStatSelect").addEventListener("change", () => { stopFranchiseTrainingDrill(); renderFranchiseTraining(); });
 document.getElementById("franchiseQuickTrainButton").addEventListener("click", () => completeFranchiseTraining(null, "simulated"));
 document.getElementById("franchisePlayTrainingButton").addEventListener("click", startFranchiseTrainingDrill);
 document.getElementById("franchiseDrillHitButton").addEventListener("click", resolveFranchiseTrainingDrill);
 document.getElementById("franchiseDrillCancelButton").addEventListener("click", stopFranchiseTrainingDrill);
 document.addEventListener("keydown", event => {
-  if (franchiseTrainingDrillActive && (event.code === "Space" || event.code === "Enter") && !event.repeat) {
+  if (franchiseTrainingDrillActive && franchiseTrainingDrillMode === "power") {
+    handleFranchisePowerKey(event);
+    return;
+  }
+  if (franchiseTrainingDrillActive && franchiseTrainingDrillMode === "awareness" && (event.code === "Space" || event.code === "Enter") && !event.repeat) {
     event.preventDefault();
     resolveFranchiseTrainingDrill();
   }
 });
+document.getElementById("franchiseLineupConfirmButton").addEventListener("click", confirmFranchiseLineupSelection);
+document.getElementById("franchiseLineupCancelButton").addEventListener("click", cancelFranchiseLineupSelection);
+for (const id of franchiseLineupSelectIds) document.getElementById(id).addEventListener("change", updateFranchiseLineupOptionLocks);
 document.getElementById("franchiseDraftBoard").addEventListener("click", event => {
   const button = event.target.closest("[data-franchise-draft-prospect-id]");
   if (button) handleFranchiseDraftSelection(button.dataset.franchiseDraftProspectId);
