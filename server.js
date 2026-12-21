@@ -481,9 +481,9 @@ const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
 const AI_QB_THROW_DELAY_MS = 2500;
 
 const AI_ROUTES = [
-  { name: "SHORT COMEBACK", points: [[55,0],[105,0],[130,0],[105,0]] },
-  { name: "SHORT COMEBACK", points: [[55,0],[100,-10],[125,-10],[100,-10]] },
-  { name: "SHORT COMEBACK", points: [[55,0],[100,10],[125,10],[100,10]] },
+  { name: "SHORT COMEBACK", points: [[45,0],[110,0],[155,0],[75,0]] },
+  { name: "SHORT COMEBACK", points: [[45,-10],[105,-10],[150,-10],[70,-10]] },
+  { name: "SHORT COMEBACK", points: [[45,10],[105,10],[150,10],[70,10]] },
   { name: "QUICK OUT", points: [[70,0],[125,0],[125,-75],[175,-75]] },
   { name: "QUICK OUT", points: [[70,0],[125,0],[125,75],[175,75]] },
   { name: "SLANT", points: [[75,0],[145,-45],[230,-90]] },
@@ -599,26 +599,30 @@ function otherTeam(team) {
   return team === "A" ? "B" : "A";
 }
 
-function getDirection(team) {
-  return team === "A" ? 1 : -1;
+function franchisePhysicalTeam(team, room = null) {
+  return room?.franchiseMode && room.franchiseFlipField ? otherTeam(team) : team;
 }
 
-function getOwnEnd(team) {
-  return team === "A" ? FIELD_START : FIELD_END;
+function getDirection(team, room = null) {
+  return franchisePhysicalTeam(team, room) === "A" ? 1 : -1;
 }
 
-function getTargetEnd(team) {
-  return team === "A" ? FIELD_END : FIELD_START;
+function getOwnEnd(team, room = null) {
+  return getDirection(team, room) === 1 ? FIELD_START : FIELD_END;
 }
 
-function hasReachedMidfield(team, spot) {
-  return team === "A" ? spot >= MIDFIELD : spot <= MIDFIELD;
+function getTargetEnd(team, room = null) {
+  return getDirection(team, room) === 1 ? FIELD_END : FIELD_START;
 }
 
-function getDistanceToTargetYards(team, spot) {
+function hasReachedMidfield(team, spot, room = null) {
+  return getDirection(team, room) === 1 ? spot >= MIDFIELD : spot <= MIDFIELD;
+}
+
+function getDistanceToTargetYards(team, spot, room = null) {
   return Math.max(
     0,
-    Math.abs(getTargetEnd(team) - spot) / PIXELS_PER_YARD
+    Math.abs(getTargetEnd(team, room) - spot) / PIXELS_PER_YARD
   );
 }
 
@@ -913,7 +917,7 @@ function canPlayerSeeRoute(room, viewer) {
 function getRoutePreview(room) {
   if (room.playEnded || room.hasCaughtBall) return [];
 
-  const direction = getDirection(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
   return getAIReceivers(room).filter(receiver =>
     receiver.route && Array.isArray(receiver.route.points) && receiver.route.points.length
   ).map(receiver => {
@@ -1052,7 +1056,7 @@ function roomInfo(room, viewer = null) {
     teamAScore: room.teamAScore,
     teamBScore: room.teamBScore,
     possessionTeam: room.possessionTeam,
-    offenseDirection: getDirection(room.possessionTeam),
+    offenseDirection: getDirection(room.possessionTeam, room),
     quarter: room.quarter,
     overtime: room.overtime,
     overtimeNumber: room.overtimeNumber,
@@ -1146,6 +1150,7 @@ function setAIRoute(receiver, route) {
   receiver.routeStartX = receiver.x;
   receiver.routeStartY = receiver.y;
   receiver.routeFinished = false;
+  receiver.routePauseUntil = 0;
   receiver.vx = 0;
   receiver.vy = 0;
 }
@@ -1172,7 +1177,7 @@ function assignNextAIRoute(room) {
 function resetPositions(room) {
   syncRoles(room);
 
-  const direction = getDirection(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
   const receivers = getReceivers(room);
   const defenders = getDefenders(room);
 
@@ -1282,7 +1287,8 @@ function offerFieldGoalDecision(room) {
   room.fieldGoalDistance = Math.round(
     getDistanceToTargetYards(
       room.possessionTeam,
-      room.lineOfScrimmage
+      room.lineOfScrimmage,
+      room
     ) + 17
   );
 
@@ -1293,7 +1299,7 @@ function offerFieldGoalDecision(room) {
     possessionTeam: room.possessionTeam,
     distance: room.fieldGoalDistance,
     lineOfScrimmage: room.lineOfScrimmage,
-    offenseDirection: getDirection(room.possessionTeam)
+    offenseDirection: getDirection(room.possessionTeam, room)
   });
 
   updateRoom(room);
@@ -1620,8 +1626,8 @@ function checkForTackle(room) {
     return;
   }
 
-  const direction = getDirection(room.possessionTeam);
-  const targetEnd = getTargetEnd(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
+  const targetEnd = getTargetEnd(room.possessionTeam, room);
 
   if (
     (direction === 1 && carrier.x >= targetEnd) ||
@@ -1663,11 +1669,12 @@ function resetDriveAt(room, spot) {
 
   room.midfieldReached = hasReachedMidfield(
     room.possessionTeam,
-    room.lineOfScrimmage
+    room.lineOfScrimmage,
+    room
   );
 
   const target = room.midfieldReached
-    ? getTargetEnd(room.possessionTeam)
+    ? getTargetEnd(room.possessionTeam, room)
     : MIDFIELD;
 
   room.yardsToGo = Math.max(
@@ -1999,7 +2006,7 @@ async function beginNextPossession(room, spot, options = {}) {
       quarter: room.quarter,
       overtime: false,
       overtimeNumber: 0,
-      offenseDirection: getDirection(room.possessionTeam),
+      offenseDirection: getDirection(room.possessionTeam, room),
       lineOfScrimmage: room.lineOfScrimmage,
       gameMode: room.gameMode
     });
@@ -2025,7 +2032,7 @@ async function beginNextPossession(room, spot, options = {}) {
       // at the return tackle spot. At halftime (end of Q2), reset
       // the ball to Team A's goal line instead.
       if (!options.interceptionReturn || endingQuarter === 2) {
-        spot = getOwnEnd("A");
+        spot = getOwnEnd("A", room);
       } else {
         spot = Math.max(FIELD_START, Math.min(FIELD_END, spot));
       }
@@ -2041,7 +2048,7 @@ async function beginNextPossession(room, spot, options = {}) {
       room.possessionTeam = "A";
       spot = options.interceptionReturn
         ? Math.max(FIELD_START, Math.min(FIELD_END, spot))
-        : getOwnEnd("A");
+        : getOwnEnd("A", room);
     } else {
       if (room.teamAScore !== room.teamBScore) {
         await finishGame(room);
@@ -2051,7 +2058,7 @@ async function beginNextPossession(room, spot, options = {}) {
       room.overtimeNumber++;
       room.possessionsCompleted = { A: false, B: false };
       room.possessionTeam = "A";
-      spot = getOwnEnd("A");
+      spot = getOwnEnd("A", room);
     }
   } else {
     room.possessionTeam = nextTeam;
@@ -2071,7 +2078,7 @@ async function beginNextPossession(room, spot, options = {}) {
     quarter: room.quarter,
     overtime: room.overtime,
     overtimeNumber: room.overtimeNumber,
-    offenseDirection: getDirection(room.possessionTeam),
+    offenseDirection: getDirection(room.possessionTeam, room),
     lineOfScrimmage: room.lineOfScrimmage,
     gameMode: room.gameMode
   });
@@ -2146,7 +2153,7 @@ function finishDown(room, reason) {
       updateRoom(room);
       scheduleTouchdownNextPossession(
         room,
-        getOwnEnd(originalOffense),
+        getOwnEnd(originalOffense, room),
         {
           completedPossessionTeam: returningTeam,
           nextPossessionTeam: originalOffense
@@ -2180,7 +2187,7 @@ function finishDown(room, reason) {
     updateRoom(room);
     scheduleTouchdownNextPossession(
       room,
-      getTargetEnd(room.possessionTeam)
+      getTargetEnd(room.possessionTeam, room)
     );
     return;
   }
@@ -2202,7 +2209,7 @@ function finishDown(room, reason) {
     return;
   }
 
-  const direction = getDirection(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
   let newSpot = room.lineOfScrimmage;
 
   if (reason === "tackled" && room.ballCarrier) {
@@ -2234,7 +2241,7 @@ function finishDown(room, reason) {
         updateRoom(room);
         scheduleTouchdownNextPossession(
           room,
-          getTargetEnd(room.possessionTeam)
+          getTargetEnd(room.possessionTeam, room)
         );
 
         return;
@@ -2254,7 +2261,7 @@ function finishDown(room, reason) {
 
   if (
     !room.midfieldReached &&
-    hasReachedMidfield(room.possessionTeam, newSpot)
+    hasReachedMidfield(room.possessionTeam, newSpot, room)
   ) {
     room.midfieldReached = true;
     room.down = 1;
@@ -2265,7 +2272,7 @@ function finishDown(room, reason) {
   room.lineOfScrimmage = newSpot;
 
   const target = room.midfieldReached
-    ? getTargetEnd(room.possessionTeam)
+    ? getTargetEnd(room.possessionTeam, room)
     : MIDFIELD;
 
   room.yardsToGo = Math.max(
@@ -2289,7 +2296,7 @@ function finishDown(room, reason) {
     yardsToGo: room.yardsToGo,
     lineOfScrimmage: room.lineOfScrimmage,
     midfieldReached: room.midfieldReached,
-    offenseDirection: getDirection(room.possessionTeam)
+    offenseDirection: getDirection(room.possessionTeam, room)
   });
 
   updateRoom(room);
@@ -2314,7 +2321,7 @@ function endPlay(room, reason) {
 
   const scorerId = room.ballCarrier || null;
   const carrier = scorerId ? getPlayer(room, scorerId) : null;
-  const direction = getDirection(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
   const tackledAtEndZone =
     reason === "tackled" &&
     !room.interceptionReturn &&
@@ -2611,11 +2618,12 @@ function throwPass(room, target, bullet = false, targetReceiverId = null) {
         room.down = 1;
         room.midfieldReached = hasReachedMidfield(
           returningTeam,
-          interceptor.x
+          interceptor.x,
+          room
         );
 
         const returnTarget = room.midfieldReached
-          ? getTargetEnd(returningTeam)
+          ? getTargetEnd(returningTeam, room)
           : MIDFIELD;
 
         room.yardsToGo = Math.max(
@@ -2648,7 +2656,7 @@ function throwPass(room, target, bullet = false, targetReceiverId = null) {
         if (passInfo?.passerId) {
           const yards = Math.round(
             (caughtBy.x - passInfo.lineOfScrimmage) *
-            getDirection(passInfo.offenseTeam) /
+            getDirection(passInfo.offenseTeam, room) /
             PIXELS_PER_YARD
           );
 
@@ -2745,8 +2753,8 @@ function moveToward(
 function updateAIReceiverOne(room, now, receiver) {
   if (!receiver) return;
 
-  const direction = getDirection(room.possessionTeam);
-  const targetEnd = getTargetEnd(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
+  const targetEnd = getTargetEnd(room.possessionTeam, room);
 
   if (
     room.ballInFlight &&
@@ -2799,6 +2807,12 @@ function updateAIReceiverOne(room, now, receiver) {
   let step = receiver.routeStep || 0;
 
   if (step >= receiver.route.points.length) {
+    if (receiver.routePauseUntil && now < receiver.routePauseUntil) {
+      receiver.vx = 0;
+      receiver.vy = 0;
+      return;
+    }
+    receiver.routePauseUntil = 0;
     const nextRoute = chooseAIRoute(receiver.route.name);
     setAIRoute(receiver, nextRoute);
     step = 0;
@@ -2829,6 +2843,13 @@ function updateAIReceiverOne(room, now, receiver) {
     step = receiver.routeStep;
 
     if (step >= receiver.route.points.length) {
+      if (String(receiver.route.name || "").toUpperCase().includes("COMEBACK")) {
+        receiver.routePauseUntil = now + 1000;
+        receiver.vx = 0;
+        receiver.vy = 0;
+        broadcastPlayerMove(room, receiver);
+        return;
+      }
       const nextRoute = chooseAIRoute(receiver.route.name);
       setAIRoute(receiver, nextRoute);
       step = 0;
@@ -2886,8 +2907,8 @@ function updateAI(room) {
   // logic here because that would spawn or move unrelated AI players.
   if (room.interceptionReturn) {
     const returnCarrier = getPlayer(room, room.ballCarrier);
-    const direction = getDirection(room.returningTeam);
-    const returnEnd = getTargetEnd(room.returningTeam);
+    const direction = getDirection(room.returningTeam, room);
+    const returnEnd = getTargetEnd(room.returningTeam, room);
 
     if (returnCarrier && returnCarrier.isAI) {
       if (
@@ -2917,7 +2938,7 @@ function updateAI(room) {
 
   const aiReceivers = getAIReceivers(room);
   const aiCornerbacks = getAICornerbacks(room);
-  const direction = getDirection(room.possessionTeam);
+  const direction = getDirection(room.possessionTeam, room);
 
   for (const receiver of aiReceivers) updateAIReceiverOne(room, now, receiver);
 
@@ -3092,7 +3113,7 @@ function createAIPlayers(room) {
         aiType: "cornerback",
         aiSlot: slot,
         role: "cb",
-        x: Math.max(FIELD_START, Math.min(FIELD_END, room.lineOfScrimmage + getDirection(room.possessionTeam) * 40)),
+        x: Math.max(FIELD_START, Math.min(FIELD_END, room.lineOfScrimmage + getDirection(room.possessionTeam, room) * 40)),
         y: slot === 1 ? 155 : 345,
         vx: 0,
         vy: 0,
@@ -3223,7 +3244,9 @@ function startNewRoomGame(room) {
   room.quarter = 1;
   room.overtime = false;
   room.overtimeNumber = 0;
-  room.possessionTeam = "A";
+  room.possessionTeam = room.franchiseMode
+    ? (room.franchiseFirstPossession || (Math.random() < 0.5 ? "A" : "B"))
+    : "A";
   room.possessionsCompleted = { A: false, B: false };
   room.teamAScore = 0;
   room.teamBScore = 0;
@@ -3234,7 +3257,7 @@ function startNewRoomGame(room) {
   room.pendingAIRoutes = {};
   room.pendingAIRoute = null;
 
-  resetDriveAt(room, getOwnEnd("A"));
+  resetDriveAt(room, getOwnEnd(room.possessionTeam, room));
   syncRoles(room);
   resetPositions(room);
 }
@@ -3362,6 +3385,10 @@ io.on("connection", socket => {
 
       gameMode: franchiseMode ? "full" : selectedMode,
       franchiseMode,
+      franchiseFlipField: Boolean(franchiseMode && settings.franchiseFlipField),
+      franchiseFirstPossession: franchiseMode && (settings.franchiseFirstPossession === "A" || settings.franchiseFirstPossession === "B")
+        ? settings.franchiseFirstPossession
+        : "A",
       franchiseRosterNames: franchiseMode ? franchiseRosterNames : null,
       franchisePlayerEffects: franchiseMode ? franchisePlayerEffects : {},
       franchisePlayerRatings: franchiseMode ? franchisePlayerRatings : {},
@@ -4009,7 +4036,7 @@ io.on("connection", socket => {
 
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    const direction = getDirection(room.possessionTeam);
+    const direction = getDirection(room.possessionTeam, room);
 
     let minX = FIELD_MIN_X;
     let maxX = FIELD_MAX_X;
@@ -4164,7 +4191,8 @@ io.on("connection", socket => {
       room.fieldGoalDistance = Math.round(
         getDistanceToTargetYards(
           room.possessionTeam,
-          room.lineOfScrimmage
+          room.lineOfScrimmage,
+          room
         ) + 17
       );
 
@@ -4172,7 +4200,7 @@ io.on("connection", socket => {
         possessionTeam: room.possessionTeam,
         distance: room.fieldGoalDistance,
         lineOfScrimmage: room.lineOfScrimmage,
-        offenseDirection: getDirection(room.possessionTeam)
+        offenseDirection: getDirection(room.possessionTeam, room)
       });
 
       updateRoom(room);
@@ -4207,7 +4235,8 @@ io.on("connection", socket => {
 
     const distanceYards = getDistanceToTargetYards(
       room.possessionTeam,
-      room.lineOfScrimmage
+      room.lineOfScrimmage,
+      room
     ) + 17;
 
     // Power is charged locally by the kicker, so network latency cannot
@@ -4277,7 +4306,7 @@ io.on("connection", socket => {
     room.playEnded = false;
     room.countdownStarted = false;
 
-    resetDriveAt(room, getOwnEnd(room.possessionTeam));
+    resetDriveAt(room, getOwnEnd(room.possessionTeam, room));
 
     for (const player of Object.values(room.players)) {
       player.ready = Boolean(
