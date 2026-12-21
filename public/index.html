@@ -2045,6 +2045,17 @@ button:disabled {
 .franchiseHistoryStatsDetails > summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 #franchiseStartNextSeasonButton { margin-top: 12px; }
 #franchiseOffseasonPlayerSelect { width: 100%; max-width: 520px; }
+.franchiseRecordSection { margin: 18px 0 24px; }
+.franchiseRecordSection > h3 { margin: 0 0 8px; color: #f2d06b; font-size: 15px; letter-spacing: .7px; }
+.franchiseRecordNote { color: #aebfcd; font-size: 11px; line-height: 1.5; margin: 0 0 10px; }
+.franchiseRecordGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.franchiseRecordTable { width: 100%; min-width: 720px; border-collapse: collapse; }
+.franchiseRecordTable th, .franchiseRecordTable td { padding: 9px 10px; border-bottom: 1px solid #344d60; text-align: left; white-space: nowrap; }
+.franchiseRecordTable th { color: #f2d06b; font-size: 10px; letter-spacing: .6px; }
+.franchiseRecordTable td { color: #e1e9ef; font-size: 11px; }
+.franchiseRecordHighlight { color: #ffe08a !important; font-weight: 1000; }
+.franchiseRecordEmpty { padding: 14px; border: 1px dashed #425c70; border-radius: 8px; color: #aebfcd; font-size: 12px; }
+@media (max-width: 700px) { .franchiseRecordGrid { grid-template-columns: 1fr; } }
 </style>
 </head>
 
@@ -2338,6 +2349,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="awards" role="tab" aria-selected="false">AWARDS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="records" role="tab" aria-selected="false">ALL-TIME RECORDS</button>
   </div>
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
@@ -2423,6 +2435,12 @@ button:disabled {
     </div>
     <h3 class="franchisePanelHeading">PAST SEASONS</h3>
     <div id="franchiseSeasonHistoryList" class="franchiseRecapList"></div>
+  </section>
+
+  <section id="franchiseRecordsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">ALL-TIME RECORDS BOOK</h3>
+    <p id="franchiseRecordsStatus" class="franchisePanelSubheading">Career records, single-season records, team history, and award legacies across every completed season.</p>
+    <div id="franchiseRecordsWrap"></div>
   </section>
 
   <div class="franchiseHubButtons">
@@ -3908,7 +3926,7 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 7,
+      version: 8,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -3954,7 +3972,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 7;
+    save.version = 8;
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     return true;
@@ -4713,8 +4731,256 @@ function createFranchiseSeasonArchive(save) {
     playerStats: cloneFranchiseData(save.playerStats || {}),
     regularSeasonPlayerStats: cloneFranchiseData(save.regularSeasonPlayerStats || {}),
     postseasonPlayerStats: cloneFranchiseData(save.postseasonPlayerStats || {}),
-    seasonAwards: cloneFranchiseData(save.seasonAwards)
+    seasonAwards: cloneFranchiseData(save.seasonAwards),
+    schedule: cloneFranchiseData(save.schedule || []),
+    playoffs: cloneFranchiseData(save.playoffs || null),
+    playoffQualifiers: cloneFranchiseData(save.playoffs?.seedings || []),
+    championshipTeams: cloneFranchiseData((save.playoffs?.rounds || []).find(round => round.id === "championship")?.matches?.[0]
+      ? [
+          (save.playoffs.rounds.find(round => round.id === "championship").matches[0].homeTeamId),
+          (save.playoffs.rounds.find(round => round.id === "championship").matches[0].awayTeamId)
+        ]
+      : []),
+    runnerUpId: (() => {
+      const finalMatch = (save.playoffs?.rounds || []).find(round => round.id === "championship")?.matches?.[0];
+      return finalMatch?.winnerId
+        ? (finalMatch.homeTeamId === finalMatch.winnerId ? finalMatch.awayTeamId : finalMatch.homeTeamId)
+        : null;
+    })()
   };
+}
+
+function getFranchiseRecordBookSeasons(save) {
+  const seasons = Array.isArray(save?.seasonHistory) ? [...save.seasonHistory] : [];
+  const currentSeasonNumber = Number(save?.season) || 1;
+  if (!seasons.some(item => Number(item.season) === currentSeasonNumber)) {
+    seasons.push(createFranchiseSeasonArchive(save));
+  }
+  return seasons.sort((a, b) => Number(a.season) - Number(b.season));
+}
+
+function getArchivedPlayerSeasonStats(archive, playerId) {
+  const current = archive?.playerStats?.[playerId];
+  if (current && typeof current === "object") return { ...emptyFranchisePlayerStats(), ...current };
+  const regular = archive?.regularSeasonPlayerStats?.[playerId] || {};
+  const postseason = archive?.postseasonPlayerStats?.[playerId] || {};
+  const combined = emptyFranchisePlayerStats();
+  for (const key of FRANCHISE_STAT_KEYS) {
+    combined[key] = (Number(regular[key]) || 0) + (Number(postseason[key]) || 0);
+  }
+  return combined;
+}
+
+function getFranchiseRecordBookData(save) {
+  const seasons = getFranchiseRecordBookSeasons(save);
+  const careerPlayers = new Map();
+  const seasonPlayerEntries = [];
+  const teams = new Map(FRANCHISE_TEAMS.map(team => [team.id, {
+    team, wins: 0, losses: 0, ties: 0, championships: 0, playoffAppearances: 0,
+    pointsFor: 0, pointsAgainst: 0, bestSeason: null, mostPointsSeason: null,
+    longestWinStreak: 0, championshipAppearances: 0
+  }]));
+  const awardCounts = new Map();
+
+  for (const archive of seasons) {
+    const seasonNumber = Number(archive.season) || 1;
+    const rosterById = new Map();
+    for (const leagueTeam of FRANCHISE_TEAMS) {
+      for (const player of archive.rosters?.[leagueTeam.id] || []) {
+        rosterById.set(player.id, { player, team: leagueTeam });
+        const stats = getArchivedPlayerSeasonStats(archive, player.id);
+        const seasonEntry = { player, team: leagueTeam, season: seasonNumber, stats };
+        seasonPlayerEntries.push(seasonEntry);
+        const key = player.id || `${leagueTeam.id}:${player.position}:${player.name}`;
+        let career = careerPlayers.get(key);
+        if (!career) {
+          career = { player: { ...player }, team: leagueTeam, stats: emptyFranchisePlayerStats() };
+          careerPlayers.set(key, career);
+        }
+        career.player = { ...player };
+        career.team = leagueTeam;
+        for (const statKey of FRANCHISE_STAT_KEYS) {
+          career.stats[statKey] += Number(stats[statKey]) || 0;
+        }
+      }
+    }
+
+    for (const row of (archive.standings || [])) {
+      const teamRecord = teams.get(row.teamId);
+      if (!teamRecord) continue;
+      const wins = Number(row.wins) || 0;
+      const losses = Number(row.losses) || 0;
+      const ties = Number(row.ties) || 0;
+      const pointsFor = Number(row.pointsFor) || 0;
+      const pointsAgainst = Number(row.pointsAgainst) || 0;
+      teamRecord.wins += wins;
+      teamRecord.losses += losses;
+      teamRecord.ties += ties;
+      teamRecord.pointsFor += pointsFor;
+      teamRecord.pointsAgainst += pointsAgainst;
+      const games = wins + losses + ties;
+      const winPct = games ? (wins + ties * 0.5) / games : 0;
+      const best = teamRecord.bestSeason;
+      if (!best || winPct > best.winPct || (winPct === best.winPct && wins > best.wins)) {
+        teamRecord.bestSeason = { season: seasonNumber, wins, losses, ties, winPct };
+      }
+      const pointsBest = teamRecord.mostPointsSeason;
+      if (!pointsBest || pointsFor > pointsBest.pointsFor) {
+        teamRecord.mostPointsSeason = { season: seasonNumber, pointsFor };
+      }
+    }
+
+    if (archive.championId && teams.has(archive.championId)) teams.get(archive.championId).championships++;
+    const qualifiers = Array.isArray(archive.playoffQualifiers)
+      ? archive.playoffQualifiers
+      : (archive.standings || []).slice(0, 8).map(row => row.teamId);
+    for (const teamId of qualifiers) {
+      if (teams.has(teamId)) teams.get(teamId).playoffAppearances++;
+    }
+    for (const teamId of (archive.championshipTeams || [])) {
+      if (teams.has(teamId)) teams.get(teamId).championshipAppearances++;
+    }
+
+    // Calculate the longest known winning streak from archived weekly results.
+    if (Array.isArray(archive.schedule)) {
+      const streaks = new Map(FRANCHISE_TEAMS.map(team => [team.id, 0]));
+      const chronologicalGames = [...archive.schedule]
+        .sort((a, b) => Number(a.week) - Number(b.week))
+        .flatMap(week => week.games || []);
+      // Append playoff rounds after the regular season to track postseason streaks too.
+      for (const round of (archive.playoffs?.rounds || [])) {
+        chronologicalGames.push(...(round.matches || []));
+      }
+      for (const game of chronologicalGames) {
+        if (!game.played || !Number.isFinite(Number(game.homeScore)) || !Number.isFinite(Number(game.awayScore))) continue;
+        const homeWon = Number(game.homeScore) > Number(game.awayScore);
+        const awayWon = Number(game.awayScore) > Number(game.homeScore);
+        const homeStreak = homeWon ? (streaks.get(game.homeTeamId) || 0) + 1 : 0;
+        const awayStreak = awayWon ? (streaks.get(game.awayTeamId) || 0) + 1 : 0;
+        streaks.set(game.homeTeamId, homeStreak);
+        streaks.set(game.awayTeamId, awayStreak);
+        const homeRecord = teams.get(game.homeTeamId);
+        const awayRecord = teams.get(game.awayTeamId);
+        if (homeRecord) homeRecord.longestWinStreak = Math.max(homeRecord.longestWinStreak, homeStreak);
+        if (awayRecord) awayRecord.longestWinStreak = Math.max(awayRecord.longestWinStreak, awayStreak);
+      }
+    }
+
+    const addHonor = (playerId, label) => {
+      if (!playerId) return;
+      const entry = awardCounts.get(playerId) || { MVP: 0, OPOY: 0, DPOY: 0, firstTeam: 0, secondTeam: 0 };
+      entry[label] = (entry[label] || 0) + 1;
+      awardCounts.set(playerId, entry);
+    };
+    for (const award of (archive.seasonAwards?.winners || [])) {
+      if (award.winner?.playerId) addHonor(award.winner.playerId, award.id === "mvp" ? "MVP" : award.id === "opoy" ? "OPOY" : award.id === "dpoy" ? "DPOY" : "otherAwards");
+    }
+    for (const position of ["QB", "WR", "CB"]) {
+      for (const player of (archive.seasonAwards?.firstTeam?.[position] || [])) addHonor(player.playerId, "firstTeam");
+      for (const player of (archive.seasonAwards?.secondTeam?.[position] || [])) addHonor(player.playerId, "secondTeam");
+    }
+  }
+
+  return {
+    seasons,
+    careerPlayers: [...careerPlayers.values()],
+    seasonPlayerEntries,
+    teams: [...teams.values()],
+    awardCounts,
+    hasAnyStats: seasonPlayerEntries.some(entry => entry.stats.gamesPlayed > 0)
+  };
+}
+
+function renderFranchiseRecordBook() {
+  const status = document.getElementById("franchiseRecordsStatus");
+  const wrap = document.getElementById("franchiseRecordsWrap");
+  if (!status || !wrap || !activeFranchise) return;
+  const data = getFranchiseRecordBookData(activeFranchise);
+  status.textContent = `All-time records across ${data.seasons.length} season${data.seasons.length === 1 ? "" : "s"}. The current season is included; unfinished season records are provisional.`;
+
+  const playerName = entry => `${entry.player.name} (${entry.team.name})`;
+  const careerCategories = [
+    { title: "CAREER PASSING YARDS", key: "passingYards", position: "QB" },
+    { title: "CAREER RECEIVING YARDS", key: "receivingYards", position: "WR" },
+    { title: "CAREER TOTAL TOUCHDOWNS", key: "totalTouchdowns", position: "all" },
+    { title: "CAREER TACKLES", key: "tackles", position: "CB" },
+    { title: "CAREER DEFENSIVE INTERCEPTIONS", key: "defensiveInterceptions", position: "CB" }
+  ];
+  const seasonCategories = [
+    { title: "SINGLE-SEASON PASSING YARDS", key: "passingYards", position: "QB" },
+    { title: "SINGLE-SEASON RECEIVING YARDS", key: "receivingYards", position: "WR" },
+    { title: "SINGLE-SEASON TOTAL TOUCHDOWNS", key: "totalTouchdowns", position: "all" },
+    { title: "SINGLE-SEASON TACKLES", key: "tackles", position: "CB" },
+    { title: "SINGLE-SEASON DEFENSIVE INTERCEPTIONS", key: "defensiveInterceptions", position: "CB" }
+  ];
+  const statValue = (entry, key) => key === "totalTouchdowns"
+    ? (Number(entry.stats.passingTouchdowns) || 0) + (Number(entry.stats.receivingTouchdowns) || 0)
+    : Number(entry.stats[key]) || 0;
+  const renderPlayerRecords = (entries, categories, singleSeason) => categories.map(category => {
+    const eligible = entries.filter(entry =>
+      (category.position === "all" || entry.player.position === category.position) &&
+      entry.stats.gamesPlayed > 0 && statValue(entry, category.key) > 0
+    ).sort((a, b) => statValue(b, category.key) - statValue(a, category.key) || a.player.name.localeCompare(b.player.name));
+    const top = eligible.slice(0, 3);
+    return `<article class="franchiseStatLeaderCard"><h4>${category.title}</h4>${top.length ? top.map((entry, index) =>
+      `<div class="franchiseStatLeaderRow"><span>${index + 1}. ${playerName(entry)}<small>${singleSeason ? `Season ${entry.season} • ${entry.player.position}` : `${entry.player.position} • ${entry.stats.gamesPlayed} games`}</small></span><strong>${statValue(entry, category.key).toLocaleString()}</strong></div>`
+    ).join("") : `<p class="franchiseRecordNote">No recorded stats yet.</p>`}</article>`;
+  }).join("");
+
+  const careerEntries = data.careerPlayers.map(entry => ({ ...entry, stats: { ...entry.stats } }));
+  const teamRows = [...data.teams].sort((a, b) => b.championships - a.championships || b.wins - a.wins || a.team.name.localeCompare(b.team.name)).map(entry => {
+    const best = entry.bestSeason ? `${entry.bestSeason.wins}-${entry.bestSeason.losses}-${entry.bestSeason.ties} (S${entry.bestSeason.season})` : "—";
+    return `<tr><td>${entry.team.city} ${entry.team.name}</td><td>${entry.championships}</td><td>${entry.championshipAppearances}</td><td>${entry.playoffAppearances}</td><td>${entry.wins}-${entry.losses}-${entry.ties}</td><td>${best}</td><td>${entry.mostPointsSeason ? `${entry.mostPointsSeason.pointsFor} (S${entry.mostPointsSeason.season})` : "—"}</td><td>${entry.longestWinStreak || "—"}</td></tr>`;
+  }).join("");
+
+  const careerAwards = careerEntries.map(entry => {
+    const honors = data.awardCounts.get(entry.player.id) || {};
+    const awardTotal = (honors.MVP || 0) + (honors.OPOY || 0) + (honors.DPOY || 0) + (honors.firstTeam || 0) + (honors.secondTeam || 0);
+    return { ...entry, honors, awardTotal };
+  }).filter(entry => entry.awardTotal > 0).sort((a, b) => b.awardTotal - a.awardTotal || (b.honors.MVP || 0) - (a.honors.MVP || 0));
+  const awardRows = careerAwards.slice(0, 12).map(entry => `<tr><td>${entry.player.name}</td><td>${entry.team.city} ${entry.team.name}</td><td>${entry.honors.MVP || 0}</td><td>${entry.honors.OPOY || 0}</td><td>${entry.honors.DPOY || 0}</td><td>${entry.honors.firstTeam || 0}</td><td>${entry.honors.secondTeam || 0}</td></tr>`).join("");
+
+  const championRows = data.seasons.slice().sort((a, b) => Number(b.season) - Number(a.season)).map(archive => {
+    const champion = FRANCHISE_TEAMS.find(item => item.id === archive.championId);
+    const runnerUp = FRANCHISE_TEAMS.find(item => item.id === archive.runnerUpId);
+    const mvp = archive.seasonAwards?.winners?.find(award => award.id === "mvp")?.winner;
+    return `<tr><td>${archive.season}</td><td>${champion ? `${champion.city} ${champion.name}` : "Not decided"}</td><td>${runnerUp ? `${runnerUp.city} ${runnerUp.name}` : "—"}</td><td>${mvp?.playerName || "—"}</td></tr>`;
+  }).join("");
+
+  const leagueRecords = [
+    { title: "MOST CHAMPIONSHIPS", value: [...data.teams].sort((a, b) => b.championships - a.championships)[0], metric: entry => entry.championships, display: entry => `${entry.team.city} ${entry.team.name} • ${entry.championships}` },
+    { title: "MOST ALL-TIME WINS", value: [...data.teams].sort((a, b) => b.wins - a.wins)[0], metric: entry => entry.wins, display: entry => `${entry.team.city} ${entry.team.name} • ${entry.wins}` },
+    { title: "MOST PLAYOFF APPEARANCES", value: [...data.teams].sort((a, b) => b.playoffAppearances - a.playoffAppearances)[0], metric: entry => entry.playoffAppearances, display: entry => `${entry.team.city} ${entry.team.name} • ${entry.playoffAppearances}` },
+    { title: "LONGEST WINNING STREAK", value: [...data.teams].sort((a, b) => b.longestWinStreak - a.longestWinStreak)[0], metric: entry => entry.longestWinStreak, display: entry => `${entry.team.city} ${entry.team.name} • ${entry.longestWinStreak} games` }
+  ];
+  const leagueRecordCards = leagueRecords.map(record => `<article class="franchiseStatLeaderCard"><h4>${record.title}</h4><strong>${record.value && record.metric(record.value) > 0 ? record.display(record.value) : "No record yet"}</strong></article>`).join("");
+
+  wrap.innerHTML = `
+    <section class="franchiseRecordSection">
+      <h3>CAREER PLAYER RECORDS</h3>
+      <p class="franchiseRecordNote">Totals combine every archived season for players who have remained in the league. Touchdowns combine passing and receiving touchdowns.</p>
+      <div class="franchiseRecordGrid">${renderPlayerRecords(careerEntries, careerCategories, false)}</div>
+    </section>
+    <section class="franchiseRecordSection">
+      <h3>SINGLE-SEASON PLAYER RECORDS</h3>
+      <p class="franchiseRecordNote">Best individual season totals from every available season. The current unfinished season is provisional.</p>
+      <div class="franchiseRecordGrid">${renderPlayerRecords(data.seasonPlayerEntries, seasonCategories, true)}</div>
+    </section>
+    <section class="franchiseRecordSection">
+      <h3>TEAM / LEAGUE RECORDS</h3>
+      <div class="franchiseRecordGrid">${leagueRecordCards}</div>
+      <p class="franchiseRecordNote">Full team totals include regular-season standings. Playoff results are reflected in championships and championship appearances.</p>
+      <div class="franchiseStatTableWrap"><table class="franchiseRecordTable"><thead><tr><th>TEAM</th><th>TITLES</th><th>FINAL APPS</th><th>PLAYOFFS</th><th>ALL-TIME RECORD</th><th>BEST SEASON</th><th>MOST POINTS IN SEASON</th><th>LONGEST WIN STREAK*</th></tr></thead><tbody>${teamRows}</tbody></table></div>
+      <p class="franchiseRecordNote">*Winning streaks include regular-season and playoff results when those game results were archived. Older seasons created before this update may not have streak data.</p>
+    </section>
+    <section class="franchiseRecordSection">
+      <h3>ALL-TIME AWARD LEADERS</h3>
+      <div class="franchiseStatTableWrap"><table class="franchiseRecordTable"><thead><tr><th>PLAYER</th><th>TEAM</th><th>MVP</th><th>OPOY</th><th>DPOY</th><th>FIRST TEAM</th><th>SECOND TEAM</th></tr></thead><tbody>${awardRows || `<tr><td colspan="7">No completed award seasons yet.</td></tr>`}</tbody></table></div>
+    </section>
+    <section class="franchiseRecordSection">
+      <h3>CHAMPIONSHIP HISTORY</h3>
+      <div class="franchiseStatTableWrap"><table class="franchiseRecordTable"><thead><tr><th>SEASON</th><th>CHAMPION</th><th>RUNNER-UP</th><th>MVP</th></tr></thead><tbody>${championRows}</tbody></table></div>
+    </section>`;
 }
 
 function renderFranchiseHistory(team) {
@@ -4915,7 +5181,7 @@ function selectFranchiseTeam(teamId) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps", "history"];
+  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -5206,6 +5472,7 @@ function showFranchiseHub() {
   renderFranchiseAwards(team);
   renderFranchiseRecaps(team);
   renderFranchiseHistory(team);
+  renderFranchiseRecordBook();
   setFranchiseView("overview");
 }
 
@@ -5670,7 +5937,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 7,
+    version: 8,
     teamId: selectedFranchiseTeam.id,
     season: 1,
     wins: 0,
