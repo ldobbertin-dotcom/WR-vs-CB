@@ -1070,19 +1070,28 @@ function broadcastResetPositions(room) {
 }
 
 function chooseAIRoute(excludeName = null) {
-  // Favor routes that keep the AI receiver moving downfield instead of
-  // ending after a tiny comeback or quick-out pattern.
-  const longRoutes = AI_ROUTES.filter(route => {
+  // Mix in short concepts regularly instead of filtering them out entirely.
+  // Around 30% of route assignments are short routes; the rest are medium/deep.
+  const shortRoutes = AI_ROUTES.filter(route => {
     const lastPoint = route.points[route.points.length - 1];
-    return lastPoint && lastPoint[0] >= 220 && route.name !== excludeName;
+    return lastPoint && lastPoint[0] < 220;
+  });
+  const longerRoutes = AI_ROUTES.filter(route => {
+    const lastPoint = route.points[route.points.length - 1];
+    return lastPoint && lastPoint[0] >= 220;
   });
 
-  const pool = longRoutes.length
-    ? longRoutes
-    : AI_ROUTES.filter(route => route.name !== excludeName);
+  const chooseFrom = routes => {
+    const differentRoute = routes.filter(route => route.name !== excludeName);
+    const choices = differentRoute.length ? differentRoute : routes;
+    return choices[Math.floor(Math.random() * choices.length)];
+  };
 
-  const choices = pool.length ? pool : AI_ROUTES;
-  return choices[Math.floor(Math.random() * choices.length)];
+  if (shortRoutes.length && Math.random() < 0.30) {
+    return chooseFrom(shortRoutes);
+  }
+
+  return chooseFrom(longerRoutes.length ? longerRoutes : AI_ROUTES);
 }
 
 function setAIRoute(receiver, route) {
@@ -2787,7 +2796,8 @@ function updateAIReceiverOne(room, now, receiver) {
 }
 
 function updateAI(room) {
-  if (!room.playStarted || room.playEnded) return;
+  // Never let AI players drift during the pre-snap / countdown period.
+  if (!room.playStarted || room.playEnded || room.countdownStarted) return;
 
   const now = Date.now();
 
@@ -2878,16 +2888,23 @@ function updateAI(room) {
           return b < a ? current : closest;
         });
         assignedReceivers.add(receiver.id);
+        // Keep the defender at his starting leverage until the receiver
+        // actually releases downfield. Without this floor, the CB chases the
+        // WR's pre-snap spot behind the line, then has to recover once the
+        // route begins and gets left trailing the play.
+        const startingLeverageX = room.lineOfScrimmage + direction * 40;
+        const coverageLead = receiver.isAI ? AI_CB_AI_WR_LEAD : 16;
+        const receiverLeadX = receiver.x + direction * coverageLead;
+        targetX = direction === 1
+          ? Math.max(startingLeverageX, receiverLeadX)
+          : Math.min(startingLeverageX, receiverLeadX);
+
         if (receiver.isAI) {
-          // Play over the top of AI receivers instead of trailing behind them.
-          // The small cushion helps prevent go-routes from turning into
-          // automatic uncontested deep completions.
-          targetX = receiver.x + direction * AI_CB_AI_WR_LEAD;
+          // AI-vs-AI coverage stays slightly stronger over the top.
           targetY = receiver.y + (receiver.y < 250 ? 10 : -10);
           speed = AI_CB_AI_WR_COVER_SPEED;
         } else {
-          // Preserve the existing softer coverage against human receivers.
-          targetX = receiver.x - direction * 16;
+          // Keep the standard, softer coverage speed against human WRs.
           targetY = receiver.y + (receiver.y < 250 ? 18 : -18);
           speed = AI_CB_COVER_SPEED;
         }
