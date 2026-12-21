@@ -700,9 +700,22 @@ function getEffectiveRole(room, player) {
     return "qb";
   }
 
+  // During an interception return, keep a user-selected Franchise WR on
+  // the field as a defender so they can chase the interceptor. Normally the
+  // human avatar only fills the selected offense or defense role.
+  if (
+    room.franchiseMode &&
+    player.team === "A" &&
+    room.interceptionReturn &&
+    room.interceptionOffense === "A" &&
+    player.offensiveRole === "wr"
+  ) {
+    return "cb";
+  }
+
   // Franchise control is selected independently for offense and defense.
-  // The one human avatar is only active on the selected side; the opposite
-  // side is handled by the AI when its selection is NONE.
+  // The one human avatar is only active on the selected side outside of an
+  // interception return; the opposite side is handled by the AI.
   if (room.franchiseMode && player.team === "A") {
     if (room.possessionTeam === "A") {
       return room.franchiseOffensePlayerRole || "inactive";
@@ -1655,7 +1668,14 @@ function getPlayerStatName(room, playerId) {
         return room.franchiseDefensePlayerName || room.franchiseOffensePlayerName || "Player";
       }
       const activeRole = getEffectiveRole(room, human);
-      if (activeRole === "cb") return room.franchiseDefensePlayerName || "Player";
+      if (activeRole === "cb") {
+        const isOffenseWRChasingPick =
+          room.interceptionReturn &&
+          room.interceptionOffense === "A" &&
+          human.offensiveRole === "wr";
+        return room.franchiseDefensePlayerName ||
+          (isOffenseWRChasingPick ? room.franchiseOffensePlayerName : "Player");
+      }
       if (activeRole === "qb" || activeRole === "wr") return room.franchiseOffensePlayerName || "Player";
       return room.franchiseOffensePlayerName || room.franchiseDefensePlayerName || "Player";
     }
@@ -2049,21 +2069,20 @@ function finishDown(room, reason) {
         points: 7
       });
 
-      // The intercepted team's drive is the possession that just ended.
-      // Award the next scheduled possession to the team that returned the pick,
-      // otherwise the original offense can receive back-to-back possessions.
-      // This keeps the one-possession-per-team-per-quarter format consistent.
-      room.possessionTeam = returningTeam;
+      // A pick-six is a defensive touchdown. After the score, the team that
+      // threw the interception receives the next possession, just like the
+      // team that conceded a regular touchdown. Mark the scoring defense's
+      // possession as complete and hand the ball back to the original offense.
+      room.possessionTeam = originalOffense;
 
-      // Keep the scorer on the field while the touchdown popup and
-      // celebration play before the next possession begins.
+      // Keep the correct receiving team active during the touchdown popup.
       updateRoom(room);
       scheduleTouchdownNextPossession(
         room,
-        getTargetEnd(returningTeam),
+        getOwnEnd(originalOffense),
         {
-          completedPossessionTeam: originalOffense,
-          nextPossessionTeam: returningTeam
+          completedPossessionTeam: returningTeam,
+          nextPossessionTeam: originalOffense
         }
       );
       return;
