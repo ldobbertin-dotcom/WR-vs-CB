@@ -7293,8 +7293,12 @@ function drawField(replayFrame = null, drawingContext = ctx) {
 
       if (player.isAutomatic) label = "AUTO QB";
       if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
-      if (playerId.startsWith("AI_WR")) label = player.routeName || "WR " + player.team;
-      if (playerId.startsWith("AI_CB")) label = "CB " + player.team;
+      if (playerId.startsWith("AI_WR")) {
+        label = player.name || player.chatName || "WR " + player.team;
+      }
+      if (playerId.startsWith("AI_CB")) {
+        label = player.name || player.chatName || "CB " + player.team;
+      }
       if (player.id === renderBallCarrier && renderInterceptionReturnActive) {
         label = "RETURNER";
       }
