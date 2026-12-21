@@ -2128,6 +2128,37 @@ button:disabled {
 .franchiseRecordHighlight { color: #ffe08a !important; font-weight: 1000; }
 .franchiseRecordEmpty { padding: 14px; border: 1px dashed #425c70; border-radius: 8px; color: #aebfcd; font-size: 12px; }
 @media (max-width: 700px) { .franchiseRecordGrid { grid-template-columns: 1fr; } }
+
+
+/* Franchise management events */
+#franchiseManagementEvent {
+  position: fixed; inset: 0; z-index: 12000; display: none; align-items: center;
+  justify-content: center; padding: 18px; background: rgba(3, 10, 18, .86);
+}
+#franchiseManagementCard {
+  width: min(620px, 100%); max-height: min(88vh, 780px); overflow: auto;
+  background: linear-gradient(155deg, #172b3d, #0c1723); color: #f3f7fb;
+  border: 1px solid #54718a; border-radius: 18px; padding: 24px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.48);
+}
+#franchiseManagementEyebrow { color: #7fc4ff; font-size: 11px; font-weight: 900; letter-spacing: 2px; }
+#franchiseManagementTitle { margin: 9px 0 12px; font-size: clamp(22px, 4vw, 31px); line-height: 1.1; }
+#franchiseManagementBody { color: #d7e2ec; line-height: 1.55; white-space: pre-line; margin: 0 0 18px; }
+#franchiseManagementChoices { display: grid; grid-template-columns: 1fr; gap: 9px; }
+.franchiseManagementChoice {
+  width: 100%; text-align: left; border: 1px solid #56758e; border-radius: 11px;
+  background: #203b51; color: white; padding: 13px 15px; font-weight: 800; cursor: pointer;
+}
+.franchiseManagementChoice:hover { background: #2a4c67; border-color: #8ccaff; }
+.franchiseManagementChoice small { display: block; margin-top: 4px; color: #bfd0dd; font-weight: 500; line-height: 1.35; }
+.franchiseManagementMeter { height: 13px; background: #1b2b39; border: 1px solid #446078; border-radius: 999px; overflow: hidden; margin: 9px 0 5px; }
+#franchiseOwnerApprovalFill { height: 100%; width: 75%; background: #46b879; transition: width .2s ease; }
+.franchiseManagementMetricRow { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.franchiseManagementHistoryItem { padding: 10px 12px; margin: 8px 0; border: 1px solid #344d60; border-radius: 9px; background: rgba(255,255,255,.035); }
+.franchiseManagementHistoryItem strong { display:block; margin-bottom:4px; }
+.franchiseManagementSubtle { color: #aebfcd; font-size: 13px; }
+.franchiseManagementDanger { color: #ffb1a9; }
+
 </style>
 </head>
 
@@ -2422,6 +2453,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="records" role="tab" aria-selected="false">ALL-TIME RECORDS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="management" role="tab" aria-selected="false">TEAM MANAGEMENT</button>
   </div>
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
@@ -2514,6 +2546,26 @@ button:disabled {
     <h3 class="franchisePanelHeading">ALL-TIME RECORDS BOOK</h3>
     <p id="franchiseRecordsStatus" class="franchisePanelSubheading">Career records, single-season records, team history, and award legacies across every completed season.</p>
     <div id="franchiseRecordsWrap"></div>
+  </section>
+
+  <section id="franchiseManagementPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">TEAM MANAGEMENT</h3>
+    <p class="franchisePanelSubheading">Your decisions affect player relationships, owner confidence, and your job security.</p>
+    <div class="franchiseOverviewCard" style="margin-bottom:14px">
+      <div class="franchiseManagementMetricRow"><strong>OWNER APPROVAL</strong><strong id="franchiseOwnerApprovalLabel">75 / 100</strong></div>
+      <div class="franchiseManagementMeter"><div id="franchiseOwnerApprovalFill"></div></div>
+      <div id="franchiseOwnerApprovalStatus" class="franchiseManagementSubtle">The owner is satisfied with your work.</div>
+      <div id="franchiseJobSecurityText" style="margin-top:9px;font-weight:800">JOB SECURITY: GOOD</div>
+    </div>
+    <div class="franchiseOverviewCard" style="margin-bottom:14px">
+      <strong>ACTIVE PLAYER PROMISE</strong>
+      <p id="franchiseActivePromise" class="franchiseManagementSubtle">No outstanding promises.</p>
+    </div>
+    <h3 class="franchisePanelHeading">PLAYER MORALE</h3>
+    <div id="franchisePlayerMoraleList" class="franchiseRecapList"></div>
+    <h3 class="franchisePanelHeading" style="margin-top:22px">MANAGEMENT HISTORY</h3>
+    <div id="franchiseManagementHistoryList" class="franchiseRecapList"></div>
+    <button id="franchiseStartNewCareerButton" class="franchisePrimaryButton" type="button" hidden>START A NEW COACHING JOB</button>
   </section>
 
   <div class="franchiseHubButtons">
@@ -2813,6 +2865,15 @@ button:disabled {
   <div id="statsContainer"></div>
   <button id="backButton">BACK TO LOBBY</button>
   <button id="restartButton">RESTART DRIVE</button>
+</div>
+
+<div id="franchiseManagementEvent" role="dialog" aria-modal="true" aria-labelledby="franchiseManagementTitle">
+  <div id="franchiseManagementCard">
+    <div id="franchiseManagementEyebrow">FRONT OFFICE • TEAM MANAGEMENT</div>
+    <h2 id="franchiseManagementTitle">TEAM UPDATE</h2>
+    <p id="franchiseManagementBody"></p>
+    <div id="franchiseManagementChoices"></div>
+  </div>
 </div>
 
 <div id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
@@ -4250,7 +4311,7 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 8,
+      version: 9,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -4278,7 +4339,17 @@ function loadFranchiseSave() {
       lastOffseasonMove: saved.lastOffseasonMove && typeof saved.lastOffseasonMove === "object" ? saved.lastOffseasonMove : null,
       playoffs: saved.playoffs && typeof saved.playoffs === "object" && Array.isArray(saved.playoffs.rounds)
         ? saved.playoffs
-        : null
+        : null,
+      ownerApproval: Math.max(0, Math.min(100, Number.isFinite(Number(saved.ownerApproval)) ? Number(saved.ownerApproval) : 75)),
+      playerMorale: saved.playerMorale && typeof saved.playerMorale === "object" ? saved.playerMorale : {},
+      playerEffects: saved.playerEffects && typeof saved.playerEffects === "object" ? saved.playerEffects : {},
+      pendingPromise: saved.pendingPromise && typeof saved.pendingPromise === "object" ? saved.pendingPromise : null,
+      pendingManagementEvents: Array.isArray(saved.pendingManagementEvents) ? saved.pendingManagementEvents : [],
+      managementHistory: Array.isArray(saved.managementHistory) ? saved.managementHistory : [],
+      managementEventsSeen: Array.isArray(saved.managementEventsSeen) ? saved.managementEventsSeen : [],
+      routeChangeLockGamesRemaining: Math.max(0, Number(saved.routeChangeLockGamesRemaining) || 0),
+      fired: Boolean(saved.fired),
+      coachingHistory: Array.isArray(saved.coachingHistory) ? saved.coachingHistory : []
     };
 
     const savedRoster = normalized.rosters[team.id] || [];
@@ -4297,7 +4368,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 8;
+    save.version = 9;
     save.updatedAt = new Date().toISOString();
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
@@ -4307,6 +4378,441 @@ function saveFranchiseSave(save) {
     console.warn("[franchise] Could not save franchise:", error.message);
     return false;
   }
+}
+
+
+let franchiseManagementChoiceHandler = null;
+let pendingCoachCareerArchive = null;
+
+function ensureFranchiseManagementState(save = activeFranchise) {
+  if (!save) return;
+  save.ownerApproval = Math.max(0, Math.min(100, Number.isFinite(Number(save.ownerApproval)) ? Number(save.ownerApproval) : 75));
+  if (!save.playerMorale || typeof save.playerMorale !== "object") save.playerMorale = {};
+  if (!save.playerEffects || typeof save.playerEffects !== "object") save.playerEffects = {};
+  if (!Array.isArray(save.pendingManagementEvents)) save.pendingManagementEvents = [];
+  if (!Array.isArray(save.managementHistory)) save.managementHistory = [];
+  if (!Array.isArray(save.managementEventsSeen)) save.managementEventsSeen = [];
+  if (!Array.isArray(save.coachingHistory)) save.coachingHistory = [];
+  save.routeChangeLockGamesRemaining = Math.max(0, Number(save.routeChangeLockGamesRemaining) || 0);
+  save.fired = Boolean(save.fired);
+}
+
+function franchiseManagementMatchKey(match) {
+  const competition = match?.competition === "playoff" ? "playoff" : "regular";
+  return `${Number(match?.season || activeFranchise?.season || 1)}:${competition}:${String(match?.gameId || "")}`;
+}
+
+function logFranchiseManagement(save, title, detail) {
+  ensureFranchiseManagementState(save);
+  save.managementHistory.unshift({
+    season: save.season,
+    week: getFranchiseCurrentWeek(save),
+    title: String(title || "TEAM MANAGEMENT"),
+    detail: String(detail || ""),
+    createdAt: new Date().toISOString()
+  });
+  save.managementHistory = save.managementHistory.slice(0, 40);
+}
+
+function adjustFranchiseOwnerApproval(save, delta, reason) {
+  ensureFranchiseManagementState(save);
+  if (save.fired) return;
+  const before = save.ownerApproval;
+  save.ownerApproval = Math.max(0, Math.min(100, before + Number(delta || 0)));
+  if (save.ownerApproval !== before && reason) {
+    logFranchiseManagement(save, "OWNER APPROVAL", `${reason} (${delta > 0 ? "+" : ""}${delta}). Approval: ${save.ownerApproval}/100.`);
+  }
+  if (save.ownerApproval <= 12 && !save.fired) {
+    save.fired = true;
+    save.pendingManagementEvents.push({
+      type: "fired",
+      title: "YOU'VE BEEN FIRED",
+      body: "The owner has lost confidence in your leadership and relieved you of your head coaching job. Your completed seasons and league history are still saved.",
+      choices: [{ id: "new_job", text: "START A NEW COACHING JOB", detail: "Choose another team and begin a new coaching tenure." }]
+    });
+    logFranchiseManagement(save, "COACHING CHANGE", "The owner fired you after approval fell below the required level.");
+  }
+}
+
+function openFranchiseManagementEvent(event, onChoice) {
+  const overlay = document.getElementById("franchiseManagementEvent");
+  const title = document.getElementById("franchiseManagementTitle");
+  const eyebrow = document.getElementById("franchiseManagementEyebrow");
+  const body = document.getElementById("franchiseManagementBody");
+  const choices = document.getElementById("franchiseManagementChoices");
+  if (!overlay || !title || !body || !choices) return;
+  franchiseManagementChoiceHandler = onChoice;
+  eyebrow.textContent = event.eyebrow || "FRONT OFFICE • TEAM MANAGEMENT";
+  title.textContent = event.title || "TEAM UPDATE";
+  body.textContent = event.body || "";
+  choices.replaceChildren();
+  for (const choice of (event.choices || [{ id: "continue", text: "CONTINUE" }])) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "franchiseManagementChoice";
+    button.textContent = choice.text;
+    if (choice.detail) {
+      const detail = document.createElement("small");
+      detail.textContent = choice.detail;
+      button.appendChild(detail);
+    }
+    button.addEventListener("click", () => {
+      const handler = franchiseManagementChoiceHandler;
+      franchiseManagementChoiceHandler = null;
+      overlay.style.display = "none";
+      if (typeof handler === "function") handler(choice.id);
+    }, { once: true });
+    choices.appendChild(button);
+  }
+  overlay.style.display = "flex";
+}
+
+function renderFranchiseManagement(team) {
+  if (!activeFranchise || !team) return;
+  ensureFranchiseManagementState(activeFranchise);
+  const approval = activeFranchise.ownerApproval;
+  const fill = document.getElementById("franchiseOwnerApprovalFill");
+  const label = document.getElementById("franchiseOwnerApprovalLabel");
+  const status = document.getElementById("franchiseOwnerApprovalStatus");
+  const security = document.getElementById("franchiseJobSecurityText");
+  if (fill) {
+    fill.style.width = `${approval}%`;
+    fill.style.background = approval >= 65 ? "#46b879" : approval >= 35 ? "#e0ae43" : "#d65d57";
+  }
+  if (label) label.textContent = `${approval} / 100`;
+  if (status) status.textContent = approval >= 75
+    ? "The owner is very pleased with your work."
+    : approval >= 50
+      ? "The owner is generally satisfied, but wants consistent results."
+      : approval >= 25
+        ? "The owner is concerned about the direction of the team. Your job is at risk."
+        : "Your job is in serious danger. One more major setback could cost you your position.";
+  if (security) security.textContent = activeFranchise.fired
+    ? "JOB STATUS: FIRED"
+    : approval >= 75 ? "JOB SECURITY: VERY GOOD" : approval >= 50 ? "JOB SECURITY: STABLE" : approval >= 25 ? "JOB SECURITY: AT RISK" : "JOB SECURITY: CRITICAL";
+  const promise = activeFranchise.pendingPromise;
+  const promiseEl = document.getElementById("franchiseActivePromise");
+  if (promiseEl) promiseEl.textContent = promise
+    ? `${promise.playerName} needs at least ${promise.targetCatches} catches in the next game. If you don't deliver, the player will be unhappy and the owner will notice.`
+    : "No outstanding promises.";
+  const moraleList = document.getElementById("franchisePlayerMoraleList");
+  const roster = activeFranchise.rosters?.[team.id] || [];
+  if (moraleList) moraleList.innerHTML = roster.map(player => {
+    const morale = Math.max(0, Math.min(100, Number(activeFranchise.playerMorale[player.id]) || 60));
+    const labelText = morale >= 75 ? "HAPPY" : morale >= 45 ? "CONTENT" : "UNHAPPY";
+    return `<div class="franchiseManagementHistoryItem"><div class="franchiseManagementMetricRow"><strong>${player.name} • ${player.position}</strong><strong>${morale}/100 · ${labelText}</strong></div><div class="franchiseManagementMeter"><div style="height:100%;width:${morale}%;background:${morale >= 70 ? "#46b879" : morale >= 40 ? "#e0ae43" : "#d65d57"}"></div></div></div>`;
+  }).join("");
+  const history = document.getElementById("franchiseManagementHistoryList");
+  if (history) {
+    const priorJobs = (activeFranchise.coachingHistory || []).slice().reverse().map(job =>
+      `<div class="franchiseManagementHistoryItem"><strong>PREVIOUS JOB • ${job.teamName || job.teamId}</strong><span>${job.seasons || 1} season(s) • Final record ${job.finalRecord || "not recorded"} • ${job.fired ? "Fired" : "Departed"}</span></div>`
+    ).join("");
+    const currentEvents = activeFranchise.managementHistory.slice(0, 16).map(item =>
+      `<div class="franchiseManagementHistoryItem"><strong>SEASON ${item.season} • ${item.title}</strong><span>${item.detail}</span></div>`
+    ).join("");
+    history.innerHTML = priorJobs + currentEvents || `<div class="franchiseOverviewCard">No management events yet. Player conversations, team incidents, and media questions will appear here.</div>`;
+  }
+  const newCareer = document.getElementById("franchiseStartNewCareerButton");
+  if (newCareer) newCareer.hidden = !activeFranchise.fired;
+}
+
+function startNewFranchiseCoachingJob() {
+  if (!activeFranchise?.fired) return;
+  pendingFranchiseMatch = null;
+  ensureFranchiseManagementState(activeFranchise);
+  const team = franchiseTeamForSave(activeFranchise);
+  const summary = getFranchiseStandings(activeFranchise).find(row => row.team.id === activeFranchise.teamId);
+  const tenure = {
+    teamId: activeFranchise.teamId,
+    teamName: team ? `${team.city} ${team.name}` : activeFranchise.teamId,
+    seasons: activeFranchise.season,
+    finalRecord: summary ? `${summary.wins}-${summary.losses}-${summary.ties}` : `${activeFranchise.wins}-${activeFranchise.losses}-${activeFranchise.ties}`,
+    ownerApproval: activeFranchise.ownerApproval,
+    fired: true,
+    seasonHistory: Array.isArray(activeFranchise.seasonHistory) ? activeFranchise.seasonHistory : [],
+    endedAt: new Date().toISOString()
+  };
+  pendingCoachCareerArchive = [...(activeFranchise.coachingHistory || []), tenure];
+  showFranchiseTeamSelection();
+}
+
+function queueFranchisePostgameEvent(save, event) {
+  ensureFranchiseManagementState(save);
+  if (!Array.isArray(save.pendingManagementEvents)) save.pendingManagementEvents = [];
+  save.pendingManagementEvents.push(event);
+}
+
+function makeFranchiseReporterQuestion(save, game) {
+  const roster = save.rosters?.[save.teamId] || [];
+  const gameLines = Array.isArray(game?.recap?.playerStats) ? game.recap.playerStats : [];
+  const teamLines = roster.map(player => ({
+    player,
+    line: gameLines.find(line => line.playerId === player.id || line.name === player.name) || {}
+  }));
+  const receivers = teamLines.filter(entry => entry.player.position === "WR");
+  const corners = teamLines.filter(entry => entry.player.position === "CB");
+  const quarterback = teamLines.find(entry => entry.player.position === "QB");
+  const possible = [];
+  if (receivers.length) {
+    const ranked = [...receivers].sort((a, b) => (Number(b.line.catches) || 0) - (Number(a.line.catches) || 0) || (Number(b.line.receivingYards) || 0) - (Number(a.line.receivingYards) || 0));
+    const topCatches = Number(ranked[0]?.line.catches) || 0;
+    const catchLeaders = ranked.filter(entry => (Number(entry.line.catches) || 0) === topCatches);
+    if (catchLeaders.length === 1) {
+      possible.push({
+        body: `Reporter: "Who led your team in catches today?"`,
+        correct: ranked[0],
+        alternatives: [...ranked.slice(1), ...(quarterback ? [quarterback] : []), ...corners]
+      });
+    }
+  }
+  if (corners.length) {
+    const ranked = [...corners].sort((a, b) => (Number(b.line.tackles) || 0) - (Number(a.line.tackles) || 0));
+    const topTackles = Number(ranked[0]?.line.tackles) || 0;
+    const tackleLeaders = ranked.filter(entry => (Number(entry.line.tackles) || 0) === topTackles);
+    if (tackleLeaders.length === 1) {
+      possible.push({
+        body: `Reporter: "Which player led your defense in tackles today?"`,
+        correct: ranked[0],
+        alternatives: [...ranked.slice(1), ...(quarterback ? [quarterback] : []), ...receivers]
+      });
+    }
+  }
+  if (quarterback) {
+    const yards = Number(quarterback.line.passingYards) || 0;
+    const values = [Math.max(0, yards - 30), yards, yards + 25].sort(() => Math.random() - 0.5);
+    possible.push({
+      body: `Reporter: "How many passing yards did your quarterback record today?"`,
+      correctValue: yards,
+      valueOptions: [...new Set(values)].length === 3 ? values : [yards, yards + 20, yards + 40]
+    });
+  }
+  if (!possible.length) {
+    const userScore = game.homeTeamId === save.teamId ? Number(game.homeScore) : Number(game.awayScore);
+    possible.push({
+      body: `Reporter: "How many points did your team put on the board today?"`,
+      correctValue: Number.isFinite(userScore) ? userScore : 0,
+      valueOptions: [Number.isFinite(userScore) ? userScore : 0, (Number.isFinite(userScore) ? userScore : 0) + 3, Math.max(0, (Number.isFinite(userScore) ? userScore : 0) - 7)]
+    });
+  }
+  const chosen = possible[Math.floor(Math.random() * possible.length)];
+  let choices;
+  let correctId;
+  let explanation;
+  if (chosen.correct) {
+    const correct = chosen.correct.player;
+    const candidates = [chosen.correct, ...chosen.alternatives.filter(entry => entry.player.id !== correct.id)].slice(0, 3);
+    while (candidates.length < 3 && roster.length) {
+      const extra = teamLines.find(entry => !candidates.some(item => item.player.id === entry.player.id));
+      if (!extra) break;
+      candidates.push(extra);
+    }
+    choices = candidates.map((entry, index) => ({ id: `answer_${index}`, text: entry.player.name }));
+    correctId = choices[candidates.findIndex(entry => entry.player.id === correct.id)]?.id || choices[0]?.id;
+    explanation = `${correct.name} led the team with ${Number(chosen.correct.line.catches) || 0} catches.`;
+  } else {
+    const values = [...new Set(chosen.valueOptions)].slice(0, 3);
+    while (values.length < 3) values.push((values[values.length - 1] || 0) + 10);
+    choices = values.map((value, index) => ({ id: `answer_${index}`, text: `${value} yards` }));
+    correctId = choices.find(choice => Number.parseInt(choice.text, 10) === Number(chosen.correctValue))?.id || choices[0].id;
+    explanation = `The official game recap recorded ${chosen.correctValue} for that statistic.`;
+  }
+  return {
+    type: "reporter",
+    eyebrow: "POSTGAME • MEDIA ROOM",
+    title: "POSTGAME PRESS CONFERENCE",
+    body: `${chosen.body}\n\nChoose the accurate answer. The media has the game statistics in front of them.`,
+    choices,
+    correctId,
+    explanation
+  };
+}
+
+function franchiseConsumeGameEffects(save) {
+  ensureFranchiseManagementState(save);
+  for (const [playerId, effect] of Object.entries(save.playerEffects)) {
+    const remaining = Math.max(0, Number(effect?.gamesRemaining) || 0) - 1;
+    if (remaining <= 0) delete save.playerEffects[playerId];
+    else save.playerEffects[playerId].gamesRemaining = remaining;
+  }
+  if (save.routeChangeLockGamesRemaining > 0) save.routeChangeLockGamesRemaining--;
+}
+
+function franchiseResolvePlayerPromise(save, match, game) {
+  const promise = save.pendingPromise;
+  if (!promise || promise.gameKey !== franchiseManagementMatchKey(match)) return;
+  const statLine = (game.recap?.playerStats || []).find(line => line.playerId === promise.playerId || line.name === promise.playerName);
+  const catches = Number(statLine?.catches) || 0;
+  const fulfilled = catches >= Number(promise.targetCatches || 4);
+  save.playerMorale[promise.playerId] = Math.max(0, Math.min(100, (Number(save.playerMorale[promise.playerId]) || 60) + (fulfilled ? 10 : -14)));
+  if (fulfilled) {
+    save.playerEffects[promise.playerId] = { speedMultiplier: 1.025, gamesRemaining: 1, reason: "promise-kept" };
+    adjustFranchiseOwnerApproval(save, 7, `${promise.playerName} received the promised opportunities`);
+    queueFranchisePostgameEvent(save, {
+      type: "notice", title: "PROMISE KEPT", eyebrow: "PLAYER RELATIONSHIP",
+      body: `${promise.playerName} caught ${catches} passes, meeting your promise of at least ${promise.targetCatches}. The player is pleased, the owner appreciates that you followed through, and the player gets a tiny speed boost for the next game.`,
+      choices: [{ id: "continue", text: "CONTINUE" }]
+    });
+    logFranchiseManagement(save, "PROMISE KEPT", `${promise.playerName} caught ${catches} passes. A small temporary speed boost was earned.`);
+  } else {
+    save.playerEffects[promise.playerId] = { speedMultiplier: 0.92, gamesRemaining: 1, reason: "promise-broken" };
+    save.routeChangeLockGamesRemaining = 1;
+    adjustFranchiseOwnerApproval(save, -9, `You promised ${promise.playerName} more catches but didn't deliver`);
+    queueFranchisePostgameEvent(save, {
+      type: "notice", title: "PROMISE BROKEN", eyebrow: "PLAYER RELATIONSHIP",
+      body: `${promise.playerName} finished with ${catches} catches, short of the ${promise.targetCatches} you promised. The player is unhappy, will be a little slower next game, and the offense's route audibles are temporarily locked. The owner noticed.`,
+      choices: [{ id: "continue", text: "CONTINUE" }]
+    });
+    logFranchiseManagement(save, "PROMISE BROKEN", `${promise.playerName} caught ${catches} passes against a promise of ${promise.targetCatches}.`);
+  }
+  save.pendingPromise = null;
+}
+
+function finalizeFranchiseManagementGame(save, match, game, simulated = false) {
+  ensureFranchiseManagementState(save);
+  if (!game || game.managementFinalized) return;
+  franchiseConsumeGameEffects(save);
+  franchiseResolvePlayerPromise(save, match, game);
+  const userScore = game.homeTeamId === save.teamId ? Number(game.homeScore) : Number(game.awayScore);
+  const opponentScore = game.homeTeamId === save.teamId ? Number(game.awayScore) : Number(game.homeScore);
+  if (userScore > opponentScore) {
+    adjustFranchiseOwnerApproval(save, match.competition === "playoff" && match.roundId === "championship" ? 5 : 2, "The team won its game");
+  } else if (userScore < opponentScore) {
+    adjustFranchiseOwnerApproval(save, match.competition === "playoff" ? -4 : -2, "The team lost its game");
+  }
+  const questionChance = simulated ? 0.18 : 0.62;
+  if (Math.random() < questionChance) {
+    queueFranchisePostgameEvent(save, makeFranchiseReporterQuestion(save, game));
+  }
+  game.managementFinalized = true;
+}
+
+function maybeStartFranchisePreGameEvent(match, continueToGame) {
+  if (!activeFranchise || activeFranchise.fired) {
+    showFranchiseHub();
+    return;
+  }
+  ensureFranchiseManagementState(activeFranchise);
+  const key = franchiseManagementMatchKey(match);
+  if (activeFranchise.managementEventsSeen.includes(key)) {
+    continueToGame();
+    return;
+  }
+  const roster = activeFranchise.rosters?.[activeFranchise.teamId] || [];
+  const receivers = roster.filter(player => player.position === "WR");
+  const incidentCandidates = roster.filter(player => player.position === "WR" || player.position === "CB");
+  const roll = Math.random();
+  if (roll >= 0.34 || (!receivers.length && !incidentCandidates.length)) {
+    activeFranchise.managementEventsSeen.push(key);
+    activeFranchise.managementEventsSeen = activeFranchise.managementEventsSeen.slice(-90);
+    saveFranchiseSave(activeFranchise);
+    continueToGame();
+    return;
+  }
+
+  let event;
+  if (roll < 0.19 && receivers.length && !activeFranchise.pendingPromise) {
+    const player = receivers[Math.floor(Math.random() * receivers.length)];
+    event = {
+      type: "player_request", title: "A PLAYER WANTS MORE OPPORTUNITIES", eyebrow: "PLAYER CONVERSATION",
+      body: `${player.name}, your starting wide receiver, asks to speak with you.\n\n"Coach, I feel like I'm getting open, but I'm not getting enough chances. I want to be more involved next game."\n\nYou can make a specific promise, but the game will track whether you keep it.`,
+      choices: [
+        { id: "promise", text: "PROMISE AT LEAST 4 CATCHES", detail: "If he catches four or more passes next game, morale and owner approval improve. If not, there are consequences." },
+        { id: "no_promise", text: "DON'T MAKE A PROMISE", detail: "Tell him to stay ready. No performance promise is created." }
+      ]
+    };
+    openFranchiseManagementEvent(event, choiceId => {
+      if (choiceId === "promise") {
+        activeFranchise.pendingPromise = {
+          playerId: player.id,
+          playerName: player.name,
+          targetCatches: 4,
+          gameKey: key,
+          season: match.season,
+          week: match.week
+        };
+        logFranchiseManagement(activeFranchise, "PLAYER PROMISE", `You promised ${player.name} at least 4 catches in ${match.competition === "playoff" ? match.roundName : `Week ${match.week}`}.`);
+      } else {
+        activeFranchise.playerMorale[player.id] = Math.max(0, Math.min(100, (Number(activeFranchise.playerMorale[player.id]) || 60) - 2));
+        logFranchiseManagement(activeFranchise, "PLAYER CONVERSATION", `You declined to promise extra catches to ${player.name}.`);
+      }
+      activeFranchise.managementEventsSeen.push(key);
+      activeFranchise.managementEventsSeen = activeFranchise.managementEventsSeen.slice(-90);
+      saveFranchiseSave(activeFranchise);
+      renderFranchiseManagement(franchiseTeamForSave(activeFranchise));
+      if (activeFranchise.fired) showNextFranchiseManagementEvent();
+      else continueToGame();
+    });
+    return;
+  }
+
+  if (incidentCandidates.length) {
+    const player = incidentCandidates[Math.floor(Math.random() * incidentCandidates.length)];
+    event = {
+      type: "player_incident", title: "OFF-FIELD INCIDENT", eyebrow: "TEAM DISCIPLINE",
+      body: `${player.name}, one of your ${player.position === "WR" ? "receivers" : "cornerbacks"}, has been involved in an off-field incident and missed a team commitment. The owner wants to know how you'll handle it.`,
+      choices: [
+        { id: "discipline", text: "DISCIPLINE THE PLAYER", detail: "The player will be a little slower for the next game, but the owner appreciates the accountability." },
+        { id: "support", text: "STAND BY THE PLAYER", detail: "No on-field penalty, but the owner may question your decision." }
+      ]
+    };
+    openFranchiseManagementEvent(event, choiceId => {
+      if (choiceId === "discipline") {
+        activeFranchise.playerEffects[player.id] = { speedMultiplier: 0.93, gamesRemaining: 1, reason: "discipline" };
+        activeFranchise.playerMorale[player.id] = Math.max(0, Math.min(100, (Number(activeFranchise.playerMorale[player.id]) || 60) - 7));
+        adjustFranchiseOwnerApproval(activeFranchise, 4, `You disciplined ${player.name} after the off-field incident`);
+        logFranchiseManagement(activeFranchise, "PLAYER DISCIPLINE", `${player.name} will be slightly slower for the next game.`);
+      } else {
+        activeFranchise.playerMorale[player.id] = Math.max(0, Math.min(100, (Number(activeFranchise.playerMorale[player.id]) || 60) + 4));
+        adjustFranchiseOwnerApproval(activeFranchise, -6, `You stood by ${player.name} after the off-field incident`);
+        logFranchiseManagement(activeFranchise, "PLAYER SUPPORT", `You stood by ${player.name}; the owner disagreed with your decision.`);
+      }
+      activeFranchise.managementEventsSeen.push(key);
+      activeFranchise.managementEventsSeen = activeFranchise.managementEventsSeen.slice(-90);
+      saveFranchiseSave(activeFranchise);
+      renderFranchiseManagement(franchiseTeamForSave(activeFranchise));
+      if (activeFranchise.fired) showNextFranchiseManagementEvent();
+      else continueToGame();
+    });
+    return;
+  }
+
+  activeFranchise.managementEventsSeen.push(key);
+  saveFranchiseSave(activeFranchise);
+  continueToGame();
+}
+
+function showNextFranchiseManagementEvent() {
+  if (!activeFranchise) return;
+  ensureFranchiseManagementState(activeFranchise);
+  const event = activeFranchise.pendingManagementEvents[0];
+  if (!event) return;
+  if (event.type === "fired") {
+    openFranchiseManagementEvent(event, choiceId => {
+      if (choiceId === "new_job") startNewFranchiseCoachingJob();
+    });
+    return;
+  }
+  openFranchiseManagementEvent(event, choiceId => {
+    if (event.type === "reporter") {
+      if (choiceId === event.correctId) {
+        adjustFranchiseOwnerApproval(activeFranchise, 4, "You answered the reporter's question correctly");
+        logFranchiseManagement(activeFranchise, "MEDIA", "You gave an accurate answer in the postgame press conference.");
+        queueFranchisePostgameEvent(activeFranchise, { type: "notice", title: "ANSWER ACCEPTED", eyebrow: "POSTGAME MEDIA", body: `That's right. ${event.explanation || "Your answer matched the game statistics."} The owner appreciates that you knew the details.`, choices: [{ id: "continue", text: "CONTINUE" }] });
+      } else {
+        adjustFranchiseOwnerApproval(activeFranchise, -4, "You gave an inaccurate answer to the reporter");
+        logFranchiseManagement(activeFranchise, "MEDIA", "You gave an incorrect answer in the postgame press conference.");
+        queueFranchisePostgameEvent(activeFranchise, { type: "notice", title: "THE NUMBERS DON'T MATCH", eyebrow: "POSTGAME MEDIA", body: `The correct answer was not the one you selected. ${event.explanation || "The reporter's question was based on the official game statistics."} The owner expected you to know the game details.`, choices: [{ id: "continue", text: "CONTINUE" }] });
+      }
+    }
+    activeFranchise.pendingManagementEvents.shift();
+    saveFranchiseSave(activeFranchise);
+    renderFranchiseManagement(franchiseTeamForSave(activeFranchise));
+    showNextFranchiseManagementEvent();
+  });
+}
+
+function startNextManagementEventIfAny() {
+  if (activeFranchise?.pendingManagementEvents?.length) showNextFranchiseManagementEvent();
 }
 
 function franchiseTeamForSave(save) {
@@ -4556,6 +5062,7 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
   game.simulated = false;
   game.week = matchInfo.week;
   recordFranchisePlayedGame(activeFranchise, game, data);
+  finalizeFranchiseManagementGame(activeFranchise, matchInfo, game, false);
 
   processFranchisePlayoffProgress(activeFranchise);
   activeFranchise.lastResult = {
@@ -4599,6 +5106,7 @@ function recordFranchiseMatchResult(data) {
   game.simulated = false;
   game.week = match.week;
   recordFranchisePlayedGame(activeFranchise, game, data);
+  finalizeFranchiseManagementGame(activeFranchise, match, game, false);
 
   simulateOtherGamesForWeek(activeFranchise, match.week, match.gameId);
   syncFranchiseTeamRecord(activeFranchise);
@@ -4674,6 +5182,16 @@ function makeSimulatedFranchisePlayerStats(save, teamId) {
   for (const corner of corners) {
     corner.tackles = 2 + Math.floor(Math.random() * 7);
     corner.defensiveInterceptions = Math.random() < 0.22 ? 1 : 0;
+  }
+  for (const line of lines) {
+    const effect = save.playerEffects?.[line.playerId];
+    const multiplier = Math.max(0.88, Math.min(1.04, Number(effect?.speedMultiplier) || 1));
+    if (line.position === "WR" && multiplier !== 1) {
+      line.receivingYards = Math.max(0, Math.round(line.receivingYards * multiplier));
+      if (multiplier < 1 && line.catches > 0 && Math.random() < 0.35) line.catches--;
+    } else if (line.position === "CB" && multiplier < 1) {
+      line.tackles = Math.max(0, Math.round(line.tackles * multiplier));
+    }
   }
   return lines;
 }
@@ -5419,6 +5937,12 @@ function startNextFranchiseSeason() {
   save.postseasonPlayerStats = {};
   save.statsSplitNeedsRebuild = false;
   save.lastResult = null;
+  save.pendingPromise = null;
+  save.playerEffects = {};
+  save.routeChangeLockGamesRemaining = 0;
+  save.pendingManagementEvents = [];
+  save.managementEventsSeen = [];
+  save.fired = false;
   save.selectedPlayerId = save.rosters?.[save.teamId]?.find(player => player.position === "QB")?.id || save.rosters?.[save.teamId]?.[0]?.id || null;
   save.seasonStartedAt = new Date().toISOString();
 
@@ -5508,7 +6032,7 @@ function selectFranchiseTeam(teamId) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records"];
+  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "management"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -5795,6 +6319,12 @@ function showFranchiseHub() {
   simNextButton.disabled = week > 15 || Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed);
   simNextButton.style.display = week <= 15 ? "inline-block" : "none";
   simNextButton.textContent = "SIM NEXT GAME";
+  if (activeFranchise.fired) {
+    notice.textContent = "The owner has fired you. Your season history is preserved, but you can no longer coach this team. Open TEAM MANAGEMENT to begin a new coaching job.";
+    playNextButton.disabled = true;
+    simNextButton.disabled = true;
+    document.getElementById("franchiseStartNextSeasonButton").disabled = true;
+  }
 
   renderFranchiseRoster(team);
   renderFranchisePlayerSelect(team);
@@ -5805,7 +6335,8 @@ function showFranchiseHub() {
   renderFranchiseRecaps(team);
   renderFranchiseHistory(team);
   renderFranchiseRecordBook();
-  setFranchiseView("overview");
+  renderFranchiseManagement(team);
+  setFranchiseView(activeFranchise.fired ? "management" : "overview");
 }
 
 let pendingFranchiseMatch = null;
@@ -6308,6 +6839,11 @@ function launchPendingFranchiseGameRoom() {
     franchiseDefensePlayerName: validDefensePlayer?.name || "",
     franchiseAppearance: currentAppearance,
     franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponent.id),
+    franchisePlayerEffects: Object.fromEntries(
+      (activeFranchise.rosters?.[userTeam.id] || []).filter(player => activeFranchise.playerEffects?.[player.id])
+        .map(player => [player.name, { speedMultiplier: activeFranchise.playerEffects[player.id].speedMultiplier }])
+    ),
+    franchiseRouteChangeLocked: Number(activeFranchise.routeChangeLockGamesRemaining) > 0,
     franchiseKickoffTime: match.kickoffTime,
     franchiseWeather: match.weather,
     franchiseWeek: match.week
@@ -6326,7 +6862,7 @@ function launchPendingFranchiseGameRoom() {
 }
 
 function startFranchiseWeek(gameId = null) {
-  if (!activeFranchise || pendingFranchiseMatch) return;
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
   if (!userTeam) return;
 
@@ -6363,11 +6899,30 @@ function startFranchiseWeek(gameId = null) {
     saved: false
   };
 
-  showFranchisePregameBroadcast(launchPendingFranchiseGameRoom);
+  maybeStartFranchisePreGameEvent(pendingFranchiseMatch, () => {
+    if (!activeFranchise?.fired) showFranchisePregameBroadcast(launchPendingFranchiseGameRoom);
+    else { pendingFranchiseMatch = null; showFranchiseHub(); }
+  });
 }
 
 function simulateCurrentFranchiseWeek(gameId = null) {
-  if (!activeFranchise || pendingFranchiseMatch) return false;
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return false;
+  const userTeam = franchiseTeamForSave(activeFranchise);
+  const weekNumber = getFranchiseCurrentWeek(activeFranchise);
+  const week = activeFranchise.schedule.find(item => item.week === weekNumber);
+  const game = week?.games.find(item => item.homeTeamId === userTeam?.id || item.awayTeamId === userTeam?.id);
+  if (!game || game.played || (gameId && game.id !== gameId)) return false;
+  const opponentId = game.homeTeamId === userTeam.id ? game.awayTeamId : game.homeTeamId;
+  const matchForEvent = {
+    gameId: game.id, season: activeFranchise.season, week: weekNumber,
+    opponentId, userTeamId: userTeam.id, competition: "regular"
+  };
+  maybeStartFranchisePreGameEvent(matchForEvent, () => simulateCurrentFranchiseWeekNow(gameId));
+  return true;
+}
+
+function simulateCurrentFranchiseWeekNow(gameId = null) {
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return false;
   const userTeam = franchiseTeamForSave(activeFranchise);
   if (!userTeam) return false;
 
@@ -6390,6 +6945,8 @@ function simulateCurrentFranchiseWeek(gameId = null) {
   game.simulated = true;
   game.week = weekNumber;
   recordFranchiseSimulatedGame(activeFranchise, game);
+  const managementMatch = { gameId: game.id, season: activeFranchise.season, week: weekNumber, competition: "regular" };
+  finalizeFranchiseManagementGame(activeFranchise, managementMatch, game, true);
 
   // Complete the other seven matchups too, so the entire league advances together.
   simulateOtherGamesForWeek(activeFranchise, weekNumber, game.id);
@@ -6423,11 +6980,12 @@ function simulateCurrentFranchiseWeek(gameId = null) {
   const opponent = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.lastResult.opponentId);
   document.getElementById("franchiseHubNotice").textContent =
     `Week ${weekNumber} simulated: ${result}, ${userScore}-${opponentScore}${opponent ? ` against ${opponent.city} ${opponent.name}` : ""}. Player stats were saved and all seven other league games were simulated too. Open RECAPS & STATS to review the game.`;
+  startNextManagementEventIfAny();
   return true;
 }
 
 function startFranchisePlayoffGame(round, game) {
-  if (!activeFranchise || pendingFranchiseMatch || !round || !game || game.played) return;
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch || !round || !game || game.played) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
   if (!userTeam || (game.homeTeamId !== userTeam.id && game.awayTeamId !== userTeam.id)) return;
 
@@ -6457,7 +7015,10 @@ function startFranchisePlayoffGame(round, game) {
     saved: false
   };
 
-  showFranchisePregameBroadcast(launchPendingFranchiseGameRoom);
+  maybeStartFranchisePreGameEvent(pendingFranchiseMatch, () => {
+    if (!activeFranchise?.fired) showFranchisePregameBroadcast(launchPendingFranchiseGameRoom);
+    else { pendingFranchiseMatch = null; showFranchiseHub(); }
+  });
 }
 
 function startCurrentFranchisePlayoffGame() {
@@ -6517,12 +7078,16 @@ document.getElementById("franchiseDefensePlayerSelect").addEventListener("change
 
 franchiseButton.addEventListener("click", showFranchiseMenu);
 newFranchiseButton.addEventListener("click", () => {
+  if (activeFranchise?.fired) {
+    startNewFranchiseCoachingJob();
+    return;
+  }
   if (activeFranchise && !window.confirm("Starting a new franchise will replace your saved franchise on this browser. Continue?")) {
     return;
   }
   showFranchiseTeamSelection();
 });
-continueFranchiseButton.addEventListener("click", showFranchiseHub);
+continueFranchiseButton.addEventListener("click", () => { showFranchiseHub(); startNextManagementEventIfAny(); });
 const franchiseMenuBackButton = document.getElementById("franchiseMenuBackButton");
 franchiseMenuBackButton.addEventListener("click", showModeSelectScreen);
 const franchiseTeamBackButton = document.getElementById("franchiseTeamBackButton");
@@ -6536,7 +7101,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 8,
+    version: 9,
     teamId: selectedFranchiseTeam.id,
     season: 1,
     wins: 0,
@@ -6553,18 +7118,30 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     postseasonPlayerStats: {},
     seasonHistory: [],
     lastOffseasonMove: null,
-    playoffs: null
+    playoffs: null,
+    ownerApproval: 75,
+    playerMorale: {},
+    playerEffects: {},
+    pendingPromise: null,
+    pendingManagementEvents: [],
+    managementHistory: [],
+    managementEventsSeen: [],
+    routeChangeLockGamesRemaining: 0,
+    fired: false,
+    coachingHistory: pendingCoachCareerArchive || (activeFranchise?.coachingHistory || [])
   };
   if (!saveFranchiseSave(newSave)) {
     franchiseTeamMessage.textContent = "Your browser could not save this franchise. Check its storage settings and try again.";
     return;
   }
+  pendingCoachCareerArchive = null;
   showFranchiseHub();
 });
 document.querySelectorAll(".franchiseHubTab").forEach(button => {
   button.addEventListener("click", () => setFranchiseView(button.dataset.franchiseView));
 });
 document.getElementById("franchiseStartNextSeasonButton").addEventListener("click", startNextFranchiseSeason);
+document.getElementById("franchiseStartNewCareerButton").addEventListener("click", startNewFranchiseCoachingJob);
 
 document.getElementById("franchiseHubMenuButton").addEventListener("click", showFranchiseMenu);
 document.getElementById("franchiseHubLobbyButton").addEventListener("click", showModeSelectScreen);
@@ -8709,6 +9286,7 @@ document.getElementById("backButton").onclick = () => {
       document.getElementById("franchiseHubNotice").textContent =
         "The game ended, but the result was not saved. Check browser storage before starting another week.";
     }
+    startNextManagementEventIfAny();
     return;
   }
 
@@ -9042,8 +9620,9 @@ function moveMyPlayer(deltaMs) {
     100
   );
 
+  const playerSpeedMultiplier = Math.max(0.88, Math.min(1.04, Number(me.speedMultiplier) || 1));
   const frameSpeed =
-    currentSpeed * (elapsed / 50);
+    currentSpeed * playerSpeedMultiplier * (elapsed / 50);
 
   dx = (dx / length) * frameSpeed;
   dy = (dy / length) * frameSpeed;
