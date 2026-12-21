@@ -1812,19 +1812,32 @@ button:disabled {
   text-align: left;
 }
 .franchiseWeekCard.current .franchiseWeekMeta { color: #f2d06b; }
-.franchiseWeekPlayButton {
+.franchiseWeekActions {
   grid-column: 1 / -1;
-  justify-self: stretch;
-  margin: 2px 0 0;
-  padding: 9px 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 2px;
+}
+.franchiseWeekActions button {
+  width: 100%;
+  margin: 0;
+  padding: 9px 8px;
+  font-size: 11px;
+  font-weight: 1000;
+  letter-spacing: .55px;
+}
+.franchiseWeekPlayButton {
   color: #17202a;
   background: linear-gradient(135deg, #f2d06b, #c28d27);
   border: 1px solid #ffe9a0;
-  font-size: 12px;
-  font-weight: 1000;
-  letter-spacing: .8px;
 }
-.franchiseWeekPlayButton:hover { filter: brightness(1.08); }
+.franchiseWeekSimButton {
+  color: #eaf2f8;
+  background: linear-gradient(135deg, #49677f, #29475e);
+  border: 1px solid #7794aa;
+}
+.franchiseWeekActions button:hover { filter: brightness(1.1); }
 .franchisePlayerSelectRow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1865,18 +1878,32 @@ button:disabled {
 @media (max-width: 600px) {
   .franchisePlayerSelectRow { grid-template-columns: 1fr; }
 }
-#franchisePlayWeekOverviewButton {
-  display: block;
-  min-width: 220px;
+#franchiseOverviewGameActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
   margin: 14px auto 0;
+}
+#franchiseOverviewGameActions button {
+  min-width: 220px;
+  margin: 0;
   padding: 13px 20px;
-  color: #17202a;
-  background: linear-gradient(135deg, #f2d06b, #c28d27);
-  border: 1px solid #ffe9a0;
   font-weight: 1000;
   letter-spacing: .7px;
 }
-#franchisePlayWeekOverviewButton:disabled { opacity: .4; cursor: not-allowed; }
+#franchisePlayWeekOverviewButton {
+  color: #17202a;
+  background: linear-gradient(135deg, #f2d06b, #c28d27);
+  border: 1px solid #ffe9a0;
+}
+#franchiseSimWeekOverviewButton {
+  color: #eaf2f8;
+  background: linear-gradient(135deg, #49677f, #29475e);
+  border: 1px solid #7794aa;
+}
+#franchiseOverviewGameActions button:disabled { opacity: .4; cursor: not-allowed; }
 .franchiseStandingsWrap {
   width: 100%;
   overflow-x: auto;
@@ -2230,6 +2257,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="standings" role="tab" aria-selected="false">STANDINGS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="playoffs" role="tab" aria-selected="false">PLAYOFFS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
   </div>
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
@@ -2246,7 +2274,10 @@ button:disabled {
       </div>
     </div>
     <p class="franchisePlayerSelectHint">Choose a player on each side independently. Select NONE to let the AI simulate that entire side of the ball.</p>
-    <button id="franchisePlayWeekOverviewButton" type="button">PLAY NEXT GAME</button>
+    <div id="franchiseOverviewGameActions">
+      <button id="franchisePlayWeekOverviewButton" type="button">PLAY NEXT GAME</button>
+      <button id="franchiseSimWeekOverviewButton" type="button">SIM NEXT GAME</button>
+    </div>
     <div class="franchiseFormatBar">
       <span>16 TEAMS</span>
       <span>15 WEEKS</span>
@@ -2264,7 +2295,7 @@ button:disabled {
 
   <section id="franchiseSchedulePanel" class="franchiseHubPanel" role="tabpanel" hidden>
     <h3 class="franchisePanelHeading">15-GAME REGULAR-SEASON SCHEDULE</h3>
-    <p class="franchisePanelSubheading">Play your matchup each week. The other seven league games are simulated when your game is complete.</p>
+    <p class="franchisePanelSubheading">Play or simulate your matchup each week. The other seven league games are simulated automatically.</p>
     <div id="franchiseScheduleList" class="franchiseScheduleList"></div>
   </section>
 
@@ -2280,6 +2311,15 @@ button:disabled {
     <p id="franchisePlayoffsStatus" class="franchisePanelSubheading">The top eight teams qualify after the 15-game regular season.</p>
     <div id="franchisePlayoffBracket" class="franchisePlayoffBracket"></div>
     <div id="franchiseChampionBanner" class="franchiseChampionBanner" hidden></div>
+  </section>
+
+  <section id="franchiseRecapsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">GAME RECAPS</h3>
+    <p class="franchisePanelSubheading">Review your played and simulated games, including the top performers and key stats.</p>
+    <div id="franchiseRecapList" class="franchiseRecapList"></div>
+    <h3 class="franchisePanelHeading" style="margin-top:24px">SEASON PLAYER STATS</h3>
+    <p class="franchisePanelSubheading">Stats accumulate across games you play and games you simulate.</p>
+    <div id="franchiseSeasonStatsWrap" class="franchiseStandingsWrap"></div>
   </section>
 
   <div class="franchiseHubButtons">
@@ -3764,7 +3804,7 @@ function loadFranchiseSave() {
     if (!team) return null;
 
     const normalized = {
-      version: 4,
+      version: 5,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -3778,6 +3818,7 @@ function loadFranchiseSave() {
       ),
       selectedPlayerId: saved.selectedPlayerId || null,
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
+      playerStats: saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {},
       playoffs: saved.playoffs && typeof saved.playoffs === "object" && Array.isArray(saved.playoffs.rounds)
         ? saved.playoffs
         : null
@@ -3799,7 +3840,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 4;
+    save.version = 5;
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     return true;
@@ -3886,6 +3927,8 @@ function simulateOtherGamesForWeek(save, weekNumber, userGameId) {
     game.awayScore = franchiseScoreForCPU();
     game.played = true;
     game.simulated = true;
+    game.week = weekNumber;
+    recordFranchiseSimulatedGame(save, game);
   }
 }
 
@@ -3967,6 +4010,7 @@ function simulateFranchisePlayoffMatch(match) {
   match.winnerId = score.homeScore > score.awayScore ? match.homeTeamId : match.awayTeamId;
   match.played = true;
   match.simulated = true;
+  recordFranchiseSimulatedGame(activeFranchise, match);
 }
 
 function processFranchisePlayoffProgress(save) {
@@ -4047,6 +4091,8 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
   game.winnerId = game.homeScore > game.awayScore ? game.homeTeamId : game.awayTeamId;
   game.played = true;
   game.simulated = false;
+  game.week = matchInfo.week;
+  recordFranchisePlayedGame(activeFranchise, game, data);
 
   processFranchisePlayoffProgress(activeFranchise);
   activeFranchise.lastResult = {
@@ -4055,7 +4101,8 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
     opponentId: matchInfo.opponentId,
     result: game.winnerId === activeFranchise.teamId ? "WIN" : "LOSS",
     userScore: teamAScore,
-    opponentScore: teamBScore
+    opponentScore: teamBScore,
+    recap: game.recap
   };
 
   const saved = saveFranchiseSave(activeFranchise);
@@ -4087,6 +4134,8 @@ function recordFranchiseMatchResult(data) {
   game.awayScore = userTeamIsHome ? teamBScore : teamAScore;
   game.played = true;
   game.simulated = false;
+  game.week = match.week;
+  recordFranchisePlayedGame(activeFranchise, game, data);
 
   simulateOtherGamesForWeek(activeFranchise, match.week, match.gameId);
   syncFranchiseTeamRecord(activeFranchise);
@@ -4098,13 +4147,170 @@ function recordFranchiseMatchResult(data) {
     opponentId: match.opponentId,
     result: tied ? "TIE" : userWon ? "WIN" : "LOSS",
     userScore: teamAScore,
-    opponentScore: teamBScore
+    opponentScore: teamBScore,
+    recap: game.recap
   };
 
   const saved = saveFranchiseSave(activeFranchise);
   match.completed = true;
   match.saved = saved;
   return saved;
+}
+
+const FRANCHISE_STAT_KEYS = [
+  "tackles", "catches", "receivingYards", "passingYards",
+  "defensiveInterceptions", "qbInterceptions", "passingTouchdowns", "receivingTouchdowns"
+];
+
+function emptyFranchisePlayerStats() {
+  return Object.fromEntries(FRANCHISE_STAT_KEYS.map(key => [key, 0]));
+}
+
+function addFranchisePlayerStats(save, teamId, gameLines) {
+  if (!save.playerStats || typeof save.playerStats !== "object") save.playerStats = {};
+  const roster = save.rosters?.[teamId] || [];
+  for (const line of (gameLines || [])) {
+    const player = roster.find(item => item.id === line.playerId) || roster.find(item => item.name === line.name);
+    if (!player) continue;
+    if (!save.playerStats[player.id]) save.playerStats[player.id] = emptyFranchisePlayerStats();
+    for (const key of FRANCHISE_STAT_KEYS) {
+      save.playerStats[player.id][key] = (Number(save.playerStats[player.id][key]) || 0) + (Number(line[key]) || 0);
+    }
+  }
+}
+
+function makeSimulatedFranchisePlayerStats(save, teamId) {
+  const roster = save.rosters?.[teamId] || [];
+  const lines = roster.map(player => ({
+    playerId: player.id,
+    name: player.name,
+    position: player.position,
+    ...emptyFranchisePlayerStats()
+  }));
+  const qb = lines.find(player => player.position === "QB");
+  const receivers = lines.filter(player => player.position === "WR");
+  const corners = lines.filter(player => player.position === "CB");
+  let totalReceivingYards = 0;
+  for (const receiver of receivers) {
+    receiver.catches = 2 + Math.floor(Math.random() * 7);
+    receiver.receivingYards = 22 + Math.floor(Math.random() * 105);
+    receiver.receivingTouchdowns = Math.floor(Math.random() * 3);
+    totalReceivingYards += receiver.receivingYards;
+  }
+  if (qb) {
+    qb.passingYards = totalReceivingYards + 15 + Math.floor(Math.random() * 55);
+    qb.passingTouchdowns = receivers.reduce((sum, player) => sum + player.receivingTouchdowns, 0);
+    qb.qbInterceptions = Math.floor(Math.random() * 3);
+  }
+  for (const corner of corners) {
+    corner.tackles = 2 + Math.floor(Math.random() * 7);
+    corner.defensiveInterceptions = Math.random() < 0.22 ? 1 : 0;
+  }
+  return lines;
+}
+
+function franchisePlayedGameLines(save, data, homeTeamId, awayTeamId) {
+  const teamAId = homeTeamId === save.teamId ? homeTeamId : awayTeamId;
+  const teamBId = teamAId === homeTeamId ? awayTeamId : homeTeamId;
+  const teamARoster = save.rosters?.[teamAId] || [];
+  const teamBRoster = save.rosters?.[teamBId] || [];
+  const result = { [teamAId]: [], [teamBId]: [] };
+  for (const stat of (Array.isArray(data.stats) ? data.stats : [])) {
+    const teamId = stat.team === "A" ? teamAId : stat.team === "B" ? teamBId : null;
+    if (!teamId) continue;
+    const roster = teamId === teamAId ? teamARoster : teamBRoster;
+    const player = roster.find(item => item.name === stat.name);
+    if (!player) continue;
+    result[teamId].push({
+      playerId: player.id,
+      name: player.name,
+      position: player.position,
+      ...Object.fromEntries(FRANCHISE_STAT_KEYS.map(key => [key, Number(stat[key]) || 0]))
+    });
+  }
+  return result;
+}
+
+function createFranchiseGameRecap(save, game, homeLines, awayLines) {
+  const home = FRANCHISE_TEAMS.find(team => team.id === game.homeTeamId);
+  const away = FRANCHISE_TEAMS.find(team => team.id === game.awayTeamId);
+  const homeScore = Number(game.homeScore) || 0;
+  const awayScore = Number(game.awayScore) || 0;
+  const allLines = [ ...(homeLines || []), ...(awayLines || []) ];
+  const offensiveRank = line => (Number(line.passingYards) || 0) + (Number(line.receivingYards) || 0) + (Number(line.passingTouchdowns) || 0) * 25 + (Number(line.receivingTouchdowns) || 0) * 25;
+  const homeTop = [...(homeLines || [])].sort((a,b) => offensiveRank(b)-offensiveRank(a))[0];
+  const awayTop = [...(awayLines || [])].sort((a,b) => offensiveRank(b)-offensiveRank(a))[0];
+  const winner = homeScore === awayScore ? "The teams finished tied" : `${homeScore > awayScore ? home?.city + " " + home?.name : away?.city + " " + away?.name} won`;
+  const margin = Math.abs(homeScore-awayScore);
+  const summary = homeScore === awayScore
+    ? `A close matchup ended in a ${homeScore}-${awayScore} tie.`
+    : margin <= 7
+      ? `${winner} in a close game, ${homeScore}-${awayScore}. The result came down to a one-score margin.`
+      : `${winner} by ${margin} points, ${homeScore}-${awayScore}, pulling away on the scoreboard.`;
+  const topPlayerText = line => line
+    ? `${line.name} (${line.position}) — ${line.passingYards ? `${line.passingYards} pass yds` : `${line.receivingYards || 0} rec yds`}${line.receivingTouchdowns ? `, ${line.receivingTouchdowns} rec TD` : ""}${line.passingTouchdowns ? `, ${line.passingTouchdowns} pass TD` : ""}`
+    : "No standout stats recorded";
+  return {
+    week: game.week || null,
+    simulated: Boolean(game.simulated),
+    homeTeamId: game.homeTeamId,
+    awayTeamId: game.awayTeamId,
+    homeScore,
+    awayScore,
+    summary,
+    homeTop: topPlayerText(homeTop),
+    awayTop: topPlayerText(awayTop),
+    playerStats: allLines.map(line => ({ ...line }))
+  };
+}
+
+function recordFranchiseSimulatedGame(save, game) {
+  const homeLines = makeSimulatedFranchisePlayerStats(save, game.homeTeamId);
+  const awayLines = makeSimulatedFranchisePlayerStats(save, game.awayTeamId);
+  addFranchisePlayerStats(save, game.homeTeamId, homeLines);
+  addFranchisePlayerStats(save, game.awayTeamId, awayLines);
+  game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
+}
+
+function recordFranchisePlayedGame(save, game, data) {
+  const teamLines = franchisePlayedGameLines(save, data, game.homeTeamId, game.awayTeamId);
+  const homeLines = teamLines[game.homeTeamId] || [];
+  const awayLines = teamLines[game.awayTeamId] || [];
+  addFranchisePlayerStats(save, game.homeTeamId, homeLines);
+  addFranchisePlayerStats(save, game.awayTeamId, awayLines);
+  game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
+}
+
+function renderFranchiseRecaps(team) {
+  const recapContainer = document.getElementById("franchiseRecapList");
+  const statContainer = document.getElementById("franchiseSeasonStatsWrap");
+  const recaps = [];
+  for (const week of (activeFranchise.schedule || [])) {
+    const game = week.games.find(item => item.homeTeamId === team.id || item.awayTeamId === team.id);
+    if (game?.played && game.recap) recaps.push({ title: `WEEK ${week.week}`, game, recap: game.recap });
+  }
+  for (const round of (activeFranchise.playoffs?.rounds || [])) {
+    const game = round.matches.find(item => item.homeTeamId === team.id || item.awayTeamId === team.id);
+    if (game?.played && game.recap) recaps.push({ title: round.name, game, recap: game.recap });
+  }
+  recapContainer.innerHTML = recaps.length ? recaps.slice().reverse().map(({title, game, recap}) => {
+    const home = FRANCHISE_TEAMS.find(item => item.id === game.homeTeamId);
+    const away = FRANCHISE_TEAMS.find(item => item.id === game.awayTeamId);
+    return `<article class="franchiseOverviewCard" style="margin-bottom:12px">
+      <strong>${title} ${game.simulated ? "• SIMULATED" : "• PLAYED"}</strong>
+      <h4>${away?.name || "Away"} ${game.awayScore} — ${game.homeScore} ${home?.name || "Home"}</h4>
+      <p>${recap.summary}</p>
+      <p><strong>${home?.name || "Home"} standout:</strong> ${recap.homeTop}</p>
+      <p><strong>${away?.name || "Away"} standout:</strong> ${recap.awayTop}</p>
+    </article>`;
+  }).join("") : `<div class="franchiseOverviewCard">No completed games yet. Play or simulate a game to create your first recap.</div>`;
+
+  const roster = activeFranchise.rosters?.[team.id] || [];
+  const statRows = roster.map(player => {
+    const stats = activeFranchise.playerStats?.[player.id] || emptyFranchisePlayerStats();
+    return `<tr><td>${player.name}</td><td>${player.position}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
+  }).join("");
+  statContainer.innerHTML = `<table><thead><tr><th>PLAYER</th><th>POS</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table>`;
 }
 
 function syncFranchiseTeamRecord(save) {
@@ -4179,7 +4385,7 @@ function selectFranchiseTeam(teamId) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "schedule", "standings", "playoffs"];
+  const validViews = ["overview", "roster", "schedule", "standings", "playoffs", "recaps"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -4256,8 +4462,11 @@ function renderFranchiseSchedule(team) {
       ? `FINAL ${isHome ? game.homeScore : game.awayScore}-${isHome ? game.awayScore : game.homeScore}`
       : "UPCOMING";
     const statusClass = game.played ? "final" : "upcoming";
-    const playButton = !game.played && week.week === currentWeek
-      ? `<button class="franchiseWeekPlayButton" type="button" data-franchise-game-id="${game.id}">PLAY WEEK ${week.week}</button>`
+    const gameActions = !game.played && week.week === currentWeek
+      ? `<div class="franchiseWeekActions">
+          <button class="franchiseWeekPlayButton" type="button" data-franchise-game-id="${game.id}">PLAY WEEK ${week.week}</button>
+          <button class="franchiseWeekSimButton" type="button" data-franchise-sim-game-id="${game.id}">SIM GAME</button>
+        </div>`
       : "";
     return `
       <div class="franchiseWeekCard ${week.week === currentWeek ? "current" : ""}">
@@ -4268,7 +4477,7 @@ function renderFranchiseSchedule(team) {
         </div>
         <div class="franchiseWeekStatus ${statusClass}">${status}</div>
         <div class="franchiseWeekMeta">${franchiseKickoffLabel(game.kickoffTime)} KICKOFF &nbsp; • &nbsp; ${franchiseWeatherLabel(game.weather)}</div>
-        ${playButton}
+        ${gameActions}
       </div>
     `;
   });
@@ -4425,7 +4634,7 @@ function showFranchiseHub() {
   const nextPlayoff = week > 15 ? getNextFranchisePlayoffMatch(activeFranchise) : null;
   const playoffSeed = activeFranchise.playoffs?.seedings?.indexOf(team.id) + 1;
   if (week <= 15) {
-    notice.textContent = `Week ${week} is next. You will play one full game against your scheduled opponent; the other seven league games are simulated after your game.${nextMatchConditions}${previousResultText}`;
+    notice.textContent = `Week ${week} is next. You can play or simulate your scheduled matchup; the other seven league games will be simulated too.${nextMatchConditions}${previousResultText}`;
   } else if (!activeFranchise.playoffs?.userQualified) {
     const championId = activeFranchise.playoffs?.championId;
     const champion = FRANCHISE_TEAMS.find(item => item.id === championId);
@@ -4442,16 +4651,21 @@ function showFranchiseHub() {
   }
 
   const playNextButton = document.getElementById("franchisePlayWeekOverviewButton");
+  const simNextButton = document.getElementById("franchiseSimWeekOverviewButton");
   playNextButton.disabled = Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed) || (week > 15 && !nextPlayoff);
   playNextButton.textContent = week <= 15
     ? `PLAY WEEK ${week}`
     : nextPlayoff ? `PLAY ${nextPlayoff.round.name}` : "SEASON COMPLETE";
+  simNextButton.disabled = week > 15 || Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed);
+  simNextButton.style.display = week <= 15 ? "inline-block" : "none";
+  simNextButton.textContent = "SIM NEXT GAME";
 
   renderFranchiseRoster(team);
   renderFranchisePlayerSelect(team);
   renderFranchiseSchedule(team);
   renderFranchiseStandings(team);
   renderFranchisePlayoffs(team);
+  renderFranchiseRecaps(team);
   setFranchiseView("overview");
 }
 
@@ -4702,6 +4916,66 @@ function startFranchiseWeek(gameId = null) {
   });
 }
 
+function simulateCurrentFranchiseWeek(gameId = null) {
+  if (!activeFranchise || pendingFranchiseMatch) return false;
+  const userTeam = franchiseTeamForSave(activeFranchise);
+  if (!userTeam) return false;
+
+  const weekNumber = getFranchiseCurrentWeek(activeFranchise);
+  if (weekNumber > 15) return false;
+
+  const week = activeFranchise.schedule.find(item => item.week === weekNumber);
+  const game = week?.games.find(item =>
+    item.homeTeamId === userTeam.id || item.awayTeamId === userTeam.id
+  );
+  if (!game || game.played || (gameId && game.id !== gameId)) return false;
+
+  const userIsHome = game.homeTeamId === userTeam.id;
+  const homeScore = franchiseScoreForCPU();
+  const awayScore = franchiseScoreForCPU();
+  // Regular-season ties are allowed, matching the standings rules.
+  game.homeScore = homeScore;
+  game.awayScore = awayScore;
+  game.played = true;
+  game.simulated = true;
+  game.week = weekNumber;
+  recordFranchiseSimulatedGame(activeFranchise, game);
+
+  // Complete the other seven matchups too, so the entire league advances together.
+  simulateOtherGamesForWeek(activeFranchise, weekNumber, game.id);
+  syncFranchiseTeamRecord(activeFranchise);
+
+  const userScore = userIsHome ? homeScore : awayScore;
+  const opponentScore = userIsHome ? awayScore : homeScore;
+  const result = userScore === opponentScore
+    ? "TIE"
+    : userScore > opponentScore ? "WIN" : "LOSS";
+  activeFranchise.lastResult = {
+    week: weekNumber,
+    opponentId: userIsHome ? game.awayTeamId : game.homeTeamId,
+    result,
+    userScore,
+    opponentScore,
+    simulated: true,
+    recap: game.recap
+  };
+
+  if (!saveFranchiseSave(activeFranchise)) {
+    // Keep the change visible in memory, but clearly report that it did not persist.
+    showFranchiseHub();
+    document.getElementById("franchiseHubNotice").textContent =
+      `Week ${weekNumber} was simulated (${userScore}-${opponentScore}), but your browser could not save the result. Check browser storage before continuing.`;
+    return false;
+  }
+
+  // The hub automatically creates the playoff bracket once Week 15 is complete.
+  showFranchiseHub();
+  const opponent = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.lastResult.opponentId);
+  document.getElementById("franchiseHubNotice").textContent =
+    `Week ${weekNumber} simulated: ${result}, ${userScore}-${opponentScore}${opponent ? ` against ${opponent.city} ${opponent.name}` : ""}. Player stats were saved and all seven other league games were simulated too. Open RECAPS & STATS to review the game.`;
+  return true;
+}
+
 function startFranchisePlayoffGame(round, game) {
   if (!activeFranchise || pendingFranchiseMatch || !round || !game || game.played) return;
   const userTeam = franchiseTeamForSave(activeFranchise);
@@ -4795,6 +5069,11 @@ function startCurrentFranchiseWeek() {
 }
 
 franchiseScheduleList.addEventListener("click", event => {
+  const simButton = event.target.closest("[data-franchise-sim-game-id]");
+  if (simButton) {
+    simulateCurrentFranchiseWeek(simButton.dataset.franchiseSimGameId);
+    return;
+  }
   const button = event.target.closest("[data-franchise-game-id]");
   if (button) startFranchiseWeek(button.dataset.franchiseGameId);
 });
@@ -4812,6 +5091,7 @@ document.getElementById("franchisePlayoffBracket").addEventListener("click", eve
 });
 
 document.getElementById("franchisePlayWeekOverviewButton").addEventListener("click", startCurrentFranchiseWeek);
+document.getElementById("franchiseSimWeekOverviewButton").addEventListener("click", () => simulateCurrentFranchiseWeek());
 
 document.getElementById("franchiseOffensePlayerSelect").addEventListener("change", event => {
   if (!activeFranchise) return;
@@ -4846,7 +5126,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 4,
+    version: 5,
     teamId: selectedFranchiseTeam.id,
     season: 1,
     wins: 0,
@@ -4858,6 +5138,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     schedule: generateRoundRobinSchedule(),
     selectedPlayerId: newTeamRoster.find(player => player.position === "QB")?.id || newTeamRoster[0]?.id || null,
     lastResult: null,
+    playerStats: {},
     playoffs: null
   };
   if (!saveFranchiseSave(newSave)) {
