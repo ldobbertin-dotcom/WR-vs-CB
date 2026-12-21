@@ -9360,5 +9360,60 @@ refreshAccountState().catch(error => {
   renderAccountState();
 });
 </script>
+
+<script>
+(() => {
+  // A random ID stored only in this browser lets the site count repeat visits
+  // without collecting names, email addresses, or IP addresses in analytics.
+  const storageKey = "wrvscb_analytics_visitor_id_v1";
+
+  function makeVisitorId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0"));
+    return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10, 16).join("")}`;
+  }
+
+  let visitorId;
+  try {
+    visitorId = localStorage.getItem(storageKey);
+    if (!visitorId) {
+      visitorId = makeVisitorId();
+      localStorage.setItem(storageKey, visitorId);
+    }
+  } catch (error) {
+    // If browser storage is blocked, count this page session with a temporary ID.
+    visitorId = makeVisitorId();
+  }
+
+  function sendAnalytics(endpoint) {
+    fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visitorId }),
+      credentials: "same-origin",
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  sendAnalytics("/api/analytics/visit");
+  window.setInterval(() => {
+    if (document.visibilityState === "visible") {
+      sendAnalytics("/api/analytics/heartbeat");
+    }
+  }, 45000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      sendAnalytics("/api/analytics/heartbeat");
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
