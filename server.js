@@ -3635,12 +3635,19 @@ io.on("connection", socket => {
 
   socket.on("skipPregameIntroductions", () => {
     const room = getRoom(socket.data.roomCode);
-    if (!room || !room.introActive) return;
-    clearTimeout(room.introTimer);
-    room.introTimer = null;
-    room.introActive = false;
+    if (!room || room.gameOver || room.playStarted) return;
+
+    // Be tolerant of a timing race where the presentation timer has just
+    // completed. A skip request should still ensure kickoff begins rather
+    // than merely hiding the client-side presentation.
+    if (room.introActive) {
+      clearTimeout(room.introTimer);
+      room.introTimer = null;
+      room.introActive = false;
+      io.to(room.code).emit("pregameIntroductionsEnd", { skipped: true });
+    }
+
     room.introCompleted = true;
-    io.to(room.code).emit("pregameIntroductionsEnd", { skipped: true });
     updateRoom(room);
     startCountdown(room);
   });
