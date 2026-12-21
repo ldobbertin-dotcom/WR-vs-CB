@@ -5224,10 +5224,25 @@ function franchisePlayedGameLines(save, data, homeTeamId, awayTeamId) {
     [teamBId]: makeBlankTeamLines(teamBId)
   };
   for (const stat of (Array.isArray(data.stats) ? data.stats : [])) {
-    const teamId = stat.team === "A" ? teamAId : stat.team === "B" ? teamBId : null;
+    const statTeam = String(stat.team || "").trim().toUpperCase();
+    const teamId = statTeam === "A" ? teamAId : statTeam === "B" ? teamBId : null;
     if (!teamId) continue;
-    const line = result[teamId].find(item => item.name === stat.name);
+
+    // Prefer an exact player ID/name match. If the in-game player label differs
+    // from the saved Franchise roster name, the team's QB is still uniquely
+    // identifiable by position, so don't silently leave his passing line at 0.
+    const statName = String(stat.name || "").trim().toLocaleLowerCase();
+    let line = result[teamId].find(item =>
+      (stat.playerId && item.playerId === stat.playerId) ||
+      (stat.id && item.playerId === stat.id) ||
+      (statName && item.name.trim().toLocaleLowerCase() === statName)
+    );
+    const statPosition = String(stat.position || stat.role || "").trim().toUpperCase();
+    if (!line && statPosition === "QB") {
+      line = result[teamId].find(item => item.position === "QB");
+    }
     if (!line) continue;
+
     for (const key of FRANCHISE_STAT_KEYS) {
       if (key === "gamesPlayed") continue;
       line[key] += Number(stat[key]) || 0;
