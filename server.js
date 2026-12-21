@@ -185,7 +185,7 @@ const AI_CB_PASS_SPEED = 6.1;
 const AI_CB_CARRY_CHASE_SPEED = 6.8;
 const AI_CB_RETURN_SPEED = 5.5;
 const AI_WR_RETURN_CHASE_SPEED = 6.35;
-const AI_CB_REACTION_DELAY_MS = 200;
+const AI_CB_REACTION_DELAY_MS = 100;
 const INTERCEPTION_PAUSE_MS = 1800;
 const TOUCHDOWN_POSSESSION_DELAY_MS = 3800;
 const AI_QB_THROW_DELAY_MS = 2500;
@@ -2303,31 +2303,11 @@ function updateAIReceiverOne(room, now, receiver) {
     !receiver.route.points.length
   ) return;
 
-  // When a route reaches the red-zone area, finish straight ahead and stop
-  // once the receiver reaches the goal line. Do not keep switching routes
-  // or trying to run beyond the field, which caused the end-zone jitter.
-  if (getDistanceToTargetYards(room.possessionTeam, receiver.x) <= 12) {
-    // Continue through the goal line and into the end zone instead of stopping
-    // just short of it. FIELD_MIN/MAX include the end-zone space on the canvas.
-    const stopX = targetEnd + direction * 42;
-    const oldX = receiver.x;
-    const oldY = receiver.y;
-    const remaining = Math.abs(stopX - receiver.x);
-    if (remaining <= 5) {
-      receiver.routeFinished = true;
-      receiver.vx = 0;
-      receiver.vy = 0;
-      return;
-    }
-
-    if (moveToward(receiver, stopX, receiver.y, AI_WR_SPEED, FIELD_MIN_X + 5, FIELD_MAX_X - 5)) {
-      receiver.vx = (receiver.x - oldX) * 20;
-      receiver.vy = (receiver.y - oldY) * 20;
-      receiver.lastMoveAt = now;
-      broadcastPlayerMove(room, receiver);
-    }
-    return;
-  }
+  // Keep following the assigned route through the end zone. Do not replace
+  // the route with a straight-line goal-line target or mark the receiver as
+  // finished merely because it crossed the goal line. Route waypoints are
+  // clamped to the playable end-zone bounds below, then the next route is
+  // assigned normally when the current route is complete.
 
   let step = receiver.routeStep || 0;
 
