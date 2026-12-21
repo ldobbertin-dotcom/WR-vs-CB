@@ -4679,8 +4679,10 @@ function finalizeFranchiseManagementGame(save, match, game, simulated = false) {
   } else if (userScore < opponentScore) {
     adjustFranchiseOwnerApproval(save, match.competition === "playoff" ? -4 : -2, "The team lost its game");
   }
-  const questionChance = simulated ? 0.18 : 0.62;
-  if (Math.random() < questionChance) {
+  // Reporter questions are only part of games the user actually played.
+  // Simulated games still update stats, promises, owner approval, and effects,
+  // but they never create a postgame press-conference question.
+  if (!simulated && Math.random() < 0.62) {
     queueFranchisePostgameEvent(save, makeFranchiseReporterQuestion(save, game));
   }
   game.managementFinalized = true;
