@@ -1456,8 +1456,33 @@ function resolvePassAtTarget(room, target) {
     .sort((a, b) => a.distance - b.distance)[0];
 
   if (closestReceiver && closestDefender) {
-    // The receiver has a slight advantage, but a nearby defender can win
-    // the contest. Better positioning improves the receiver's odds.
+    // When an AI receiver and AI cornerback are both right at the ball,
+    // give the defender a 2-in-3 chance to make the interception.
+    // This applies only when BOTH players are within normal catch distance;
+    // human-player contests and looser nearby coverage keep the existing odds.
+    const trueAIVsAIContest =
+      closestReceiver.player.isAI === true &&
+      closestDefender.player.isAI === true &&
+      closestReceiver.distance <= CATCH_DISTANCE &&
+      closestDefender.distance <= CATCH_DISTANCE;
+
+    if (trueAIVsAIContest) {
+      if (Math.random() < (2 / 3)) {
+        return {
+          caughtBy: null,
+          interceptor: closestDefender.player,
+          contested: true
+        };
+      }
+
+      return {
+        caughtBy: closestReceiver.player,
+        interceptor: null,
+        contested: true
+      };
+    }
+
+    // Other contests use the existing positioning-based catch probability.
     const positioningDifference =
       closestDefender.distance - closestReceiver.distance;
 
