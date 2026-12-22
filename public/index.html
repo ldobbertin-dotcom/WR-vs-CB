@@ -2384,7 +2384,58 @@ button:disabled {
 .playerCareerCombineCard .combineTestDesc { min-height:34px; color:#aebfcd; font-size:11px; line-height:1.45; }
 .combineTestButton { margin-top:10px; width:100%; padding:10px; border:1px solid #f2d06b; border-radius:7px; background:#d4a83f; color:#17202a; font-weight:1000; cursor:pointer; }
 .playerCareerCombineProgress { margin:6px auto 13px; color:#f2d06b; font-weight:900; font-size:12px; }
-.playerCareerDrillScreen { max-width:1100px; min-height:calc(100vh - 28px); }
+/* Player Career combine events run in a fixed viewport so the countdown and drill stay visible together. */
+.playerCareerDrillScreen {
+  display:none;
+  position:fixed;
+  inset:0;
+  z-index:30000;
+  width:100vw;
+  height:100vh;
+  height:100dvh;
+  max-width:none;
+  min-height:0;
+  margin:0;
+  padding:clamp(7px,1.2vh,14px) clamp(8px,1.5vw,20px);
+  border:0;
+  border-radius:0;
+  box-sizing:border-box;
+  overflow:hidden;
+  flex-direction:column;
+  gap:clamp(2px,.55vh,7px);
+  background:radial-gradient(circle at 50% 0%,#29465d 0%,#142635 55%,#0c1721 100%);
+}
+.playerCareerDrillScreen .franchiseHero { flex:0 0 auto; margin:0; padding:0; }
+.playerCareerDrillScreen .franchiseHero h2 { margin:2px 0 3px; font-size:clamp(20px,3.2vh,32px); }
+.playerCareerDrillScreen .franchiseHero p { max-width:900px; margin:3px auto 4px; font-size:clamp(10px,1.45vh,13px); line-height:1.28; }
+.playerCareerDrillMeta { flex:0 0 auto; display:flex; align-items:center; justify-content:center; gap:10px 18px; flex-wrap:wrap; margin:0 auto; color:#ffe08a; font-size:11px; font-weight:1000; }
+.playerCareerDrillCountdown { flex:0 0 auto; min-height:clamp(30px,5vh,46px); margin:0 auto; color:#ffe08a; font-size:clamp(26px,5vh,42px); line-height:1.05; font-weight:1000; text-align:center; }
+.playerCareerDrillStage { flex:1 1 auto; min-height:0; width:min(100%,1100px); margin:0 auto; padding:clamp(6px,1vh,12px); box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(3px,.6vh,7px); border:1px solid #536f82; border-radius:12px; background:linear-gradient(145deg,#102b3e,#091925); box-shadow:0 12px 30px rgba(0,0,0,.24); overflow:hidden; }
+.playerCareerDrillStage h3 { flex:0 0 auto; margin:2px 0 3px; color:#ffe08a; font-size:clamp(15px,2.2vh,21px); }
+.playerCareerDrillStage p { flex:0 0 auto; margin:2px auto; max-width:950px; color:#c5d4df; font-size:clamp(10px,1.45vh,13px); line-height:1.3; }
+.playerCareerDrillStage .careerDrillField { width:min(100%,850px,calc(38dvh * 1.88)); max-width:100%; max-height:38dvh; min-height:0; height:auto; aspect-ratio:16 / 8.5; margin:3px auto; flex:0 1 auto; }
+.playerCareerDrillStage .careerDrillButtonRow { flex:0 0 auto; margin:4px auto; gap:7px; }
+.playerCareerDrillStage .careerDrillTrack { flex:0 0 auto; margin:8px 3%; }
+.playerCareerDrillStage .careerDrillResult { margin:4px auto; padding:clamp(10px,2vh,22px); }
+.playerCareerDrillScreen #playerCareerDrillStatus { flex:0 0 auto; min-height:0; margin:0 auto; padding:0 4px; font-size:11px; line-height:1.25; }
+.playerCareerDrillScreen > .careerModeActions { flex:0 0 auto; margin:0 auto; padding:0; }
+.playerCareerDrillScreen > .careerModeActions button { padding:7px 13px; }
+@media(max-height:700px) {
+  .playerCareerDrillScreen { padding:5px 8px; gap:2px; }
+  .playerCareerDrillScreen .franchiseHero h2 { font-size:clamp(18px,3vh,25px); margin:0 0 2px; }
+  .playerCareerDrillScreen .franchiseHero p { margin:1px auto 2px; font-size:10px; line-height:1.2; }
+  .playerCareerDrillMeta { font-size:10px; gap:4px 12px; }
+  .playerCareerDrillCountdown { min-height:27px; font-size:clamp(22px,4.2vh,32px); }
+  .playerCareerDrillStage { padding:5px; gap:2px; }
+  .playerCareerDrillStage .careerDrillField { width:min(100%,850px,calc(32dvh * 1.88)); max-height:32dvh; }
+  .playerCareerDrillStage .careerDrillButtonRow { margin:2px auto; }
+  .playerCareerDrillScreen > .careerModeActions button { padding:5px 10px; font-size:11px; }
+}
+@media(max-width:520px) {
+  .playerCareerDrillScreen { padding:5px; }
+  .playerCareerDrillStage .careerDrillField { width:min(100%,calc(34dvh * 1.88)); max-height:34dvh; }
+  .playerCareerDrillStage .careerDrillButton { min-width:92px; padding:8px 9px; }
+}
 .playerCareerDrillMeta { display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; margin:10px auto; color:#ffe08a; font-weight:1000; }
 .playerCareerDrillCountdown { min-height:54px; margin:8px auto; color:#ffe08a; font-size:42px; line-height:1.2; font-weight:1000; text-align:center; }
 .playerCareerDrillStage { width:min(940px,100%); min-height:300px; margin:12px auto; padding:16px; border:1px solid #536f82; border-radius:12px; background:linear-gradient(145deg,#102b3e,#091925); box-shadow:0 12px 30px rgba(0,0,0,.24); overflow:hidden; }
@@ -13512,7 +13563,7 @@ window.addEventListener("online", () => {
     document.getElementById("endScreen").style.display="none";
     if (typeof hideFranchiseScreens === "function") hideFranchiseScreens();
     hideCareerScreens();
-    $(id).style.display="block";
+    $(id).style.display = id === "playerCareerDrillScreen" ? "flex" : "block";
     window.scrollTo({top:0,behavior:"instant"});
   }
   function refreshMenu() {
