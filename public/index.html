@@ -2362,14 +2362,42 @@ button:disabled {
 .playerCareerCombineCard strong { display:block; margin:8px 0 4px; color:#ffe08a; font-size:24px; font-weight:1000; }
 .playerCareerCombineCard small { color:#9db2c2; font-size:10px; }
 .playerCareerCombineActions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin:14px auto; }
-.playerCareerDraftAnnouncement { max-width:820px; margin:12px auto; padding:17px; border:2px solid #f2d06b; border-radius:10px; background:linear-gradient(135deg,#3a2c12,#172333); color:#ffe08a; font-size:20px; font-weight:1000; }
-.playerCareerDraftBoard { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-width:880px; margin:0 auto 18px; }
-.playerCareerDraftPick { display:grid; grid-template-columns:40px 1fr auto; gap:8px; align-items:center; padding:10px; border:1px solid #4d6678; border-radius:7px; background:#102333; text-align:left; }
-.playerCareerDraftPick.userPick { border:2px solid #f2d06b; background:linear-gradient(120deg,#493916,#172333); }
-.playerCareerDraftPick .pickNo { color:#f2d06b; font-weight:1000; }
-.playerCareerDraftPick strong { display:block; color:#fff; font-size:12px; }
-.playerCareerDraftPick small { color:#aebfcd; font-size:10px; }
-.playerCareerDraftPick b { color:#f2d06b; font-size:10px; }
+.playerCareerDraftNightScreen { max-width:1100px; margin:0 auto; }
+.playerCareerDraftIntro { margin-bottom:12px; }
+.playerCareerDraftTicker { max-width:980px; margin:10px auto; padding:9px 14px; border:1px solid #7b642c; border-radius:7px; background:#0b1722; color:#f7d879; text-align:center; font-size:11px; font-weight:1000; letter-spacing:1.2px; box-shadow:0 4px 18px #0004; }
+.playerCareerDraftAnnouncement { max-width:980px; margin:12px auto; padding:15px 17px; border:2px solid #f2d06b; border-radius:10px; background:linear-gradient(110deg,#3a2c12,#172333 70%); color:#ffe08a; font-size:clamp(18px,3vw,25px); font-weight:1000; text-align:center; text-shadow:0 2px 8px #0008; }
+.playerCareerDraftAnnouncement.userPick { background:linear-gradient(110deg,#62470f,#182d40 75%); animation:draftAnnouncementPulse 1.2s ease-in-out 2; }
+@keyframes draftAnnouncementPulse { 0%,100% { box-shadow:0 0 0 #f2d06b00; } 50% { box-shadow:0 0 24px #f2d06b88; } }
+.playerCareerDraftReveal { max-width:900px; min-height:168px; margin:12px auto 16px; padding:23px; display:flex; flex-direction:column; align-items:center; justify-content:center; border:1px solid #607d91; border-radius:14px; background:radial-gradient(circle at 50% 0%,#33546a,#102333 70%); box-shadow:0 14px 34px #0006; text-align:center; animation:draftCardEnter .35s ease-out; }
+@keyframes draftCardEnter { from { opacity:.25; transform:translateY(8px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+.draftRevealEyebrow { color:#f2d06b; font-size:11px; font-weight:1000; letter-spacing:2px; }
+.draftRevealTitle { margin:9px 0 6px; color:#fff; font-size:clamp(22px,4vw,34px); font-weight:1000; letter-spacing:.5px; }
+.playerCareerDraftReveal p { margin:5px 0; max-width:680px; color:#c6d5e1; font-size:13px; line-height:1.5; }
+.draftRevealTeamMark { width:60px; height:60px; display:grid; place-items:center; margin-bottom:10px; border:2px solid #f2d06b; border-radius:15px; background:linear-gradient(145deg,#385c75,#142636); color:#ffe18b; font-size:23px; font-weight:1000; box-shadow:0 5px 18px #0006; }
+.draftRevealPlayerName { margin:2px 0 7px; color:#fff; font-size:clamp(22px,4vw,31px); font-weight:1000; }
+.draftRevealMeta { display:flex; gap:7px; flex-wrap:wrap; justify-content:center; margin-top:7px; }
+.draftRevealMeta span { padding:6px 9px; border:1px solid #49667b; border-radius:6px; background:#0b1d2b; color:#dce8ef; font-size:10px; font-weight:900; }
+.draftRevealMeta span.gold { border-color:#927638; color:#ffe08a; }
+.playerCareerDraftControls { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin:14px auto 20px; }
+.playerCareerDraftControls button { min-width:205px; }
+.playerCareerDraftBoardHeading { display:flex; align-items:center; gap:10px; max-width:980px; margin:18px auto 10px; padding-bottom:8px; border-bottom:1px solid #425e72; text-align:left; }
+.playerCareerDraftBoardHeading span { padding:5px 8px; border-radius:5px; background:#d4a83f; color:#17202a; font-size:10px; font-weight:1000; }
+.playerCareerDraftBoardHeading strong { color:#fff; font-size:14px; letter-spacing:.7px; }
+.playerCareerDraftBoardHeading small { margin-left:auto; color:#f2d06b; font-size:10px; font-weight:1000; }
+.playerCareerDraftBoard { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; max-width:980px; margin:0 auto 18px; }
+.playerCareerDraftPick { min-width:0; min-height:74px; display:grid; grid-template-columns:28px 1fr; gap:7px; align-items:center; padding:9px; border:1px solid #4d6678; border-radius:8px; background:linear-gradient(145deg,#142c3d,#0d1c29); text-align:left; transition:border-color .2s,background .2s,transform .2s; }
+.playerCareerDraftPick.revealed { border-color:#54748a; }
+.playerCareerDraftPick.currentPick { border:2px solid #f2d06b; background:linear-gradient(120deg,#443719,#172333); transform:translateY(-1px); box-shadow:0 0 16px #f2d06b30; }
+.playerCareerDraftPick.userPick { border:2px solid #f2d06b; background:linear-gradient(120deg,#654a12,#172333); }
+.playerCareerDraftPick.pending { opacity:.66; background:#0d1b27; }
+.playerCareerDraftPick .pickNo { width:27px; height:27px; display:grid; place-items:center; border-radius:6px; background:#203d51; color:#f2d06b; font-size:11px; font-weight:1000; }
+.playerCareerDraftPick strong { display:block; overflow:hidden; color:#fff; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.playerCareerDraftPick small { display:block; margin-top:4px; color:#aebfcd; font-size:9px; line-height:1.35; }
+.playerCareerDraftPick b { display:block; margin-top:4px; color:#f2d06b; font-size:9px; }
+.playerCareerDraftPick.pending strong { color:#b9cbd8; }
+@media(max-width:850px) { .playerCareerDraftBoard { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDraftBoard { grid-template-columns:repeat(2,minmax(0,1fr)); } .playerCareerHubStats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:460px) { .playerCareerDraftBoard { grid-template-columns:1fr; } .playerCareerDraftReveal { padding:17px 12px; min-height:145px; } .playerCareerDraftPick { min-height:64px; } }
 .playerCareerHubStats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; max-width:800px; margin:12px auto; }
 .playerCareerHubStats .careerStat { min-width:0; }
 @media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDraftBoard { grid-template-columns:1fr; } .playerCareerHubStats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
@@ -2733,11 +2761,14 @@ button:disabled {
   <div id="playerCareerDrillStatus" class="playerCareerMessage" role="status"></div>
   <div class="careerModeActions"><button id="playerCareerDrillBackButton" class="franchiseSecondaryButton" type="button">BACK TO COMBINE</button></div>
 </div>
-<div id="playerCareerDraftScreen" class="franchiseScreen careerModeScreen">
-  <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Draft Night</div><h2>THE NEXT CHAPTER</h2><p>Sixteen teams are on the clock. See where your combine performance takes you.</p></div>
-  <div id="playerCareerDraftAnnouncement" class="playerCareerDraftAnnouncement"></div>
+<div id="playerCareerDraftScreen" class="franchiseScreen careerModeScreen playerCareerDraftNightScreen">
+  <div class="franchiseHero playerCareerDraftIntro"><div class="franchiseEyebrow">WR vs CB • LIVE DRAFT NIGHT</div><h2>THIS IS YOUR MOMENT</h2><p>Sixteen teams. Sixteen picks. Every selection gets revealed one at a time. Watch the board move and wait for your name.</p></div>
+  <div id="playerCareerDraftTicker" class="playerCareerDraftTicker">LIVE DRAFT CENTER • 16 TEAMS • ROUND 1</div>
+  <div id="playerCareerDraftAnnouncement" class="playerCareerDraftAnnouncement" aria-live="polite">ROUND 1 IS ABOUT TO BEGIN</div>
+  <div id="playerCareerDraftReveal" class="playerCareerDraftReveal"><div class="draftRevealEyebrow">THE LEAGUE IS READY</div><div class="draftRevealTitle">WHO WILL BE THE FIRST PICK?</div><p>Your combine performance helped shape your draft position. Start the draft to reveal each selection.</p></div>
+  <div class="playerCareerDraftControls"><button id="playerCareerDraftNextPickButton" class="franchisePrimaryButton" type="button">START DRAFT NIGHT</button><button id="playerCareerDraftContinueButton" class="franchiseSecondaryButton" type="button" disabled>CONTINUE TO PRO CAREER</button></div>
+  <div class="playerCareerDraftBoardHeading"><span>ROUND 1</span><strong>THE DRAFT BOARD</strong><small id="playerCareerDraftProgress">0 OF 16 PICKS ANNOUNCED</small></div>
   <div id="playerCareerDraftBoard" class="playerCareerDraftBoard"></div>
-  <div class="careerModeActions"><button id="playerCareerDraftContinueButton" class="franchisePrimaryButton" type="button" disabled>CONTINUE TO PRO CAREER</button></div>
 </div>
 
 <div id="playerCareerHubScreen" class="franchiseScreen careerModeScreen">
@@ -13570,7 +13601,8 @@ window.addEventListener("online", () => {
     save = readSave();
     const button=$("continuePlayerCareerButton");
     button.disabled=!save;
-    $("continuePlayerCareerDescription").textContent=save ? `${save.player.name} • ${save.player.position} • ${save.stage === "pro" ? save.player.teamName : "Pre-draft prospect"}` : "No saved Player Career on this browser yet.";
+    const careerStatus = !save ? "" : save.stage === "draftNight" ? "Draft night in progress" : (save.stage === "drafted" || save.stage === "pro") ? save.player.teamName : "Pre-draft prospect";
+    $("continuePlayerCareerDescription").textContent=save ? `${save.player.name} • ${save.player.position} • ${careerStatus}` : "No saved Player Career on this browser yet.";
   }
   function buildPlayerCard(player, projectionText="") {
     return `<div class="playerCareerJersey">${escapeHTML(player.number)}</div><div class="playerCareerProspectInfo"><h3>${escapeHTML(player.name)}</h3><p>${escapeHTML(posInfo[player.position].label)} • ${escapeHTML(player.college)} • AGE ${player.age}</p><p>PLAYER BUILD: ${escapeHTML(player.archetype || "Prospect")}</p>${projectionText ? `<p class="careerProjection">${escapeHTML(projectionText)}</p>` : ""}</div>`;
@@ -14124,7 +14156,7 @@ window.addEventListener("online", () => {
     if (!save||!save.player.combineComplete) return;
     const p=save.player;
     const grade=estimatedDraftGrade(p);
-    const prospects=Array.from({length:15},(_,i)=>({name:`${pick(first)} ${pick(last)}`,position:pick(["QB","WR","WR","CB","CB"]),college:pick(["Wisconsin","Alabama","Ohio State","Georgia","Michigan","Notre Dame","Oregon","Texas","LSU","Clemson","Florida State","USC"]),grade:randomInt(62,94),isUser:false}));
+    const prospects=Array.from({length:15},()=>({name:`${pick(first)} ${pick(last)}`,position:pick(["QB","WR","WR","CB","CB"]),college:pick(["Wisconsin","Alabama","Ohio State","Georgia","Michigan","Notre Dame","Oregon","Texas","LSU","Clemson","Florida State","USC"]),grade:randomInt(62,94),isUser:false}));
     prospects.push({name:p.name,position:p.position,college:p.college,grade,isUser:true});
     prospects.sort((a,b)=>b.grade-a.grade);
     const draftOrder=teams.slice().sort(()=>Math.random()-.5);
@@ -14137,18 +14169,78 @@ window.addEventListener("online", () => {
     p.draftPick=chosen.pick;
     p.draftGrade=grade;
     p.contractYears=4;
-    save.draft={picks,chosenPick:chosen.pick,teamName:p.teamName};
-    save.stage="drafted";
+    // Keep the full draft order hidden until each selection is revealed by the user.
+    save.draft={picks,chosenPick:chosen.pick,teamName:p.teamName,revealedPicks:0,userPickRevealed:false};
+    save.stage="draftNight";
     writeSave();
     renderDraft();
     showCareerScreen("playerCareerDraftScreen");
   }
+  function draftLetterGrade(value) {
+    const score=Number(value)||0;
+    if(score>=92)return "A+"; if(score>=87)return "A"; if(score>=82)return "A-";
+    if(score>=77)return "B+"; if(score>=72)return "B"; if(score>=67)return "B-";
+    if(score>=62)return "C+"; if(score>=57)return "C"; return "C-";
+  }
+  function revealNextDraftPick() {
+    if(!save?.draft)return;
+    const draft=save.draft;
+    const revealed=Math.max(0,Math.min(draft.picks.length,Number(draft.revealedPicks)||0));
+    if(revealed>=draft.picks.length)return;
+    const item=draft.picks[revealed];
+    draft.revealedPicks=revealed+1;
+    if(item.isUser){
+      draft.userPickRevealed=true;
+      save.stage="drafted";
+    }
+    writeSave();
+    renderDraft();
+  }
   function renderDraft() {
     if(!save?.draft)return;
-    const chosen=save.draft.picks.find(item=>item.isUser);
-    $("playerCareerDraftAnnouncement").textContent=`YOU'RE ON THE CLOCK — ${chosen.team[0].toUpperCase()} ${chosen.team[1].toUpperCase()} SELECT ${save.player.name.toUpperCase()}!`;
-    $("playerCareerDraftBoard").innerHTML=save.draft.picks.map(item=>`<div class="playerCareerDraftPick ${item.isUser?"userPick":""}"><span class="pickNo">#${item.pick}</span><span><strong>${escapeHTML(item.name)} ${item.isUser?"• YOU":""}</strong><small>${escapeHTML(item.position)} • ${escapeHTML(item.college)} • ${item.team[0]} ${item.team[1]}</small></span><b>${item.isUser?`${save.player.overall} OVR`:"DRAFTED"}</b></div>`).join("");
-    $("playerCareerDraftContinueButton").disabled=false;
+    const draft=save.draft;
+    const picks=Array.isArray(draft.picks)?draft.picks:[];
+    const revealed=Math.max(0,Math.min(picks.length,Number(draft.revealedPicks)||0));
+    const lastPick=revealed?picks[revealed-1]:null;
+    const nextPick=revealed<picks.length?picks[revealed]:null;
+    const announcement=$("playerCareerDraftAnnouncement");
+    const reveal=$("playerCareerDraftReveal");
+    const ticker=$("playerCareerDraftTicker");
+    const nextButton=$("playerCareerDraftNextPickButton");
+    const continueButton=$("playerCareerDraftContinueButton");
+    const progress=$("playerCareerDraftProgress");
+    if(ticker)ticker.textContent=revealed>=picks.length?"LIVE DRAFT CENTER • ROUND 1 COMPLETE":`LIVE DRAFT CENTER • PICK ${Math.min(revealed+1,picks.length)} OF ${picks.length} • ${nextPick?`${nextPick.team[0]} ${nextPick.team[1]} ON THE CLOCK`:"DRAFT COMPLETE"}`;
+    if(progress)progress.textContent=`${revealed} OF ${picks.length} PICKS ANNOUNCED`;
+    if(!revealed){
+      announcement.classList.remove("userPick");
+      announcement.textContent="ROUND 1 IS ABOUT TO BEGIN";
+      reveal.innerHTML=`<div class="draftRevealEyebrow">THE LEAGUE IS READY</div><div class="draftRevealTitle">WHO WILL BE THE FIRST PICK?</div><p>Your combine performance helped shape your draft position. Start the draft to reveal each selection.</p><div class="draftRevealMeta"><span class="gold">ROUND 1 • 16 PICKS</span><span>${escapeHTML(save.player.position)} PROSPECT</span><span>YOUR PICK: #${save.player.draftPick}</span></div>`;
+    } else {
+      announcement.classList.toggle("userPick",!!lastPick.isUser);
+      if(lastPick.isUser){
+        announcement.textContent=`THE PICK IS IN! ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} SELECT ${save.player.name.toUpperCase()}!`;
+        reveal.innerHTML=`<div class="draftRevealEyebrow">THE WAIT IS OVER • PICK #${lastPick.pick}</div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">WELCOME TO THE ${escapeHTML(lastPick.team[1].toUpperCase())}!</div><div class="draftRevealPlayerName">${escapeHTML(save.player.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} make you their first-round selection. Your professional career starts now.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(save.player.position)} • ${escapeHTML(save.player.college)}</span><span class="gold">${save.player.overall} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span><span>DRAFT GRADE ${draftLetterGrade(save.player.draftGrade)}</span></div>`;
+      } else {
+        announcement.textContent=`PICK #${lastPick.pick} IS IN — ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} ARE ON THE BOARD`;
+        reveal.innerHTML=`<div class="draftRevealEyebrow">ROUND 1 • PICK #${lastPick.pick}</div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">${escapeHTML(lastPick.team[0].toUpperCase())} ${escapeHTML(lastPick.team[1].toUpperCase())} SELECT...</div><div class="draftRevealPlayerName">${escapeHTML(lastPick.name)}</div><p>${escapeHTML(lastPick.college)} • ${escapeHTML(lastPick.position)}</p><div class="draftRevealMeta"><span class="gold">PROSPECT GRADE ${draftLetterGrade(lastPick.grade)}</span><span>FIRST-ROUND PICK #${lastPick.pick}</span></div>`;
+      }
+    }
+    if(nextButton){
+      nextButton.disabled=revealed>=picks.length;
+      nextButton.textContent=revealed===0?"START DRAFT NIGHT":revealed>=picks.length?"DRAFT COMPLETE":draft.userPickRevealed?"WATCH THE REST OF THE DRAFT":"REVEAL NEXT PICK";
+    }
+    if(continueButton){
+      continueButton.disabled=!draft.userPickRevealed;
+      continueButton.textContent=draft.userPickRevealed?"CONTINUE TO PRO CAREER":"WAIT FOR YOUR PICK";
+    }
+    $("playerCareerDraftBoard").innerHTML=picks.map((item,index)=>{
+      const isRevealed=index<revealed;
+      const isCurrent=index===revealed;
+      const cls=["playerCareerDraftPick",isRevealed?"revealed":"pending",isCurrent?"currentPick":"",isRevealed&&item.isUser?"userPick":""].filter(Boolean).join(" ");
+      const teamName=`${item.team[0]} ${item.team[1]}`;
+      const content=isRevealed?`<strong>${escapeHTML(item.name)}${item.isUser?" • YOU":""}</strong><small>${escapeHTML(item.position)} • ${escapeHTML(item.college)}</small><b>${item.isUser?`${save.player.overall} OVR`:`GRADE ${draftLetterGrade(item.grade)}`}</b>`:isCurrent?`<strong>${escapeHTML(teamName)}</strong><small>ON THE CLOCK</small><b>SELECTING NOW</b>`:`<strong>${escapeHTML(teamName)}</strong><small>SELECTION PENDING</small><b>—</b>`;
+      return `<div class="${cls}"><span class="pickNo">${isCurrent?"NOW":`#${item.pick}`}</span><span>${content}</span></div>`;
+    }).join("");
   }
   function renderCareerHub() {
     if(!save)return;
@@ -14163,6 +14255,7 @@ window.addEventListener("online", () => {
     if(!save)return;
     if(save.stage==="combine"){prospect=save.player;renderCombine();showCareerScreen("playerCareerCombineScreen");}
     else if(save.stage==="draft"){prospect=save.player;renderCombine();showCareerScreen("playerCareerCombineScreen");}
+    else if(save.stage==="draftNight"){renderDraft();showCareerScreen("playerCareerDraftScreen");}
     else if(save.stage==="drafted"||save.stage==="pro"){renderCareerHub();showCareerScreen("playerCareerHubScreen");}
   }
   $("playerCareerModeButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
@@ -14174,7 +14267,8 @@ window.addEventListener("online", () => {
   $("playerCareerAdvanceDraftButton").addEventListener("click",generateDraft);
   $("playerCareerCombineBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
   $("playerCareerDrillBackButton").addEventListener("click",()=>{clearCareerDrillTimers();activeCareerDrillId=null;renderCombine();showCareerScreen("playerCareerCombineScreen");});
-  $("playerCareerDraftContinueButton").addEventListener("click",()=>{renderCareerHub();showCareerScreen("playerCareerHubScreen");});
+  $("playerCareerDraftNextPickButton").addEventListener("click",revealNextDraftPick);
+  $("playerCareerDraftContinueButton").addEventListener("click",()=>{if(!save?.draft?.userPickRevealed)return;renderCareerHub();showCareerScreen("playerCareerHubScreen");});
   $("playerCareerContinueToSeasonButton").addEventListener("click",()=>{$("playerCareerHubMessage").textContent="Your player has been drafted and is ready for the first pro-season update. Weekly game integration is the next development stage.";});
   $("playerCareerHubBackButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
   refreshMenu();
