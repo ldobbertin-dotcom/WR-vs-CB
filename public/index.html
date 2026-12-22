@@ -13719,10 +13719,11 @@ window.addEventListener("online", () => {
             const options=wrs.map((w,i)=>({i,receiverDistance:dist(w,landing),defenderDistance:dist(dbs[i],landing),separation:dist(w,dbs[i])})).sort((a,b)=>a.receiverDistance-b.receiverDistance);
             const target=options[0];let earned=0,detail="INCOMPLETE — the ball did not reach a receiver.";
             if(target.receiverDistance<=32&&target.receiverDistance<target.defenderDistance+10){
-              earned=target.separation>62?20:target.separation>43?10:0;
-              detail=earned===20?`WR ${target.i===0?"A":"B"} caught it with good separation.`:earned?`WR ${target.i===0?"A":"B"} made a contested catch.`:"The defensive back broke up the pass.";
+              // Every completed pass earns the full completion value. Better separation
+              // changes the feedback, but does not reduce points for a contested catch.
+              earned=20;
+              detail=target.separation>62?`WR ${target.i===0?"A":"B"} caught it with good separation — 20 points.`:`WR ${target.i===0?"A":"B"} made the contested catch — 20 points.`;
             }
-            if(nearest<42)earned=Math.max(0,earned-5);
             flight=null;$("careerPocketBall").setAttribute("opacity","0");$("careerPocketTarget").setAttribute("opacity","0");endPlay(earned,detail);return;
           }
         }
