@@ -15776,26 +15776,56 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
   }
   $("playerCareerModeButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
   $("playerCareerMenuBackButton").addEventListener("click",()=>{hideCareerScreens();document.getElementById("modeSelectScreen").style.display="block";});
-  $("newPlayerCareerButton").addEventListener("click",()=>{
-    const previous=readSave();
-    if(previous&&!window.confirm("Start a completely new Player Career? This replaces the current Player Career save and resets its draft, team, season, and story. Your separate Franchise Mode save will not be changed."))return;
-    clearCareerDrillTimers();
-    try { localStorage.removeItem(STORE_KEY); } catch(error) { console.warn("[player career] Could not clear previous career save:",error); }
-    save=null; prospect=null; activeCareerDrillId=null;
-    window.__playerCareerResetActiveFranchise?.();
-    $("playerCareerNameInput").value="";
-    $("playerCareerNumberInput").value="7";
-    $("playerCareerPositionSelect").value="QB";
-    $("playerCareerCollegeSelect").value="Wisconsin";
-    $("playerCareerFaceShapeSelect").value="oval";
-    $("playerCareerHairStyleSelect").value="short";
-    $("playerCareerHairColorSelect").value="brown";
-    $("playerCareerSkinToneSelect").value="light";
-    $("playerCareerCreateMessage").textContent="Your previous Player Career has been reset. Create your new prospect below.";
-    refreshMenu();
-    showCareerScreen("playerCareerCreateScreen");
-    requestAnimationFrame(renderCareerCreatePreview);
-  });
+  function beginNewPlayerCareer() {
+    const previous = readSave();
+    try {
+      clearCareerDrillTimers();
+      activeCareerDrillId = null;
+      save = null;
+      prospect = null;
+      // The New Player Career button is already an explicit reset action. Do not rely on
+      // window.confirm(), which some hosted/embedded browsers suppress and which made the
+      // button appear to do nothing. Only the Player Career key is removed; Franchise Mode
+      // has its own independent save key and is left untouched.
+      try { localStorage.removeItem(STORE_KEY); }
+      catch (error) { console.warn("[player career] Could not remove previous career save:", error); }
+      window.__playerCareerMatch = null;
+      try { window.__playerCareerResetActiveFranchise?.(); }
+      catch (error) { console.warn("[player career] Could not close previous Career team session:", error); }
+      $("playerCareerNameInput").value = "";
+      $("playerCareerNumberInput").value = "7";
+      $("playerCareerPositionSelect").value = "QB";
+      $("playerCareerCollegeSelect").value = "Wisconsin";
+      $("playerCareerFaceShapeSelect").value = "oval";
+      $("playerCareerHairStyleSelect").value = "short";
+      $("playerCareerHairColorSelect").value = "brown";
+      $("playerCareerSkinToneSelect").value = "light";
+      $("playerCareerCreateMessage").textContent = previous
+        ? "Your previous Player Career has been reset. Create your new prospect below."
+        : "Create your prospect below to begin a new Player Career.";
+      refreshMenu();
+      showCareerScreen("playerCareerCreateScreen");
+      requestAnimationFrame(() => renderCareerCreatePreview());
+    } catch (error) {
+      console.error("[player career] Could not open new prospect creation:", error);
+      // Keep the main action usable even if one optional cleanup step fails.
+      const createScreen = $("playerCareerCreateScreen");
+      if (createScreen) {
+        hideCareerScreens();
+        createScreen.classList.add("playerCareerScreenOverlay");
+        createScreen.style.display = "block";
+        document.body.classList.add("playerCareerOverlayActive");
+        document.documentElement.classList.add("playerCareerOverlayActive");
+      }
+      const message = $("playerCareerCreateMessage");
+      if (message) message.textContent = "A new prospect form is open. Your previous Player Career has been cleared.";
+      requestAnimationFrame(() => renderCareerCreatePreview());
+    }
+  }
+  const newPlayerCareerButton = $("newPlayerCareerButton");
+  if (newPlayerCareerButton) {
+    newPlayerCareerButton.addEventListener("click", beginNewPlayerCareer);
+  }
   ["playerCareerNameInput","playerCareerNumberInput","playerCareerPositionSelect","playerCareerFaceShapeSelect","playerCareerHairStyleSelect","playerCareerHairColorSelect","playerCareerSkinToneSelect"].forEach(id=>{const control=$(id);if(control){control.addEventListener("input",()=>requestAnimationFrame(renderCareerCreatePreview));control.addEventListener("change",()=>requestAnimationFrame(renderCareerCreatePreview));}});
   $("continuePlayerCareerButton").addEventListener("click",continueCareer);
   $("playerCareerCreateBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
