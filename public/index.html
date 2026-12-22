@@ -2651,7 +2651,7 @@ button:disabled {
           <select id="franchiseTrainingStatSelect"></select>
         </div>
       </div>
-      <p class="franchiseTrainingRule">Training is optional. One session is available every two weeks: choose one player and one stat, and do not train the same player in consecutive sessions. Results award 0, 1, or 2 points. QB and WR mini-games are playable now; CB drills are coming later.</p>
+      <p class="franchiseTrainingRule">Training is optional. One session is available every two weeks: choose one player and one stat, and do not train the same player in consecutive sessions. Results award 0, 1, or 2 points. QB, WR, and CB mini-games are playable. Each position has its own drills for every trainable stat.</p>
       <div class="franchiseTrainingActions">
         <button id="franchiseQuickTrainButton" class="franchisePrimaryButton" type="button">QUICK TRAIN (SIMULATE)</button>
         <button id="franchisePlayTrainingButton" class="franchiseSecondaryButton" type="button">PLAY TRAINING DRILL</button>
@@ -2722,6 +2722,13 @@ button:disabled {
             <p>The screen starts red. Do not click yet. When it turns green, click immediately. A false start costs that attempt.</p>
             <button id="franchiseReleaseButton" class="franchiseReleaseButton red" type="button">WAIT FOR GREEN</button>
             <p id="franchiseReleaseStatus">Stay ready...</p>
+          </section>
+          <section id="franchiseCBCoverageDrill" hidden>
+            <strong>CB COVERAGE • MIRROR THE RECEIVER</strong>
+            <div class="franchiseDrillHUD"><span>TIME <b id="franchiseCoverageTime">15.0</b></span><span>STAYING CLOSE <b id="franchiseCoveragePercent">0%</b></span></div>
+            <p>Follow the AI receiver through sharp cuts and direction changes. Use the arrow keys or WASD to stay within coverage distance for as much of the drill as possible.</p>
+            <div class="franchiseDrillCanvasWrap"><canvas id="franchiseCoverageCanvas" width="900" height="430" aria-label="Cornerback coverage drill. Follow the moving AI receiver with the arrow keys or WASD."></canvas></div>
+            <p id="franchiseCoverageStatus">Stay with the receiver!</p>
           </section>
         </div>
         <div id="franchiseDrillFinished" class="franchiseDrillFinished" hidden>
@@ -6624,6 +6631,13 @@ let franchiseSpeedSpots = [];
 let franchiseSpeedSpotIndex = 0;
 let franchiseSpeedPlayer = { x: 82, y: 215 };
 let franchiseSpeedTimeLeft = 15;
+let franchiseCoverageRoute = [];
+let franchiseCoverageRouteIndex = 1;
+let franchiseCoverageReceiver = {x:165,y:215};
+let franchiseCoveragePlayer = {x:105,y:260};
+let franchiseCoverageTimeLeft = 15;
+let franchiseCoverageCloseSamples = 0;
+let franchiseCoverageTotalSamples = 0;
 let franchiseCatchRound = 0;
 let franchiseCatchHits = 0;
 let franchiseCatchDeadline = 0;
@@ -6689,7 +6703,7 @@ function showFranchiseDrillScreen(title, player, instruction, sectionId) {
   document.getElementById("franchiseDrillInstruction").textContent = instruction;
   document.getElementById("franchiseDrillActiveContent").hidden = false;
   document.getElementById("franchiseDrillFinished").hidden = true;
-  ["franchiseQBAccuracyDrill", "franchiseQBAwarenessDrill", "franchiseQBPowerDrill", "franchiseWRSpeedDrill", "franchiseWRCatchingDrill", "franchiseWRRouteDrill", "franchiseWRReleaseDrill"].forEach(id => {
+  ["franchiseQBAccuracyDrill", "franchiseQBAwarenessDrill", "franchiseQBPowerDrill", "franchiseWRSpeedDrill", "franchiseWRCatchingDrill", "franchiseWRRouteDrill", "franchiseWRReleaseDrill", "franchiseCBCoverageDrill"].forEach(id => {
     document.getElementById(id).hidden = id !== sectionId;
   });
   document.getElementById("franchiseDrillCountdown").textContent = "3";
@@ -6720,24 +6734,42 @@ function startFranchiseTrainingDrill() {
   if (!player || player.position !== position || !FRANCHISE_POSITION_STATS[position]?.includes(stat)) return;
   const drillMap = {
     QB: { accuracy: ["franchiseQBAccuracyDrill", "accuracy"], awareness: ["franchiseQBAwarenessDrill", "awareness"], throwPower: ["franchiseQBPowerDrill", "power"] },
-    WR: { speed: ["franchiseWRSpeedDrill", "speed"], catching: ["franchiseWRCatchingDrill", "catching"], routeRunning: ["franchiseWRRouteDrill", "route"], release: ["franchiseWRReleaseDrill", "release"] }
+    WR: { speed: ["franchiseWRSpeedDrill", "speed"], catching: ["franchiseWRCatchingDrill", "catching"], routeRunning: ["franchiseWRRouteDrill", "route"], release: ["franchiseWRReleaseDrill", "release"] },
+    CB: { speed: ["franchiseWRSpeedDrill", "speed"], coverage: ["franchiseCBCoverageDrill", "coverage"], reaction: ["franchiseWRReleaseDrill", "release"], ballSkills: ["franchiseWRCatchingDrill", "catching"] }
   };
   const drill = drillMap[position]?.[stat];
   if (!drill) return;
   stopFranchiseTrainingDrill();
   const [sectionId, mode] = drill;
   franchiseTrainingDrillMode = mode;
-  const labels = { accuracy: "QB ACCURACY", awareness: "QB AWARENESS", power: "QB THROW POWER", speed: "WR SPEED", catching: "WR CATCHING", route: "WR ROUTE RUNNING", release: "WR RELEASE" };
+  const labels = {
+    accuracy: "QB ACCURACY", awareness: "QB AWARENESS", power: "QB THROW POWER",
+    speed: position === "CB" ? "CB SPEED" : "WR SPEED",
+    catching: position === "CB" ? "CB BALL SKILLS" : "WR CATCHING",
+    route: "WR ROUTE RUNNING",
+    release: position === "CB" ? "CB REACTION" : "WR RELEASE",
+    coverage: "CB COVERAGE"
+  };
   const instructions = {
     accuracy: "Drag from the QB to aim. The arrow direction controls placement and its length controls throw power. Hit as many targets as possible before the 20-second clock expires.",
     awareness: "Watch the moving marker. Click HIT when it passes through the gold target zone. Better timing earns more points.",
     power: "Watch your player bench pressing. Press ↑ to lift the bar into the green zone, then press ↓ to lower it all the way. Complete as many clean reps as possible in 10 seconds.",
-    speed: "Use the arrow keys or WASD to move your receiver. Run through all seven gold hot spots in order before the 15-second clock expires.",
-    catching: "Click each football as soon as it appears. Every ball disappears after 1.5 seconds. There are ten catches to make.",
+    speed: "Use the arrow keys or WASD to move your player. Run through all seven gold hot spots in order before the 15-second clock expires.",
+    catching: position === "CB" ? "Click each football as soon as it appears. Every ball disappears after 1.5 seconds. There are ten ball-skill chances to make." : "Click each football as soon as it appears. Every ball disappears after 1.5 seconds. There are ten catches to make.",
     route: "Study the yellow route for three seconds. It will disappear. Then use the arrow keys or WASD to run the route from memory as accurately as possible.",
-    release: "The screen will turn red first. Do not click yet. The instant it turns green, click immediately. Complete three reaction attempts; false starts end the drill."
+    release: "The screen will turn red first. Do not click yet. The instant it turns green, click immediately. Complete three reaction attempts; false starts end the drill.",
+    coverage: "An AI receiver will run a sharp, unpredictable route. Use the arrow keys or WASD to mirror the receiver and stay close for as much of the 15-second drill as possible."
   };
   showFranchiseDrillScreen(labels[mode], player, instructions[mode], sectionId);
+  if (mode === "speed") {
+    document.querySelector("#franchiseWRSpeedDrill > strong").textContent = `${position} SPEED • HOT SPOT SPRINT`;
+    document.querySelector("#franchiseWRSpeedDrill > p").textContent = `Use the arrow keys or WASD to move your ${position === "CB" ? "cornerback" : "receiver"}. Run through all seven gold hot spots in order before the 15-second clock expires.`;
+  }
+  if (mode === "catching") {
+    document.querySelector("#franchiseWRCatchingDrill > strong").textContent = position === "CB" ? "CB BALL SKILLS • QUICK HANDS" : "WR CATCHING • QUICK HANDS";
+    document.querySelector("#franchiseWRCatchingDrill > p").textContent = position === "CB" ? "Click each football as soon as it appears. Every ball disappears after 1.5 seconds. Complete all ten ball-skill chances." : "Click each football as soon as it appears. Every ball disappears after 1.5 seconds. There are ten catches to make.";
+  }
+  if (mode === "release") document.querySelector("#franchiseWRReleaseDrill > strong").textContent = position === "CB" ? "CB REACTION • REACTION TIME" : "WR RELEASE • REACTION TIME";
 
   if (mode === "accuracy") {
     franchiseAccuracyTargets = [
@@ -6808,6 +6840,66 @@ function startFranchiseTrainingDrill() {
         }
         franchiseSpeedTimeLeft=Math.max(0,franchiseSpeedTimeLeft-.016);document.getElementById("franchiseSpeedTime").textContent=franchiseSpeedTimeLeft.toFixed(1);renderFranchiseSpeedCanvas();
         if(franchiseSpeedTimeLeft<=0)finishFranchiseTrainingDrill(franchiseSpeedSpotIndex>=4?1:0,`Speed drill: ${franchiseSpeedSpotIndex} of 7 hot spots reached.`);
+      },16);
+    });
+  } else if (mode === "coverage") {
+    const coverageRoutes = [
+      [{x:165,y:215},{x:260,y:205},{x:310,y:105},{x:390,y:315},{x:485,y:115},{x:565,y:300},{x:665,y:105},{x:790,y:235},{x:835,y:145},{x:760,y:345},{x:650,y:220},{x:535,y:345},{x:425,y:125},{x:305,y:290},{x:165,y:215}],
+      [{x:165,y:300},{x:260,y:300},{x:330,y:150},{x:420,y:340},{x:500,y:90},{x:590,y:260},{x:680,y:130},{x:810,y:330},{x:770,y:90},{x:660,y:280},{x:540,y:110},{x:420,y:330},{x:300,y:160},{x:165,y:300}],
+      [{x:165,y:130},{x:270,y:130},{x:330,y:310},{x:430,y:90},{x:520,y:320},{x:610,y:115},{x:700,y:330},{x:830,y:180},{x:755,y:80},{x:650,y:260},{x:535,y:90},{x:420,y:300},{x:300,y:110},{x:165,y:130}],
+      [{x:165,y:215},{x:280,y:110},{x:350,y:300},{x:450,y:200},{x:520,y:85},{x:610,y:325},{x:700,y:150},{x:835,y:290},{x:750,y:355},{x:650,y:110},{x:540,y:275},{x:435,y:95},{x:310,y:320},{x:165,y:215}]
+    ];
+    franchiseCoverageRoute = coverageRoutes[franchiseRandomInt(0, coverageRoutes.length - 1)];
+    franchiseCoverageRouteIndex = 1;
+    franchiseCoverageReceiver = {...franchiseCoverageRoute[0]};
+    franchiseCoveragePlayer = {x:105,y:260};
+    franchiseCoverageTimeLeft = 15;
+    franchiseCoverageCloseSamples = 0;
+    franchiseCoverageTotalSamples = 0;
+    document.getElementById("franchiseCoverageTime").textContent = "15.0";
+    document.getElementById("franchiseCoveragePercent").textContent = "0%";
+    document.getElementById("franchiseCoverageStatus").textContent = "Stay with the receiver through every cut!";
+    renderFranchiseCoverageCanvas();
+    beginFranchiseTrainingCountdown(() => {
+      franchiseTrainingDrillActive = true;
+      franchiseTrainingDrillTimer = setInterval(() => {
+        const receiverStep = 2.75;
+        let remainingMove = receiverStep;
+        while (remainingMove > 0 && franchiseCoverageRouteIndex < franchiseCoverageRoute.length) {
+          const target = franchiseCoverageRoute[franchiseCoverageRouteIndex];
+          const dx = target.x - franchiseCoverageReceiver.x;
+          const dy = target.y - franchiseCoverageReceiver.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance <= remainingMove) {
+            franchiseCoverageReceiver = {...target};
+            remainingMove -= distance;
+            franchiseCoverageRouteIndex++;
+            if (franchiseCoverageRouteIndex >= franchiseCoverageRoute.length) franchiseCoverageRouteIndex = 1;
+          } else {
+            franchiseCoverageReceiver.x += dx / distance * remainingMove;
+            franchiseCoverageReceiver.y += dy / distance * remainingMove;
+            remainingMove = 0;
+          }
+        }
+        const playerStep = 3.85;
+        if(franchiseDrillMovementKeys.has("ArrowUp")||franchiseDrillMovementKeys.has("w"))franchiseCoveragePlayer.y-=playerStep;
+        if(franchiseDrillMovementKeys.has("ArrowDown")||franchiseDrillMovementKeys.has("s"))franchiseCoveragePlayer.y+=playerStep;
+        if(franchiseDrillMovementKeys.has("ArrowLeft")||franchiseDrillMovementKeys.has("a"))franchiseCoveragePlayer.x-=playerStep;
+        if(franchiseDrillMovementKeys.has("ArrowRight")||franchiseDrillMovementKeys.has("d"))franchiseCoveragePlayer.x+=playerStep;
+        franchiseCoveragePlayer.x=Math.max(22,Math.min(878,franchiseCoveragePlayer.x));
+        franchiseCoveragePlayer.y=Math.max(22,Math.min(408,franchiseCoveragePlayer.y));
+        const separation = Math.hypot(franchiseCoveragePlayer.x-franchiseCoverageReceiver.x, franchiseCoveragePlayer.y-franchiseCoverageReceiver.y);
+        franchiseCoverageTotalSamples++;
+        if (separation <= 66) franchiseCoverageCloseSamples++;
+        const percent = franchiseCoverageTotalSamples ? Math.round(franchiseCoverageCloseSamples / franchiseCoverageTotalSamples * 100) : 0;
+        franchiseCoverageTimeLeft = Math.max(0, franchiseCoverageTimeLeft - .016);
+        document.getElementById("franchiseCoverageTime").textContent = franchiseCoverageTimeLeft.toFixed(1);
+        document.getElementById("franchiseCoveragePercent").textContent = `${percent}%`;
+        renderFranchiseCoverageCanvas();
+        if (franchiseCoverageTimeLeft <= 0) {
+          const points = percent >= 76 ? 2 : percent >= 52 ? 1 : 0;
+          finishFranchiseTrainingDrill(points, `Coverage: stayed within coverage distance for ${percent}% of the route.`);
+        }
       },16);
     });
   } else if (mode === "catching") {
@@ -6913,11 +7005,26 @@ function drawFranchiseField(ctx,w=900,h=430){ctx.fillStyle="#0b563d";ctx.fillRec
 function renderFranchiseSpeedCanvas(){
   const canvas=document.getElementById("franchiseSpeedCanvas");if(!canvas)return;const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;drawFranchiseField(ctx,w,h);
   const target=franchiseSpeedSpots[franchiseSpeedSpotIndex];if(target){const x=target.x*w,y=target.y*h;ctx.beginPath();ctx.arc(x,y,31,0,Math.PI*2);ctx.fillStyle="rgba(255,211,85,.22)";ctx.fill();ctx.lineWidth=6;ctx.strokeStyle="#ffd35a";ctx.stroke();ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle="#fff4c8";ctx.fill();}
-  ctx.beginPath();ctx.arc(franchiseSpeedPlayer.x,franchiseSpeedPlayer.y,21,0,Math.PI*2);ctx.fillStyle="#f2d06b";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#172b3a";ctx.font="bold 13px Arial";ctx.textAlign="center";ctx.fillText("WR",franchiseSpeedPlayer.x,franchiseSpeedPlayer.y+5);
+  ctx.beginPath();ctx.arc(franchiseSpeedPlayer.x,franchiseSpeedPlayer.y,21,0,Math.PI*2);ctx.fillStyle="#f2d06b";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle="#fff";ctx.stroke();ctx.fillStyle="#172b3a";ctx.font="bold 13px Arial";ctx.textAlign="center";ctx.fillText(document.getElementById("franchiseTrainingPositionSelect")?.value === "CB" ? "CB" : "WR",franchiseSpeedPlayer.x,franchiseSpeedPlayer.y+5);
+}
+function renderFranchiseCoverageCanvas(){
+  const canvas=document.getElementById("franchiseCoverageCanvas");
+  if(!canvas)return;
+  const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+  drawFranchiseField(ctx,w,h);
+  // AI receiver (red) and user-controlled cornerback (gold).
+  ctx.beginPath();ctx.arc(franchiseCoverageReceiver.x,franchiseCoverageReceiver.y,19,0,Math.PI*2);
+  ctx.fillStyle="#e85d5d";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle="#fff";ctx.stroke();
+  ctx.fillStyle="#fff";ctx.font="bold 11px Arial";ctx.textAlign="center";ctx.fillText("AI WR",franchiseCoverageReceiver.x,franchiseCoverageReceiver.y+4);
+  ctx.beginPath();ctx.arc(franchiseCoveragePlayer.x,franchiseCoveragePlayer.y,21,0,Math.PI*2);
+  ctx.fillStyle="#f2d06b";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle="#fff";ctx.stroke();
+  ctx.fillStyle="#172b3a";ctx.font="bold 13px Arial";ctx.textAlign="center";ctx.fillText("CB",franchiseCoveragePlayer.x,franchiseCoveragePlayer.y+5);
+  const gap=Math.hypot(franchiseCoveragePlayer.x-franchiseCoverageReceiver.x,franchiseCoveragePlayer.y-franchiseCoverageReceiver.y);
+  ctx.fillStyle=gap<=66?"#83f5ae":"#ffd35a";ctx.font="bold 15px Arial";ctx.textAlign="left";ctx.fillText(`${Math.round(gap)} px`,18,28);
 }
 function showNextFranchiseCatchBall(){
   if(!franchiseTrainingDrillActive||franchiseTrainingDrillMode!=="catching")return;
-  if(franchiseCatchRound>=10){finishFranchiseTrainingDrill(franchiseCatchHits>=8?2:franchiseCatchHits>=5?1:0,`Catching: ${franchiseCatchHits} of 10 passes caught.`);return;}
+  if(franchiseCatchRound>=10){const label=document.getElementById("franchiseTrainingPositionSelect")?.value==="CB"?"Ball skills":"Catching";finishFranchiseTrainingDrill(franchiseCatchHits>=8?2:franchiseCatchHits>=5?1:0,`${label}: ${franchiseCatchHits} of 10 passes secured.`);return;}
   franchiseCatchRound++;const stage=document.getElementById("franchiseCatchStage"),button=document.getElementById("franchiseCatchBallButton");
   const maxLeft=Math.max(8,stage.clientWidth-78),maxTop=Math.max(8,stage.clientHeight-55);button.style.left=`${franchiseRandomInt(8,maxLeft)}px`;button.style.top=`${franchiseRandomInt(8,maxTop)}px`;button.hidden=false;
   document.getElementById("franchiseCatchProgress").textContent=`${franchiseCatchRound} / 10`;franchiseCatchDeadline=Date.now()+1500;
@@ -6948,7 +7055,7 @@ function handleFranchiseReleaseClick(){
   if(!franchiseReleaseReadyAt){document.getElementById("franchiseReleaseStatus").textContent="FALSE START! The drill is over.";finishFranchiseTrainingDrill(0,"Release reaction: false start before the green signal.");return;}
   const reaction=performance.now()-franchiseReleaseReadyAt;franchiseReleaseTimes.push(reaction);franchiseReleaseReadyAt=0;franchiseReleaseAttempt++;
   document.getElementById("franchiseReleaseAverage").textContent=`${Math.round(franchiseReleaseTimes.reduce((a,b)=>a+b,0)/franchiseReleaseTimes.length)} ms`;
-  if(franchiseReleaseAttempt>=3){const average=franchiseReleaseTimes.reduce((a,b)=>a+b,0)/franchiseReleaseTimes.length;finishFranchiseTrainingDrill(average<=250?2:average<=430?1:0,`Release reaction: ${Math.round(average)} ms average over three starts.`);}
+  if(franchiseReleaseAttempt>=3){const average=franchiseReleaseTimes.reduce((a,b)=>a+b,0)/franchiseReleaseTimes.length;const label=document.getElementById("franchiseTrainingPositionSelect")?.value==="CB"?"Reaction time":"Release reaction";finishFranchiseTrainingDrill(average<=250?2:average<=430?1:0,`${label}: ${Math.round(average)} ms average over three starts.`);}
   else{document.getElementById("franchiseReleaseAttempt").textContent=`${franchiseReleaseAttempt+1} / 3`;const button=document.getElementById("franchiseReleaseButton");button.disabled=true;button.className="franchiseReleaseButton red";button.textContent="GET READY";document.getElementById("franchiseReleaseStatus").textContent=`${Math.round(reaction)} ms. Next attempt coming up...`;franchiseDrillActionTimeout=setTimeout(()=>{franchiseDrillActionTimeout=null;if(!franchiseTrainingDrillActive)return;button.disabled=false;scheduleFranchiseReleaseSignal();},650);}
 }
 
@@ -6966,7 +7073,7 @@ document.addEventListener("keydown",event=>{
   if(!franchiseTrainingDrillActive)return;
   if(franchiseTrainingDrillMode==="power"){handleFranchisePowerKey(event);return;}
   if(franchiseTrainingDrillMode==="awareness"&&(event.code==="Space"||event.code==="Enter")&&!event.repeat){event.preventDefault();resolveFranchiseTrainingDrill();return;}
-  if(["speed","route"].includes(franchiseTrainingDrillMode)){const keys=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d","W","A","S","D"];if(keys.includes(event.key)){event.preventDefault();franchiseDrillMovementKeys.add(event.key);franchiseDrillMovementKeys.add(event.key.toLowerCase());}}
+  if(["speed","route","coverage"].includes(franchiseTrainingDrillMode)){const keys=["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","w","a","s","d","W","A","S","D"];if(keys.includes(event.key)){event.preventDefault();franchiseDrillMovementKeys.add(event.key);franchiseDrillMovementKeys.add(event.key.toLowerCase());}}
 });
 
 function renderFranchiseTraining() {
@@ -6985,13 +7092,14 @@ function renderFranchiseTraining() {
   const lastPlayerBlocked = playerSelect.value && playerSelect.value === activeFranchise.lastTrainingPlayerId;
   const controlsDisabled = !context || Boolean(completed);
   const hasPlayableDrill = (positionSelect.value === "QB" && ["accuracy", "awareness", "throwPower"].includes(statSelect.value)) ||
-    (positionSelect.value === "WR" && ["speed", "catching", "routeRunning", "release"].includes(statSelect.value));
+    (positionSelect.value === "WR" && ["speed", "catching", "routeRunning", "release"].includes(statSelect.value)) ||
+    (positionSelect.value === "CB" && ["speed", "coverage", "reaction", "ballSkills"].includes(statSelect.value));
   quickButton.disabled = controlsDisabled || !playerSelect.value || lastPlayerBlocked;
   playButton.disabled = controlsDisabled || !playerSelect.value || lastPlayerBlocked || !hasPlayableDrill;
   playButton.textContent = hasPlayableDrill
     ? `PLAY ${FRANCHISE_STAT_LABELS[statSelect.value].toUpperCase()} DRILL`
     : "CB DRILLS COMING NEXT";
-  playButton.title = hasPlayableDrill ? "Play the matching position mini-game" : "Playable drills for CB will be added later";
+  playButton.title = hasPlayableDrill ? "Play the matching position mini-game" : "Choose a player and a trainable stat";
   positionSelect.disabled = controlsDisabled;
   playerSelect.disabled = controlsDisabled;
   statSelect.disabled = controlsDisabled;
@@ -7002,7 +7110,7 @@ function renderFranchiseTraining() {
     status.textContent = `${context.label}: you have used this training window. Training is optional, so continue to your game whenever you are ready.`;
     result.textContent = `${completed.playerName} focused on ${FRANCHISE_STAT_LABELS[completed.stat]}: ${completed.points} point${completed.points === 1 ? "" : "s"} gained. Overall ${completed.oldOverall} → ${completed.newOverall}.`;
   } else {
-    status.textContent = `${context.label}: one optional training session is available. Choose one player and one stat, then simulate training or play the matching QB drill.`;
+    status.textContent = `${context.label}: one optional training session is available. Choose one player and one stat, then simulate training or play the matching position drill.`;
     result.textContent = activeFranchise.lastTrainingPlayerId
       ? "The player trained last time is unavailable for this session."
       : "No training completed in this two-week window.";
