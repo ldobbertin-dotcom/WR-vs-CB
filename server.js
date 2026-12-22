@@ -1825,14 +1825,39 @@ function recordGameHighlight(room, highlight) {
   return storedHighlight;
 }
 
+function getPlayerStatPosition(room, playerId) {
+  if (playerId === "AUTO_QB" || playerId === "AUTO_QB_A" || playerId === "AUTO_QB_B") return "QB";
+  const human = room.players?.[playerId];
+  if (human) {
+    if (room.careerMode && human.isCareerPlayer) {
+      return String(room.careerPlayerPosition || human.careerPosition || "PLAYER").toUpperCase();
+    }
+    if (room.franchiseMode && human.team === "A") {
+      if (["qb", "wr"].includes(room.franchiseOffensePlayerRole)) {
+        return room.franchiseOffensePlayerRole.toUpperCase();
+      }
+      if (room.franchiseDefensePlayerName) return "CB";
+    }
+    if (human.offensiveRole === "alltimeqb" || human.offensiveRole === "qb") return "QB";
+    if (human.offensiveRole === "wr") return "WR";
+    if (human.offensiveRole === "cb") return "CB";
+    return String(getEffectiveRole(room, human) || "PLAYER").toUpperCase();
+  }
+  const ai = room.aiPlayers?.[playerId];
+  if (ai?.aiType === "receiver") return "WR";
+  if (ai?.aiType === "cornerback") return "CB";
+  return "PLAYER";
+}
+
 function buildGameStats(room) {
   const ids = new Set([
     ...Object.keys(room.players),
     ...Object.keys(room.aiPlayers),
     ...Object.keys(room.playerStats || {})
   ]);
+  const rows = [];
 
-  return [...ids].map(playerId => {
+  for (const playerId of ids) {
     const stats = {
       ...EMPTY_PLAYER_STATS,
       ...(room.playerStats?.[playerId] || {})
@@ -1840,17 +1865,71 @@ function buildGameStats(room) {
     const human = room.players[playerId];
     const ai = room.aiPlayers[playerId];
 
-    return {
+    if (room.franchiseMode && human && human.team === "A") {
+      const offenseRole = room.franchiseOffensePlayerRole;
+      const offenseName = room.franchiseOffensePlayerName;
+      const defenseName = room.franchiseDefensePlayerName;
+
+      // Franchise controls one on-field avatar, but that avatar can represent
+      // a selected QB/WR on offense and a different CB on defense. Split the
+      // box-score rows so defensive activity can never label QB passing stats.
+      if (["qb", "wr"].includes(offenseRole) && offenseName) {
+        const offenseStats = { ...EMPTY_PLAYER_STATS };
+        offenseStats.gamesPlayed = 1;
+        if (offenseRole === "qb") {
+          offenseStats.passingYards = stats.passingYards;
+          offenseStats.qbInterceptions = stats.qbInterceptions;
+          offenseStats.passingTouchdowns = stats.passingTouchdowns;
+        } else {
+          offenseStats.catches = stats.catches;
+          offenseStats.receivingYards = stats.receivingYards;
+          offenseStats.receivingTouchdowns = stats.receivingTouchdowns;
+        }
+        rows.push({
+          id: room.franchiseOffensePlayerId || `FRANCHISE_OFFENSE_${playerId}`,
+          playerId: room.franchiseOffensePlayerId || `FRANCHISE_OFFENSE_${playerId}`,
+          name: offenseName,
+          team: "A",
+          position: offenseRole.toUpperCase(),
+          careerPlayer: false,
+          ...offenseStats
+        });
+      }
+
+      if (defenseName) {
+        const defenseStats = { ...EMPTY_PLAYER_STATS };
+        defenseStats.gamesPlayed = 1;
+        defenseStats.tackles = stats.tackles;
+        defenseStats.defensiveInterceptions = stats.defensiveInterceptions;
+        rows.push({
+          id: room.franchiseDefensePlayerId || `FRANCHISE_DEFENSE_${playerId}`,
+          playerId: room.franchiseDefensePlayerId || `FRANCHISE_DEFENSE_${playerId}`,
+          name: defenseName,
+          team: "A",
+          position: "CB",
+          careerPlayer: false,
+          ...defenseStats
+        });
+      }
+      continue;
+    }
+
+    const team = human?.team || ai?.team ||
+      (playerId === "AUTO_QB_A" ? "A" : playerId === "AUTO_QB_B" ? "B" : playerId === "AUTO_QB" ? "AI" : "-");
+    rows.push({
       id: playerId,
+      playerId,
       name: getPlayerStatName(room, playerId),
-      team: human?.team || ai?.team ||
-        (playerId === "AUTO_QB_A" ? "A" : playerId === "AUTO_QB_B" ? "B" : playerId === "AUTO_QB" ? "AI" : "-"),
+      team,
+      position: getPlayerStatPosition(room, playerId),
       careerPlayer: Boolean(human?.isCareerPlayer),
       ...stats
-    };
-  }).sort((a, b) => {
+    });
+  }
+
+  return rows.sort((a, b) => {
     if (a.team !== b.team) return String(a.team).localeCompare(String(b.team));
-    return a.name.localeCompare(b.name);
+    return String(a.name).localeCompare(String(b.name));
   });
 }
 
@@ -2059,13 +2138,15 @@ async function beginNextPossession(room, spot, options = {}) {
       const endingQuarter = room.quarter;
       room.quarter++;
       room.possessionsCompleted = { A: false, B: false };
-      room.possessionTeam = "A";
+      // A return that ends the period still belongs to the team that made
+      // the interception. Normal period starts continue to open with Team A.
+      const openingTeam = options.nextPossessionTeam || "A";
+      room.possessionTeam = openingTeam;
 
-      // On a pick-return that ends Q1 or Q3, start the next quarter
-      // at the return tackle spot. At halftime (end of Q2), reset
-      // the ball to Team A's goal line instead.
+      // On a pick-return that ends Q1 or Q3, keep the return tackle spot.
+      // At halftime reset to the receiving team's own goal line.
       if (!options.interceptionReturn || endingQuarter === 2) {
-        spot = getOwnEnd("A", room);
+        spot = getOwnEnd(openingTeam, room);
       } else {
         spot = Math.max(FIELD_START, Math.min(FIELD_END, spot));
       }
@@ -2078,10 +2159,11 @@ async function beginNextPossession(room, spot, options = {}) {
       room.overtime = true;
       room.overtimeNumber = 1;
       room.possessionsCompleted = { A: false, B: false };
-      room.possessionTeam = "A";
+      const openingTeam = options.nextPossessionTeam || "A";
+      room.possessionTeam = openingTeam;
       spot = options.interceptionReturn
         ? Math.max(FIELD_START, Math.min(FIELD_END, spot))
-        : getOwnEnd("A", room);
+        : getOwnEnd(openingTeam, room);
     } else {
       if (room.teamAScore !== room.teamBScore) {
         await finishGame(room);
@@ -2090,8 +2172,9 @@ async function beginNextPossession(room, spot, options = {}) {
 
       room.overtimeNumber++;
       room.possessionsCompleted = { A: false, B: false };
-      room.possessionTeam = "A";
-      spot = getOwnEnd("A", room);
+      const openingTeam = options.nextPossessionTeam || "A";
+      room.possessionTeam = openingTeam;
+      spot = getOwnEnd(openingTeam, room);
     }
   } else {
     room.possessionTeam = nextTeam;
@@ -2198,7 +2281,11 @@ function finishDown(room, reason) {
     beginNextPossession(
       room,
       Number.isFinite(returnSpot) ? returnSpot : room.lineOfScrimmage,
-      { interceptionReturn: true }
+      {
+        interceptionReturn: true,
+        completedPossessionTeam: originalOffense,
+        nextPossessionTeam: returningTeam
+      }
     );
     return;
   }
@@ -2238,7 +2325,12 @@ function finishDown(room, reason) {
       message: "INTERCEPTED! POSSESSION CHANGES!"
     });
 
-    beginNextPossession(room, spot);
+    const interceptedOffense = room.possessionTeam;
+    beginNextPossession(room, spot, {
+      interceptionReturn: true,
+      completedPossessionTeam: interceptedOffense,
+      nextPossessionTeam: otherTeam(interceptedOffense)
+    });
     return;
   }
 
@@ -2507,7 +2599,7 @@ function applyAIQBAccuracy(room, qb, target) {
   };
 }
 
-function throwPass(room, target, bullet = false, targetReceiverId = null) {
+function throwPass(room, target, bullet = false, targetReceiverId = null, explicitPasserId = null) {
   if (
     !room.playStarted ||
     room.playEnded ||
@@ -2515,8 +2607,9 @@ function throwPass(room, target, bullet = false, targetReceiverId = null) {
     room.hasCaughtBall
   ) return;
 
-  const qb = getQB(room);
+  const qb = explicitPasserId ? getPlayer(room, explicitPasserId) : getQB(room);
   if (!qb) return;
+  if (explicitPasserId && getEffectiveRole(room, qb) !== "qb") return;
 
   const ballStartX = qb.x;
   const ballStartY = qb.y;
@@ -2573,7 +2666,11 @@ function throwPass(room, target, bullet = false, targetReceiverId = null) {
   room.passTargetReceiverId = intendedReceiverId;
   room.interceptionSpot = null;
   room.currentPass = {
+    // Capture the passer identity at release. Never infer it later from the
+    // player's role, which can change after an interception or possession swap.
     passerId: qb.id,
+    passerTeam: qb.team || room.possessionTeam,
+    passerName: getPlayerStatName(room, qb.id),
     offenseTeam: room.possessionTeam,
     lineOfScrimmage: room.lineOfScrimmage
   };
@@ -3452,6 +3549,12 @@ io.on("connection", socket => {
       franchiseOffensePlayerName: franchiseMode ? selectedFranchiseOffenseName : null,
       franchiseOffensePlayerRole: franchiseMode ? selectedFranchiseOffenseRole : null,
       franchiseDefensePlayerName: franchiseMode ? selectedFranchiseDefenseName : null,
+      franchiseOffensePlayerId: franchiseMode && settings.franchiseOffensePlayerId
+        ? String(settings.franchiseOffensePlayerId).slice(0, 120)
+        : null,
+      franchiseDefensePlayerId: franchiseMode && settings.franchiseDefensePlayerId
+        ? String(settings.franchiseDefensePlayerId).slice(0, 120)
+        : null,
       franchisePlayerNumber: franchiseMode && Number.isFinite(Number(settings.franchisePlayerNumber))
         ? Math.max(0, Math.min(99, Math.floor(Number(settings.franchisePlayerNumber))))
         : null,
@@ -4113,6 +4216,8 @@ io.on("connection", socket => {
     if (!player) return;
 
     syncRoles(room);
+    const activeRole = getEffectiveRole(room, player);
+    if (activeRole === "inactive") return;
 
     let x = Number(data.x);
     let y = Number(data.y);
@@ -4124,7 +4229,7 @@ io.on("connection", socket => {
     let minX = FIELD_MIN_X;
     let maxX = FIELD_MAX_X;
 
-    if (player.role === "qb") {
+    if (activeRole === "qb") {
       if (direction === 1) {
         maxX = Math.max(
           minX,
@@ -4188,12 +4293,10 @@ io.on("connection", socket => {
 
     if (
       !player ||
+      getEffectiveRole(room, player) !== "qb" ||
       (
         player.offensiveRole !== "alltimeqb" &&
-        (
-          player.team !== room.possessionTeam ||
-          player.offensiveRole !== "qb"
-        )
+        player.team !== room.possessionTeam
       )
     ) return;
 
@@ -4209,7 +4312,9 @@ io.on("connection", socket => {
         x: Number(data.x),
         y: Number(data.y)
       },
-      Boolean(data.bullet)
+      Boolean(data.bullet),
+      null,
+      socket.id
     );
   });
 
