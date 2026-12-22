@@ -14595,6 +14595,28 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     return false;
   }
 };
+// Player Career UI is a separate classic script. These explicit bridges expose only the
+// game helpers it needs; module-scoped constants/functions are otherwise not global.
+window.__wrvscbCareerBridge = Object.freeze({
+  drawAvatar: (...args) => drawAvatar(...args),
+  defaultAppearance: () => ({ ...DEFAULT_APPEARANCE }),
+  teams: () => FRANCHISE_TEAMS.map(team => ({ ...team })),
+  isSeasonComplete: franchiseSave => Boolean(isFranchiseSeasonComplete(franchiseSave)),
+  setAppearance: appearance => {
+    currentAppearance = { ...DEFAULT_APPEARANCE, ...(appearance || {}) };
+    editingAppearance = { ...currentAppearance };
+  },
+  resetActiveFranchise: () => {
+    if (activeFranchise?.playerCareerMode) {
+      activeFranchise = null;
+      pendingFranchiseMatch = null;
+      window.__playerCareerMatch = null;
+      hideFranchiseScreens();
+      return true;
+    }
+    return false;
+  }
+});
 </script>
 
 <script>
@@ -14645,13 +14667,14 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
       if (franchiseSave.careerStory) save.story = JSON.parse(JSON.stringify(franchiseSave.careerStory));
       const roster = franchiseSave.rosters?.[franchiseSave.teamId] || [];
       const player = roster.find(item => item.id === franchiseSave.careerPlayerId);
-      const team = FRANCHISE_TEAMS.find(item => item.id === franchiseSave.teamId);
+      const franchiseTeams = window.__wrvscbCareerBridge?.teams?.() || [];
+      const team = franchiseTeams.find(item => item.id === franchiseSave.teamId);
       if (player) {
         save.player.overall = Number(player.overall) || save.player.overall;
         save.player.ratings = { ...(player.ratings || {}) };
         save.player.potential = Number(player.potential) || save.player.potential || 0;
         save.player.age = Number(player.age) || save.player.age;
-        save.player.appearance = { ...DEFAULT_APPEARANCE, ...(player.appearance || save.player.appearance || {}) };
+        save.player.appearance = { ...(window.__wrvscbCareerBridge?.defaultAppearance?.() || {}), ...(player.appearance || save.player.appearance || {}) };
         save.player.teamName = team ? `${team.city} ${team.name}` : save.player.teamName;
         save.player.teamId = team?.id || save.player.teamId;
         save.player.teamMark = team?.mark || save.player.teamMark;
@@ -14686,7 +14709,7 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
       save.career.currentSeason = {
         number: currentSeasonNumber,
         record: { wins: Number(franchiseSave.wins)||0, losses: Number(franchiseSave.losses)||0, ties: Number(franchiseSave.ties)||0 },
-        completed: isFranchiseSeasonComplete(franchiseSave),
+        completed: Boolean(window.__wrvscbCareerBridge?.isSeasonComplete?.(franchiseSave)),
         gamesPlayed: Number(franchiseSave.gamesPlayed)||0
       };
       save.career.seasons = archived.length + (save.career.currentSeason.completed && !currentSeasonAlreadyArchived ? 1 : 0);
@@ -14783,12 +14806,7 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
   }
   window.__playerCareerDeactivateOverlay = () => hideCareerScreens();
   window.__playerCareerResetActiveFranchise = () => {
-    if (activeFranchise?.playerCareerMode) {
-      activeFranchise = null;
-      pendingFranchiseMatch = null;
-      window.__playerCareerMatch = null;
-      if (typeof hideFranchiseScreens === "function") hideFranchiseScreens();
-    }
+    return Boolean(window.__wrvscbCareerBridge?.resetActiveFranchise?.());
   };
   function showCareerScreen(id) {
     document.getElementById("modeSelectScreen").style.display="none";
@@ -14822,8 +14840,11 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
   }
   function getCareerAppearanceFromForm() {
     const hairStyle = $("playerCareerHairStyleSelect")?.value || "short";
+    const defaults = window.__wrvscbCareerBridge?.defaultAppearance?.() || {
+      hairColor:"brown",hairLength:"short",hairStyle:"short",faceShape:"oval",skinTone:"light",hat:"none",shirt:"plain-white",pants:"blue-jeans"
+    };
     return {
-      ...DEFAULT_APPEARANCE,
+      ...defaults,
       faceShape: $("playerCareerFaceShapeSelect")?.value || "oval",
       hairStyle,
       hairLength: ["short", "medium", "long"].includes(hairStyle) ? hairStyle : "short",
@@ -14843,7 +14864,9 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     const appearance = getCareerAppearanceFromForm();
     const jerseyNumber = Math.max(0, Math.min(99, Number($("playerCareerNumberInput")?.value) || 0));
     try {
-      drawAvatar(ctx, canvas.width / 2, 120, {
+      const drawCareerAvatar = window.__wrvscbCareerBridge?.drawAvatar;
+      if (typeof drawCareerAvatar !== "function") throw new Error("Player avatar renderer is not available yet.");
+      drawCareerAvatar(ctx, canvas.width / 2, 120, {
         team: null,
         careerTeamVisual: { color: "#315b79", mark: "PROSPECT", city: "COMBINE", name: "PROSPECT" },
         appearance, jerseyNumber, aiSlot: jerseyNumber
@@ -14869,8 +14892,12 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     const appearance = getCareerAppearanceFromForm();
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
-    currentAppearance = { ...DEFAULT_APPEARANCE, ...appearance };
-    editingAppearance = { ...currentAppearance };
+    const careerBridge = window.__wrvscbCareerBridge;
+    if (!careerBridge?.setAppearance) {
+      $("playerCareerCreateMessage").textContent = "The character renderer is still loading. Please refresh and try again.";
+      return;
+    }
+    careerBridge.setAppearance(appearance);
     prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,appearance,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
     let friendName=`${pick(first)} ${pick(last)}`;
     for(let tries=0;tries<8&&friendName.toLowerCase()===name.toLowerCase();tries++)friendName=`${pick(first)} ${pick(last)}`;
@@ -15417,6 +15444,11 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     if (!save||!save.player.combineComplete) return;
     const p=save.player;
     const grade=estimatedDraftGrade(p);
+    const franchiseTeams=window.__wrvscbCareerBridge?.teams?.() || [];
+    if (franchiseTeams.length !== 16) {
+      $("playerCareerCombineMessage").textContent = "The league team data is still loading. Please refresh and try draft night again.";
+      return;
+    }
     const prospects=Array.from({length:14},()=>({name:`${pick(first)} ${pick(last)}`,position:pick(["QB","WR","WR","CB","CB"]),college:pick(["Wisconsin","Alabama","Ohio State","Georgia","Michigan","Notre Dame","Oregon","Texas","LSU","Clemson","Florida State","USC"]),grade:randomInt(62,94),isUser:false}));
     const friend=save.bestFriend||{...careerStoryMakeFriend(p),draftGrade:randomInt(75,88)};
     const friendGrade=Number(friend.draftGrade)||randomInt(75,88);
@@ -15428,7 +15460,7 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     const chosen=picks.find(item=>item.isUser);
     const friendPick=picks.find(item=>item.isFriend);
     if(friendPick){
-      const friendTeam=FRANCHISE_TEAMS.find(team=>team.city===friendPick.team[0]&&team.name===friendPick.team[1]);
+      const friendTeam=franchiseTeams.find(team=>team.city===friendPick.team[0]&&team.name===friendPick.team[1]);
       friend.draftGrade=friendPick.grade;friend.drafted=true;friend.draftPick=friendPick.pick;friend.teamId=friendTeam?.id||null;
       friend.teamName=`${friendPick.team[0]} ${friendPick.team[1]}`;friend.teamMark=friendPick.team[2];friend.teamColor=friendTeam?.color||"#c69b3c";
       friend.overall=Math.max(70,Math.min(84,Math.round(72+(friendPick.grade-70)*.34+randomInt(-2,2))));
@@ -15438,8 +15470,8 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     const overall=Math.max(63,Math.min(83,Math.round(65+(grade-60)*.42+randomInt(-2,2))));
     p.teamName=`${chosen.team[0]} ${chosen.team[1]}`;
     p.teamMark=chosen.team[2];
-    const franchiseTeam = FRANCHISE_TEAMS.find(team => team.city === chosen.team[0] && team.name === chosen.team[1]);
-    p.teamId = franchiseTeam?.id || FRANCHISE_TEAMS[teams.findIndex(team => team[0] === chosen.team[0] && team[1] === chosen.team[1])]?.id || null;
+    const franchiseTeam = franchiseTeams.find(team => team.city === chosen.team[0] && team.name === chosen.team[1]);
+    p.teamId = franchiseTeam?.id || franchiseTeams.find(team => team.city === chosen.team[0] && team.name === chosen.team[1])?.id || null;
     p.teamColor = franchiseTeam?.color || "#c69b3c";
     p.overall=overall;
     p.draftPick=chosen.pick;
@@ -15478,17 +15510,27 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     const ctx=canvas.getContext("2d");
     if(!ctx) return;
     const p=save.player;
+    const careerBridge=window.__wrvscbCareerBridge;
+    const franchiseTeams=careerBridge?.teams?.() || [];
+    const defaultAppearance=careerBridge?.defaultAppearance?.() || {};
     const picked=Boolean(save.draft?.userPickRevealed);
-    const team=picked ? (FRANCHISE_TEAMS.find(item=>item.id===p.teamId) || null) : null;
+    const team=picked ? (franchiseTeams.find(item=>item.id===p.teamId) || null) : null;
     const visual=team || {color:"#315b79",mark:"PROSPECT",city:p.college||"COMBINE",name:"PROSPECT"};
     ctx.clearRect(0,0,canvas.width,canvas.height);
     const bg=ctx.createLinearGradient(0,0,0,canvas.height);
     bg.addColorStop(0,"#34536a"); bg.addColorStop(1,"#0b1b29");
     ctx.fillStyle=bg; ctx.fillRect(0,0,canvas.width,canvas.height);
-    drawAvatar(ctx,canvas.width/2,148,{
-      team:null,careerTeamVisual:visual,appearance:{...DEFAULT_APPEARANCE,...(p.appearance||{})},
+    const playerAvatar={
+      team:null,careerTeamVisual:visual,appearance:{...defaultAppearance,...(p.appearance||{})},
       jerseyNumber:p.number,aiSlot:p.number
-    },4.05);
+    };
+    if (typeof careerBridge?.drawAvatar === "function") {
+      careerBridge.drawAvatar(ctx,canvas.width/2,148,playerAvatar,4.05);
+    } else {
+      ctx.fillStyle="#e5b78f";ctx.beginPath();ctx.arc(canvas.width/2,74,25,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=visual.color||"#315b79";ctx.fillRect(canvas.width/2-39,105,78,105);
+      ctx.fillStyle="#fff";ctx.font="bold 27px Arial";ctx.textAlign="center";ctx.fillText(String(p.number??7).padStart(2,"0"),canvas.width/2,165);
+    }
     const name=$("playerCareerDraftProspectName");
     const meta=$("playerCareerDraftProspectMeta");
     const teamLabel=$("playerCareerDraftProspectTeam");
