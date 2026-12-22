@@ -2400,7 +2400,27 @@ button:disabled {
 @media(max-width:460px) { .playerCareerDraftBoard { grid-template-columns:1fr; } .playerCareerDraftReveal { padding:17px 12px; min-height:145px; } .playerCareerDraftPick { min-height:64px; } }
 .playerCareerHubStats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; max-width:800px; margin:12px auto; }
 .playerCareerHubStats .careerStat { min-width:0; }
-@media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDraftBoard { grid-template-columns:1fr; } .playerCareerHubStats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.playerCareerSeasonPanel { max-width:980px; margin:16px auto; padding:15px; border:1px solid #526d81; border-radius:10px; background:linear-gradient(145deg,#132c3e,#0b1a27); text-align:left; }
+.playerCareerSeasonPanel h3 { margin:0 0 9px; color:#f2d06b; font-size:14px; letter-spacing:.8px; }
+.playerCareerSeasonSummary { margin-bottom:12px; color:#c7d6e1; font-size:12px; line-height:1.5; }
+.playerCareerSchedule { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.playerCareerWeek { min-width:0; padding:9px; border:1px solid #435d70; border-radius:7px; background:#0c1d2b; color:#e8f0f6; }
+.playerCareerWeek.current { border:2px solid #f2d06b; background:linear-gradient(135deg,#443719,#172a3b); }
+.playerCareerWeek.played { border-color:#386a55; background:#10291f; }
+.playerCareerWeek strong { display:block; color:#f2d06b; font-size:10px; letter-spacing:.5px; }
+.playerCareerWeek span { display:block; margin-top:4px; overflow-wrap:anywhere; font-size:11px; font-weight:900; }
+.playerCareerWeek small { display:block; margin-top:4px; color:#a9bdcc; font-size:9px; }
+.playerCareerGameLog { display:grid; gap:6px; margin-top:10px; }
+.playerCareerGameLogRow { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 12px; padding:8px 10px; border-radius:6px; background:#0b1a27; color:#d3e0e9; font-size:10px; }
+.playerCareerGameLogRow b { color:#f2d06b; }
+.playerCareerScheduleEmpty { padding:12px; border:1px dashed #526d81; border-radius:7px; color:#9eb3c2; font-size:11px; text-align:center; }
+.playerCareerWeek .weekResult { color:#d6e5ee; font-weight:800; }
+.playerCareerWeek .weekResult.win { color:#8fe0aa; }
+.playerCareerWeek .weekResult.loss { color:#ff9c9c; }
+.playerCareerWeek .weekResult.tie { color:#f2d06b; }
+.playerCareerWeek.upcoming { opacity:.8; }
+.playerCareerSeasonSummary strong { color:#f2d06b; }
+@media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDraftBoard { grid-template-columns:1fr; } .playerCareerHubStats { grid-template-columns:repeat(2,minmax(0,1fr)); } .playerCareerSchedule { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:620px) { .playerCareerCreateGrid { grid-template-columns:1fr; } .playerCareerProspectCard { grid-template-columns:75px 1fr; padding:13px; gap:12px; } .playerCareerJersey { width:70px; height:78px; font-size:30px; } .playerCareerProspectInfo h3 { font-size:19px; } }
 
 
@@ -2716,7 +2736,7 @@ button:disabled {
 
 
 
-<!-- Player Career Mode: first release covers player creation, pre-draft room, draft night, and saved career hub. -->
+<!-- Player Career Mode: playable 15-game pro seasons with local player career stats. -->
 <div id="playerCareerMenuScreen" class="franchiseScreen careerModeScreen">
   <div class="franchiseHero">
     <div class="franchiseEyebrow">WR vs CB • Player Career</div>
@@ -2772,11 +2792,18 @@ button:disabled {
 </div>
 
 <div id="playerCareerHubScreen" class="franchiseScreen careerModeScreen">
-  <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Pro Career</div><h2>YOUR CAREER</h2><p>Your professional journey starts here. Your player profile and career save are stored on this browser.</p></div>
+  <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Pro Career</div><h2>YOUR PRO CAREER</h2><p>Play a 15-game professional season as your drafted QB, WR, or CB. Build your statistics, win games, and move through the offseason.</p></div>
   <div id="playerCareerHubProfile" class="playerCareerProspectCard"></div>
   <div class="playerCareerHubStats" id="playerCareerHubStats"></div>
-  <div class="careerModeActions"><button id="playerCareerContinueToSeasonButton" class="franchisePrimaryButton" type="button">CAREER OVERVIEW</button><button id="playerCareerHubBackButton" class="franchiseSecondaryButton" type="button">BACK TO PLAYER CAREER MENU</button></div>
-  <p id="playerCareerHubMessage" class="playerCareerMessage">Your pro-season gameplay and weekly career progression will be the next Career Mode phase.</p>
+  <div class="playerCareerSeasonPanel">
+    <h3 id="playerCareerSeasonTitle">SEASON 1 • REGULAR SEASON</h3>
+    <div id="playerCareerSeasonSummary" class="playerCareerSeasonSummary"></div>
+    <div id="playerCareerSchedule" class="playerCareerSchedule"></div>
+    <h3 style="margin-top:18px">RECENT GAME LOG</h3>
+    <div id="playerCareerGameLog" class="playerCareerGameLog"></div>
+  </div>
+  <div class="careerModeActions"><button id="playerCareerContinueToSeasonButton" class="franchisePrimaryButton" type="button">PLAY NEXT GAME</button><button id="playerCareerNextSeasonButton" class="franchisePrimaryButton" type="button" style="display:none">START NEXT SEASON</button><button id="playerCareerHubBackButton" class="franchiseSecondaryButton" type="button">BACK TO PLAYER CAREER MENU</button></div>
+  <p id="playerCareerHubMessage" class="playerCareerMessage">Your first professional season is ready.</p>
 </div>
 
 <!-- Franchise Mode screens -->
@@ -3818,6 +3845,12 @@ const SKIN_TONE_COLORS = {
 
 let currentAppearance = { ...DEFAULT_APPEARANCE };
 let editingAppearance = { ...DEFAULT_APPEARANCE };
+// Player Career's separate UI uses these narrow bridges to create and leave
+// a real game room without exposing the Socket.IO instance itself.
+window.__wrvscbCareerSocketConnected = () => Boolean(socket.connected);
+window.__wrvscbCareerCreateRoom = (settings, callback) => socket.emit("createRoom", settings, callback);
+window.__wrvscbCareerLeaveRoom = () => socket.emit("leaveRoom");
+window.__wrvscbCareerAppearance = () => ({ ...currentAppearance });
 
 let roomCode = "";
 let myRole = null;
@@ -11067,6 +11100,14 @@ function updateMyRoleFromPlayers() {
   const me = players.find(p => p.id === socket.id);
 
   if (!me) {
+    // The Career avatar is intentionally hidden on the side of the ball the
+    // chosen position does not control. Clear stale controls between snaps.
+    if (window.__playerCareerMatch) {
+      myRole = null;
+      myOffensiveRole = window.__playerCareerMatch.position === "QB" ? "qb" : "wr";
+      myTeam = "A";
+      return;
+    }
     // In Franchise, a NONE selection hides the controlled avatar while that
     // side is simulated. Clear the previous side's controls so a selected QB
     // or WR cannot keep acting after possession changes to defense (or vice versa).
@@ -11174,9 +11215,26 @@ socket.on("roomCreated", data => {
 
   status.textContent = pendingFranchiseMatch
     ? `Week ${pendingFranchiseMatch.week} presentation is starting...`
-    : "Room created. Choose your team and position.";
+    : window.__playerCareerMatch
+      ? `Career Week ${window.__playerCareerMatch.week} is getting ready...`
+      : "Room created. Choose your team and position.";
 
-  if (pendingFranchiseMatch) {
+  if (window.__playerCareerMatch) {
+    lobby.style.display = "none";
+    gameScreen.style.display = "block";
+    customizeScreen.style.display = "none";
+    endScreen.style.display = "none";
+    modeSelectScreen.style.display = "none";
+    ["playerCareerMenuScreen","playerCareerCreateScreen","playerCareerCombineScreen","playerCareerDrillScreen","playerCareerDraftScreen","playerCareerHubScreen"].forEach(id => { const el=document.getElementById(id); if(el)el.style.display="none"; });
+    document.getElementById("teamALabel").textContent = String(window.__playerCareerMatch.teamName || "YOUR TEAM").toUpperCase();
+    document.getElementById("teamBLabel").textContent = String(window.__playerCareerMatch.opponent || "OPPONENT").toUpperCase();
+    const ribbon=document.getElementById("franchiseGameRibbon");
+    ribbon.textContent=`PLAYER CAREER • SEASON ${window.__playerCareerMatch.season} • WEEK ${window.__playerCareerMatch.week} • ${window.__playerCareerMatch.home ? "HOME" : "AWAY"}`;
+    ribbon.style.display="block";
+    myTeam="A";
+    myOffensiveRole=window.__playerCareerMatch.position==="QB"?"qb":"wr";
+    myRole=window.__playerCareerMatch.position==="CB"?null:myOffensiveRole;
+  } else if (pendingFranchiseMatch) {
     lobby.style.display = "none";
     gameScreen.style.display = "block";
     customizeScreen.style.display = "none";
@@ -11391,6 +11449,10 @@ function showIntroductionPlayer() {
     const team = FRANCHISE_TEAMS.find(item => item.id === (player.team === "B" ? pendingFranchiseMatch.opponentId : pendingFranchiseMatch.userTeamId));
     introTeamTitle.textContent = team ? `${team.city.toUpperCase()} ${team.name.toUpperCase()} WALKOUT` : `TEAM ${player.team} WALKOUT`;
     if (team) introPanel.style.setProperty("--intro-accent", team.color);
+  } else if (window.__playerCareerMatch) {
+    const teamName = player.team === "A" ? window.__playerCareerMatch.teamName : window.__playerCareerMatch.opponent;
+    introTeamTitle.textContent = `${String(teamName || `TEAM ${player.team}`).toUpperCase()} WALKOUT`;
+    introPanel.style.removeProperty("--intro-accent");
   } else {
     introTeamTitle.textContent = "TEAM " + player.team + " WALKOUT";
     introPanel.style.removeProperty("--intro-accent");
@@ -11481,6 +11543,12 @@ socket.on("pregameIntroductionsStart", data => {
   postgameReplayClipsByPlayer.clear();
   endClientIntroductions();
   if (pendingFranchiseMatch) applyFranchisePresentation(pendingFranchiseMatch);
+  if (window.__playerCareerMatch) {
+    const match=window.__playerCareerMatch;
+    document.getElementById("introGameInfo").textContent=`PLAYER CAREER • SEASON ${match.season} • WEEK ${match.week} • ${match.teamName} VS. ${match.opponent}`;
+    document.getElementById("teamALabel").textContent=String(match.teamName).toUpperCase();
+    document.getElementById("teamBLabel").textContent=String(match.opponent).toUpperCase();
+  }
   // Load everyone into the game screen before showing the introductions.
   // The overlay then plays on top of the field instead of holding players
   // in the lobby until the introductions finish.
@@ -11581,6 +11649,10 @@ socket.on("roomUpdate", data => {
 
   updateDownDisplay();
   updateScoreboard(data);
+  if (window.__playerCareerMatch) {
+    document.getElementById("teamALabel").textContent=String(window.__playerCareerMatch.teamName || "YOUR TEAM").toUpperCase();
+    document.getElementById("teamBLabel").textContent=String(window.__playerCareerMatch.opponent || "OPPONENT").toUpperCase();
+  }
 
   if (justIntercepted) {
     gameStatus.textContent = "INTERCEPTION! RUN!";
@@ -12047,7 +12119,14 @@ socket.on("gameOver", data => {
     "FINAL SCORE: " +
     data.teamAScore + " - " + data.teamBScore;
 
-  if (pendingFranchiseMatch) {
+  if (window.__playerCareerMatch) {
+    const result = typeof window.__playerCareerFinishGame === "function" ? window.__playerCareerFinishGame(data) : null;
+    const outcome = result?.outcome || "FINAL";
+    endTitle.textContent = `WEEK ${window.__playerCareerMatch.week} • ${outcome}`;
+    document.getElementById("finalScore").textContent = `${window.__playerCareerMatch.teamName.toUpperCase()} ${data.teamAScore} — ${data.teamBScore} ${window.__playerCareerMatch.opponent.toUpperCase()}`;
+    backButton.textContent = "RETURN TO CAREER";
+    restartButton.style.display = "none";
+  } else if (pendingFranchiseMatch) {
     const saved = recordFranchiseMatchResult(data);
     const userTeamWon = Number(data.teamAScore) > Number(data.teamBScore);
     const tied = Number(data.teamAScore) === Number(data.teamBScore);
@@ -12148,6 +12227,26 @@ socket.on("playerLeft", () => {
 document.getElementById("backButton").onclick = () => {
   finishTouchdownReplay();
   endScreen.style.display = "none";
+
+  if (window.__playerCareerMatch) {
+    finishPostgameReplay();
+    if (postgameTimer) clearTimeout(postgameTimer);
+    postgameTimer = null;
+    postgameSpeechToken++;
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    window.__wrvscbCareerLeaveRoom?.();
+    window.__playerCareerMatch = null;
+    roomCode = null;
+    gameModeSelect.disabled = false;
+    backButton.textContent = "BACK TO LOBBY";
+    restartButton.style.display = "inline-block";
+    playStarted = false; playEnded = false; countdownStarted = false; gameOver = false;
+    routePreview = null; resetMovementTracking(); clearBallVisuals();
+    myRole = null; myOffensiveRole = null; myTeam = null; isReady = false; allReady = false;
+    clearFranchisePresentation();
+    if (typeof window.__playerCareerReturnToHub === "function") window.__playerCareerReturnToHub();
+    return;
+  }
 
   if (pendingFranchiseMatch) {
     const matchWasSaved = pendingFranchiseMatch.saved;
@@ -13601,7 +13700,7 @@ window.addEventListener("online", () => {
     save = readSave();
     const button=$("continuePlayerCareerButton");
     button.disabled=!save;
-    const careerStatus = !save ? "" : save.stage === "draftNight" ? "Draft night in progress" : (save.stage === "drafted" || save.stage === "pro") ? save.player.teamName : "Pre-draft prospect";
+    const careerStatus = !save ? "" : save.stage === "draftNight" ? "Draft night in progress" : (save.stage === "drafted" || save.stage === "pro" || save.stage === "seasonComplete") ? `${save.player.teamName}${save.career?.currentSeason ? ` • Season ${save.career.currentSeason.number}` : ""}` : "Pre-draft prospect";
     $("continuePlayerCareerDescription").textContent=save ? `${save.player.name} • ${save.player.position} • ${careerStatus}` : "No saved Player Career on this browser yet.";
   }
   function buildPlayerCard(player, projectionText="") {
@@ -14242,21 +14341,229 @@ window.addEventListener("online", () => {
       return `<div class="${cls}"><span class="pickNo">${isCurrent?"NOW":`#${item.pick}`}</span><span>${content}</span></div>`;
     }).join("");
   }
+  function shuffleCareerList(list) {
+    const copy=list.slice();
+    for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
+    return copy;
+  }
+  function createCareerSeason(number) {
+    const p=save.player;
+    const ownIndex=teams.findIndex(team=>`${team[0]} ${team[1]}`===p.teamName);
+    const ownTeam=teams[ownIndex>=0?ownIndex:0];
+    const opponents=shuffleCareerList(teams.filter(team=>team!==ownTeam));
+    const homeFlags=shuffleCareerList([...Array(8).fill(true),...Array(7).fill(false)]);
+    return {
+      number,
+      teamName:`${ownTeam[0]} ${ownTeam[1]}`,
+      record:{wins:0,losses:0,ties:0},
+      schedule:opponents.map((team,index)=>({
+        week:index+1,
+        opponent:`${team[0]} ${team[1]}`,
+        opponentCity:team[0],
+        opponentName:team[1],
+        opponentMark:team[2],
+        home:homeFlags[index],
+        played:false,
+        outcome:null,
+        scoreFor:null,
+        scoreAgainst:null,
+        playerStats:null
+      })),
+      playerStats:{passingYards:0,passingTouchdowns:0,qbInterceptions:0,catches:0,receivingYards:0,receivingTouchdowns:0,tackles:0,defensiveInterceptions:0},
+      gameLog:[],
+      completed:false,
+      createdAt:new Date().toISOString()
+    };
+  }
+  function ensureCareerData() {
+    if(!save.career)save.career={seasons:0,games:0,wins:0,losses:0,ties:0,stats:{},awards:[],history:[]};
+    const c=save.career;
+    c.seasons=Number(c.seasons)||0;c.games=Number(c.games)||0;c.wins=Number(c.wins)||0;c.losses=Number(c.losses)||0;c.ties=Number(c.ties)||0;
+    c.stats=c.stats||{};
+    for(const key of ["passingYards","passingTDs","interceptions","receptions","receivingYards","receivingTDs","tackles","defensiveINTs"])c.stats[key]=Number(c.stats[key])||0;
+    c.history=Array.isArray(c.history)?c.history:[];
+    if(!c.currentSeason && ["drafted","pro","seasonComplete"].includes(save.stage)) {
+      c.currentSeason=createCareerSeason(Math.max(1,c.seasons+1));
+      save.stage="pro";
+      writeSave();
+    }
+    return c;
+  }
+  function currentCareerGame() {
+    const season=ensureCareerData().currentSeason;
+    if(!season||season.completed)return null;
+    return season.schedule.find(game=>!game.played)||null;
+  }
+  function getCareerPlayerGameLine(stats) {
+    const p=save.player, s=stats||{};
+    if(p.position==="QB")return `${Number(s.passingYards)||0} PASS YDS • ${Number(s.passingTouchdowns)||0} PASS TD • ${Number(s.qbInterceptions)||0} INT`;
+    if(p.position==="WR")return `${Number(s.catches)||0} REC • ${Number(s.receivingYards)||0} REC YDS • ${Number(s.receivingTouchdowns)||0} REC TD`;
+    return `${Number(s.tackles)||0} TKL • ${Number(s.defensiveInterceptions)||0} INT`;
+  }
   function renderCareerHub() {
     if(!save)return;
-    const p=save.player;
+    const p=save.player,c=ensureCareerData(),season=c.currentSeason;
+    const completedGames=season?.schedule?.filter(game=>game.played).length||0;
+    const nextGame=currentCareerGame();
+    const record=season?.record||{wins:0,losses:0,ties:0};
     $("playerCareerHubProfile").innerHTML=buildPlayerCard(p,`${p.teamName} • ROUND 1, PICK ${p.draftPick} • ${p.overall} OVERALL`);
-    const entries=[[p.overall,"Overall"],[save.career.seasons,"Seasons"],[save.career.games,"Games"],[save.career.wins,"Wins"]];
+    const entries=[[p.overall,"Overall"],[c.seasons,"Seasons"],[c.games,"Games"],[c.wins,"Career Wins"]];
     $("playerCareerHubStats").innerHTML=entries.map(([value,label])=>`<div class="careerStat"><strong>${value}</strong><span>${label}</span></div>`).join("");
-    $("playerCareerHubMessage").textContent=`You were drafted by the ${p.teamName}. The next Career Mode update will connect your player to weekly pro games, playing time, stats, and progression.`;
+    $("playerCareerSeasonTitle").textContent=season?.completed?`SEASON ${season.number} • COMPLETE`:`SEASON ${season?.number||1} • REGULAR SEASON`;
+    $("playerCareerSeasonSummary").innerHTML=season?`RECORD: <strong>${record.wins}-${record.losses}-${record.ties}</strong> • WEEK ${Math.min(15,completedGames+1)} OF 15 • ${completedGames} GAMES PLAYED`:`Your first professional season is being prepared.`;
+    if(season) {
+      $("playerCareerSchedule").innerHTML=season.schedule.map(game=>{
+        const isCurrent=!game.played&&game.week===(nextGame?.week);
+        const cls=["playerCareerWeek",game.played?"played":isCurrent?"current":"upcoming"].join(" ");
+        const location=game.home?"HOME":"AWAY";
+        const result=game.played?`${game.outcome} • ${game.scoreFor}-${game.scoreAgainst}`:isCurrent?"NEXT GAME":"UPCOMING";
+        const resultClass=game.played?(game.outcome||"").toLowerCase():"";
+        return `<div class="${cls}"><strong>WEEK ${game.week} • ${location}</strong><span>${game.home?"vs.":"@"} ${escapeHTML(game.opponent)}</span><small class="weekResult ${resultClass}">${escapeHTML(result)}</small></div>`;
+      }).join("");
+    } else $("playerCareerSchedule").innerHTML=`<div class="playerCareerScheduleEmpty">Your 15-game schedule will appear here.</div>`;
+    const logs=(season?.gameLog||[]).slice(-5).reverse();
+    $("playerCareerGameLog").innerHTML=logs.length?logs.map(game=>`<div class="playerCareerGameLogRow"><span><b>WEEK ${game.week}</b> • ${game.home?"vs.":"@"} ${escapeHTML(game.opponent)}</span><span>${game.outcome} ${game.scoreFor}-${game.scoreAgainst}</span><small>${escapeHTML(getCareerPlayerGameLine(game.playerStats))}</small></div>`).join(""):`<div class="playerCareerScheduleEmpty">No games played yet. Your first pro game is waiting.</div>`;
+    const playButton=$("playerCareerContinueToSeasonButton"),nextSeasonButton=$("playerCareerNextSeasonButton");
+    playButton.style.display=nextGame?"inline-flex":"none";
+    playButton.disabled=!nextGame;
+    playButton.textContent=nextGame?`PLAY WEEK ${nextGame.week}`:"SEASON COMPLETE";
+    nextSeasonButton.style.display=season?.completed?"inline-flex":"none";
+    $("playerCareerHubMessage").textContent=season?.completed
+      ? `Season ${season.number} is complete. Your ${record.wins}-${record.losses}-${record.ties} record is saved. Start the next season to continue your career.`
+      : nextGame?`You were drafted by the ${p.teamName}. Your next game is ${nextGame.home?"at home":"on the road"} against the ${nextGame.opponent}. Play the game to record your stats and result.`:`Welcome to the ${p.teamName}.`;
+    writeSave();
   }
+  function startCareerWeekGame() {
+    if(!save)return;
+    const season=ensureCareerData().currentSeason,game=currentCareerGame();
+    if(!season||!game){renderCareerHub();return;}
+    if(typeof window.__wrvscbCareerSocketConnected!=="function"||!window.__wrvscbCareerSocketConnected()) {
+      $("playerCareerHubMessage").textContent="Connecting to the game server. Try PLAY WEEK again in a moment.";
+      return;
+    }
+    const match={
+      season:season.number,week:game.week,position:save.player.position,playerName:save.player.name,
+      teamName:save.player.teamName,opponent:game.opponent,home:Boolean(game.home),
+      scheduleId:`${season.number}-${game.week}`,processed:false
+    };
+    window.__playerCareerMatch=match;
+    save.stage="pro";
+    writeSave();
+    $("playerCareerContinueToSeasonButton").disabled=true;
+    $("playerCareerHubMessage").textContent=`Setting up Week ${game.week} against the ${game.opponent}...`;
+    const settings={
+      gameMode:"full",
+      playerCareerMode:true,
+      careerPlayerPosition:save.player.position,
+      careerPlayerName:save.player.name,
+      careerTeamName:save.player.teamName,
+      careerOpponentName:game.opponent,
+      careerHome:Boolean(game.home),
+      careerWeek:game.week,
+      careerSeason:season.number,
+      careerFlipField:Math.random()<0.5,
+      careerAppearance:typeof window.__wrvscbCareerAppearance==="function"?window.__wrvscbCareerAppearance():{}
+    };
+    window.__wrvscbCareerCreateRoom(settings,result=>{
+      if(!result||!result.success){
+        window.__playerCareerMatch=null;
+        $("playerCareerContinueToSeasonButton").disabled=false;
+        $("playerCareerHubMessage").textContent=result?.message||"Could not start your game. Please try again.";
+      }
+    });
+  }
+  function finishCareerGame(data) {
+    const match=window.__playerCareerMatch;
+    if(!save||!match)return null;
+    if(match.processed)return match.result||{outcome:"FINAL"};
+    const c=ensureCareerData(),season=c.currentSeason;
+    if(!season||season.number!==match.season)return null;
+    const game=season.schedule.find(item=>item.week===match.week);
+    if(!game||game.played)return null;
+    const teamAScore=Number(data.teamAScore)||0,teamBScore=Number(data.teamBScore)||0;
+    const outcome=teamAScore>teamBScore?"WIN":teamAScore<teamBScore?"LOSS":"TIE";
+    const statRows=Array.isArray(data.stats)?data.stats:[];
+    const wanted=String(save.player.name||"").trim().toLowerCase();
+    const playerRow=statRows.find(row=>row.team==="A"&&row.careerPlayer===true)||statRows.find(row=>row.team==="A"&&String(row.name||"").trim().toLowerCase()===wanted)||statRows.find(row=>row.team==="A"&&String(row.name||"").trim().toLowerCase().includes(wanted));
+    const playerStats={
+      passingYards:Number(playerRow?.passingYards)||0,
+      passingTouchdowns:Number(playerRow?.passingTouchdowns)||0,
+      qbInterceptions:Number(playerRow?.qbInterceptions)||0,
+      catches:Number(playerRow?.catches)||0,
+      receivingYards:Number(playerRow?.receivingYards)||0,
+      receivingTouchdowns:Number(playerRow?.receivingTouchdowns)||0,
+      tackles:Number(playerRow?.tackles)||0,
+      defensiveInterceptions:Number(playerRow?.defensiveInterceptions)||0
+    };
+    game.played=true;game.outcome=outcome;game.scoreFor=teamAScore;game.scoreAgainst=teamBScore;game.playerStats=playerStats;
+    if(outcome==="WIN"){season.record.wins++;c.wins++;}
+    else if(outcome==="LOSS"){season.record.losses++;c.losses++;}
+    else {season.record.ties++;c.ties++;}
+    c.games++;
+    const statMap={passingYards:"passingYards",passingTouchdowns:"passingTDs",qbInterceptions:"interceptions",catches:"receptions",receivingYards:"receivingYards",receivingTouchdowns:"receivingTDs",tackles:"tackles",defensiveInterceptions:"defensiveINTs"};
+    for(const [from,to] of Object.entries(statMap)){
+      const value=playerStats[from]||0;
+      c.stats[to]=(Number(c.stats[to])||0)+value;
+      season.playerStats[from]=(Number(season.playerStats[from])||0)+value;
+    }
+    const log={season:season.number,week:game.week,opponent:game.opponent,home:game.home,outcome,scoreFor:teamAScore,scoreAgainst:teamBScore,playerStats};
+    season.gameLog.push(log);c.history.push(log);
+    const remaining=season.schedule.some(item=>!item.played);
+    if(!remaining){
+      season.completed=true;
+      c.seasons=Math.max(Number(c.seasons)||0,season.number);
+      save.stage="seasonComplete";
+      c.history.push({type:"season",season:season.number,record:{...season.record},playerOverall:save.player.overall,age:save.player.age});
+    } else save.stage="pro";
+    match.processed=true;
+    match.result={outcome,scoreFor:teamAScore,scoreAgainst:teamBScore};
+    writeSave();
+    refreshMenu();
+    return match.result;
+  }
+  function returnToCareerHub() {
+    save=readSave();
+    if(!save)return;
+    renderCareerHub();
+    showCareerScreen("playerCareerHubScreen");
+  }
+  function startNextCareerSeason() {
+    if(!save)return;
+    const c=ensureCareerData(),previous=c.currentSeason;
+    if(!previous?.completed)return;
+    const p=save.player,stats=previous.playerStats||{};
+    let growth=0;
+    if(p.age<=26){
+      const productive=p.position==="QB"
+        ? (stats.passingYards>=1400||stats.passingTouchdowns>=10)
+        : p.position==="WR"
+          ? (stats.receivingYards>=400||stats.receivingTouchdowns>=4)
+          : (stats.tackles>=25||stats.defensiveInterceptions>=2);
+      const standout=p.position==="QB"
+        ? (stats.passingYards>=2300||stats.passingTouchdowns>=18)
+        : p.position==="WR"
+          ? (stats.receivingYards>=750||stats.receivingTouchdowns>=8)
+          : (stats.tackles>=45||stats.defensiveInterceptions>=4);
+      growth=standout?2:productive?1:0;
+    } else if(p.age>=31&&Math.random()<Math.min(.55,.12+(p.age-31)*.09)) growth=-1;
+    p.overall=Math.max(55,Math.min(97,(Number(p.overall)||65)+growth));
+    p.age=(Number(p.age)||21)+1;
+    c.currentSeason=createCareerSeason(previous.number+1);
+    save.stage="pro";
+    writeSave();
+    renderCareerHub();
+  }
+  window.__playerCareerFinishGame=finishCareerGame;
+  window.__playerCareerReturnToHub=returnToCareerHub;
   function continueCareer() {
     save=readSave();
     if(!save)return;
     if(save.stage==="combine"){prospect=save.player;renderCombine();showCareerScreen("playerCareerCombineScreen");}
     else if(save.stage==="draft"){prospect=save.player;renderCombine();showCareerScreen("playerCareerCombineScreen");}
     else if(save.stage==="draftNight"){renderDraft();showCareerScreen("playerCareerDraftScreen");}
-    else if(save.stage==="drafted"||save.stage==="pro"){renderCareerHub();showCareerScreen("playerCareerHubScreen");}
+    else if(save.stage==="drafted"||save.stage==="pro"||save.stage==="seasonComplete"){
+      ensureCareerData();renderCareerHub();showCareerScreen("playerCareerHubScreen");
+    }
   }
   $("playerCareerModeButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
   $("playerCareerMenuBackButton").addEventListener("click",()=>{hideCareerScreens();document.getElementById("modeSelectScreen").style.display="block";});
@@ -14268,8 +14575,12 @@ window.addEventListener("online", () => {
   $("playerCareerCombineBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
   $("playerCareerDrillBackButton").addEventListener("click",()=>{clearCareerDrillTimers();activeCareerDrillId=null;renderCombine();showCareerScreen("playerCareerCombineScreen");});
   $("playerCareerDraftNextPickButton").addEventListener("click",revealNextDraftPick);
-  $("playerCareerDraftContinueButton").addEventListener("click",()=>{if(!save?.draft?.userPickRevealed)return;renderCareerHub();showCareerScreen("playerCareerHubScreen");});
-  $("playerCareerContinueToSeasonButton").addEventListener("click",()=>{$("playerCareerHubMessage").textContent="Your player has been drafted and is ready for the first pro-season update. Weekly game integration is the next development stage.";});
+  $("playerCareerDraftContinueButton").addEventListener("click",()=>{
+    if(!save?.draft?.userPickRevealed)return;
+    ensureCareerData();save.stage="pro";writeSave();renderCareerHub();showCareerScreen("playerCareerHubScreen");
+  });
+  $("playerCareerContinueToSeasonButton").addEventListener("click",startCareerWeekGame);
+  $("playerCareerNextSeasonButton").addEventListener("click",startNextCareerSeason);
   $("playerCareerHubBackButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
   refreshMenu();
 })();
