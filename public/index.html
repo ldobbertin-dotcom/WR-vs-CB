@@ -10336,7 +10336,9 @@ function launchPendingFranchiseGameRoom() {
     franchiseMode: true,
     franchiseOffensePlayerName: validOffensePlayer?.name || "",
     franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
+    franchiseOffensePlayerId: validOffensePlayer?.id || "",
     franchiseDefensePlayerName: validDefensePlayer?.name || "",
+    franchiseDefensePlayerId: validDefensePlayer?.id || "",
     franchiseAppearance: currentAppearance,
     franchisePlayerNumber: validOffensePlayer?.jerseyNumber ?? validDefensePlayer?.jerseyNumber ?? null,
     franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponent.id, match.gameId),
@@ -11236,6 +11238,7 @@ function renderGameStats(stats) {
 
   const columns = [
     ["name", "PLAYER"],
+    ["position", "POS"],
     ["team", "TEAM"],
     ["tackles", "TACKLES"],
     ["catches", "CATCHES"],
