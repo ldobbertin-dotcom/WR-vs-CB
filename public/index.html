@@ -2517,6 +2517,41 @@ button:disabled {
 .careerDrillTrack .movingBall { position:absolute; top:4px; left:0; width:32px; height:32px; border-radius:50%; background:#634629; border:3px solid #fff; transform:translateX(-50%); }
 @media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDrillStage { padding:9px; min-height:260px; } .careerDrillField { min-height:220px; } .careerDrillButton { min-width:110px; padding:11px; } }
 
+
+/* Player Career creation appearance preview and league overview */
+.playerCareerCreateLayout{display:grid;grid-template-columns:minmax(0,1fr) 200px;gap:18px;max-width:980px;margin:0 auto 16px;align-items:stretch}
+.playerCareerCreateGrid{max-width:none;margin:0;align-content:start}
+.playerCareerCreatePreview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:12px;border:1px solid #627b90;border-radius:12px;background:linear-gradient(145deg,#1d3548,#0c1925);color:#f2d06b;min-width:0}
+.playerCareerCreatePreview canvas{width:150px;height:175px;max-width:100%;image-rendering:auto}
+.playerCareerCreatePreview strong{font-size:12px;font-weight:1000;letter-spacing:.7px}
+.playerCareerCreatePreview span,.createPreviewEyebrow{font-size:10px;color:#c8d5df;font-weight:900;letter-spacing:.8px}
+.franchiseLeagueTeamsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.franchiseLeagueTeamCard{border:1px solid #4d6376;border-left:5px solid var(--team-color);border-radius:10px;background:linear-gradient(135deg,#1a3042,#0d1a25);padding:12px;min-width:0}
+.franchiseLeagueTeamTop{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.franchiseLeagueTeamMark{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:10px;background:var(--team-color);color:white;font-weight:1000;border:1px solid #ffffff66}
+.franchiseLeagueTeamName{font-size:15px;font-weight:1000;color:#fff}
+.franchiseLeagueTeamRecord{margin-left:auto;font-size:11px;color:#f1d27a;font-weight:900;white-space:nowrap}
+.franchiseLeagueRosterRows{display:grid;gap:5px}
+.franchiseLeaguePlayerRow{display:grid;grid-template-columns:38px minmax(0,1fr) 52px 48px;gap:7px;align-items:center;padding:6px 7px;border-radius:6px;background:#0b1721;border:1px solid #33485a;font-size:11px}
+.franchiseLeaguePlayerRow .jersey{color:#f2d06b;font-weight:1000}
+.franchiseLeaguePlayerRow .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3f6f8;font-weight:800}
+.franchiseLeaguePlayerRow .position{color:#9fb5c5;font-weight:900}
+.franchiseLeaguePlayerRow .overall{color:#f2d06b;text-align:right;font-weight:1000}
+.franchiseLeaguePlayerRow.career-user{border-color:#e8c45b;background:#332914}
+.playerCareerJersey{position:relative}
+.playerCareerJersey:after{content:attr(data-team-mark);position:absolute;bottom:5px;font-size:9px;letter-spacing:1px;color:#fff9}
+.franchisePlayerCareerMode .franchisePlayerSelectRow,.franchisePlayerCareerMode #franchiseRosterLineupEditor,.franchisePlayerCareerMode [data-franchise-view="management"],.franchisePlayerCareerMode #franchiseManagementPanel{display:none!important}
+.franchisePlayerCareerMode #franchiseCloudStatus{display:none!important}
+.franchisePlayerCareerMode #franchiseRosterPanel .franchisePanelSubheading{color:#d4e0e9}
+.franchisePlayerCareerMode .franchiseDraftCard .franchiseManualDraftOnly{display:none!important}
+@media(max-width:700px){.playerCareerCreateLayout{grid-template-columns:1fr}.playerCareerCreatePreview{order:-1;max-width:240px;width:100%;margin:0 auto}.franchiseLeagueTeamsGrid{grid-template-columns:1fr}}
+
+
+.careerDraftJersey{position:relative;width:112px;height:126px;margin:9px auto 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;background:linear-gradient(155deg,color-mix(in srgb,var(--career-jersey-color) 90%,white 10%),var(--career-jersey-color) 70%,color-mix(in srgb,var(--career-jersey-color) 65%,black));border:3px solid #f6e7b4;border-radius:24px 24px 17px 17px;box-shadow:0 12px 24px #0008;clip-path:polygon(16% 0,35% 8%,65% 8%,84% 0,100% 18%,83% 38%,76% 29%,76% 100%,24% 100%,24% 29%,17% 38%,0 18%);animation:draftCardEnter .55s ease-out}
+.careerDraftJersey span{font-size:16px;font-weight:1000;letter-spacing:1px;color:#fff;text-shadow:0 2px 5px #0009}
+.careerDraftJersey strong{font-size:39px;line-height:1;color:#fff;text-shadow:0 2px 6px #000b}
+.playerCareerCreatePreview canvas{max-height:175px}
+
 </style>
 </head>
 
@@ -2753,11 +2788,18 @@ button:disabled {
 
 <div id="playerCareerCreateScreen" class="franchiseScreen careerModeScreen">
   <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Player Creation</div><h2>CREATE YOUR PROSPECT</h2><p>Choose your identity and position. Your combine evaluation will influence your draft grade.</p></div>
-  <div class="playerCareerCreateGrid">
-    <label>PLAYER NAME<input id="playerCareerNameInput" maxlength="20" placeholder="Enter player name" autocomplete="off"></label>
-    <label>JERSEY NUMBER<input id="playerCareerNumberInput" type="number" min="0" max="99" value="7"></label>
-    <label>POSITION<select id="playerCareerPositionSelect"><option value="QB">QUARTERBACK (QB)</option><option value="WR">WIDE RECEIVER (WR)</option><option value="CB">CORNERBACK (CB)</option></select></label>
-    <label>COLLEGE<select id="playerCareerCollegeSelect"><option>Wisconsin</option><option>Alabama</option><option>Ohio State</option><option>Georgia</option><option>Michigan</option><option>Notre Dame</option><option>Oregon</option><option>Texas</option><option>LSU</option><option>Clemson</option><option>Florida State</option><option>USC</option><option>Penn State</option><option>Miami</option><option>Florida</option><option>UCLA</option><option>Washington</option><option>Ole Miss</option></select></label>
+  <div class="playerCareerCreateLayout">
+    <div class="playerCareerCreateGrid">
+      <label>PLAYER NAME<input id="playerCareerNameInput" maxlength="16" placeholder="Enter player name" autocomplete="off"></label>
+      <label>JERSEY NUMBER<input id="playerCareerNumberInput" type="number" min="0" max="99" value="7"></label>
+      <label>POSITION<select id="playerCareerPositionSelect"><option value="QB">QUARTERBACK (QB)</option><option value="WR">WIDE RECEIVER (WR)</option><option value="CB">CORNERBACK (CB)</option></select></label>
+      <label>COLLEGE<select id="playerCareerCollegeSelect"><option>Wisconsin</option><option>Alabama</option><option>Ohio State</option><option>Georgia</option><option>Michigan</option><option>Notre Dame</option><option>Oregon</option><option>Texas</option><option>LSU</option><option>Clemson</option><option>Florida State</option><option>USC</option><option>Penn State</option><option>Miami</option><option>Florida</option><option>UCLA</option><option>Washington</option><option>Ole Miss</option></select></label>
+      <label>FACE SHAPE<select id="playerCareerFaceShapeSelect"><option value="oval">OVAL</option><option value="round">ROUND</option><option value="square">SQUARE</option><option value="wide">WIDE</option></select></label>
+      <label>HAIR STYLE<select id="playerCareerHairStyleSelect"><option value="short">SHORT</option><option value="fade">FADE</option><option value="curly">CURLY</option><option value="medium">MEDIUM</option><option value="long">LONG</option></select></label>
+      <label>HAIR COLOR<select id="playerCareerHairColorSelect"><option value="black">BLACK</option><option value="brown" selected>BROWN</option><option value="blonde">BLONDE</option><option value="ginger">GINGER</option></select></label>
+      <label>SKIN TONE<select id="playerCareerSkinToneSelect"><option value="porcelain">PORCELAIN</option><option value="light" selected>LIGHT</option><option value="medium">MEDIUM</option><option value="olive">OLIVE</option><option value="brown">BROWN</option><option value="deep">DEEP</option></select></label>
+    </div>
+    <div class="playerCareerCreatePreview"><div class="createPreviewEyebrow">PLAYER LOOK</div><canvas id="playerCareerCreatePreviewCanvas" width="180" height="210" aria-label="Preview of your created player"></canvas><strong id="playerCareerCreatePreviewName">YOUR PLAYER</strong><span id="playerCareerCreatePreviewMeta">#07 • QB</span></div>
   </div>
   <div id="playerCareerCreateMessage" class="playerCareerMessage" role="status"></div>
   <div class="careerModeActions"><button id="createPlayerCareerConfirmButton" class="franchisePrimaryButton" type="button">ENTER PRE-DRAFT ROOM</button><button id="playerCareerCreateBackButton" class="franchiseSecondaryButton" type="button">BACK</button></div>
@@ -2888,6 +2930,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="records" role="tab" aria-selected="false">ALL-TIME RECORDS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="careers" role="tab" aria-selected="false">PLAYER CAREERS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="teams" role="tab" aria-selected="false">ALL TEAMS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="management" role="tab" aria-selected="false">TEAM MANAGEMENT</button>
   </div>
 
@@ -3119,6 +3162,12 @@ button:disabled {
       <select id="franchiseCareerStatusFilter" aria-label="Filter career profiles by status"><option value="ALL">ACTIVE & RETIRED</option><option value="ACTIVE">ACTIVE PLAYERS</option><option value="RETIRED">RETIRED PLAYERS</option></select>
     </div>
     <div id="franchiseCareerProfilesWrap" class="franchiseCareerGrid"></div>
+  </section>
+
+  <section id="franchiseTeamsPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">ALL 16 TEAMS</h3>
+    <p class="franchisePanelSubheading">Explore every club, its custom colors and mark, and the full roster with starters, bench players, jersey numbers, ratings, and positions.</p>
+    <div id="franchiseLeagueTeamsGrid" class="franchiseLeagueTeamsGrid"></div>
   </section>
 
   <section id="franchiseManagementPanel" class="franchiseHubPanel" role="tabpanel" hidden>
@@ -3828,6 +3877,8 @@ const HAIR_COLORS = {
 const DEFAULT_APPEARANCE = {
   hairColor: "brown",
   hairLength: "short",
+  hairStyle: "short",
+  faceShape: "oval",
   skinTone: "light",
   hat: "none",
   shirt: "plain-white",
@@ -4002,7 +4053,8 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
   const hairColor =
     HAIR_COLORS[appearance.hairColor] || HAIR_COLORS.brown;
 
-  const hairLength = appearance.hairLength;
+  const hairLength = appearance.hairStyle || appearance.hairLength;
+  const faceShape = ["oval", "round", "square", "wide"].includes(appearance.faceShape) ? appearance.faceShape : "oval";
   const skinToneColor =
     SKIN_TONE_COLORS[appearance.skinTone] || SKIN_TONE_COLORS.light;
   const hatType = appearance.hat || "none";
@@ -4014,7 +4066,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
         style: "football",
         shirtColor: franchiseTeamVisual.color,
         trim: "#ffffff",
-        number: player.aiSlot ? String(player.aiSlot).padStart(2, "0") : "00"
+        number: player.jerseyNumber != null ? String(player.jerseyNumber).padStart(2, "0") : (player.aiSlot ? String(player.aiSlot).padStart(2, "0") : "00")
       }
     : selectedOutfit;
 
@@ -4298,11 +4350,15 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
   drawCtx.fillStyle = skinToneColor;
 
   drawCtx.beginPath();
+  const faceGeometry = faceShape === "round" ? [7.8, 7.8]
+    : faceShape === "square" ? [7.3, 7.2]
+    : faceShape === "wide" ? [8.3, 7.1]
+    : [7, 7.7];
   drawCtx.ellipse(
     x,
     y - 11 * s,
-    7 * s,
-    7.5 * s,
+    faceGeometry[0] * s,
+    faceGeometry[1] * s,
     0,
     0,
     Math.PI * 2
@@ -4334,6 +4390,15 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
     14 * s,
     3 * s
   );
+  if (hairLength === "fade") {
+    drawCtx.fillStyle = hairColor;
+    drawCtx.fillRect(x - 6 * s, y - 18 * s, 12 * s, 2.5 * s);
+  } else if (hairLength === "curly") {
+    drawCtx.fillStyle = hairColor;
+    for (const [cx, cy, radius] of [[-6,-17,2.8],[-2,-19,3],[2,-19,3],[6,-17,2.8],[-4,-14,2.4],[0,-15,2.8],[4,-14,2.4]]) {
+      drawCtx.beginPath(); drawCtx.arc(x + cx*s, y + cy*s, radius*s, 0, Math.PI*2); drawCtx.fill();
+    }
+  }
 
   // Optional hats are drawn over the hair so they remain visible
   // both in the character preview and during gameplay.
@@ -5208,7 +5273,8 @@ function generateLeagueRosters() {
         ratings: generated.ratings,
         overall: generated.overall,
         potential: generated.potential,
-        age: franchiseRandomInt(21, 31)
+        age: franchiseRandomInt(21, 31),
+        jerseyNumber: franchiseRandomInt(0, 99)
       };
     });
   }
@@ -5422,9 +5488,14 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 14;
+    save.version = 15;
     ensureFranchisePlayerRatings(save);
     save.updatedAt = new Date().toISOString();
+    if (save.playerCareerMode) {
+      activeFranchise = save;
+      if (typeof window.__playerCareerPersistFranchise !== "function") return false;
+      return Boolean(window.__playerCareerPersistFranchise(save));
+    }
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
     queueFranchiseCloudSave(save);
@@ -5735,6 +5806,10 @@ function franchiseResolvePlayerPromise(save, match, game) {
 }
 
 function finalizeFranchiseManagementGame(save, match, game, simulated = false) {
+  if (save?.playerCareerMode) {
+    if (game) game.managementFinalized = true;
+    return;
+  }
   ensureFranchiseManagementState(save);
   if (!game || game.managementFinalized) return;
   franchiseConsumeGameEffects(save);
@@ -5758,6 +5833,11 @@ function finalizeFranchiseManagementGame(save, match, game, simulated = false) {
 function maybeStartFranchisePreGameEvent(match, continueToGame) {
   if (!activeFranchise || activeFranchise.fired) {
     showFranchiseHub();
+    return;
+  }
+  // Player Career is athlete-focused: no coach promises, discipline choices, or owner approval events.
+  if (activeFranchise.playerCareerMode) {
+    continueToGame();
     return;
   }
   ensureFranchiseManagementState(activeFranchise);
@@ -5884,6 +5964,7 @@ function showNextFranchiseManagementEvent() {
 }
 
 function startNextManagementEventIfAny() {
+  if (activeFranchise?.playerCareerMode) return;
   if (activeFranchise?.pendingManagementEvents?.length) showNextFranchiseManagementEvent();
 }
 
@@ -6860,6 +6941,12 @@ function processFranchiseOffseasonAging(save, nextSeason) {
       }
       if (player.isRookie && Number(player.draftYear) <= Number(save.season)) player.isRookie = false;
       const minimum = minimumByPosition[player.position] || 0;
+      // The user controls this player's entire career; retirement is a future player decision,
+      // not an automatic CPU retirement roll.
+      if (save.playerCareerMode && player.id === save.careerPlayerId) {
+        kept.push(player);
+        continue;
+      }
       const canRetire = (positionCounts[player.position] || 0) > minimum;
       const chance = getFranchiseRetirementChance(player);
       if (canRetire && Math.random() < chance && !save.retiredPlayers.some(item => item.playerId === player.id)) {
@@ -7375,9 +7462,12 @@ function refreshFranchiseTrainingChoices() {
   const teamRoster = activeFranchise.rosters?.[activeFranchise.teamId] || [];
   const oldPlayerId = playerSelect.value;
   const oldStat = statSelect.value;
-  const position = positionSelect.value || "QB";
-  const players = teamRoster.filter(player => player.position === position);
-  const eligible = players.filter(player => player.id !== activeFranchise.lastTrainingPlayerId);
+  const careerMode = Boolean(activeFranchise.playerCareerMode);
+  const careerPlayer = careerMode ? teamRoster.find(player => player.id === activeFranchise.careerPlayerId) : null;
+  const position = careerMode ? (careerPlayer?.position || activeFranchise.careerPlayerPosition || "QB") : (positionSelect.value || "QB");
+  if (careerMode) positionSelect.value = position;
+  const players = careerMode ? (careerPlayer ? [careerPlayer] : []) : teamRoster.filter(player => player.position === position);
+  const eligible = careerMode ? players : players.filter(player => player.id !== activeFranchise.lastTrainingPlayerId);
   playerSelect.innerHTML = players.map(player =>
     `<option value="${player.id}" ${player.id === activeFranchise.lastTrainingPlayerId ? "disabled" : ""}>${player.name} — ${player.overall} OVR${player.id === activeFranchise.lastTrainingPlayerId ? " (trained last session)" : ""}</option>`
   ).join("");
@@ -7872,10 +7962,14 @@ function renderFranchiseTraining() {
   const result = document.getElementById("franchiseTrainingResult");
   const history = document.getElementById("franchiseTrainingHistory");
   if (!status || !activeFranchise) return;
+  const careerMode = Boolean(activeFranchise.playerCareerMode);
+  const careerPlayer = careerMode
+    ? (activeFranchise.rosters?.[activeFranchise.teamId] || []).find(item => item.id === activeFranchise.careerPlayerId)
+    : null;
   const context = getFranchiseTrainingContext(activeFranchise);
   refreshFranchiseTrainingChoices();
   const completed = context ? activeFranchise.trainingSessions?.[context.key] : null;
-  const lastPlayerBlocked = playerSelect.value && playerSelect.value === activeFranchise.lastTrainingPlayerId;
+  const lastPlayerBlocked = !activeFranchise.playerCareerMode && playerSelect.value && playerSelect.value === activeFranchise.lastTrainingPlayerId;
   const controlsDisabled = !context || Boolean(completed);
   const hasPlayableDrill = (positionSelect.value === "QB" && ["accuracy", "awareness", "throwPower"].includes(statSelect.value)) ||
     (positionSelect.value === "WR" && ["speed", "catching", "routeRunning", "release"].includes(statSelect.value)) ||
@@ -7886,8 +7980,8 @@ function renderFranchiseTraining() {
     ? `PLAY ${FRANCHISE_STAT_LABELS[statSelect.value].toUpperCase()} DRILL`
     : "CB DRILLS COMING NEXT";
   playButton.title = hasPlayableDrill ? "Play the matching position mini-game" : "Choose a player and a trainable stat";
-  positionSelect.disabled = controlsDisabled;
-  playerSelect.disabled = controlsDisabled;
+  positionSelect.disabled = controlsDisabled || Boolean(activeFranchise.playerCareerMode);
+  playerSelect.disabled = controlsDisabled || Boolean(activeFranchise.playerCareerMode);
   statSelect.disabled = controlsDisabled;
   if (!context) {
     status.textContent = "No training window is currently available. Training will reopen during the next season.";
@@ -7896,7 +7990,9 @@ function renderFranchiseTraining() {
     status.textContent = `${context.label}: you have used this training window. Training is optional, so continue to your game whenever you are ready.`;
     result.textContent = `${completed.playerName} focused on ${FRANCHISE_STAT_LABELS[completed.stat]}: ${completed.points} point${completed.points === 1 ? "" : "s"} gained. Overall ${completed.oldOverall} → ${completed.newOverall}.`;
   } else {
-    status.textContent = `${context.label}: one optional training session is available. Choose one player and one stat, then simulate training or play the matching position drill.`;
+    status.textContent = activeFranchise.playerCareerMode
+      ? `${context.label}: one optional training session is available for ${careerPlayer?.name || "your player"}. Choose one stat, then simulate training or play the matching drill.`
+      : `${context.label}: one optional training session is available. Choose one player and one stat, then simulate training or play the matching position drill.`;
     result.textContent = activeFranchise.lastTrainingPlayerId
       ? "The player trained last time is unavailable for this session."
       : "No training completed in this two-week window.";
@@ -7911,11 +8007,14 @@ function completeFranchiseTraining(pointsOverride = null, method = "simulated") 
   if (!activeFranchise) return false;
   const context = getFranchiseTrainingContext(activeFranchise);
   if (!context || activeFranchise.trainingSessions?.[context.key]) return false;
-  const position = document.getElementById("franchiseTrainingPositionSelect").value;
-  const playerId = document.getElementById("franchiseTrainingPlayerSelect").value;
+  const careerPlayer = activeFranchise.playerCareerMode
+    ? (activeFranchise.rosters?.[activeFranchise.teamId] || []).find(item => item.id === activeFranchise.careerPlayerId)
+    : null;
+  const position = careerPlayer?.position || document.getElementById("franchiseTrainingPositionSelect").value;
+  const playerId = careerPlayer?.id || document.getElementById("franchiseTrainingPlayerSelect").value;
   const stat = document.getElementById("franchiseTrainingStatSelect").value;
   const player = (activeFranchise.rosters?.[activeFranchise.teamId] || []).find(item => item.id === playerId);
-  if (!player || player.position !== position || player.id === activeFranchise.lastTrainingPlayerId || !FRANCHISE_POSITION_STATS[position]?.includes(stat)) return false;
+  if (!player || player.position !== position || (!activeFranchise.playerCareerMode && player.id === activeFranchise.lastTrainingPlayerId) || !FRANCHISE_POSITION_STATS[position]?.includes(stat)) return false;
 
   const oldOverall = calculateFranchiseOverall(player.position, player.ratings);
   const oldRating = Number(player.ratings[stat]) || 0;
@@ -8120,6 +8219,33 @@ function advanceFranchiseDraftToUserPick(save) {
 
 function renderFranchiseDraft(save) {
   const status = document.getElementById("franchiseDraftStatus");
+  if (save?.playerCareerMode) {
+    const board = document.getElementById("franchiseDraftBoard");
+    const startButton = document.getElementById("franchiseStartNextSeasonButton");
+    const canAdvanceCareer = isFranchiseSeasonComplete(save);
+    if (canAdvanceCareer && (!save.draftState || !save.draftState.complete || Number(save.draftState.season) !== Number(save.season + 1))) {
+      save.draftState = createFranchiseDraftState(save);
+      while (save.draftState.picks.length < save.draftState.order.length) {
+        const teamId = save.draftState.order[save.draftState.picks.length];
+        if (!franchiseDraftAutoPick(save, teamId)) break;
+      }
+      save.draftState.complete = save.draftState.picks.length === save.draftState.order.length;
+      const playerPick = save.draftState.picks.find(item => item.teamId === save.teamId);
+      save.lastDraftSummary = { season: save.season + 1, userPick: playerPick || null, careerAutoDraft: true };
+      saveFranchiseSave(save);
+    }
+    status.textContent = !canAdvanceCareer
+      ? "Finish the 15-game season and playoffs. The league offices will handle the offseason draft automatically."
+      : save.draftState?.complete
+        ? `The league has completed all 16 selections for Season ${save.season + 1}. Your team added ${save.lastDraftSummary?.userPick?.playerName || "a rookie"} to its roster. You do not make team-management or draft decisions in Player Career.`
+        : "The league draft is being processed automatically.";
+    board.innerHTML = canAdvanceCareer && save.draftState?.complete
+      ? `<div class="franchiseOverviewCard"><strong>LEAGUE DRAFT COMPLETE</strong><p>All 16 teams selected one rookie. Your club added ${escapeFranchiseHtml(save.lastDraftSummary?.userPick?.playerName || "a new player")} (${escapeFranchiseHtml(save.lastDraftSummary?.userPick?.position || "ROOKIE")}) to its bench. You remain focused on your own career.</p></div>`
+      : `<div class="franchiseOverviewCard">Your career is the priority. The league's draft happens automatically after the season.</div>`;
+    startButton.disabled = !canAdvanceCareer || !save.draftState?.complete;
+    startButton.textContent = canAdvanceCareer ? `START SEASON ${Number(save.season) + 1}` : "SEASON IN PROGRESS";
+    return;
+  }
   const board = document.getElementById("franchiseDraftBoard");
   const startButton = document.getElementById("franchiseStartNextSeasonButton");
   const canAdvance = isFranchiseSeasonComplete(save);
@@ -8340,7 +8466,12 @@ function renderFranchiseHistory(team) {
   const status = document.getElementById("franchiseOffseasonStatus");
   const historyWrap = document.getElementById("franchiseSeasonHistoryList");
   const canAdvance = isFranchiseSeasonComplete(activeFranchise);
-  if (canAdvance) {
+  if (activeFranchise.playerCareerMode) {
+    const champion = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.playoffs?.championId);
+    status.textContent = canAdvance
+      ? `Season ${activeFranchise.season} is complete.${champion ? ` ${champion.city} ${champion.name} won the championship.` : " The postseason is complete."} The league is handling retirements and the rookie draft automatically. Start the next season when ready.`
+      : `Season ${activeFranchise.season} is in progress. Finish the regular season and playoff bracket before moving to the offseason.`;
+  } else if (canAdvance) {
     const champion = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.playoffs?.championId);
     status.textContent = `Season ${activeFranchise.season} is complete.${champion ? ` ${champion.city} ${champion.name} won the championship.` : " The postseason is complete."} Complete the one-round draft to begin Season ${activeFranchise.season + 1}.`;
   } else {
@@ -8407,8 +8538,19 @@ function startNextFranchiseSeason() {
     if (status) status.textContent = "Finish the regular season and the complete playoff bracket before starting another season.";
     return false;
   }
+  if (activeFranchise.playerCareerMode && (!activeFranchise.draftState?.complete || Number(activeFranchise.draftState.season) !== Number(activeFranchise.season + 1))) {
+    activeFranchise.draftState = createFranchiseDraftState(activeFranchise);
+    while (activeFranchise.draftState.picks.length < activeFranchise.draftState.order.length) {
+      const teamId = activeFranchise.draftState.order[activeFranchise.draftState.picks.length];
+      if (!franchiseDraftAutoPick(activeFranchise, teamId)) break;
+    }
+    activeFranchise.draftState.complete = activeFranchise.draftState.picks.length === activeFranchise.draftState.order.length;
+    const playerPick = activeFranchise.draftState.picks.find(item => item.teamId === activeFranchise.teamId);
+    activeFranchise.lastDraftSummary = { season: activeFranchise.season + 1, userPick: playerPick || null, careerAutoDraft: true };
+    saveFranchiseSave(activeFranchise);
+  }
   if (!activeFranchise.draftState?.complete || Number(activeFranchise.draftState.season) !== Number(activeFranchise.season + 1)) {
-    document.getElementById("franchiseOffseasonStatus").textContent = "Complete your one-round draft before starting the next season.";
+    document.getElementById("franchiseOffseasonStatus").textContent = "The league draft could not be completed. Try opening the History / Offseason tab again.";
     return false;
   }
   const save = cloneFranchiseData(activeFranchise);
@@ -8451,7 +8593,9 @@ function startNextFranchiseSeason() {
   save.offFieldIncidentSeason = nextSeason;
   save.offFieldIncidentsThisSeason = 0;
   save.fired = false;
-  save.selectedPlayerId = save.rosters?.[save.teamId]?.find(player => player.position === "QB")?.id || save.rosters?.[save.teamId]?.[0]?.id || null;
+  save.selectedPlayerId = save.playerCareerMode
+    ? save.careerPlayerId
+    : (save.rosters?.[save.teamId]?.find(player => player.position === "QB")?.id || save.rosters?.[save.teamId]?.[0]?.id || null);
   save.seasonStartedAt = new Date().toISOString();
 
   if (!saveFranchiseSave(save)) {
@@ -8494,6 +8638,14 @@ function hideFranchiseScreens() {
 }
 
 function showFranchiseMenu() {
+  if (activeFranchise?.playerCareerMode) {
+    saveFranchiseSave(activeFranchise);
+    activeFranchise = loadFranchiseSave();
+    if (typeof window.__playerCareerShowMenu === "function") window.__playerCareerShowMenu();
+    else showModeSelectScreen();
+    return;
+  }
+  activeFranchise = loadFranchiseSave();
   modeSelectScreen.style.display = "none";
   lobby.style.display = "none";
   gameScreen.style.display = "none";
@@ -8607,8 +8759,9 @@ function markFranchiseViewViewed(viewName) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "management"];
-  const view = validViews.includes(viewName) ? viewName : "overview";
+  const validViews = ["overview", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "teams", "management"];
+  const safeView = activeFranchise?.playerCareerMode && viewName === "management" ? "overview" : viewName;
+  const view = validViews.includes(safeView) ? safeView : "overview";
   if (view !== "training" && franchiseTrainingDrillActive) stopFranchiseTrainingDrill();
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const active = button.dataset.franchiseView === view;
@@ -8622,6 +8775,9 @@ function setFranchiseView(viewName) {
 }
 
 function renderFranchiseRosterLineupEditor(team) {
+  const editor = document.getElementById("franchiseRosterLineupEditor");
+  if (activeFranchise?.playerCareerMode) { if (editor) editor.hidden = true; return; }
+  if (editor) editor.hidden = false;
   const roster = activeFranchise.rosters?.[team.id] || [];
   const lineup = getFranchiseLineupForGame(activeFranchise, team.id);
   const definitions = [
@@ -8658,7 +8814,7 @@ function updateFranchiseRosterLineupLocks() {
 }
 
 function saveFranchiseRosterLineup() {
-  if (!activeFranchise) return false;
+  if (!activeFranchise || activeFranchise.playerCareerMode) return false;
   const lineup = {
     qb: document.getElementById("franchiseRosterQBSelect").value,
     wr: [document.getElementById("franchiseRosterWR1Select").value, document.getElementById("franchiseRosterWR2Select").value],
@@ -8723,13 +8879,24 @@ function renderFranchiseRoster(team) {
       ${injured ? `<div class="franchisePlayerPotential">${escapeFranchiseHtml(player.injury.type)}</div>` : ""}
       <div class="franchisePlayerOverall">${player.overall} OVR</div>
       <div class="franchisePlayerPotential">AGE ${player.age} • ${player.seasonsPlayed || 0} PRO SEASON${Number(player.seasonsPlayed) === 1 ? "" : "S"}</div>
-      <div class="franchisePlayerPotential">${player.potential} POTENTIAL</div>
+      ${activeFranchise.playerCareerMode ? "" : `<div class="franchisePlayerPotential">${player.potential} POTENTIAL</div>`}
       <div class="franchisePlayerRatingList">${(FRANCHISE_POSITION_STATS[player.position] || []).map(stat => `<div class="franchisePlayerRatingRow"><span>${FRANCHISE_STAT_LABELS[stat]}</span><strong>${player.ratings?.[stat] ?? 0}</strong></div>`).join("")}</div>
     </div>`;
   }).join("");
 }
 
 function renderFranchisePlayerSelect(team) {
+  const offenseRow = document.querySelector("#franchiseOverviewPanel .franchisePlayerSelectRow");
+  const offenseHint = document.querySelector("#franchiseOverviewPanel .franchisePlayerSelectHint");
+  if (activeFranchise?.playerCareerMode) {
+    if (offenseRow) offenseRow.hidden = true;
+    if (offenseHint) offenseHint.hidden = true;
+    activeFranchise.selectedOffensePlayerId = activeFranchise.careerPlayerPosition === "QB" || activeFranchise.careerPlayerPosition === "WR" ? activeFranchise.careerPlayerId : "none";
+    activeFranchise.selectedDefensePlayerId = activeFranchise.careerPlayerPosition === "CB" ? activeFranchise.careerPlayerId : "none";
+    return;
+  }
+  if (offenseRow) offenseRow.hidden = false;
+  if (offenseHint) offenseHint.hidden = false;
   const offenseSelect = document.getElementById("franchiseOffensePlayerSelect");
   const defenseSelect = document.getElementById("franchiseDefensePlayerSelect");
   const roster = activeFranchise.rosters?.[team.id] || [];
@@ -8911,6 +9078,28 @@ function renderFranchisePlayoffs(team) {
   }
 }
 
+function renderFranchiseLeagueTeams() {
+  const container = document.getElementById("franchiseLeagueTeamsGrid");
+  if (!container || !activeFranchise) return;
+  const standings = getFranchiseStandings(activeFranchise);
+  const recordByTeam = new Map(standings.map(row => [row.team.id, row]));
+  container.innerHTML = FRANCHISE_TEAMS.map(team => {
+    const record = recordByTeam.get(team.id);
+    const roster = (activeFranchise.rosters?.[team.id] || []).slice().sort((a,b) => {
+      const order = { QB: 0, WR: 1, CB: 2 };
+      return (order[a.position] ?? 9) - (order[b.position] ?? 9) || Number(b.overall || 0) - Number(a.overall || 0);
+    });
+    const players = roster.map(player => {
+      const lineup = getFranchiseLineupForGame(activeFranchise, team.id);
+      const starterIds = new Set([lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])]);
+      const status = player.injury?.weeksRemaining > 0 ? "INJ" : starterIds.has(player.id) ? "START" : "BENCH";
+      const userPlayer = activeFranchise.playerCareerMode && player.id === activeFranchise.careerPlayerId;
+      return `<div class="franchiseLeaguePlayerRow ${userPlayer ? "career-user" : ""}"><span class="jersey">#${String(player.jerseyNumber ?? 0).padStart(2,"0")}</span><span class="name">${escapeFranchiseHtml(player.name)}${userPlayer ? " • YOU" : ""}<small style="display:block;color:#9fb5c5;font-size:9px">${status} • AGE ${Number(player.age)||21}</small></span><span class="position">${escapeFranchiseHtml(player.position)}</span><span class="overall">${Number(player.overall)||0} OVR</span></div>`;
+    }).join("");
+    return `<article class="franchiseLeagueTeamCard" style="--team-color:${team.color}"><div class="franchiseLeagueTeamTop"><span class="franchiseLeagueTeamMark">${escapeFranchiseHtml(team.mark)}</span><div class="franchiseLeagueTeamName">${escapeFranchiseHtml(team.city)} ${escapeFranchiseHtml(team.name)}</div><span class="franchiseLeagueTeamRecord">${record ? `${record.wins}-${record.losses}-${record.ties}` : "0-0-0"}</span></div><div class="franchiseLeagueRosterRows">${players || `<div class="franchiseOverviewCard">Roster not available.</div>`}</div></article>`;
+  }).join("");
+}
+
 function showFranchiseHub() {
   const team = franchiseTeamForSave(activeFranchise);
   if (!team) {
@@ -8938,6 +9127,22 @@ function showFranchiseHub() {
   franchiseMenuScreen.style.display = "none";
   franchiseTeamScreen.style.display = "none";
   franchiseHubScreen.style.display = "block";
+  franchiseHubScreen.classList.toggle("franchisePlayerCareerMode", Boolean(activeFranchise.playerCareerMode));
+  const careerMode = Boolean(activeFranchise.playerCareerMode);
+  const hubEyebrow = franchiseHubScreen.querySelector(".franchiseHero .franchiseEyebrow");
+  const hubHeading = franchiseHubScreen.querySelector(".franchiseHero h2");
+  const hubDescription = franchiseHubScreen.querySelector(".franchiseHero p");
+  if (hubEyebrow) hubEyebrow.textContent = careerMode ? "PLAYER CAREER • LEAGUE CENTRAL" : "Franchise Central";
+  if (hubHeading) hubHeading.textContent = careerMode ? "YOUR PRO CAREER" : "YOUR FRANCHISE";
+  if (hubDescription) hubDescription.textContent = careerMode ? "Your player is the only person you control. The league, teams, standings, playoffs, and awards continue around your career." : "Your roster, 15-game schedule, and league standings are ready.";
+  const managementTab = document.querySelector('.franchiseHubTab[data-franchise-view="management"]');
+  const managementPanel = document.getElementById("franchiseManagementPanel");
+  if (managementTab) managementTab.hidden = careerMode;
+  if (managementPanel) managementPanel.hidden = careerMode;
+  const menuButton = document.getElementById("franchiseHubMenuButton");
+  const lobbyButton = document.getElementById("franchiseHubLobbyButton");
+  if (menuButton) menuButton.textContent = careerMode ? "PLAYER CAREER MENU" : "FRANCHISE MENU";
+  if (lobbyButton) lobbyButton.textContent = careerMode ? "RETURN TO MAIN MENU" : "RETURN TO MAIN MENU";
 
   const banner = document.getElementById("franchiseHubTeamBanner");
   banner.style.setProperty("--team-color", team.color);
@@ -9014,8 +9219,10 @@ function showFranchiseHub() {
   renderFranchiseRecordBook();
   renderFranchiseCareers(activeFranchise);
   renderFranchiseManagement(team);
-  setFranchiseView(activeFranchise.fired ? "management" : "overview");
+  renderFranchiseLeagueTeams();
+  setFranchiseView(activeFranchise.fired && !careerMode ? "management" : "overview");
   updateFranchiseNavHighlights();
+  if (careerMode) saveFranchiseSave(activeFranchise);
 }
 
 let pendingFranchiseMatch = null;
@@ -9529,7 +9736,7 @@ function launchPendingFranchiseGameRoom() {
   endScreen.style.display = "none";
   hideFranchiseScreens();
   const stageLabel = match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`;
-  lobbyModeTitle.textContent = `FRANCHISE • SEASON ${activeFranchise.season} • ${stageLabel} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
+  lobbyModeTitle.textContent = `${activeFranchise.playerCareerMode ? "PLAYER CAREER" : "FRANCHISE"} • SEASON ${activeFranchise.season} • ${stageLabel} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`;
   document.getElementById("roomInfo").textContent = "Starting your Franchise presentation...";
   status.textContent = `${stageLabel}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
   applyFranchisePresentation(match);
@@ -9546,6 +9753,7 @@ function launchPendingFranchiseGameRoom() {
     franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
     franchiseDefensePlayerName: validDefensePlayer?.name || "",
     franchiseAppearance: currentAppearance,
+    franchisePlayerNumber: validOffensePlayer?.jerseyNumber ?? validDefensePlayer?.jerseyNumber ?? null,
     franchiseRosterNames: buildFranchiseRoomRosterNames(userTeam.id, opponent.id, match.gameId),
     franchisePlayerEffects: Object.fromEntries(
       [
@@ -9623,6 +9831,12 @@ function updateFranchiseLineupOptionLocks() {
 
 function openFranchiseLineupSelection(type, details) {
   if (!activeFranchise || pendingFranchiseLineupAction) return false;
+  if (activeFranchise.playerCareerMode) {
+    if (type === "play") startFranchiseWeekAfterLineup(details?.gameId || null);
+    else if (type === "simulate") simulateCurrentFranchiseWeekAfterLineup(details?.gameId || null);
+    else if (type === "playoff") startFranchisePlayoffGameAfterLineup(details?.round, details?.game);
+    return true;
+  }
   pendingFranchiseLineupAction = { type, ...details };
   renderFranchiseLineupPicker();
   return true;
@@ -10045,7 +10259,13 @@ document.getElementById("franchiseDraftBoard").addEventListener("change", event 
 document.getElementById("franchiseStartNewCareerButton").addEventListener("click", startNewFranchiseCoachingJob);
 
 document.getElementById("franchiseHubMenuButton").addEventListener("click", showFranchiseMenu);
-document.getElementById("franchiseHubLobbyButton").addEventListener("click", showModeSelectScreen);
+document.getElementById("franchiseHubLobbyButton").addEventListener("click", () => {
+  if (activeFranchise?.playerCareerMode && typeof window.__playerCareerShowMenu === "function") {
+    saveFranchiseSave(activeFranchise);
+    activeFranchise = loadFranchiseSave();
+    window.__playerCareerShowMenu();
+  } else showModeSelectScreen();
+});
 
 renderFranchiseTeams();
 refreshFranchiseMenu();
@@ -13584,6 +13804,181 @@ window.addEventListener("online", () => {
     flushFranchiseCloudSave();
   }
 });
+
+// Activate a drafted Player Career as a real single-player Franchise. This shares the
+// actual league engine, team identities, field presentation, uniforms, pregame show,
+// schedules, simulations, standings, awards, playoffs, training, and career records.
+window.__wrvscbActivateCareerFranchise = (careerSave) => {
+  try {
+    const player = careerSave?.player;
+    if (!player || !["QB", "WR", "CB"].includes(player.position)) return false;
+    const team = FRANCHISE_TEAMS.find(item => item.id === player.teamId) ||
+      FRANCHISE_TEAMS.find(item => `${item.city} ${item.name}` === String(player.teamName || "")) ||
+      FRANCHISE_TEAMS[0];
+    player.teamId = team.id;
+    player.teamName = `${team.city} ${team.name}`;
+    player.teamMark = team.mark;
+    player.teamColor = team.color;
+    player.name = String(player.name || "Career Player").replace(/\s+/g, " ").trim().slice(0, 16);
+    player.number = Math.max(0, Math.min(99, Math.floor(Number(player.number) || 0)));
+    player.appearance = { ...DEFAULT_APPEARANCE, ...(player.appearance || {}) };
+
+    let careerFranchise = careerSave.career?.franchise && typeof careerSave.career.franchise === "object"
+      ? cloneFranchiseData(careerSave.career.franchise)
+      : null;
+    if (!careerFranchise || !careerFranchise.rosters || !hasValidFranchiseRosters(careerFranchise.rosters)) {
+      const rosters = generateLeagueRosters();
+      const roster = rosters[team.id];
+      const generated = makeFranchiseRatings(player.position, Number(player.overall) || 70, Math.min(99, Math.max(Number(player.overall) || 70, Number(player.potential) || (Number(player.overall || 70) + 12))));
+      const careerRosterPlayer = {
+        id: player.id,
+        name: player.name,
+        position: player.position,
+        ratings: generated.ratings,
+        overall: calculateFranchiseOverall(player.position, generated.ratings),
+        potential: generated.potential,
+        age: Math.max(20, Math.min(45, Number(player.age) || 21)),
+        seasonsPlayed: 0,
+        jerseyNumber: player.number,
+        college: player.college || "Undeclared",
+        isRookie: true,
+        draftYear: 1,
+        draftPick: Number(player.draftPick) || 16,
+        appearance: player.appearance,
+        isCareerPlayer: true
+      };
+      const samePosition = roster.map((item,index)=>({item,index})).filter(entry=>entry.item.position===player.position).sort((a,b)=>(Number(a.item.overall)||0)-(Number(b.item.overall)||0));
+      if (!samePosition.length) return false;
+      roster[samePosition[0].index] = careerRosterPlayer;
+      const schedule = balanceFranchiseScheduleHomeAway(addMissingFranchiseGameConditions(generateRoundRobinSchedule(1)), 1);
+      careerFranchise = {
+        version: 15,
+        teamId: team.id,
+        season: 1,
+        wins: 0,
+        losses: 0,
+        ties: 0,
+        gamesPlayed: 0,
+        createdAt: new Date().toISOString(),
+        rosters,
+        schedule,
+        selectedPlayerId: player.id,
+        startingLineups: {},
+        gameLineups: {},
+        lastResult: null,
+        playerStats: {},
+        regularSeasonPlayerStats: {},
+        postseasonPlayerStats: {},
+        statsSplitNeedsRebuild: false,
+        seasonHistory: [],
+        lastOffseasonMove: null,
+        trainingHistory: [],
+        trainingSessions: {},
+        lastTrainingPlayerId: null,
+        viewedSections: {},
+        newsFeed: [],
+        headlinesVersion: 0,
+        potentialBalanceVersion: 1,
+        draftHistory: [],
+        retiredPlayers: [],
+        careerMilestones: {},
+        agingProcessedThroughSeason: 0,
+        draftState: null,
+        lastDraftSummary: null,
+        playoffs: null,
+        ownerApproval: 100,
+        playerMorale: {},
+        playerEffects: {},
+        pendingPromise: null,
+        pendingManagementEvents: [],
+        managementHistory: [],
+        managementEventsSeen: [],
+        offFieldIncidentSeason: 1,
+        offFieldIncidentsThisSeason: 0,
+        routeChangeLockGamesRemaining: 0,
+        fired: false,
+        coachingHistory: [],
+        playerCareerMode: true,
+        careerPlayerId: player.id,
+        careerPlayerPosition: player.position,
+        selectedOffensePlayerId: player.position === "QB" || player.position === "WR" ? player.id : "none",
+        selectedDefensePlayerId: player.position === "CB" ? player.id : "none"
+      };
+    } else {
+      careerFranchise.playerCareerMode = true;
+      careerFranchise.teamId = team.id;
+      careerFranchise.careerPlayerId = player.id;
+      careerFranchise.careerPlayerPosition = player.position;
+      careerFranchise.selectedPlayerId = player.id;
+      careerFranchise.selectedOffensePlayerId = player.position === "QB" || player.position === "WR" ? player.id : "none";
+      careerFranchise.selectedDefensePlayerId = player.position === "CB" ? player.id : "none";
+      careerFranchise.rosters[team.id] = careerFranchise.rosters[team.id] || [];
+      let roster = careerFranchise.rosters[team.id];
+      let careerRosterPlayer = roster.find(item => item.id === player.id);
+      if (!careerRosterPlayer) {
+        const generated = makeFranchiseRatings(player.position, Number(player.overall) || 70, 99);
+        careerRosterPlayer = {
+          id: player.id, name: player.name, position: player.position, ratings: generated.ratings,
+          overall: calculateFranchiseOverall(player.position, generated.ratings), potential: generated.potential,
+          age: Number(player.age)||21, seasonsPlayed: 0, jerseyNumber: player.number,
+          college: player.college || "Undeclared", isRookie: true, draftYear: Number(careerFranchise.season)||1,
+          draftPick: Number(player.draftPick)||16, appearance: player.appearance, isCareerPlayer: true
+        };
+        const replacement = roster.map((item,index)=>({item,index})).filter(entry=>entry.item.position===player.position).sort((a,b)=>(Number(a.item.overall)||0)-(Number(b.item.overall)||0))[0];
+        if (replacement) roster[replacement.index] = careerRosterPlayer;
+        else roster.push(careerRosterPlayer);
+      }
+    }
+
+    careerFranchise.playerCareerMode = true;
+    careerFranchise.careerPlayerId = player.id;
+    careerFranchise.careerPlayerPosition = player.position;
+    careerFranchise.selectedPlayerId = player.id;
+    careerFranchise.selectedOffensePlayerId = player.position === "QB" || player.position === "WR" ? player.id : "none";
+    careerFranchise.selectedDefensePlayerId = player.position === "CB" ? player.id : "none";
+    if (!careerFranchise.startingLineups) careerFranchise.startingLineups = {};
+    if (!careerFranchise.gameLineups) careerFranchise.gameLineups = {};
+    if (!careerFranchise.rosters[team.id].some(item=>item.id===player.id)) return false;
+    ensureFranchisePlayerRatings(careerFranchise);
+    ensureFranchiseLineups(careerFranchise);
+    const roster = careerFranchise.rosters[team.id];
+    const user = roster.find(item=>item.id===player.id);
+    if (!user) return false;
+    user.name = player.name;
+    user.jerseyNumber = player.number;
+    user.appearance = { ...DEFAULT_APPEARANCE, ...(player.appearance || {}) };
+    user.isCareerPlayer = true;
+    user.potential = Math.max(Number(user.overall)||0, Math.min(99, Number(user.potential)||99));
+    user.isStarter = true;
+    const lineup = getFranchiseLineupForGame(careerFranchise, team.id);
+    if (player.position === "QB") lineup.qb = user.id;
+    else if (player.position === "WR") { lineup.wr = (lineup.wr || []).filter(id=>id!==user.id).slice(0,1); lineup.wr.unshift(user.id); }
+    else { lineup.cb = (lineup.cb || []).filter(id=>id!==user.id).slice(0,1); lineup.cb.unshift(user.id); }
+    careerFranchise.startingLineups[team.id] = lineup;
+    const starterIds = new Set([lineup.qb, ...(lineup.wr||[]), ...(lineup.cb||[])]);
+    roster.forEach(item=>{item.isStarter=starterIds.has(item.id);item.isBench=!item.isStarter;});
+    ensureFranchiseManagementState(careerFranchise);
+    if (!careerFranchise.schedule || !hasValidFranchiseSchedule(careerFranchise.schedule)) {
+      careerFranchise.schedule = balanceFranchiseScheduleHomeAway(addMissingFranchiseGameConditions(generateRoundRobinSchedule(Number(careerFranchise.season)||1)), Number(careerFranchise.season)||1);
+    }
+    if (!careerFranchise.seasonHistory) careerFranchise.seasonHistory=[];
+    if (!careerFranchise.playerStats) careerFranchise.playerStats={};
+    if (!careerFranchise.regularSeasonPlayerStats) careerFranchise.regularSeasonPlayerStats={};
+    if (!careerFranchise.postseasonPlayerStats) careerFranchise.postseasonPlayerStats={};
+
+    currentAppearance = { ...DEFAULT_APPEARANCE, ...(player.appearance || {}) };
+    editingAppearance = { ...currentAppearance };
+    pendingFranchiseMatch = null;
+    window.__playerCareerMatch = null;
+    activeFranchise = careerFranchise;
+    showFranchiseHub();
+    saveFranchiseSave(activeFranchise);
+    return true;
+  } catch (error) {
+    console.error("[player career] Failed to activate single-player Franchise:", error);
+    return false;
+  }
+};
 </script>
 
 <script>
@@ -13622,6 +14017,85 @@ window.addEventListener("online", () => {
   };
   let save = null;
   let prospect = null;
+  // The main Franchise engine stores Player Career inside the dedicated Career save,
+  // never inside the user's separate Franchise Mode save.
+  window.__playerCareerPersistFranchise = (franchiseSave) => {
+    try {
+      if (!save) save = readSave();
+      if (!save || !franchiseSave || !franchiseSave.playerCareerMode) return false;
+      save.career = save.career || { seasons: 0, games: 0, wins: 0, losses: 0, ties: 0, stats: {}, awards: [], history: [] };
+      save.career.franchise = JSON.parse(JSON.stringify(franchiseSave));
+      const roster = franchiseSave.rosters?.[franchiseSave.teamId] || [];
+      const player = roster.find(item => item.id === franchiseSave.careerPlayerId);
+      const team = FRANCHISE_TEAMS.find(item => item.id === franchiseSave.teamId);
+      if (player) {
+        save.player.overall = Number(player.overall) || save.player.overall;
+        save.player.ratings = { ...(player.ratings || {}) };
+        save.player.potential = Number(player.potential) || save.player.potential || 0;
+        save.player.age = Number(player.age) || save.player.age;
+        save.player.appearance = { ...DEFAULT_APPEARANCE, ...(player.appearance || save.player.appearance || {}) };
+        save.player.teamName = team ? `${team.city} ${team.name}` : save.player.teamName;
+        save.player.teamId = team?.id || save.player.teamId;
+        save.player.teamMark = team?.mark || save.player.teamMark;
+        save.player.teamColor = team?.color || save.player.teamColor;
+        save.player.number = Number(player.jerseyNumber ?? save.player.number);
+      }
+      const archived = Array.isArray(franchiseSave.seasonHistory) ? franchiseSave.seasonHistory : [];
+      const currentSeasonNumber = Number(franchiseSave.season) || 1;
+      const currentSeasonAlreadyArchived = archived.some(item => Number(item.season) === currentSeasonNumber);
+      const careerTotals = {
+        passingYards: 0, passingTouchdowns: 0, qbInterceptions: 0,
+        catches: 0, receivingYards: 0, receivingTouchdowns: 0,
+        tackles: 0, defensiveInterceptions: 0
+      };
+      const addPlayerStats = statsMap => {
+        const row = player ? statsMap?.[player.id] : null;
+        if (!row) return;
+        for (const key of Object.keys(careerTotals)) careerTotals[key] += Number(row[key]) || 0;
+      };
+      archived.forEach(item => addPlayerStats(item.playerStats));
+      if (!currentSeasonAlreadyArchived) addPlayerStats(franchiseSave.playerStats);
+      save.career.stats = {
+        passingYards: careerTotals.passingYards,
+        passingTDs: careerTotals.passingTouchdowns,
+        interceptions: careerTotals.qbInterceptions,
+        receptions: careerTotals.catches,
+        receivingYards: careerTotals.receivingYards,
+        receivingTDs: careerTotals.receivingTouchdowns,
+        tackles: careerTotals.tackles,
+        defensiveINTs: careerTotals.defensiveInterceptions
+      };
+      save.career.currentSeason = {
+        number: currentSeasonNumber,
+        record: { wins: Number(franchiseSave.wins)||0, losses: Number(franchiseSave.losses)||0, ties: Number(franchiseSave.ties)||0 },
+        completed: isFranchiseSeasonComplete(franchiseSave),
+        gamesPlayed: Number(franchiseSave.gamesPlayed)||0
+      };
+      save.career.seasons = archived.length + (save.career.currentSeason.completed && !currentSeasonAlreadyArchived ? 1 : 0);
+      const archivedGames = archived.reduce((sum, item) => {
+        const record = item.teamRecord || item.record || {};
+        const games = record.gamesPlayed != null
+          ? (Number(record.gamesPlayed) || 0)
+          : (Number(record.wins) || 0) + (Number(record.losses) || 0) + (Number(record.ties) || 0);
+        return sum + games;
+      }, 0);
+      save.career.games = archivedGames + (currentSeasonAlreadyArchived ? 0 : Number(franchiseSave.gamesPlayed) || 0);
+      save.career.wins = archived.reduce((sum,item)=>sum+Number(item.record?.wins||0),0)+Number(franchiseSave.wins||0);
+      save.career.losses = archived.reduce((sum,item)=>sum+Number(item.record?.losses||0),0)+Number(franchiseSave.losses||0);
+      save.career.ties = archived.reduce((sum,item)=>sum+Number(item.record?.ties||0),0)+Number(franchiseSave.ties||0);
+      save.stage = "pro";
+      writeSave();
+      return true;
+    } catch (error) {
+      console.warn("[player career] Could not save the Franchise career:", error);
+      return false;
+    }
+  };
+  window.__playerCareerShowMenu = () => {
+    save = readSave();
+    refreshMenu();
+    showCareerScreen("playerCareerMenuScreen");
+  };
   const randomInt = (min,max) => Math.floor(Math.random()*(max-min+1))+min;
   const pick = list => list[randomInt(0,list.length-1)];
   let activeCareerDrillId = null;
@@ -13704,16 +14178,48 @@ window.addEventListener("online", () => {
     $("continuePlayerCareerDescription").textContent=save ? `${save.player.name} • ${save.player.position} • ${careerStatus}` : "No saved Player Career on this browser yet.";
   }
   function buildPlayerCard(player, projectionText="") {
-    return `<div class="playerCareerJersey">${escapeHTML(player.number)}</div><div class="playerCareerProspectInfo"><h3>${escapeHTML(player.name)}</h3><p>${escapeHTML(posInfo[player.position].label)} • ${escapeHTML(player.college)} • AGE ${player.age}</p><p>PLAYER BUILD: ${escapeHTML(player.archetype || "Prospect")}</p>${projectionText ? `<p class="careerProjection">${escapeHTML(projectionText)}</p>` : ""}</div>`;
+    const teamStyle = player.teamColor ? ` style="--career-jersey-color:${escapeHTML(player.teamColor)}"` : "";
+    return `<div class="playerCareerJersey"${teamStyle} data-team-mark="${escapeHTML(player.teamMark || "")}">${escapeHTML(String(player.number).padStart(2,"0"))}</div><div class="playerCareerProspectInfo"><h3>${escapeHTML(player.name)}</h3><p>${escapeHTML(posInfo[player.position].label)} • ${escapeHTML(player.college)} • AGE ${player.age}</p><p>PLAYER BUILD: ${escapeHTML(player.archetype || "Prospect")}</p>${projectionText ? `<p class="careerProjection">${escapeHTML(projectionText)}</p>` : ""}</div>`;
+  }
+  function getCareerAppearanceFromForm() {
+    const hairStyle = $("playerCareerHairStyleSelect")?.value || "short";
+    return {
+      ...DEFAULT_APPEARANCE,
+      faceShape: $("playerCareerFaceShapeSelect")?.value || "oval",
+      hairStyle,
+      hairLength: ["short", "medium", "long"].includes(hairStyle) ? hairStyle : "short",
+      hairColor: $("playerCareerHairColorSelect")?.value || "brown",
+      skinTone: $("playerCareerSkinToneSelect")?.value || "light"
+    };
+  }
+  function renderCareerCreatePreview() {
+    const canvas = $("playerCareerCreatePreviewCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, "#25475d"); gradient.addColorStop(1, "#0c1d2b");
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const appearance = getCareerAppearanceFromForm();
+    const jerseyNumber = Math.max(0, Math.min(99, Number($("playerCareerNumberInput")?.value) || 0));
+    drawAvatar(ctx, 90, 105, { team: null, appearance, jerseyNumber, aiSlot: jerseyNumber }, 3.2);
+    const previewName = $("playerCareerCreatePreviewName");
+    const previewMeta = $("playerCareerCreatePreviewMeta");
+    if (previewName) previewName.textContent = ($("playerCareerNameInput")?.value || "YOUR PLAYER").trim().slice(0, 16).toUpperCase() || "YOUR PLAYER";
+    if (previewMeta) previewMeta.textContent = `#${String(jerseyNumber).padStart(2,"0")} • ${$("playerCareerPositionSelect")?.value || "QB"}`;
   }
   function makeNewPlayer() {
-    const name=$("playerCareerNameInput").value.trim().slice(0,20);
+    const name=$("playerCareerNameInput").value.trim().slice(0,16);
     const number=Number($("playerCareerNumberInput").value);
     const position=$("playerCareerPositionSelect").value;
     const college=$("playerCareerCollegeSelect").value;
+    const appearance = getCareerAppearanceFromForm();
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
-    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
+    currentAppearance = { ...DEFAULT_APPEARANCE, ...appearance };
+    editingAppearance = { ...currentAppearance };
+    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,appearance,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
     save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
     writeSave(); renderCombine(); showCareerScreen("playerCareerCombineScreen");
   }
@@ -14264,6 +14770,9 @@ window.addEventListener("online", () => {
     const overall=Math.max(63,Math.min(83,Math.round(65+(grade-60)*.42+randomInt(-2,2))));
     p.teamName=`${chosen.team[0]} ${chosen.team[1]}`;
     p.teamMark=chosen.team[2];
+    const franchiseTeam = FRANCHISE_TEAMS.find(team => team.city === chosen.team[0] && team.name === chosen.team[1]);
+    p.teamId = franchiseTeam?.id || FRANCHISE_TEAMS[teams.findIndex(team => team[0] === chosen.team[0] && team[1] === chosen.team[1])]?.id || null;
+    p.teamColor = franchiseTeam?.color || "#c69b3c";
     p.overall=overall;
     p.draftPick=chosen.pick;
     p.draftGrade=grade;
@@ -14318,7 +14827,7 @@ window.addEventListener("online", () => {
       announcement.classList.toggle("userPick",!!lastPick.isUser);
       if(lastPick.isUser){
         announcement.textContent=`THE PICK IS IN! ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} SELECT ${save.player.name.toUpperCase()}!`;
-        reveal.innerHTML=`<div class="draftRevealEyebrow">THE WAIT IS OVER • PICK #${lastPick.pick}</div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">WELCOME TO THE ${escapeHTML(lastPick.team[1].toUpperCase())}!</div><div class="draftRevealPlayerName">${escapeHTML(save.player.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} make you their first-round selection. Your professional career starts now.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(save.player.position)} • ${escapeHTML(save.player.college)}</span><span class="gold">${save.player.overall} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span><span>DRAFT GRADE ${draftLetterGrade(save.player.draftGrade)}</span></div>`;
+        reveal.innerHTML=`<div class="draftRevealEyebrow">THE WAIT IS OVER • PICK #${lastPick.pick}</div><div class="careerDraftJersey" style="--career-jersey-color:${escapeHTML(save.player.teamColor || "#c69b3c")}"><span>${escapeHTML(save.player.teamMark || lastPick.team[2])}</span><strong>#${String(save.player.number).padStart(2,"0")}</strong></div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">WELCOME TO THE ${escapeHTML(lastPick.team[1].toUpperCase())}!</div><div class="draftRevealPlayerName">${escapeHTML(save.player.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} make you their first-round selection. Put on your new colors and get ready for your first pro season.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(save.player.position)} • ${escapeHTML(save.player.college)}</span><span class="gold">${save.player.overall} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span><span>DRAFT GRADE ${draftLetterGrade(save.player.draftGrade)}</span></div>`;
       } else {
         announcement.textContent=`PICK #${lastPick.pick} IS IN — ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} ARE ON THE BOARD`;
         reveal.innerHTML=`<div class="draftRevealEyebrow">ROUND 1 • PICK #${lastPick.pick}</div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">${escapeHTML(lastPick.team[0].toUpperCase())} ${escapeHTML(lastPick.team[1].toUpperCase())} SELECT...</div><div class="draftRevealPlayerName">${escapeHTML(lastPick.name)}</div><p>${escapeHTML(lastPick.college)} • ${escapeHTML(lastPick.position)}</p><div class="draftRevealMeta"><span class="gold">PROSPECT GRADE ${draftLetterGrade(lastPick.grade)}</span><span>FIRST-ROUND PICK #${lastPick.pick}</span></div>`;
@@ -14562,12 +15071,14 @@ window.addEventListener("online", () => {
     else if(save.stage==="draft"){prospect=save.player;renderCombine();showCareerScreen("playerCareerCombineScreen");}
     else if(save.stage==="draftNight"){renderDraft();showCareerScreen("playerCareerDraftScreen");}
     else if(save.stage==="drafted"||save.stage==="pro"||save.stage==="seasonComplete"){
-      ensureCareerData();renderCareerHub();showCareerScreen("playerCareerHubScreen");
+      if (typeof window.__wrvscbActivateCareerFranchise === "function") window.__wrvscbActivateCareerFranchise(save);
+      else { ensureCareerData();renderCareerHub();showCareerScreen("playerCareerHubScreen"); }
     }
   }
   $("playerCareerModeButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
   $("playerCareerMenuBackButton").addEventListener("click",()=>{hideCareerScreens();document.getElementById("modeSelectScreen").style.display="block";});
-  $("newPlayerCareerButton").addEventListener("click",()=>{if(readSave()&&!window.confirm("Starting a new Player Career will replace your saved Player Career on this browser. Continue?"))return;$("playerCareerNameInput").value=document.getElementById("playerNameInput")?.value.trim()||"";$("playerCareerCreateMessage").textContent="";showCareerScreen("playerCareerCreateScreen");});
+  $("newPlayerCareerButton").addEventListener("click",()=>{if(readSave()&&!window.confirm("Starting a new Player Career will replace your saved Player Career on this browser. Continue?"))return;$("playerCareerNameInput").value=(document.getElementById("playerNameInput")?.value.trim()||"").slice(0,16);$("playerCareerCreateMessage").textContent="";showCareerScreen("playerCareerCreateScreen");renderCareerCreatePreview();});
+  ["playerCareerNameInput","playerCareerNumberInput","playerCareerPositionSelect","playerCareerFaceShapeSelect","playerCareerHairStyleSelect","playerCareerHairColorSelect","playerCareerSkinToneSelect"].forEach(id=>{const control=$(id);if(control){control.addEventListener("input",renderCareerCreatePreview);control.addEventListener("change",renderCareerCreatePreview);}});
   $("continuePlayerCareerButton").addEventListener("click",continueCareer);
   $("playerCareerCreateBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
   $("createPlayerCareerConfirmButton").addEventListener("click",makeNewPlayer);
@@ -14577,7 +15088,11 @@ window.addEventListener("online", () => {
   $("playerCareerDraftNextPickButton").addEventListener("click",revealNextDraftPick);
   $("playerCareerDraftContinueButton").addEventListener("click",()=>{
     if(!save?.draft?.userPickRevealed)return;
-    ensureCareerData();save.stage="pro";writeSave();renderCareerHub();showCareerScreen("playerCareerHubScreen");
+    save.stage="pro";writeSave();
+    if (typeof window.__wrvscbActivateCareerFranchise === "function") {
+      const activated = window.__wrvscbActivateCareerFranchise(save);
+      if (!activated) $("playerCareerDraftReveal").insertAdjacentHTML("beforeend", `<p class="playerCareerMessage">Your career team could not load. Please refresh and continue your career again.</p>`);
+    }
   });
   $("playerCareerContinueToSeasonButton").addEventListener("click",startCareerWeekGame);
   $("playerCareerNextSeasonButton").addEventListener("click",startNextCareerSeason);
