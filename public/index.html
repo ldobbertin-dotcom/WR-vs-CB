@@ -2552,6 +2552,54 @@ button:disabled {
 .careerDraftJersey strong{font-size:39px;line-height:1;color:#fff;text-shadow:0 2px 6px #000b}
 .playerCareerCreatePreview canvas{max-height:175px}
 
+
+/* Player Career story mode: protagonist-first football and off-field narrative. */
+.franchiseCareerStoryPanel { max-width:1100px; margin:0 auto; }
+.franchiseCareerStoryHero { padding:18px; border:1px solid #806b3d; border-radius:13px; background:linear-gradient(125deg,#3e321a,#172c3d 58%,#102131); box-shadow:0 12px 30px #0003; }
+.franchiseCareerStoryEyebrow { color:#f2d06b; font-size:10px; font-weight:1000; letter-spacing:1.6px; text-transform:uppercase; }
+.franchiseCareerStoryHero h3 { margin:7px 0 5px; color:#fff; font-size:clamp(21px,3vw,30px); font-weight:1000; }
+.franchiseCareerStoryHero p { margin:0; max-width:780px; color:#d0dce5; line-height:1.55; font-size:13px; }
+.franchiseCareerStoryMetrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:12px 0; }
+.franchiseCareerStoryMetric { min-width:0; padding:12px; border:1px solid #40596d; border-radius:9px; background:linear-gradient(145deg,#162f42,#10202e); }
+.franchiseCareerStoryMetric strong { display:block; color:#f5d678; font-size:22px; font-weight:1000; }
+.franchiseCareerStoryMetric span { display:block; margin-top:3px; color:#b7c7d3; font-size:9px; font-weight:900; letter-spacing:.8px; text-transform:uppercase; }
+.franchiseCareerStoryGrid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(220px,.9fr); gap:12px; align-items:start; }
+.franchiseCareerStoryEvent { padding:17px; border:1px solid #546f83; border-radius:12px; background:linear-gradient(150deg,#172f42,#0e1c29); min-width:0; }
+.franchiseCareerStoryEvent .eventType { display:inline-flex; padding:4px 7px; margin-bottom:9px; border-radius:4px; background:#d5ae53; color:#1a2430; font-size:9px; font-weight:1000; letter-spacing:.8px; }
+.franchiseCareerStoryEvent h4 { margin:0 0 8px; color:#fff; font-size:20px; font-weight:1000; }
+.franchiseCareerStoryEvent .eventCharacter { color:#f2d06b; font-size:11px; font-weight:900; margin-bottom:8px; }
+.franchiseCareerStoryEvent p { color:#c4d2dc; font-size:13px; line-height:1.55; margin:7px 0; }
+.franchiseCareerStoryChoices { display:grid; gap:8px; margin-top:13px; }
+.franchiseCareerStoryChoice { width:100%; min-height:43px; padding:10px 12px; border:1px solid #657d90; border-radius:7px; background:#223d51; color:#fff; text-align:left; font-size:12px; font-weight:850; cursor:pointer; }
+.franchiseCareerStoryChoice:hover { border-color:#f2d06b; background:#304d61; }
+.franchiseCareerStorySide { display:grid; gap:10px; min-width:0; }
+.franchiseCareerStoryCard { padding:14px; border:1px solid #40596d; border-radius:10px; background:linear-gradient(145deg,#172f42,#0e1c29); }
+.franchiseCareerStoryCard h4 { margin:0 0 8px; color:#f5d678; font-size:12px; font-weight:1000; letter-spacing:.7px; }
+.franchiseCareerStoryCard p { margin:5px 0; color:#c5d2dc; font-size:11px; line-height:1.5; }
+.franchiseCareerStoryCard strong { color:#fff; }
+.franchiseCareerStoryProgress { height:7px; margin-top:7px; overflow:hidden; border-radius:99px; background:#07121b; }
+.franchiseCareerStoryProgress span { display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#c49a43,#ffe18b); }
+.franchiseCareerStoryGoal { margin-top:12px; padding:13px; border:1px solid #52697c; border-radius:9px; background:#102333; }
+.franchiseCareerStoryGoal.complete { border-color:#6c9c78; background:linear-gradient(120deg,#183728,#102333); }
+.franchiseCareerStoryGoal h4 { margin:0 0 5px; color:#f2d06b; font-size:12px; }
+.franchiseCareerStoryGoal p { margin:3px 0; color:#c4d2dc; font-size:11px; }
+.franchiseCareerStoryGrade { display:inline-flex; align-items:center; justify-content:center; min-width:48px; min-height:42px; padding:5px; border-radius:7px; background:#d6ad53; color:#172432; font-size:23px; font-weight:1000; }
+.franchiseCareerStoryMilestones { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }
+.franchiseCareerStoryMilestones span { padding:5px 8px; border:1px solid #6e8a9e; border-radius:5px; color:#dce6ed; background:#1c3447; font-size:10px; font-weight:850; }
+.franchiseCareerStoryHistory { margin-top:12px; }
+.franchiseCareerStoryHistory details { padding:10px 12px; margin-top:7px; border:1px solid #354f63; border-radius:8px; background:#102333; }
+.franchiseCareerStoryHistory summary { color:#dce6ed; cursor:pointer; font-size:11px; font-weight:900; }
+.franchiseCareerStoryHistory p { color:#b8c8d4; font-size:11px; line-height:1.45; margin:7px 0 0; }
+.franchiseCareerStoryFriendLabel { color:#8ea8ba !important; font-size:9px !important; letter-spacing:.8px; font-weight:1000; }
+.franchiseCareerStoryFriendName { color:#fff; font-size:17px; font-weight:1000; }
+.franchiseCareerStoryFriendSub { color:#f2d06b !important; font-weight:900; }
+.franchiseCareerStoryEmpty { padding:17px; border:1px dashed #52697c; border-radius:9px; color:#c3d1dc; font-size:12px; line-height:1.5; }
+.franchiseHubTab[data-franchise-view="story"] { border-color:#b38b3f; }
+@media(max-width:760px) { .franchiseCareerStoryMetrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .franchiseCareerStoryGrid { grid-template-columns:1fr; } }
+
+
+.playerCareerDraftPick.friendPick { border:2px solid #88b5d0; background:linear-gradient(120deg,#173b50,#152b3c); box-shadow:0 0 12px #6ca8cf24; }
+
 </style>
 </head>
 
@@ -2919,6 +2967,7 @@ button:disabled {
 
   <div class="franchiseHubTabs" role="tablist" aria-label="Franchise sections">
     <button class="franchiseHubTab active" type="button" data-franchise-view="overview" role="tab" aria-selected="true">OVERVIEW</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="story" role="tab" aria-selected="false" hidden>PLAYER STORY</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="headlines" role="tab" aria-selected="false">HEADLINES</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="training" role="tab" aria-selected="false">TRAINING</button>
@@ -2958,6 +3007,29 @@ button:disabled {
       <span>15 WEEKS</span>
       <span>TOP 8 MAKE PLAYOFFS</span>
       <span>5 STARTERS + BENCH</span>
+    </div>
+  </section>
+
+  <section id="franchiseStoryPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <div class="franchiseCareerStoryPanel">
+      <div class="franchiseCareerStoryHero">
+        <div class="franchiseCareerStoryEyebrow" id="franchiseCareerStoryChapter">CHAPTER 1 • EARN YOUR PLACE</div>
+        <h3 id="franchiseCareerStoryTitle">YOUR JOURNEY STARTS HERE</h3>
+        <p id="franchiseCareerStoryIntro">Your football career and life away from the field will unfold together. Your choices shape how people see you and how your career develops.</p>
+      </div>
+      <div class="franchiseCareerStoryMetrics" id="franchiseCareerStoryMetrics"></div>
+      <div class="franchiseCareerStoryGrid">
+        <div>
+          <div id="franchiseCareerStoryEvent" class="franchiseCareerStoryEvent"></div>
+          <div id="franchiseCareerStoryGoal" class="franchiseCareerStoryGoal"></div>
+          <div id="franchiseCareerStoryMilestones" class="franchiseCareerStoryCard" style="margin-top:10px"></div>
+          <div id="franchiseCareerStoryHistory" class="franchiseCareerStoryHistory"></div>
+        </div>
+        <aside class="franchiseCareerStorySide">
+          <div id="franchiseCareerStoryFriend" class="franchiseCareerStoryCard"></div>
+          <div id="franchiseCareerStoryGrade" class="franchiseCareerStoryCard"></div>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -6797,6 +6869,10 @@ function recordFranchiseSimulatedGame(save, game, period = (Number(game.week) >=
   const awayLines = makeSimulatedFranchisePlayerStats(save, game.awayTeamId);
   addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
   addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
+  if (save.playerCareerMode) {
+    const playerLine = [...homeLines, ...awayLines].find(line => line.playerId === save.careerPlayerId);
+    processCareerStoryGame(save, game, playerLine, true);
+  }
   game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
   processFranchiseGameInjuries(save, game);
   checkFranchiseCareerMilestones(save);
@@ -6808,6 +6884,10 @@ function recordFranchisePlayedGame(save, game, data, period = (Number(game.week)
   const awayLines = teamLines[game.awayTeamId] || [];
   addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
   addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
+  if (save.playerCareerMode) {
+    const playerLine = [...homeLines, ...awayLines].find(line => line.playerId === save.careerPlayerId);
+    processCareerStoryGame(save, game, playerLine, false);
+  }
   game.recap = createFranchiseGameRecap(save, homeLines, awayLines);
   processFranchiseGameInjuries(save, game);
   checkFranchiseCareerMilestones(save);
@@ -8563,6 +8643,28 @@ function startNextFranchiseSeason() {
   const nextSeason = save.season + 1;
   const retirements = processFranchiseOffseasonAging(save, nextSeason);
   const offseasonRecoveries = clearFranchiseOffseasonInjuries(save);
+  if (save.playerCareerMode && save.careerBestFriend) {
+    const friend = save.careerBestFriend;
+    const friendPlayer = Object.values(save.rosters || {}).flat().find(item => item.id === friend.id);
+    if (friendPlayer) {
+      const oldOverall = Number(friendPlayer.overall) || Number(friend.overall) || 78;
+      const ceiling = Math.max(oldOverall, Math.min(99, Number(friendPlayer.potential || friend.potential) || 90));
+      const gain = Math.min(ceiling - oldOverall, franchiseRandomInt(0, 2));
+      if (gain > 0) {
+        const updated = makeFranchiseRatings(friendPlayer.position, oldOverall + gain, ceiling);
+        friendPlayer.ratings = updated.ratings;
+        friendPlayer.overall = calculateFranchiseOverall(friendPlayer.position, updated.ratings);
+        friend.lastUpdate = `${friend.name} improved by ${Math.max(0, friendPlayer.overall - oldOverall)} overall point${friendPlayer.overall - oldOverall === 1 ? "" : "s"} this offseason.`;
+      } else {
+        friend.lastUpdate = `${friend.name} is working to earn a bigger role with the ${friend.teamName}.`;
+      }
+      friend.overall = Number(friendPlayer.overall) || oldOverall;
+      friend.age = Number(friendPlayer.age) || Number(friend.age) || 21;
+    } else if (save.retiredPlayers?.some(item => item.playerId === friend.id)) {
+      friend.retired = true;
+      friend.lastUpdate = `${friend.name} has retired from professional football.`;
+    }
+  }
   const moveSummary = save.lastDraftSummary?.userPick || null;
   save.lastOffseasonMove = moveSummary;
   if (!Array.isArray(save.draftHistory)) save.draftHistory = [];
@@ -8572,6 +8674,28 @@ function startNextFranchiseSeason() {
   save.gameLineups = {};
   save.trainingHistory = Array.isArray(save.trainingHistory) ? save.trainingHistory : [];
   save.season = nextSeason;
+  if (save.playerCareerMode) {
+    const story = ensurePlayerCareerStory(save);
+    save.careerContractYears = Math.max(0, (Number(save.careerContractYears) || 4) - 1);
+    if (story) {
+      story.weeklyGoal = null;
+      story.chapter = 1;
+      const newSeasonEvent = {
+        id: `new-season-${nextSeason}`, category: "CAREER", chapter: 1, week: 1,
+        title: `Year ${nextSeason} • A New Opportunity`, character: story.characters.coach,
+        body: `A new season brings new expectations. Your reputation from last year follows you into the building, and the coaching staff wants to see how you build on it. You have ${save.careerContractYears} year${save.careerContractYears === 1 ? "" : "s"} left on your current deal.`,
+        prompt: "What will define this season?",
+        choices: [
+          { id: "leader", label: "Become a leader in the locker room", reply: "You commit to setting the standard for the players around you.", effects: { teammateChemistry: 6, coachTrust: 3 } },
+          { id: "star", label: "Chase an all-league season", reply: "You set your sights on becoming one of the best players at your position.", effects: { mediaReputation: 5, coachTrust: 2 } },
+          { id: "steady", label: "Focus on getting better every week", reply: "You choose a steady approach and trust the work to show up on Sundays.", effects: { coachTrust: 6, familyConnection: 1 } }
+        ]
+      };
+      queueCareerStoryEvent(save, newSeasonEvent);
+      const viewed = getFranchiseViewedSections(save);
+      viewed[getFranchiseViewReadKey("story", save)] = false;
+    }
+  }
   addFranchiseHeadline(save, "SEASON OPENER", `A fresh race begins: Season ${nextSeason} is here`, `${FRANCHISE_TEAMS.find(item => item.id === save.teamId)?.city || "Your club"} ${FRANCHISE_TEAMS.find(item => item.id === save.teamId)?.name || "are"} begin a new campaign with a refreshed roster and a new rookie class around the league.`, { week: 1 });
   save.wins = 0;
   save.losses = 0;
@@ -8735,7 +8859,9 @@ function updateFranchiseNavHighlights() {
   const historyUnread = week > 15 || isFranchiseSeasonComplete(activeFranchise);
   const rosterUnread = Boolean(activeFranchise.lastDraftSummary && Number(activeFranchise.lastDraftSummary.season) === Number(activeFranchise.season));
   const headlinesUnread = Boolean(activeFranchise.newsFeed?.length && !viewed[getFranchiseViewReadKey("headlines", activeFranchise)]);
+  const storyUnread = Boolean(activeFranchise.playerCareerMode && activeFranchise.careerStory?.pendingEvent && !viewed[getFranchiseViewReadKey("story", activeFranchise)]);
   const notifications = {
+    story: storyUnread,
     training: trainingUnread,
     playoffs: playoffsUnread,
     awards: awardsUnread,
@@ -8759,7 +8885,7 @@ function markFranchiseViewViewed(viewName) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "teams", "management"];
+  const validViews = ["overview", "story", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "teams", "management"];
   const safeView = activeFranchise?.playerCareerMode && viewName === "management" ? "overview" : viewName;
   const view = validViews.includes(safeView) ? safeView : "overview";
   if (view !== "training" && franchiseTrainingDrillActive) stopFranchiseTrainingDrill();
@@ -9100,6 +9226,426 @@ function renderFranchiseLeagueTeams() {
   }).join("");
 }
 
+
+function careerStoryClamp(value) { return Math.max(0, Math.min(100, Math.round(Number(value) || 0))); }
+function careerStoryPositionFriend(position) { return position === "QB" ? "WR" : position === "WR" ? "QB" : "CB"; }
+function careerStoryChapterForWeek(week, season = activeFranchise?.season || 1) {
+  if (Number(week) >= 16) return { number: 5, title: "THE POSTSEASON — MAKE YOUR MARK" };
+  if (Number(week) >= 13) return { number: 4, title: "CHAPTER 4 • THE STRETCH RUN" };
+  if (Number(week) >= 9) return { number: 3, title: "CHAPTER 3 • THE LEAGUE TAKES NOTICE" };
+  if (Number(week) >= 5) return { number: 2, title: "CHAPTER 2 • FINDING YOUR ROLE" };
+  return { number: 1, title: season > 1 ? `SEASON ${season} • A NEW CHAPTER` : "CHAPTER 1 • EARN YOUR PLACE" };
+}
+function careerStoryRandomName() {
+  const first = FRANCHISE_FIRST_NAMES[franchiseRandomInt(0, FRANCHISE_FIRST_NAMES.length - 1)];
+  const last = FRANCHISE_LAST_NAMES[franchiseRandomInt(0, FRANCHISE_LAST_NAMES.length - 1)];
+  return `${first} ${last}`;
+}
+function careerStoryMakeFriend(player) {
+  let name = careerStoryRandomName();
+  for (let tries = 0; tries < 8 && name.toLowerCase() === String(player?.name || "").toLowerCase(); tries++) name = careerStoryRandomName();
+  const position = careerStoryPositionFriend(player?.position || "QB");
+  return {
+    id: `career_friend_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name, position, number: franchiseRandomInt(10, 89), college: player?.college || "Undeclared",
+    age: 21, overall: franchiseRandomInt(77, 83), potential: franchiseRandomInt(85, 94),
+    draftGrade: franchiseRandomInt(75, 88), draftPick: null, drafted: false, teamId: null, teamName: "Awaiting draft night",
+    gamesPlayed: 0, storyGamesSeen: 0, lastUpdate: "Still chasing the same dream.", relationship: 85
+  };
+}
+function careerStoryFirstEvent(save) {
+  const story = save.careerStory;
+  const player = save.rosters?.[save.teamId]?.find(item => item.id === save.careerPlayerId);
+  const friend = save.careerBestFriend;
+  const coach = story.characters.coach;
+  const veteran = story.characters.veteran;
+  return {
+    id: "rookie-first-day", category: "ON-FIELD", chapter: 1, week: 0,
+    title: "Your First Day in the Building", character: `${coach} • Head Coach`,
+    body: `The equipment staff hands you your jersey, and the reality of being a professional finally hits. ${coach} welcomes you, then introduces ${veteran}, a veteran at your position. The message is simple: your draft position got you through the door, but your work will decide what happens next.${friend ? ` Your best friend ${friend.name} has also made it to the league, and you exchange a quick message before practice.` : ""}`,
+    prompt: "How do you want to introduce yourself to the team?",
+    choices: [
+      { id: "listen", label: "Listen, learn, and earn their respect", reply: "You ask what the team needs most and make it clear you're ready to work.", effects: { coachTrust: 8, mediaReputation: 1, teammateChemistry: 3 } },
+      { id: "confident", label: "Tell them you're here to compete", reply: "You make it clear that you believe in yourself, but you'll prove it on the field.", effects: { coachTrust: 2, mediaReputation: 6, teammateChemistry: 0 } },
+      { id: "teamfirst", label: "Ask how you can help the team", reply: "You put the team's goals first and make a strong first impression with the veterans.", effects: { coachTrust: 6, mediaReputation: 3, teammateChemistry: 5 } }
+    ]
+  };
+}
+function ensurePlayerCareerStory(save = activeFranchise) {
+  if (!save?.playerCareerMode) return null;
+  const roster = save.rosters?.[save.teamId] || [];
+  const player = roster.find(item => item.id === save.careerPlayerId) || roster.find(item => item.isCareerPlayer);
+  if (!save.careerBestFriend) save.careerBestFriend = careerStoryMakeFriend(player || { name: "Career Player", position: save.careerPlayerPosition, college: "Undeclared" });
+  const friend = save.careerBestFriend;
+  if (!save.careerStory || typeof save.careerStory !== "object") {
+    const coachName = careerStoryRandomName();
+    const veteran = roster.filter(item => item.id !== save.careerPlayerId && item.position === (player?.position || save.careerPlayerPosition)).sort((a, b) => Number(b.overall || 0) - Number(a.overall || 0))[0];
+    save.careerStory = {
+      version: 1, coachTrust: 52, mediaReputation: 50, teammateChemistry: 50, familyConnection: 75,
+      chapter: 1, lastGrade: null, lastGoal: null, weeklyGoal: null, pendingEvent: null, eventQueue: [], eventHistory: [],
+      milestones: [], gradeHistory: [], characters: { coach: `Coach ${coachName}`, veteran: veteran?.name || careerStoryRandomName(), reporter: careerStoryRandomName() },
+      autoOpenPending: true, introStarted: false, contractYearsRemaining: Math.max(1, Number(player?.contractYears) || 4)
+    };
+  }
+  const story = save.careerStory;
+  story.coachTrust = careerStoryClamp(story.coachTrust ?? 52);
+  story.mediaReputation = careerStoryClamp(story.mediaReputation ?? 50);
+  story.teammateChemistry = careerStoryClamp(story.teammateChemistry ?? 50);
+  story.familyConnection = careerStoryClamp(story.familyConnection ?? 75);
+  story.eventQueue = Array.isArray(story.eventQueue) ? story.eventQueue : [];
+  story.eventHistory = Array.isArray(story.eventHistory) ? story.eventHistory : [];
+  story.milestones = Array.isArray(story.milestones) ? story.milestones : [];
+  story.gradeHistory = Array.isArray(story.gradeHistory) ? story.gradeHistory : [];
+  story.characters = story.characters || { coach: "Head Coach", veteran: "Veteran Teammate", reporter: "Team Reporter" };
+  if (!story.introStarted && !story.pendingEvent) {
+    story.pendingEvent = careerStoryFirstEvent(save);
+    story.introStarted = true;
+    story.autoOpenPending = true;
+  }
+  const currentWeek = Math.max(1, getFranchiseCurrentWeek(save));
+  ensureCareerWeeklyGoal(save, currentWeek);
+  return story;
+}
+function ensureCareerWeeklyGoal(save = activeFranchise, week = null) {
+  if (!save?.playerCareerMode) return null;
+  const story = save.careerStory || ensurePlayerCareerStory(save);
+  if (!story) return null;
+  const current = Math.max(1, Number(week) || getFranchiseCurrentWeek(save));
+  if (story.weeklyGoal && Number(story.weeklyGoal.season) === Number(save.season) && Number(story.weeklyGoal.week) === current) return story.weeklyGoal;
+  const player = (save.rosters?.[save.teamId] || []).find(item => item.id === save.careerPlayerId);
+  const position = player?.position || save.careerPlayerPosition || "QB";
+  const goals = position === "QB" ? [
+    { key: "passingYards", target: 125, label: "Pass for at least 125 yards", type: "min" },
+    { key: "passingTouchdowns", target: 1, label: "Throw at least one touchdown", type: "min" },
+    { key: "qbInterceptions", target: 1, label: "Keep interceptions to one or fewer", type: "max" }
+  ] : position === "WR" ? [
+    { key: "catches", target: 3, label: "Make at least three catches", type: "min" },
+    { key: "receivingYards", target: 45, label: "Gain at least 45 receiving yards", type: "min" },
+    { key: "receivingTouchdowns", target: 1, label: "Score a receiving touchdown", type: "min" }
+  ] : [
+    { key: "tackles", target: 3, label: "Record at least three tackles", type: "min" },
+    { key: "defensiveInterceptions", target: 1, label: "Record an interception", type: "min" },
+    { key: "tackles", target: 4, label: "Record four or more tackles", type: "min" }
+  ];
+  const previousGoal = story.weeklyGoal;
+  let available = goals.filter(goal => goal.key !== previousGoal?.key || goals.length === 1);
+  if (!available.length) available = goals;
+  const goal = { ...available[franchiseRandomInt(0, available.length - 1)], week: current, season: Number(save.season) || 1, actual: null, complete: null, evaluated: false };
+  story.weeklyGoal = goal;
+  return goal;
+}
+function careerStoryRoleLabel(story) {
+  const trust = Number(story?.coachTrust) || 0;
+  if (trust >= 88) return "TRUSTED FEATURE PLAYER";
+  if (trust >= 72) return "ROTATION / STARTER TRACK";
+  if (trust >= 52) return "EARNING A BIGGER ROLE";
+  return "DEVELOPMENTAL ROLE";
+}
+function careerStoryGameGrade(position, stats, won, goalComplete) {
+  let score = 58;
+  if (position === "QB") score += Math.min(24, (Number(stats.passingYards) || 0) / 11) + (Number(stats.passingTouchdowns) || 0) * 8 - (Number(stats.qbInterceptions) || 0) * 13;
+  else if (position === "WR") score += Math.min(18, (Number(stats.catches) || 0) * 4) + Math.min(20, (Number(stats.receivingYards) || 0) / 12) + (Number(stats.receivingTouchdowns) || 0) * 10;
+  else score += Math.min(25, (Number(stats.tackles) || 0) * 5) + (Number(stats.defensiveInterceptions) || 0) * 14;
+  score += won ? 4 : -2;
+  if (goalComplete) score += 7;
+  return Math.max(35, Math.min(100, Math.round(score)));
+}
+function careerStoryLetterGrade(score) {
+  return score >= 97 ? "A+" : score >= 92 ? "A" : score >= 87 ? "A-" : score >= 82 ? "B+" : score >= 76 ? "B" : score >= 70 ? "B-" : score >= 63 ? "C" : score >= 55 ? "D" : "F";
+}
+function queueCareerStoryEvent(save, event) {
+  if (!save?.playerCareerMode || !event) return;
+  const story = ensurePlayerCareerStory(save);
+  if (story.pendingEvent) story.eventQueue.push(event);
+  else story.pendingEvent = event;
+  const viewed = getFranchiseViewedSections(save);
+  viewed[getFranchiseViewReadKey("story", save)] = false;
+}
+function makeCareerStoryWeekEvent(save, game, grade, goalComplete) {
+  const story = ensurePlayerCareerStory(save);
+  const week = Number(game.week) || 1;
+  const friend = save.careerBestFriend;
+  const p = (save.rosters?.[save.teamId] || []).find(item => item.id === save.careerPlayerId);
+  const team = FRANCHISE_TEAMS.find(item => item.id === save.teamId);
+  const coach = story.characters.coach;
+  const veteran = story.characters.veteran;
+  const reporter = story.characters.reporter;
+  if (week === 1) return {
+    id: `week1-review-${save.season}`, category: "ON-FIELD", chapter: 1, week,
+    title: "The Coach's First Review", character: coach,
+    body: grade >= 85 ? `${coach} stops you after practice. He liked the way you handled your first game, but makes it clear that consistency is what earns a permanent role. Your first game grade was ${careerStoryLetterGrade(grade)}.` : `${coach} asks you to stay after practice. He sees potential, but points out a few things that need to improve after your first game. Your first game grade was ${careerStoryLetterGrade(grade)}.`,
+    prompt: "How do you respond to the feedback?",
+    choices: [
+      { id: "film", label: "Ask for extra film and coaching", reply: "You spend extra time studying the details and show the staff you're serious.", effects: { coachTrust: 7, mediaReputation: 1 } },
+      { id: "prove", label: "Say you'll prove it next week", reply: "You back your confidence with a promise to improve on the field.", effects: { coachTrust: 3, mediaReputation: 4 } },
+      { id: "listen", label: "Thank him and take the advice", reply: "You listen carefully and leave with a clear plan for the next game.", effects: { coachTrust: 5, teammateChemistry: 2 } }
+    ]
+  };
+  if (week === 2) return {
+    id: `week2-home-${save.season}`, category: "OFF-FIELD", chapter: 1, week,
+    title: "A Call From Home", character: "Your family",
+    body: "After a long week at the facility, you see a missed call from home. Everyone is proud of you, but they miss having you around. The season is moving fast, and you have to decide how to protect the people and routines that keep you grounded.",
+    prompt: "How do you spend your evening?",
+    choices: [
+      { id: "family", label: "Call home and catch up", reply: "You make time for the people who supported you before the crowds knew your name.", effects: { familyConnection: 8, mediaReputation: 1 } },
+      { id: "film", label: "Stay in and study film", reply: "You use the quiet night to prepare for the next opponent.", effects: { coachTrust: 5, familyConnection: -1 } },
+      { id: "teammates", label: "Join teammates for dinner", reply: "You start building the relationships that make a locker room feel like a team.", effects: { teammateChemistry: 7, coachTrust: 1 } }
+    ]
+  };
+  if (week === 3) return {
+    id: `week3-media-${save.season}`, category: "MEDIA", chapter: 1, week,
+    title: "Your First Real Interview", character: reporter,
+    body: `${reporter} asks about your adjustment to the professional game and whether you think you deserve a bigger role. The clip will be shared around the league, so your answer could shape your early reputation.`,
+    prompt: "What kind of message do you want to send?",
+    choices: [
+      { id: "credit", label: "Give credit to your teammates", reply: "The interview comes across as confident but team-first.", effects: { mediaReputation: 7, teammateChemistry: 3 } },
+      { id: "confident", label: "Say you know you belong here", reply: "Your confidence gets attention. Some people love it; others say you need to prove it.", effects: { mediaReputation: 5, coachTrust: 1 } },
+      { id: "quiet", label: "Keep the answer short and focused", reply: "You avoid the noise and turn the attention back to football.", effects: { coachTrust: 3, mediaReputation: 1 } }
+    ]
+  };
+  if (week === 5) return {
+    id: `week5-friend-${save.season}`, category: "BEST FRIEND", chapter: 2, week,
+    title: "A Message From Your Best Friend", character: friend?.name || "Your best friend",
+    body: `${friend?.name || "Your best friend"} texts you after his latest game. He's working through his own adjustment to the league and wants to know how you're handling the pressure. He's playing ${friend?.position || careerStoryPositionFriend(p?.position)} for the ${friend?.teamName || "his new team"}.`,
+    prompt: "What do you tell him?",
+    choices: [
+      { id: "encourage", label: "Remind him you both belong here", reply: "You remind each other why you worked so hard to reach this level.", effects: { friendship: 8, familyConnection: 1 } },
+      { id: "honest", label: "Give him honest advice about the adjustment", reply: "You share what has helped you and promise to keep pushing each other.", effects: { friendship: 6, mediaReputation: 1 } },
+      { id: "busy", label: "Tell him you'll catch up after the next game", reply: "You stay focused on your own preparation. Your friend understands, but misses the time you used to spend together.", effects: { friendship: -3, coachTrust: 1 } }
+    ]
+  };
+  if (week === 6) return {
+    id: `week6-veteran-${save.season}`, category: "ON-FIELD", chapter: 2, week,
+    title: "The Veteran's Challenge", character: veteran,
+    body: `${veteran} has noticed your improvement, but still sees you as competition. After practice, he challenges you to a one-on-one film session. He wants to see whether you can handle the details, not just the highlights.`,
+    prompt: "How do you handle the challenge?",
+    choices: [
+      { id: "accept", label: "Accept and learn from the challenge", reply: "The two of you work through the matchup. You earn respect even if you don't agree on everything.", effects: { coachTrust: 5, teammateChemistry: 7 } },
+      { id: "compete", label: "Make it a competition", reply: "The session gets intense. You show confidence and create a real rivalry.", effects: { mediaReputation: 4, teammateChemistry: 1, coachTrust: 2 } },
+      { id: "coach", label: "Ask the coach to mediate", reply: "The coach sets clear expectations for both players and keeps the competition productive.", effects: { coachTrust: 6, teammateChemistry: 2 } }
+    ]
+  };
+  if (week === 8) return {
+    id: `week8-offfield-${save.season}`, category: "OFF-FIELD", chapter: 2, week,
+    title: "The Weekend Invitation", character: "A friend from home",
+    body: "You get invited to a small hometown community event during your first real break in weeks. The team has a light practice schedule, but the season is still demanding. You can show up for the people who supported you or keep every free hour for football.",
+    prompt: "What do you decide?",
+    choices: [
+      { id: "attend", label: "Make the trip and show up", reply: "Seeing familiar faces reminds you that there's more to life than the next stat line.", effects: { familyConnection: 7, mediaReputation: 3 } },
+      { id: "team", label: "Stay with your teammates", reply: "You spend the time building chemistry with the people beside you every week.", effects: { teammateChemistry: 6, coachTrust: 2 } },
+      { id: "work", label: "Use the weekend to train and recover", reply: "You choose extra preparation and return to the facility feeling ready.", effects: { coachTrust: 5, familyConnection: -2 } }
+    ]
+  };
+  if (week === 10) return {
+    id: `week10-rival-${save.season}`, category: "ON-FIELD", chapter: 3, week,
+    title: "A Rival Takes Notice", character: "League media",
+    body: `A player on an upcoming opponent says your early success is "nothing special." The matchup is getting attention, and the broadcast crew is already building a storyline around you.`,
+    prompt: "How do you answer the noise?",
+    choices: [
+      { id: "quietwork", label: "Say nothing and prepare", reply: "You let your preparation do the talking.", effects: { coachTrust: 5, mediaReputation: 2 } },
+      { id: "challenge", label: "Say you'll answer on the field", reply: "The quote becomes a headline and adds heat to the matchup.", effects: { mediaReputation: 7, coachTrust: 1 } },
+      { id: "respect", label: "Give the opponent respect", reply: "You keep the rivalry competitive without making it personal.", effects: { mediaReputation: 4, teammateChemistry: 2 } }
+    ]
+  };
+  if (week === 11) return {
+    id: `week11-friend-${save.season}`, category: "BEST FRIEND", chapter: 3, week,
+    title: "Your Friend Is Finding His Footing", character: friend?.name || "Your best friend",
+    body: `${friend?.name || "Your best friend"} has started earning a bigger role with the ${friend?.teamName || "his team"}. He sends you a message after a strong stretch and says he can finally feel the game slowing down. You know how much work it took to get here.`,
+    prompt: "How do you respond?",
+    choices: [
+      { id: "celebrate", label: "Celebrate his progress", reply: "You let him know you're proud and that you're both still chasing bigger goals.", effects: { friendship: 8, familyConnection: 1 } },
+      { id: "push", label: "Challenge him to keep getting better", reply: "You turn the moment into friendly motivation for both of you.", effects: { friendship: 5, coachTrust: 1 } },
+      { id: "schedule", label: "Plan to meet up after the season", reply: "You both stay focused now and make a plan to reconnect later.", effects: { friendship: 3, coachTrust: 1 } }
+    ]
+  };
+  if (week === 13) return {
+    id: `week13-stretch-${save.season}`, category: "ON-FIELD", chapter: 4, week,
+    title: "The Stretch Run", character: coach,
+    body: `The season is reaching its biggest moments. ${coach} tells you the team needs its best football now. Your role has grown since camp, and the staff is watching how you handle pressure when every game matters.`,
+    prompt: "What is your focus for the final weeks?",
+    choices: [
+      { id: "teamgoal", label: "Put the team's success first", reply: "You commit to doing whatever the game asks of you.", effects: { coachTrust: 6, teammateChemistry: 4 } },
+      { id: "legacy", label: "Chase a statement performance", reply: "You want to show the league you can be a difference-maker.", effects: { mediaReputation: 4, coachTrust: 2 } },
+      { id: "steady", label: "Stay consistent and trust your preparation", reply: "You keep your routine steady and avoid getting distracted by the moment.", effects: { coachTrust: 5, familyConnection: 1 } }
+    ]
+  };
+  if (week === 15) return {
+    id: `week15-reflection-${save.season}`, category: "CAREER", chapter: 4, week,
+    title: "A Season That Changed Everything", character: "Your inner circle",
+    body: `The regular season is almost over. You look back at how much has changed since draft night: the first game, the pressure, the people who challenged you, and the moments that made you believe you belong. Your next chapter is still unwritten.`,
+    prompt: "What do you want people to remember about your first season?",
+    choices: [
+      { id: "work", label: "That I kept working no matter what", reply: "You decide your career will be defined by how you respond to every challenge.", effects: { coachTrust: 5, mediaReputation: 2 } },
+      { id: "leader", label: "That I made everyone around me better", reply: "You commit to becoming a teammate people can count on.", effects: { teammateChemistry: 7, familyConnection: 2 } },
+      { id: "great", label: "That I came here to become great", reply: "You set a huge goal and accept the work that comes with it.", effects: { mediaReputation: 5, coachTrust: 2 } }
+    ]
+  };
+  if (week >= 16) return {
+    id: `playoff-${save.season}-${week}`, category: "PLAYOFFS", chapter: 5, week,
+    title: "The Stakes Get Higher", character: coach,
+    body: "The season is now win-or-go-home. Every rep and every decision matters more. The team has earned the right to be here, and the spotlight is getting brighter.",
+    prompt: "What do you remind yourself before the game?",
+    choices: [
+      { id: "routine", label: "Trust the preparation", reply: "You focus on the details and keep your routine.", effects: { coachTrust: 4, familyConnection: 1 } },
+      { id: "moment", label: "Embrace the pressure", reply: "You welcome the moment and lean into the challenge.", effects: { mediaReputation: 4, coachTrust: 2 } },
+      { id: "team", label: "Play for the teammates beside you", reply: "You remind the locker room that the opportunity belongs to everyone.", effects: { teammateChemistry: 6, coachTrust: 2 } }
+    ]
+  };
+  return null;
+}
+function evaluateCareerGoal(goal, stats) {
+  if (!goal) return { actual: 0, complete: false };
+  const actual = Number(stats?.[goal.key]) || 0;
+  return { actual, complete: goal.type === "max" ? actual <= Number(goal.target) : actual >= Number(goal.target) };
+}
+function processCareerStoryMilestones(save, player, stats, game) {
+  const story = save.careerStory;
+  if (!story || !player) return;
+  const total = save.playerStats?.[player.id] || {};
+  const tests = player.position === "QB" ? [
+    ["qb-first-500", "500 career passing yards", "passingYards", 500],
+    ["qb-1000", "1,000 career passing yards", "passingYards", 1000],
+    ["qb-10td", "10 career passing touchdowns", "passingTouchdowns", 10]
+  ] : player.position === "WR" ? [
+    ["wr-first-20", "20 career receptions", "catches", 20],
+    ["wr-500", "500 career receiving yards", "receivingYards", 500],
+    ["wr-5td", "5 career receiving touchdowns", "receivingTouchdowns", 5]
+  ] : [
+    ["cb-20tkl", "20 career tackles", "tackles", 20],
+    ["cb-3int", "3 career interceptions", "defensiveInterceptions", 3],
+    ["cb-50tkl", "50 career tackles", "tackles", 50]
+  ];
+  for (const [id, label, key, threshold] of tests) {
+    if ((Number(total[key]) || 0) >= threshold && !story.milestones.some(item => item.id === id)) {
+      const milestone = { id, label, season: Number(save.season) || 1, week: Number(game.week) || 1, createdAt: new Date().toISOString() };
+      story.milestones.push(milestone);
+      addFranchiseHeadline(save, "CAREER MILESTONE", `${player.name} reaches ${label}`, `${player.name} has added another milestone to a career that is only getting started.`, { week: game.week });
+    }
+  }
+}
+function processCareerStoryGame(save, game, playerLine, simulated = false) {
+  if (!save?.playerCareerMode) return;
+  const story = ensurePlayerCareerStory(save);
+  const player = (save.rosters?.[save.teamId] || []).find(item => item.id === save.careerPlayerId);
+  if (!player || !story) return;
+  const week = Number(game.week) || getFranchiseCurrentWeek(save);
+  const stats = { ...emptyFranchisePlayerStats(), ...(playerLine || {}) };
+  const goal = ensureCareerWeeklyGoal(save, week);
+  const goalResult = evaluateCareerGoal(goal, stats);
+  goal.actual = goalResult.actual;
+  goal.complete = goalResult.complete;
+  goal.evaluated = true;
+  const userScore = game.homeTeamId === save.teamId ? Number(game.homeScore) || 0 : Number(game.awayScore) || 0;
+  const opponentScore = game.homeTeamId === save.teamId ? Number(game.awayScore) || 0 : Number(game.homeScore) || 0;
+  const won = userScore > opponentScore;
+  const gradeScore = careerStoryGameGrade(player.position, stats, won, goalResult.complete);
+  const letter = careerStoryLetterGrade(gradeScore);
+  story.lastGrade = { score: gradeScore, letter, week, season: Number(save.season) || 1, outcome: won ? "WIN" : userScore === opponentScore ? "TIE" : "LOSS", simulated };
+  story.gradeHistory.push({ ...story.lastGrade });
+  story.gradeHistory = story.gradeHistory.slice(-20);
+  let trustChange = gradeScore >= 92 ? 8 : gradeScore >= 85 ? 6 : gradeScore >= 77 ? 4 : gradeScore >= 68 ? 2 : gradeScore < 52 ? -4 : -1;
+  trustChange += goalResult.complete ? 3 : -1;
+  trustChange += won ? 1 : 0;
+  story.coachTrust = careerStoryClamp(story.coachTrust + trustChange);
+  story.lastGoal = { ...goal };
+  story.chapter = careerStoryChapterForWeek(week, save.season).number;
+  const logEntry = { id: `grade-${save.season}-${week}`, title: `Week ${week}: ${letter} player grade`, detail: `${goalResult.complete ? "Weekly goal completed" : "Weekly goal missed"}. Coach trust ${trustChange >= 0 ? "+" : ""}${trustChange}.`, createdAt: new Date().toISOString() };
+  story.eventHistory.push(logEntry);
+  story.eventHistory = story.eventHistory.slice(-30);
+  processCareerStoryMilestones(save, player, stats, game);
+  const friend = save.careerBestFriend;
+  if (friend) {
+    const friendPlayer = Object.values(save.rosters || {}).flat().find(item => item.id === friend.id);
+    if (friendPlayer) {
+      friend.overall = Number(friendPlayer.overall) || friend.overall;
+      friend.teamName = `${FRANCHISE_TEAMS.find(team => team.id === friend.teamId)?.city || ""} ${FRANCHISE_TEAMS.find(team => team.id === friend.teamId)?.name || ""}`.trim() || friend.teamName;
+      const friendStats = save.playerStats?.[friend.id] || {};
+      friend.gamesPlayed = Number(friendStats.gamesPlayed) || 0;
+    }
+  }
+  const event = makeCareerStoryWeekEvent(save, game, gradeScore, goalResult.complete);
+  if (event && !story.eventHistory.some(item => item.id === event.id)) queueCareerStoryEvent(save, event);
+}
+function renderCareerStoryPanel(save = activeFranchise) {
+  if (!save?.playerCareerMode) return;
+  const story = ensurePlayerCareerStory(save);
+  if (!story) return;
+  const player = (save.rosters?.[save.teamId] || []).find(item => item.id === save.careerPlayerId);
+  const friend = save.careerBestFriend;
+  const chapter = careerStoryChapterForWeek(getFranchiseCurrentWeek(save), save.season);
+  story.chapter = chapter.number;
+  const metrics = document.getElementById("franchiseCareerStoryMetrics");
+  if (metrics) metrics.innerHTML = [
+    [story.coachTrust, "COACH TRUST"],
+    [story.mediaReputation, "MEDIA REPUTATION"],
+    [story.teammateChemistry, "TEAMMATE CHEMISTRY"],
+    [story.familyConnection, "LIFE OUTSIDE FOOTBALL"]
+  ].map(([value,label]) => `<div class="franchiseCareerStoryMetric"><strong>${careerStoryClamp(value)}</strong><span>${label}</span><div class="franchiseCareerStoryProgress"><span style="width:${careerStoryClamp(value)}%"></span></div></div>`).join("");
+  const chapterLabel = document.getElementById("franchiseCareerStoryChapter");
+  const storyTitle = document.getElementById("franchiseCareerStoryTitle");
+  const intro = document.getElementById("franchiseCareerStoryIntro");
+  if (chapterLabel) chapterLabel.textContent = chapter.title;
+  if (storyTitle) storyTitle.textContent = player ? `${player.name.toUpperCase()} • YOUR STORY` : "YOUR JOURNEY";
+  if (intro) intro.textContent = "Your career is the main story: earn your role, build a reputation, handle life away from football, and chase greatness. Your best friend has his own path alongside yours.";
+  const eventWrap = document.getElementById("franchiseCareerStoryEvent");
+  if (eventWrap) {
+    const event = story.pendingEvent;
+    eventWrap.innerHTML = event ? `<span class="eventType">${escapeFranchiseHtml(event.category || "PLAYER STORY")}</span><h4>${escapeFranchiseHtml(event.title)}</h4><div class="eventCharacter">${escapeFranchiseHtml(event.character || "")}</div><p>${escapeFranchiseHtml(event.body || "")}</p><p><strong>${escapeFranchiseHtml(event.prompt || "What do you do?")}</strong></p><div class="franchiseCareerStoryChoices">${(event.choices || []).map(choice => `<button type="button" class="franchiseCareerStoryChoice" data-career-story-choice="${escapeFranchiseHtml(choice.id)}">${escapeFranchiseHtml(choice.label)}</button>`).join("")}</div>` : `<div class="franchiseCareerStoryEmpty"><strong>You're between story moments.</strong><br>Your next chapter will unfold as the season moves forward. Keep playing, complete your weekly goals, and check back after the next game.</div>`;
+  }
+  const goalWrap = document.getElementById("franchiseCareerStoryGoal");
+  const goal = ensureCareerWeeklyGoal(save, getFranchiseCurrentWeek(save));
+  if (goalWrap) {
+    const resultText = goal.evaluated ? `${goal.complete ? "COMPLETED" : "NOT COMPLETED"} • ${goal.actual} / ${goal.target}` : `TARGET: ${goal.type === "max" ? "≤" : "≥"} ${goal.target}`;
+    goalWrap.classList.toggle("complete", Boolean(goal.complete));
+    goalWrap.innerHTML = `<h4>WEEK ${goal.week} PLAYER GOAL</h4><p>${escapeFranchiseHtml(goal.label)}</p><p><strong>${resultText}</strong></p><p>Complete goals to earn extra coach trust.</p>`;
+  }
+  const friendWrap = document.getElementById("franchiseCareerStoryFriend");
+  if (friendWrap && friend) {
+    const friendTeam = FRANCHISE_TEAMS.find(team => team.id === friend.teamId);
+    const friendPlayer = Object.values(save.rosters || {}).flat().find(item => item.id === friend.id);
+    const friendStats = save.playerStats?.[friend.id] || {};
+    const friendTeamName = friendTeam ? `${friendTeam.city} ${friendTeam.name}` : friend.teamName || "His new team";
+    const line = friend.position === "QB" ? `${Number(friendStats.passingYards)||0} PASS YDS • ${Number(friendStats.passingTouchdowns)||0} TD` : friend.position === "WR" ? `${Number(friendStats.catches)||0} REC • ${Number(friendStats.receivingYards)||0} YDS` : `${Number(friendStats.tackles)||0} TKL • ${Number(friendStats.defensiveInterceptions)||0} INT`;
+    friendWrap.innerHTML = `<div class="franchiseCareerStoryFriendLabel">YOUR BEST FRIEND • SUPPORTING STORYLINE</div><div class="franchiseCareerStoryFriendName">${escapeFranchiseHtml(friend.name)}</div><p class="franchiseCareerStoryFriendSub">${escapeFranchiseHtml(friend.position)} • ${escapeFranchiseHtml(friendTeamName)}</p><p><strong>${Number(friendPlayer?.overall || friend.overall)||0} OVR</strong> • AGE ${Number(friendPlayer?.age || friend.age)||21}</p><p>${escapeFranchiseHtml(line)}</p><p>Friendship: <strong>${careerStoryClamp(friend.relationship ?? story.friendship ?? 85)} / 100</strong></p><p>${escapeFranchiseHtml(friend.lastUpdate || "Both of you are still chasing the same dream.")}</p>`;
+  }
+  const gradeWrap = document.getElementById("franchiseCareerStoryGrade");
+  if (gradeWrap) {
+    const grade = story.lastGrade;
+    const contractYearsRemaining = Math.max(0, Number(save.careerContractYears ?? 4));
+    const contractLabel = contractYearsRemaining > 0 ? `Year ${5 - contractYearsRemaining} of 4` : "CONTRACT COMPLETE • OFFSEASON DECISION AHEAD";
+    gradeWrap.innerHTML = `<h4>COACH'S VIEW</h4>${grade ? `<div style="display:flex;align-items:center;gap:10px"><span class="franchiseCareerStoryGrade">${escapeFranchiseHtml(grade.letter)}</span><div><strong>${grade.score} / 100</strong><p>Week ${grade.week} • ${grade.outcome}</p></div></div>` : `<p>Your first postgame grade will appear here after your first professional game.</p>`}<p><strong>Current role:</strong> ${careerStoryRoleLabel(story)}</p><p><strong>Rookie contract:</strong> ${contractLabel}</p>`;
+  }
+  const milestonesWrap = document.getElementById("franchiseCareerStoryMilestones");
+  if (milestonesWrap) milestonesWrap.innerHTML = `<h4>CAREER MILESTONES</h4>${story.milestones.length ? `<div class="franchiseCareerStoryMilestones">${story.milestones.slice(-6).reverse().map(item => `<span>${escapeFranchiseHtml(item.label)}</span>`).join("")}</div>` : `<p>Your first career milestones will appear here as you build your legacy.</p>`}`;
+  const historyWrap = document.getElementById("franchiseCareerStoryHistory");
+  if (historyWrap) historyWrap.innerHTML = story.eventHistory.length ? `<details><summary>YOUR STORY SO FAR • ${story.eventHistory.length} MOMENTS</summary>${story.eventHistory.slice(-8).reverse().map(item => `<p><strong>${escapeFranchiseHtml(item.title || "Career moment")}</strong> — ${escapeFranchiseHtml(item.detail || "A decision in your journey.")}</p>`).join("")}</details>` : "";
+}
+function resolveCareerStoryChoice(choiceId) {
+  if (!activeFranchise?.playerCareerMode) return false;
+  const story = ensurePlayerCareerStory(activeFranchise);
+  const event = story?.pendingEvent;
+  const choice = event?.choices?.find(item => item.id === choiceId);
+  if (!event || !choice) return false;
+  const effects = choice.effects || {};
+  for (const key of ["coachTrust", "mediaReputation", "teammateChemistry", "familyConnection"]) {
+    if (Number.isFinite(Number(effects[key]))) story[key] = careerStoryClamp(story[key] + Number(effects[key]));
+  }
+  if (Number.isFinite(Number(effects.friendship)) && activeFranchise.careerBestFriend) {
+    activeFranchise.careerBestFriend.relationship = careerStoryClamp((activeFranchise.careerBestFriend.relationship ?? 85) + Number(effects.friendship));
+  }
+  story.eventHistory.push({ id: event.id, title: event.title, detail: choice.reply || choice.label, choice: choice.label, createdAt: new Date().toISOString() });
+  story.eventHistory = story.eventHistory.slice(-30);
+  addFranchiseHeadline(activeFranchise, "PLAYER STORY", event.title, choice.reply || choice.label, { week: event.week || getFranchiseCurrentWeek(activeFranchise) });
+  story.pendingEvent = story.eventQueue.shift() || null;
+  const viewed = getFranchiseViewedSections(activeFranchise);
+  viewed[getFranchiseViewReadKey("story", activeFranchise)] = !story.pendingEvent;
+  story.autoOpenPending = false;
+  saveFranchiseSave(activeFranchise);
+  renderCareerStoryPanel(activeFranchise);
+  updateFranchiseNavHighlights();
+  return true;
+}
+
 function showFranchiseHub() {
   const team = franchiseTeamForSave(activeFranchise);
   if (!team) {
@@ -9137,8 +9683,13 @@ function showFranchiseHub() {
   if (hubDescription) hubDescription.textContent = careerMode ? "Your player is the only person you control. The league, teams, standings, playoffs, and awards continue around your career." : "Your roster, 15-game schedule, and league standings are ready.";
   const managementTab = document.querySelector('.franchiseHubTab[data-franchise-view="management"]');
   const managementPanel = document.getElementById("franchiseManagementPanel");
+  const storyTab = document.querySelector('.franchiseHubTab[data-franchise-view="story"]');
+  const storyPanel = document.getElementById("franchiseStoryPanel");
   if (managementTab) managementTab.hidden = careerMode;
   if (managementPanel) managementPanel.hidden = careerMode;
+  if (storyTab) storyTab.hidden = !careerMode;
+  if (!careerMode && storyPanel) storyPanel.hidden = true;
+  if (careerMode) { ensurePlayerCareerStory(activeFranchise); renderCareerStoryPanel(activeFranchise); }
   const menuButton = document.getElementById("franchiseHubMenuButton");
   const lobbyButton = document.getElementById("franchiseHubLobbyButton");
   if (menuButton) menuButton.textContent = careerMode ? "PLAYER CAREER MENU" : "FRANCHISE MENU";
@@ -9220,7 +9771,10 @@ function showFranchiseHub() {
   renderFranchiseCareers(activeFranchise);
   renderFranchiseManagement(team);
   renderFranchiseLeagueTeams();
-  setFranchiseView(activeFranchise.fired && !careerMode ? "management" : "overview");
+  renderCareerStoryPanel(activeFranchise);
+  const storyAutoOpen = careerMode && activeFranchise.careerStory?.autoOpenPending && activeFranchise.careerStory?.pendingEvent;
+  setFranchiseView(activeFranchise.fired && !careerMode ? "management" : storyAutoOpen ? "story" : "overview");
+  if (storyAutoOpen) activeFranchise.careerStory.autoOpenPending = false;
   updateFranchiseNavHighlights();
   if (careerMode) saveFranchiseSave(activeFranchise);
 }
@@ -10221,6 +10775,10 @@ document.querySelectorAll(".franchiseHubTab").forEach(button => {
     markFranchiseViewViewed(button.dataset.franchiseView);
     setFranchiseView(button.dataset.franchiseView);
   });
+});
+document.getElementById("franchiseCareerStoryEvent")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-career-story-choice]");
+  if (button) resolveCareerStoryChoice(button.dataset.careerStoryChoice);
 });
 ["franchiseCareerSearch", "franchiseCareerPositionFilter", "franchiseCareerStatusFilter"].forEach(id => {
   const control = document.getElementById(id);
@@ -13822,6 +14380,8 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     player.name = String(player.name || "Career Player").replace(/\s+/g, " ").trim().slice(0, 16);
     player.number = Math.max(0, Math.min(99, Math.floor(Number(player.number) || 0)));
     player.appearance = { ...DEFAULT_APPEARANCE, ...(player.appearance || {}) };
+    if (!careerSave.bestFriend || typeof careerSave.bestFriend !== "object") careerSave.bestFriend = careerStoryMakeFriend(player);
+    const friend = careerSave.bestFriend;
 
     let careerFranchise = careerSave.career?.franchise && typeof careerSave.career.franchise === "object"
       ? cloneFranchiseData(careerSave.career.franchise)
@@ -13936,6 +14496,29 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     careerFranchise.selectedPlayerId = player.id;
     careerFranchise.selectedOffensePlayerId = player.position === "QB" || player.position === "WR" ? player.id : "none";
     careerFranchise.selectedDefensePlayerId = player.position === "CB" ? player.id : "none";
+    careerFranchise.careerBestFriend = JSON.parse(JSON.stringify(friend));
+    if (friend?.drafted && friend.teamId && careerFranchise.rosters?.[friend.teamId]) {
+      const friendRoster = careerFranchise.rosters[friend.teamId];
+      if (!friendRoster.some(item => item.id === friend.id)) {
+        const friendRatings = makeFranchiseRatings(friend.position, Number(friend.overall) || 78, Number(friend.potential) || 90);
+        const friendPlayer = {
+          id: friend.id, name: friend.name, position: friend.position, ratings: friendRatings.ratings,
+          overall: calculateFranchiseOverall(friend.position, friendRatings.ratings), potential: friendRatings.potential,
+          age: Number(friend.age) || 21, seasonsPlayed: 0, jerseyNumber: Number(friend.number) || 18,
+          college: friend.college || player.college || "Undeclared", isRookie: true, draftYear: Number(careerFranchise.season) || 1,
+          draftPick: Number(friend.draftPick) || 16, appearance: { ...DEFAULT_APPEARANCE }, isCareerFriend: true
+        };
+        const replacement = friendRoster.map((item,index)=>({item,index}))
+          .filter(entry=>entry.item.position===friend.position && entry.item.id!==player.id)
+          .sort((a,b)=>(Number(a.item.overall)||0)-(Number(b.item.overall)||0))[0];
+        if (replacement) friendRoster[replacement.index] = friendPlayer;
+        else friendRoster.push(friendPlayer);
+      }
+    }
+    if (!Number.isFinite(Number(careerFranchise.careerContractYears))) careerFranchise.careerContractYears = Math.max(1, Number(player.contractYears) || 4);
+    careerFranchise.careerContractYears = Math.max(0, Number(careerFranchise.careerContractYears));
+    if (!careerFranchise.careerStory) careerFranchise.careerStory = null;
+    ensurePlayerCareerStory(careerFranchise);
     if (!careerFranchise.startingLineups) careerFranchise.startingLineups = {};
     if (!careerFranchise.gameLineups) careerFranchise.gameLineups = {};
     if (!careerFranchise.rosters[team.id].some(item=>item.id===player.id)) return false;
@@ -14025,6 +14608,8 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
       if (!save || !franchiseSave || !franchiseSave.playerCareerMode) return false;
       save.career = save.career || { seasons: 0, games: 0, wins: 0, losses: 0, ties: 0, stats: {}, awards: [], history: [] };
       save.career.franchise = JSON.parse(JSON.stringify(franchiseSave));
+      if (franchiseSave.careerBestFriend) save.bestFriend = JSON.parse(JSON.stringify(franchiseSave.careerBestFriend));
+      if (franchiseSave.careerStory) save.story = JSON.parse(JSON.stringify(franchiseSave.careerStory));
       const roster = franchiseSave.rosters?.[franchiseSave.teamId] || [];
       const player = roster.find(item => item.id === franchiseSave.careerPlayerId);
       const team = FRANCHISE_TEAMS.find(item => item.id === franchiseSave.teamId);
@@ -14220,7 +14805,11 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     currentAppearance = { ...DEFAULT_APPEARANCE, ...appearance };
     editingAppearance = { ...currentAppearance };
     prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,appearance,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
-    save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
+    let friendName=`${pick(first)} ${pick(last)}`;
+    for(let tries=0;tries<8&&friendName.toLowerCase()===name.toLowerCase();tries++)friendName=`${pick(first)} ${pick(last)}`;
+    const friendPosition=position==="QB"?"WR":position==="WR"?"QB":"CB";
+    const bestFriend={id:`pc_friend_${Date.now()}_${randomInt(100,999)}`,name:friendName,position:friendPosition,number:randomInt(10,89),college,age:21,overall:randomInt(77,83),potential:randomInt(85,94),draftGrade:randomInt(75,88),drafted:false,teamId:null,teamName:"Waiting for draft night",relationship:85,gamesPlayed:0,lastUpdate:"Still chasing the same dream."};
+    save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,bestFriend,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
     writeSave(); renderCombine(); showCareerScreen("playerCareerCombineScreen");
   }
   function estimatedDraftGrade(player) {
@@ -14761,12 +15350,24 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     if (!save||!save.player.combineComplete) return;
     const p=save.player;
     const grade=estimatedDraftGrade(p);
-    const prospects=Array.from({length:15},()=>({name:`${pick(first)} ${pick(last)}`,position:pick(["QB","WR","WR","CB","CB"]),college:pick(["Wisconsin","Alabama","Ohio State","Georgia","Michigan","Notre Dame","Oregon","Texas","LSU","Clemson","Florida State","USC"]),grade:randomInt(62,94),isUser:false}));
+    const prospects=Array.from({length:14},()=>({name:`${pick(first)} ${pick(last)}`,position:pick(["QB","WR","WR","CB","CB"]),college:pick(["Wisconsin","Alabama","Ohio State","Georgia","Michigan","Notre Dame","Oregon","Texas","LSU","Clemson","Florida State","USC"]),grade:randomInt(62,94),isUser:false}));
+    const friend=save.bestFriend||{...careerStoryMakeFriend(p),draftGrade:randomInt(75,88)};
+    const friendGrade=Number(friend.draftGrade)||randomInt(75,88);
+    prospects.push({name:friend.name,position:friend.position,college:friend.college||p.college,grade:friendGrade,isUser:false,isFriend:true,id:friend.id});
     prospects.push({name:p.name,position:p.position,college:p.college,grade,isUser:true});
     prospects.sort((a,b)=>b.grade-a.grade);
     const draftOrder=teams.slice().sort(()=>Math.random()-.5);
     const picks=prospects.map((item,index)=>({...item,pick:index+1,team:draftOrder[index]}));
     const chosen=picks.find(item=>item.isUser);
+    const friendPick=picks.find(item=>item.isFriend);
+    if(friendPick){
+      const friendTeam=FRANCHISE_TEAMS.find(team=>team.city===friendPick.team[0]&&team.name===friendPick.team[1]);
+      friend.draftGrade=friendPick.grade;friend.drafted=true;friend.draftPick=friendPick.pick;friend.teamId=friendTeam?.id||null;
+      friend.teamName=`${friendPick.team[0]} ${friendPick.team[1]}`;friend.teamMark=friendPick.team[2];friend.teamColor=friendTeam?.color||"#c69b3c";
+      friend.overall=Math.max(70,Math.min(84,Math.round(72+(friendPick.grade-70)*.34+randomInt(-2,2))));
+      friend.lastUpdate=`Drafted ${friendPick.pick===1?"first overall":`No. ${friendPick.pick}`} by the ${friend.teamName}.`;
+      save.bestFriend=friend;
+    }
     const overall=Math.max(63,Math.min(83,Math.round(65+(grade-60)*.42+randomInt(-2,2))));
     p.teamName=`${chosen.team[0]} ${chosen.team[1]}`;
     p.teamMark=chosen.team[2];
@@ -14828,6 +15429,10 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
       if(lastPick.isUser){
         announcement.textContent=`THE PICK IS IN! ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} SELECT ${save.player.name.toUpperCase()}!`;
         reveal.innerHTML=`<div class="draftRevealEyebrow">THE WAIT IS OVER • PICK #${lastPick.pick}</div><div class="careerDraftJersey" style="--career-jersey-color:${escapeHTML(save.player.teamColor || "#c69b3c")}"><span>${escapeHTML(save.player.teamMark || lastPick.team[2])}</span><strong>#${String(save.player.number).padStart(2,"0")}</strong></div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">WELCOME TO THE ${escapeHTML(lastPick.team[1].toUpperCase())}!</div><div class="draftRevealPlayerName">${escapeHTML(save.player.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} make you their first-round selection. Put on your new colors and get ready for your first pro season.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(save.player.position)} • ${escapeHTML(save.player.college)}</span><span class="gold">${save.player.overall} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span><span>DRAFT GRADE ${draftLetterGrade(save.player.draftGrade)}</span></div>`;
+      } else if(lastPick.isFriend){
+        announcement.textContent=`YOUR BEST FRIEND IS GOING PRO! ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} SELECT ${lastPick.name.toUpperCase()}!`;
+        const friend=save.bestFriend||{};
+        reveal.innerHTML=`<div class="draftRevealEyebrow">A DREAM YOU SHARED • PICK #${lastPick.pick}</div><div class="careerDraftJersey" style="--career-jersey-color:${escapeHTML(friend.teamColor||"#c69b3c")}"><span>${escapeHTML(friend.teamMark||lastPick.team[2])}</span><strong>#${String(friend.number||18).padStart(2,"0")}</strong></div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">YOUR BEST FRIEND IS DRAFTED!</div><div class="draftRevealPlayerName">${escapeHTML(lastPick.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} select your friend at No. ${lastPick.pick}. You are both in the league now, even if your journeys start on different teams.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(lastPick.position)} • ${escapeHTML(lastPick.college)}</span><span class="gold">${friend.overall||78} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span></div>`;
       } else {
         announcement.textContent=`PICK #${lastPick.pick} IS IN — ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} ARE ON THE BOARD`;
         reveal.innerHTML=`<div class="draftRevealEyebrow">ROUND 1 • PICK #${lastPick.pick}</div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">${escapeHTML(lastPick.team[0].toUpperCase())} ${escapeHTML(lastPick.team[1].toUpperCase())} SELECT...</div><div class="draftRevealPlayerName">${escapeHTML(lastPick.name)}</div><p>${escapeHTML(lastPick.college)} • ${escapeHTML(lastPick.position)}</p><div class="draftRevealMeta"><span class="gold">PROSPECT GRADE ${draftLetterGrade(lastPick.grade)}</span><span>FIRST-ROUND PICK #${lastPick.pick}</span></div>`;
@@ -14844,9 +15449,9 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     $("playerCareerDraftBoard").innerHTML=picks.map((item,index)=>{
       const isRevealed=index<revealed;
       const isCurrent=index===revealed;
-      const cls=["playerCareerDraftPick",isRevealed?"revealed":"pending",isCurrent?"currentPick":"",isRevealed&&item.isUser?"userPick":""].filter(Boolean).join(" ");
+      const cls=["playerCareerDraftPick",isRevealed?"revealed":"pending",isCurrent?"currentPick":"",isRevealed&&item.isUser?"userPick":"",isRevealed&&item.isFriend?"friendPick":""].filter(Boolean).join(" ");
       const teamName=`${item.team[0]} ${item.team[1]}`;
-      const content=isRevealed?`<strong>${escapeHTML(item.name)}${item.isUser?" • YOU":""}</strong><small>${escapeHTML(item.position)} • ${escapeHTML(item.college)}</small><b>${item.isUser?`${save.player.overall} OVR`:`GRADE ${draftLetterGrade(item.grade)}`}</b>`:isCurrent?`<strong>${escapeHTML(teamName)}</strong><small>ON THE CLOCK</small><b>SELECTING NOW</b>`:`<strong>${escapeHTML(teamName)}</strong><small>SELECTION PENDING</small><b>—</b>`;
+      const content=isRevealed?`<strong>${escapeHTML(item.name)}${item.isUser?" • YOU":item.isFriend?" • YOUR BEST FRIEND":""}</strong><small>${escapeHTML(item.position)} • ${escapeHTML(item.college)}</small><b>${item.isUser?`${save.player.overall} OVR`:item.isFriend?`${save.bestFriend?.overall||78} OVR`:`GRADE ${draftLetterGrade(item.grade)}`}</b>`:isCurrent?`<strong>${escapeHTML(teamName)}</strong><small>ON THE CLOCK</small><b>SELECTING NOW</b>`:`<strong>${escapeHTML(teamName)}</strong><small>SELECTION PENDING</small><b>—</b>`;
       return `<div class="${cls}"><span class="pickNo">${isCurrent?"NOW":`#${item.pick}`}</span><span>${content}</span></div>`;
     }).join("");
   }
