@@ -2375,6 +2375,49 @@ button:disabled {
 @media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDraftBoard { grid-template-columns:1fr; } .playerCareerHubStats { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:620px) { .playerCareerCreateGrid { grid-template-columns:1fr; } .playerCareerProspectCard { grid-template-columns:75px 1fr; padding:13px; gap:12px; } .playerCareerJersey { width:70px; height:78px; font-size:30px; } .playerCareerProspectInfo h3 { font-size:19px; } }
 
+
+/* Playable Player Career Combine */
+.playerCareerCombineGrid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.playerCareerCombineCard { text-align:left; }
+.playerCareerCombineCard .combineTestTop { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.playerCareerCombineCard .combineTestScore { color:#ffe08a; font-weight:1000; font-size:22px; margin:10px 0 5px; }
+.playerCareerCombineCard .combineTestDesc { min-height:34px; color:#aebfcd; font-size:11px; line-height:1.45; }
+.combineTestButton { margin-top:10px; width:100%; padding:10px; border:1px solid #f2d06b; border-radius:7px; background:#d4a83f; color:#17202a; font-weight:1000; cursor:pointer; }
+.playerCareerCombineProgress { margin:6px auto 13px; color:#f2d06b; font-weight:900; font-size:12px; }
+.playerCareerDrillScreen { max-width:1100px; min-height:calc(100vh - 28px); }
+.playerCareerDrillMeta { display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap; margin:10px auto; color:#ffe08a; font-weight:1000; }
+.playerCareerDrillCountdown { min-height:54px; margin:8px auto; color:#ffe08a; font-size:42px; line-height:1.2; font-weight:1000; text-align:center; }
+.playerCareerDrillStage { width:min(940px,100%); min-height:300px; margin:12px auto; padding:16px; border:1px solid #536f82; border-radius:12px; background:linear-gradient(145deg,#102b3e,#091925); box-shadow:0 12px 30px rgba(0,0,0,.24); overflow:hidden; }
+.playerCareerDrillStage h3 { margin:4px 0 10px; color:#ffe08a; }
+.playerCareerDrillStage p { color:#c5d4df; font-size:13px; line-height:1.5; }
+.careerDrillField { position:relative; width:100%; max-width:850px; margin:8px auto; aspect-ratio:16/8.5; min-height:260px; border:2px solid rgba(255,255,255,.65); border-radius:9px; overflow:hidden; background:repeating-linear-gradient(90deg,transparent 0,transparent 9.8%,rgba(255,255,255,.14) 10%,transparent 10.2%),linear-gradient(180deg,#17623e,#104b34); touch-action:none; }
+.careerDrillField:before { content:""; position:absolute; inset:0 5%; border-left:2px solid rgba(255,255,255,.55); border-right:2px solid rgba(255,255,255,.55); pointer-events:none; }
+.careerDrillButtonRow { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin:12px auto; }
+.careerDrillButton { min-width:130px; padding:12px 16px; border:1px solid #e6c66c; border-radius:8px; background:#d4a83f; color:#182532; font-weight:1000; cursor:pointer; }
+.careerDrillButton.secondary { background:#244258; color:#fff; border-color:#66839a; }
+.careerDrillButton:disabled { opacity:.45; cursor:not-allowed; }
+.careerDashRunner { position:absolute; left:4%; top:35%; width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:#f1cd66; color:#152433; font-size:24px; font-weight:1000; transition:left .08s linear; }
+.careerDashTrack { position:relative; height:90px; margin:25px 2%; border:2px dashed rgba(255,255,255,.7); border-radius:12px; }
+.careerDashStep { padding:18px 28px; min-width:130px; }
+.careerDrillSvg { width:100%; height:100%; display:block; touch-action:none; }
+.careerDrillBall { position:absolute; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:#fff; color:#142332; border:3px solid #efcf6d; font-size:20px; font-weight:1000; cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,.35); }
+.careerDrillReceiver { display:inline-flex; flex-direction:column; align-items:center; gap:5px; padding:14px 10px; border:1px solid #7792a5; border-radius:8px; background:#18364b; color:#fff; font-weight:900; cursor:pointer; min-width:90px; }
+.careerDrillReceiver span { font-size:26px; }
+.careerDrillReceiver small { color:#bfd0dc; font-size:10px; }
+.careerDrillReceiver.covered { border-color:#b96b68; background:#4b252b; }
+.careerDrillRunner,.careerDrillDefender,.careerDrillRusher { position:absolute; width:34px; height:34px; display:grid; place-items:center; border-radius:50%; font-weight:1000; transform:translate(-50%,-50%); border:2px solid white; box-shadow:0 3px 8px rgba(0,0,0,.35); }
+.careerDrillRunner { background:#f1cd66; color:#172433; z-index:3; }
+.careerDrillDefender { background:#d3e5f1; color:#172433; z-index:2; }
+.careerDrillRusher { background:#ad4b48; color:white; z-index:2; }
+.careerDrillReactionButton { width:min(420px,90%); min-height:150px; border:3px solid #fff; border-radius:12px; color:white; background:#b72e2e; font-size:26px; font-weight:1000; cursor:pointer; }
+.careerDrillReactionButton.go { background:#178044; }
+.careerDrillResult { max-width:620px; margin:20px auto; padding:24px; border:2px solid #efcf6d; border-radius:12px; background:linear-gradient(135deg,#3a2d13,#142b3a); }
+.careerDrillResult strong { display:block; color:#ffe08a; font-size:42px; margin:8px; }
+.careerDrillTrack { position:relative; height:44px; border-radius:24px; background:#e8edf0; border:2px solid #a8bac5; overflow:hidden; margin:25px 3%; }
+.careerDrillTrack .catchZone { position:absolute; left:41%; width:18%; top:0; bottom:0; background:rgba(24,128,68,.35); border-left:2px solid #1b8b53; border-right:2px solid #1b8b53; }
+.careerDrillTrack .movingBall { position:absolute; top:4px; left:0; width:32px; height:32px; border-radius:50%; background:#634629; border:3px solid #fff; transform:translateX(-50%); }
+@media(max-width:700px) { .playerCareerCombineGrid { grid-template-columns:1fr; } .playerCareerDrillStage { padding:9px; min-height:260px; } .careerDrillField { min-height:220px; } .careerDrillButton { min-width:110px; padding:11px; } }
+
 </style>
 </head>
 
@@ -2622,18 +2665,23 @@ button:disabled {
 </div>
 
 <div id="playerCareerCombineScreen" class="franchiseScreen careerModeScreen">
-  <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Pre-Draft Room</div><h2>YOUR PRE-DRAFT PROFILE</h2><p>Review your prospect profile and complete your combine evaluation. A strong showing can improve your draft position.</p></div>
+  <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Pre-Draft Combine</div><h2>YOUR COMBINE</h2><p>Complete four playable events for your position. Your results affect your draft grade. You can replay an event, and your best score will count.</p></div>
   <div id="playerCareerProspectCard" class="playerCareerProspectCard"></div>
-  <div class="playerCareerCombineGrid">
-    <div class="playerCareerCombineCard"><span>40-YARD DASH</span><strong id="playerCareerDashScore">NOT TESTED</strong><small>Speed and acceleration evaluation</small></div>
-    <div class="playerCareerCombineCard"><span>POSITION DRILL</span><strong id="playerCareerSkillScore">NOT TESTED</strong><small id="playerCareerSkillLabel">Position-specific skill evaluation</small></div>
-    <div class="playerCareerCombineCard"><span>REACTION / AWARENESS</span><strong id="playerCareerReactionScore">NOT TESTED</strong><small>Processing and reaction evaluation</small></div>
-  </div>
-  <div class="playerCareerCombineActions"><button id="playerCareerRunCombineButton" class="franchisePrimaryButton" type="button">RUN COMBINE EVALUATION</button><button id="playerCareerAdvanceDraftButton" class="franchisePrimaryButton" type="button" disabled>GO TO DRAFT NIGHT</button></div>
-  <p id="playerCareerCombineMessage" class="playerCareerMessage" role="status">Complete your combine evaluation before advancing to the draft.</p>
+  <div id="playerCareerCombineProgress" class="playerCareerCombineProgress">0 OF 4 EVENTS COMPLETED</div>
+  <div class="playerCareerCombineGrid" id="playerCareerCombineGrid"></div>
+  <div class="playerCareerCombineActions"><button id="playerCareerAdvanceDraftButton" class="franchisePrimaryButton" type="button" disabled>GO TO DRAFT NIGHT</button></div>
+  <p id="playerCareerCombineMessage" class="playerCareerMessage" role="status">Complete all four combine events to unlock draft night.</p>
   <button id="playerCareerCombineBackButton" class="franchiseSecondaryButton" type="button">BACK TO PLAYER CAREER</button>
 </div>
 
+<div id="playerCareerDrillScreen" class="franchiseScreen careerModeScreen playerCareerDrillScreen">
+  <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Combine Event</div><h2 id="playerCareerDrillTitle">COMBINE EVENT</h2><p id="playerCareerDrillInstructions">Read the instructions, then get ready.</p></div>
+  <div class="playerCareerDrillMeta"><span id="playerCareerDrillPosition"></span><span id="playerCareerDrillProgress"></span></div>
+  <div id="playerCareerDrillCountdown" class="playerCareerDrillCountdown" aria-live="polite"></div>
+  <div id="playerCareerDrillStage" class="playerCareerDrillStage"><p>Get ready for your combine event.</p></div>
+  <div id="playerCareerDrillStatus" class="playerCareerMessage" role="status"></div>
+  <div class="careerModeActions"><button id="playerCareerDrillBackButton" class="franchiseSecondaryButton" type="button">BACK TO COMBINE</button></div>
+</div>
 <div id="playerCareerDraftScreen" class="franchiseScreen careerModeScreen">
   <div class="franchiseHero"><div class="franchiseEyebrow">Player Career • Draft Night</div><h2>THE NEXT CHAPTER</h2><p>Sixteen teams are on the clock. See where your combine performance takes you.</p></div>
   <div id="playerCareerDraftAnnouncement" class="playerCareerDraftAnnouncement"></div>
@@ -13362,7 +13410,7 @@ window.addEventListener("online", () => {
   "use strict";
   const STORE_KEY = "wrVsCbPlayerCareerModeV1";
   const $ = id => document.getElementById(id);
-  const screens = ["playerCareerMenuScreen","playerCareerCreateScreen","playerCareerCombineScreen","playerCareerDraftScreen","playerCareerHubScreen"];
+  const screens = ["playerCareerMenuScreen","playerCareerCreateScreen","playerCareerCombineScreen","playerCareerDrillScreen","playerCareerDraftScreen","playerCareerHubScreen"];
   const teams = [
     ["Milwaukee","Hounds","MH"],["Chicago","Cyclones","CC"],["Detroit","Ironclads","DI"],["Minneapolis","Frost","MF"],
     ["Green Bay","Lumberjacks","GB"],["St. Louis","Archers","SA"],["Dallas","Renegades","DR"],["Houston","Vipers","HV"],
@@ -13372,17 +13420,64 @@ window.addEventListener("online", () => {
   const first = ["Aiden","Andre","Brandon","Cameron","Carter","Darius","Devin","Eli","Gavin","Isaiah","Jalen","Jordan","Kai","Logan","Malik","Mason","Micah","Noah","Owen","Parker","Quinn","Riley","Trey","Tyler"];
   const last = ["Adams","Bennett","Brooks","Carter","Clark","Collins","Davis","Edwards","Foster","Garcia","Gray","Green","Hall","Harris","Hill","Jackson","James","Johnson","Kelly","Lewis","Martin","Miller","Parker","Reed","Rivera","Robinson","Smith","Taylor","Thomas","Walker","Washington","Wilson"];
   const posInfo = {
-    QB: {label:"QUARTERBACK", drills:["40-yard dash","Throwing accuracy","Throw power","Awareness"]},
-    WR: {label:"WIDE RECEIVER", drills:["40-yard dash","Catching","Route running","Release"]},
-    CB: {label:"CORNERBACK", drills:["40-yard dash","Coverage","Reaction time","Ball skills"]}
+    QB: {label:"QUARTERBACK", drills:[
+      {id:"dash",name:"40-Yard Dash",description:"Alternate left and right steps as quickly as possible during the timed sprint."},
+      {id:"accuracy",name:"Throwing Accuracy",description:"Drag the throw arrow from the quarterback toward the target. Direction controls placement and distance controls power. Complete eight throws."},
+      {id:"pocket",name:"Moving-Pocket Throws",description:"Use the arrow keys to move away from pressure, then choose the open receiver. Complete five plays."},
+      {id:"decision",name:"Decision Making",description:"Read the coverage and identify the unguarded receiver on eight quick plays."}
+    ]},
+    WR: {label:"WIDE RECEIVER", drills:[
+      {id:"dash",name:"40-Yard Dash",description:"Alternate left and right steps as quickly as possible during the timed sprint."},
+      {id:"catches",name:"Catching",description:"Ten footballs appear in different spots. Click each one before it disappears."},
+      {id:"routes",name:"Route Running",description:"Study the route for three seconds. When it disappears, use the arrow keys to run the route as accurately as possible."},
+      {id:"contested",name:"Contested Catches",description:"Time your catch as the pass reaches the catch window. Complete eight contested passes."}
+    ]},
+    CB: {label:"CORNERBACK", drills:[
+      {id:"dash",name:"40-Yard Dash",description:"Alternate left and right steps as quickly as possible during the timed sprint."},
+      {id:"coverage",name:"Coverage",description:"Mirror an AI receiver running a changing route. Stay close for as much of the drill as possible."},
+      {id:"reaction",name:"Reaction Time",description:"Wait for the screen to turn green, then click as quickly as possible. Five attempts."},
+      {id:"balltrack",name:"Ball Tracking",description:"Keep your pointer on the moving football through five high passes."}
+    ]}
   };
   let save = null;
   let prospect = null;
   const randomInt = (min,max) => Math.floor(Math.random()*(max-min+1))+min;
   const pick = list => list[randomInt(0,list.length-1)];
+  let activeCareerDrillId = null;
+  const careerDrillIntervals = new Set();
+  const careerDrillTimeouts = new Set();
+  let careerDrillKeyHandler = null;
+  function drillAfter(fn,ms) { const h=setTimeout(()=>{careerDrillTimeouts.delete(h);fn();},ms); careerDrillTimeouts.add(h); return h; }
+  function drillEvery(fn,ms) { const h=setInterval(fn,ms); careerDrillIntervals.add(h); return h; }
+  function stopDrillInterval(h) { clearInterval(h); careerDrillIntervals.delete(h); }
+  function clearCareerDrillTimers() {
+    careerDrillIntervals.forEach(clearInterval); careerDrillIntervals.clear();
+    careerDrillTimeouts.forEach(clearTimeout); careerDrillTimeouts.clear();
+    if (careerDrillKeyHandler) { document.removeEventListener("keydown",careerDrillKeyHandler); careerDrillKeyHandler=null; }
+  }
+  function setCareerDrillKeys(handler) {
+    if (careerDrillKeyHandler) document.removeEventListener("keydown",careerDrillKeyHandler);
+    careerDrillKeyHandler=handler; document.addEventListener("keydown",careerDrillKeyHandler);
+  }
+  const clampScore = n => Math.max(0,Math.min(100,Math.round(n)));
+  const careerDrillList = position => posInfo[position]?.drills || [];
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   function writeSave() { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); return true; } catch (error) { console.warn("[player career] Save failed",error); return false; } }
-  function readSave() { try { const raw=localStorage.getItem(STORE_KEY); const parsed=raw?JSON.parse(raw):null; return parsed && parsed.player && ["QB","WR","CB"].includes(parsed.player.position) ? parsed : null; } catch { return null; } }
+  function readSave() {
+    try {
+      const raw=localStorage.getItem(STORE_KEY); const parsed=raw?JSON.parse(raw):null;
+      if (!parsed || !parsed.player || !["QB","WR","CB"].includes(parsed.player.position)) return null;
+      // V1's combine scores were randomized. Any prospect who has not reached draft night
+      // must complete the new playable events instead.
+      if (["combine","draft"].includes(parsed.stage) && !parsed.player.combine?.results) {
+        parsed.player.combine={results:{},dash:null,skill:null,reaction:null};
+        parsed.player.combineComplete=false;
+        parsed.stage="combine";
+        try { localStorage.setItem(STORE_KEY,JSON.stringify(parsed)); } catch {}
+      }
+      return parsed;
+    } catch { return null; }
+  }
   function hideCareerScreens() { screens.forEach(id => { if ($(id)) $(id).style.display="none"; }); }
   function showCareerScreen(id) {
     document.getElementById("modeSelectScreen").style.display="none";
@@ -13411,41 +13506,233 @@ window.addEventListener("online", () => {
     const college=$("playerCareerCollegeSelect").value;
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
-    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{dash:null,skill:null,reaction:null},combineComplete:false};
+    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null},combineComplete:false};
     save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
     writeSave(); renderCombine(); showCareerScreen("playerCareerCombineScreen");
   }
   function estimatedDraftGrade(player) {
-    const values=[player.combine.dash,player.combine.skill,player.combine.reaction].filter(Number.isFinite);
+    const ids=careerDrillList(player.position).map(item=>item.id);
+    const results=player.combine?.results||{};
+    const values=ids.map(id=>results[id]).filter(Number.isFinite);
     return values.length ? Math.round(values.reduce((a,b)=>a+b,0)/values.length) : 65;
   }
   function renderCombine() {
     if (!save) return;
     const p=save.player;
-    $("playerCareerProspectCard").innerHTML=buildPlayerCard(p,`DRAFT PROJECTION: ${p.combineComplete ? p.combine.projection : "UNDETERMINED"}`);
-    $("playerCareerDashScore").textContent=p.combine.dash==null?"NOT TESTED":`${p.combine.dash} / 100`;
-    $("playerCareerSkillScore").textContent=p.combine.skill==null?"NOT TESTED":`${p.combine.skill} / 100`;
-    $("playerCareerReactionScore").textContent=p.combine.reaction==null?"NOT TESTED":`${p.combine.reaction} / 100`;
-    $("playerCareerSkillLabel").textContent=posInfo[p.position].drills[1];
-    $("playerCareerRunCombineButton").disabled=p.combineComplete;
-    $("playerCareerRunCombineButton").textContent=p.combineComplete?"COMBINE COMPLETED":"RUN COMBINE EVALUATION";
-    $("playerCareerAdvanceDraftButton").disabled=!p.combineComplete;
-    $("playerCareerCombineMessage").textContent=p.combineComplete?`Combine complete. Your draft grade is ${estimatedDraftGrade(p)}. Potential is not shown to teams or on your draft card.`:"Run your combine evaluation to receive a draft grade.";
-  }
-  function runCombine() {
-    if (!save||save.player.combineComplete) return;
-    const p=save.player;
-    // V1 uses randomized combine measurements with a modest positional baseline.
-    // We will replace this evaluation with the playable combine mini-games in a later pass.
-    const base=randomInt(58,76);
-    p.combine={dash:Math.min(99,base+randomInt(-4,20)),skill:Math.min(99,base+randomInt(-2,22)),reaction:Math.min(99,base+randomInt(-5,18))};
+    p.combine=p.combine||{results:{}}; p.combine.results=p.combine.results||{};
+    const tests=careerDrillList(p.position);
+    const completed=tests.filter(test=>Number.isFinite(p.combine.results[test.id])).length;
+    p.combineComplete=completed===tests.length;
     const grade=estimatedDraftGrade(p);
-    p.combine.projection=grade>=87?"PROJECTED EARLY FIRST ROUND":grade>=78?"PROJECTED MID-TO-LATE FIRST ROUND":grade>=69?"PROJECTED SECOND ROUND":"PROJECTED LATE ROUND / DEVELOPMENTAL PROSPECT";
-    p.combineComplete=true;
-    save.stage="draft";
-    writeSave();
-    renderCombine();
+    if (p.combineComplete) {
+      p.combine.projection=grade>=90?"PROJECTED TOP-5 PICK":grade>=84?"PROJECTED FIRST ROUND":grade>=76?"PROJECTED SECOND ROUND":grade>=67?"PROJECTED LATE ROUND":"DEVELOPMENTAL PROSPECT";
+    }
+    $("playerCareerProspectCard").innerHTML=buildPlayerCard(p,`DRAFT PROJECTION: ${p.combineComplete ? p.combine.projection : "UNDETERMINED"}`);
+    $("playerCareerCombineProgress").textContent=`${completed} OF ${tests.length} EVENTS COMPLETED`;
+    $("playerCareerCombineGrid").innerHTML=tests.map((test,index)=>{
+      const score=p.combine.results[test.id];
+      return `<div class="playerCareerCombineCard"><div class="combineTestTop"><span>EVENT ${index+1}</span><span>${Number.isFinite(score)?"COMPLETED":"NOT TESTED"}</span></div><h3>${escapeHTML(test.name)}</h3><div class="combineTestScore">${Number.isFinite(score)?`${score} / 100`:"—"}</div><div class="combineTestDesc">${escapeHTML(test.description)}</div><button type="button" class="combineTestButton" data-career-drill="${test.id}">${Number.isFinite(score)?"REPLAY EVENT":"START EVENT"}</button></div>`;
+    }).join("");
+    $("playerCareerCombineGrid").querySelectorAll("[data-career-drill]").forEach(button=>button.addEventListener("click",()=>startCareerDrill(button.dataset.careerDrill)));
+    $("playerCareerAdvanceDraftButton").disabled=!p.combineComplete;
+    $("playerCareerCombineMessage").textContent=p.combineComplete?`Combine complete. Your draft grade is ${grade}. Your best result in each event counts.`:`Complete ${tests.length-completed} more event${tests.length-completed===1?"":"s"} to unlock draft night. You can replay completed events to improve your best score.`;
   }
+  function finishCareerDrill(score,detail="") {
+    if (!save || !activeCareerDrillId) return;
+    clearCareerDrillTimers();
+    const id=activeCareerDrillId, p=save.player;
+    p.combine=p.combine||{results:{}}; p.combine.results=p.combine.results||{};
+    const previous=p.combine.results[id];
+    const best=Number.isFinite(previous)?Math.max(previous,clampScore(score)):clampScore(score);
+    p.combine.results[id]=best; p.combine[id]=best;
+    const tests=careerDrillList(p.position);
+    p.combineComplete=tests.every(test=>Number.isFinite(p.combine.results[test.id]));
+    if (p.combineComplete) {
+      const grade=estimatedDraftGrade(p);
+      p.combine.projection=grade>=90?"PROJECTED TOP-5 PICK":grade>=84?"PROJECTED FIRST ROUND":grade>=76?"PROJECTED SECOND ROUND":grade>=67?"PROJECTED LATE ROUND":"DEVELOPMENTAL PROSPECT";
+      save.stage="draft";
+    } else save.stage="combine";
+    writeSave();
+    const improved=!Number.isFinite(previous)||best>previous;
+    $("playerCareerDrillCountdown").textContent="EVENT COMPLETE";
+    $("playerCareerDrillStage").innerHTML=`<div class="careerDrillResult"><h3>${escapeHTML(careerDrillList(p.position).find(test=>test.id===id)?.name||"Combine Event")}</h3><div>${improved?"NEW PERSONAL BEST":"EVENT COMPLETE"}</div><strong>${best} / 100</strong><p>${escapeHTML(detail||"Your result has been saved. Your best score counts toward your draft grade.")}</p><button type="button" class="careerDrillButton" id="careerDrillResultBack">BACK TO COMBINE</button></div>`;
+    $("playerCareerDrillStatus").textContent=p.combineComplete?`All four events completed. Your combine grade is ${estimatedDraftGrade(p)}.`:`${tests.filter(test=>Number.isFinite(p.combine.results[test.id])).length} of 4 events complete.`;
+    $("careerDrillResultBack").addEventListener("click",()=>{activeCareerDrillId=null;renderCombine();showCareerScreen("playerCareerCombineScreen");});
+  }
+  function startCareerDrill(id) {
+    if (!save) return;
+    const test=careerDrillList(save.player.position).find(item=>item.id===id);
+    if (!test) return;
+    clearCareerDrillTimers(); activeCareerDrillId=id;
+    $("playerCareerDrillTitle").textContent=test.name.toUpperCase();
+    $("playerCareerDrillInstructions").textContent=test.description;
+    $("playerCareerDrillPosition").textContent=posInfo[save.player.position].label;
+    $("playerCareerDrillProgress").textContent=`${careerDrillList(save.player.position).filter(item=>Number.isFinite(save.player.combine?.results?.[item.id])).length} / 4 EVENTS COMPLETE`;
+    $("playerCareerDrillStatus").textContent="Get ready. The event begins after the countdown.";
+    $("playerCareerDrillStage").innerHTML="<p>Get ready for your combine event.</p>";
+    showCareerScreen("playerCareerDrillScreen");
+    let count=3; $("playerCareerDrillCountdown").textContent=String(count);
+    const counter=drillEvery(()=>{
+      count--;
+      if (count>0) $("playerCareerDrillCountdown").textContent=String(count);
+      else {
+        stopDrillInterval(counter); $("playerCareerDrillCountdown").textContent="GO!";
+        drillAfter(()=>{ $("playerCareerDrillCountdown").textContent=""; launchCareerDrill(id); },450);
+      }
+    },1000);
+  }
+  function launchCareerDrill(id) {
+    if (!save || activeCareerDrillId!==id) return;
+    const p=save.player;
+    if(id==="dash") return launchDashDrill();
+    if(id==="accuracy") return launchAccuracyDrill();
+    if(id==="pocket") return launchPocketDrill();
+    if(id==="decision") return launchDecisionDrill();
+    if(id==="catches") return launchCatchingDrill();
+    if(id==="routes") return launchRouteDrill();
+    if(id==="contested") return launchContestedDrill();
+    if(id==="coverage") return launchCoverageDrill();
+    if(id==="reaction") return launchReactionDrill();
+    if(id==="balltrack") return launchBallTrackingDrill();
+  }
+
+  function launchDashDrill() {
+    const stage=$("playerCareerDrillStage");
+    stage.innerHTML=`<h3>40-YARD DASH</h3><p>Alternate LEFT and RIGHT steps. Repeating the same side will not move your runner. Sprint for seven seconds.</p><div class="careerDashTrack"><div id="careerDashRunner" class="careerDashRunner">🏃</div></div><div style="text-align:center;color:#ffe08a;font-weight:900" id="careerDashReadout">STEPS: 0 • TIME: 7.0</div><div class="careerDrillButtonRow"><button class="careerDrillButton careerDashStep" id="careerDashLeft">◀ LEFT</button><button class="careerDrillButton careerDashStep" id="careerDashRight">RIGHT ▶</button></div>`;
+    let steps=0,last="",timeLeft=7;
+    const tap=dir=>{if(timeLeft<=0||last===dir)return;last=dir;steps++;const runner=$("careerDashRunner");if(runner)runner.style.left=`${Math.min(90,4+steps*4.6)}%`;const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;};
+    $("careerDashLeft").addEventListener("click",()=>tap("L")); $("careerDashRight").addEventListener("click",()=>tap("R"));
+    setCareerDrillKeys(e=>{if(["ArrowLeft","a","A"].includes(e.key)){e.preventDefault();tap("L");}else if(["ArrowRight","d","D"].includes(e.key)){e.preventDefault();tap("R");}});
+    const timer=drillEvery(()=>{timeLeft=Math.max(0,timeLeft-.1);const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;if(timeLeft<=0){stopDrillInterval(timer);const score=clampScore(38+steps*3.2);const time=Math.max(4.25,5.85-steps*.075).toFixed(2);finishCareerDrill(score,`40-yard time: ${time} seconds. You completed ${steps} alternating steps.`);}},100);
+  }
+
+  function launchAccuracyDrill() {
+    const stage=$("playerCareerDrillStage");
+    stage.innerHTML=`<h3>THROWING ACCURACY • 8 THROWS</h3><p>Start dragging from the quarterback marker. Point toward the target and release. A longer arrow means more power; aim for the target ring.</p><div class="careerDrillField"><svg id="careerAccuracySvg" class="careerDrillSvg" viewBox="0 0 800 420"><defs><marker id="careerThrowArrow" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#ffe08a"/></marker></defs><g stroke="rgba(255,255,255,.5)" stroke-width="2"><path d="M100 0V420 M200 0V420 M300 0V420 M400 0V420 M500 0V420 M600 0V420 M700 0V420" stroke-dasharray="8 10"/></g><circle cx="95" cy="210" r="28" fill="#f0cf6a" stroke="#fff" stroke-width="4"/><text x="95" y="216" font-size="20" text-anchor="middle" fill="#152433" font-weight="900">QB</text><circle id="careerAccuracyTargetOuter" cx="610" cy="210" r="38" fill="none" stroke="#e7cc69" stroke-width="5"/><circle id="careerAccuracyTargetInner" cx="610" cy="210" r="14" fill="#e7cc69"/><line id="careerAccuracyArrow" x1="95" y1="210" x2="95" y2="210" stroke="#ffe08a" stroke-width="7" marker-end="url(#careerThrowArrow)"/><circle id="careerAccuracyBall" cx="95" cy="210" r="9" fill="#fff" opacity="0"/></svg></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerAccuracyReadout">THROW 1 OF 8 • HITS 0</div>`;
+    const svg=$("careerAccuracySvg"), arrow=$("careerAccuracyArrow"), targetOuter=$("careerAccuracyTargetOuter"), targetInner=$("careerAccuracyTargetInner"), ball=$("careerAccuracyBall");
+    let tx=600,ty=210,throwNo=0,points=0,dragging=false,aim={x:360,y:210};
+    const nextTarget=()=>{tx=randomInt(420,720);ty=randomInt(65,355);targetOuter.setAttribute("cx",tx);targetOuter.setAttribute("cy",ty);targetInner.setAttribute("cx",tx);targetInner.setAttribute("cy",ty);};
+    const coords=e=>{const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*800,y:(e.clientY-r.top)/r.height*420};};
+    svg.addEventListener("pointerdown",e=>{const c=coords(e);if(Math.hypot(c.x-95,c.y-210)<75){dragging=true;svg.setPointerCapture?.(e.pointerId);aim=c;arrow.setAttribute("x2",c.x);arrow.setAttribute("y2",c.y);}});
+    svg.addEventListener("pointermove",e=>{if(!dragging)return;aim=coords(e);arrow.setAttribute("x2",aim.x);arrow.setAttribute("y2",aim.y);});
+    svg.addEventListener("pointerup",e=>{if(!dragging)return;dragging=false;aim=coords(e);const dx=aim.x-95,dy=aim.y-210;const length=Math.hypot(dx,dy);if(length<70){arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);return;}const endX=Math.max(100,Math.min(790,95+dx)),endY=Math.max(5,Math.min(415,210+dy));const distance=Math.hypot(endX-tx,endY-ty);const earned=distance<28?12:distance<55?10:distance<85?7:distance<125?4:0;points+=earned;throwNo++;ball.setAttribute("cx",endX);ball.setAttribute("cy",endY);ball.setAttribute("opacity","1");$("careerAccuracyReadout").textContent=`THROW ${throwNo} OF 8 • LAST THROW ${earned} PTS • TOTAL ${points}`;if(throwNo>=8){finishCareerDrill(points/96*100,`You scored ${points} points out of 96 possible across eight throws.`);return;}drillAfter(()=>{ball.setAttribute("opacity","0");arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);nextTarget();$("careerAccuracyReadout").textContent=`THROW ${throwNo+1} OF 8 • TOTAL ${points}`;},450);});
+    nextTarget();
+  }
+
+  function launchPocketDrill() {
+    const stage=$("playerCareerDrillStage");
+    let qx=18,qy=50,rep=0,total=0,open=0,rushers=[];
+    const makeRep=()=>{open=randomInt(0,2);rushers=[{x:42+randomInt(-4,7),y:24+randomInt(-7,12)},{x:49+randomInt(-5,7),y:73+randomInt(-9,9)},{x:66+randomInt(-7,4),y:48+randomInt(-10,10)}];draw();};
+    const draw=()=>{
+      stage.innerHTML=`<h3>MOVING-POCKET THROWS • PLAY ${rep+1} OF 5</h3><p>Move the quarterback with the arrow keys. Avoid the red rushers, read the coverage, and select the open receiver.</p><div class="careerDrillField" style="aspect-ratio:16/8.5"><div class="careerDrillRunner" style="left:${qx}%;top:${qy}%">QB</div>${rushers.map(r=>`<div class="careerDrillRusher" style="left:${r.x}%;top:${r.y}%">DL</div>`).join("") }<div style="position:absolute;right:3%;top:12%;color:white;font-size:11px;font-weight:900">DOWNFIELD</div></div><div class="careerDrillButtonRow">${[0,1,2].map(i=>`<button class="careerDrillReceiver ${i===open?"":"covered"}" data-target="${i}"><span>🏈</span>RECEIVER ${String.fromCharCode(65+i)}<small>${i===open?"OPEN":"COVERED"}</small></button>`).join("")}</div><div style="text-align:center;color:#ffe08a;font-weight:1000">COMPLETED THROWS: ${rep} / 5 • POINTS: ${total}</div>`;
+      stage.querySelectorAll("[data-target]").forEach(button=>button.addEventListener("click",()=>{const target=Number(button.dataset.target);const nearest=Math.min(...rushers.map(r=>Math.hypot(r.x-qx,r.y-qy)));let earned=target===open?12:0;earned+=nearest>25?8:nearest>17?5:nearest>10?2:0;total+=earned;rep++;if(rep>=5){finishCareerDrill(total/100*100,`You completed five pocket throws and earned ${total} points out of 100.`);return;}makeRep();}));
+    };
+    makeRep();
+    setCareerDrillKeys(e=>{const step=3.5;let changed=true;if(e.key==="ArrowLeft")qx=Math.max(5,qx-step);else if(e.key==="ArrowRight")qx=Math.min(88,qx+step);else if(e.key==="ArrowUp")qy=Math.max(7,qy-step);else if(e.key==="ArrowDown")qy=Math.min(92,qy+step);else changed=false;if(changed){e.preventDefault();draw();}});
+  }
+
+  function launchDecisionDrill() {
+    let rep=0,correct=0,open=0,timeout=null;
+    const draw=()=>{
+      open=randomInt(0,2);
+      $("playerCareerDrillStage").innerHTML=`<h3>READ THE DEFENSE • PLAY ${rep+1} OF 8</h3><p>One receiver has beaten coverage. Find the open target before the defense closes.</p><div class="careerDrillButtonRow">${[0,1,2].map(i=>`<button class="careerDrillReceiver ${i===open?"":"covered"}" data-read="${i}"><span>${i===0?"A":i===1?"B":"C"}</span>RECEIVER ${String.fromCharCode(65+i)}<small>${i===open?"FREE RELEASE":"DEFENDER ON ROUTE"}</small></button>`).join("")}</div><div style="text-align:center;color:#ffe08a;font-weight:1000">CORRECT READS: ${correct} / 8</div>`;
+      $("playerCareerDrillStage").querySelectorAll("[data-read]").forEach(button=>button.addEventListener("click",()=>answer(Number(button.dataset.read))));
+      timeout=drillAfter(()=>next(false),2600);
+    };
+    const answer=choice=>{if(timeout){clearTimeout(timeout);careerDrillTimeouts.delete(timeout);timeout=null;}next(choice===open);};
+    const next=right=>{if(right)correct++;rep++;if(rep>=8){finishCareerDrill(correct/8*100,`You made ${correct} correct reads out of eight plays.`);return;}draw();};
+    draw();
+  }
+
+  function launchCatchingDrill() {
+    let rep=0,hits=0;
+    const next=()=>{
+      if(rep>=10){finishCareerDrill(hits/10*100,`You caught ${hits} of 10 passes.`);return;}
+      const x=randomInt(12,85),y=randomInt(12,80);
+      $("playerCareerDrillStage").innerHTML=`<h3>CATCHING • BALL ${rep+1} OF 10</h3><p>Click the football before the 1.5-second window closes.</p><div class="careerDrillField"><button id="careerCatchBall" class="careerDrillBall" style="left:${x}%;top:${y}%">🏈</button><div style="position:absolute;left:10px;bottom:10px;color:white;font-weight:900">CATCHES: ${hits} / 10</div></div>`;
+      let caught=false;
+      const miss=drillAfter(()=>{if(caught)return;rep++;next();},1500);
+      $("careerCatchBall").addEventListener("click",()=>{if(caught)return;caught=true;clearTimeout(miss);careerDrillTimeouts.delete(miss);hits++;rep++;next();});
+    };
+    next();
+  }
+
+  function launchRouteDrill() {
+    const pts=[{x:95,y:330},{x:240,y:330},{x:240,y:215},{x:430,y:215},{x:430,y:85},{x:705,y:85}];
+    let x=95,y=330,wp=1,hits=0,preview=true,remaining=18,trace=[{x,y}];
+    const draw=()=>{
+      const line=pts.map(p=>`${p.x},${p.y}`).join(" ");
+      const traced=trace.map(p=>`${p.x},${p.y}`).join(" ");
+      $("playerCareerDrillStage").innerHTML=`<h3>ROUTE RUNNING • ${preview?"MEMORIZE THE ROUTE":"RUN THE ROUTE"}</h3><p>${preview?"Study the yellow route. It disappears in three seconds.":"Use the arrow keys to follow the route from the start to the finish."} • WAYPOINTS ${hits} / 5</p><div class="careerDrillField"><svg id="careerRouteSvg" class="careerDrillSvg" viewBox="0 0 800 420"><polyline points="${preview?line:traced}" fill="none" stroke="${preview?"#ffe08a":"#f5f5f5"}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${preview?"":"10 8"}" opacity="${preview?".9":".65"}"/><circle cx="95" cy="330" r="18" fill="#e8e8e8" stroke="#122" stroke-width="4"/><circle cx="705" cy="85" r="24" fill="#f1cf6c" stroke="#fff" stroke-width="4"/><circle id="careerRouteRunner" cx="${x}" cy="${y}" r="17" fill="#1982bd" stroke="#fff" stroke-width="4"/></svg></div><div style="text-align:center;color:#ffe08a;font-weight:1000">TIME LEFT: ${remaining.toFixed(1)}s</div>`;
+    };
+    const move=e=>{if(preview)return;const map={ArrowLeft:[-13,0],ArrowRight:[13,0],ArrowUp:[0,-13],ArrowDown:[0,13]};const d=map[e.key];if(!d)return;e.preventDefault();x=Math.max(25,Math.min(775,x+d[0]));y=Math.max(25,Math.min(395,y+d[1]));trace.push({x,y});if(wp<pts.length&&Math.hypot(x-pts[wp].x,y-pts[wp].y)<42){hits++;wp++;if(wp>=pts.length){finishCareerDrill(hits/5*100,`You reached all ${hits} route landmarks.`);return;}}const dot=$("careerRouteRunner");if(dot){dot.setAttribute("cx",x);dot.setAttribute("cy",y);}const poly=$("careerRouteSvg")?.querySelector("polyline");if(poly)poly.setAttribute("points",trace.map(p=>`${p.x},${p.y}`).join(" "));const status=$("playerCareerDrillStage").querySelector("p");if(status)status.textContent=`Follow the route using the arrow keys. Waypoints: ${hits} / 5.`;};
+    draw();
+    drillAfter(()=>{preview=false;draw();setCareerDrillKeys(move);const timer=drillEvery(()=>{remaining=Math.max(0,remaining-.1);const read=$("playerCareerDrillStage").querySelector("p");if(read)read.textContent=`Follow the route using the arrow keys. Waypoints: ${hits} / 5. Time: ${remaining.toFixed(1)}s.`;if(remaining<=0){stopDrillInterval(timer);finishCareerDrill(hits/5*100,`You reached ${hits} of five route landmarks.`);}},100);},3000);
+  }
+
+  function launchContestedDrill() {
+    let rep=0,hits=0,x=0,runTimer=null;
+    const draw=()=>{
+      $("playerCareerDrillStage").innerHTML=`<h3>CONTESTED CATCHES • PASS ${rep+1} OF 8</h3><p>Watch the football move across the lane. Press CATCH when it reaches the highlighted window.</p><div class="careerDrillTrack"><div class="catchZone"></div><div id="careerContestedBall" class="movingBall"></div></div><div style="text-align:center;color:#ffe08a;font-weight:1000">CAUGHT: ${hits} / 8</div><div class="careerDrillButtonRow"><button class="careerDrillButton" id="careerContestedCatch">CATCH THE BALL</button></div>`;
+      x=0;const ball=$("careerContestedBall");
+      runTimer=drillEvery(()=>{x+=2.6;if(ball)ball.style.left=`${x}%`;if(x>=100){stopDrillInterval(runTimer);rep++;if(rep>=8)finishCareerDrill(hits/8*100,`You made ${hits} of eight contested catches.`);else draw();}},55);
+      $("careerContestedCatch").addEventListener("click",()=>{if(x>=40&&x<=60)hits++;stopDrillInterval(runTimer);rep++;if(rep>=8)finishCareerDrill(hits/8*100,`You made ${hits} of eight contested catches.`);else draw();});
+    };
+    draw();
+  }
+
+  function launchReactionDrill() {
+    let trial=0,times=[],falseStarts=0,greenAt=0,green=false,expired=null,greenWait=null;
+    const clearReactionTimers=()=>{
+      if(expired){clearTimeout(expired);careerDrillTimeouts.delete(expired);expired=null;}
+      if(greenWait){clearTimeout(greenWait);careerDrillTimeouts.delete(greenWait);greenWait=null;}
+    };
+    const next=()=>{
+      clearReactionTimers();
+      if(trial>=5){const avg=times.length?times.reduce((a,b)=>a+b,0)/times.length:1500;const speed=clampScore(100-Math.max(0,avg-180)*.12);const score=speed*(times.length/5);finishCareerDrill(score,`Average reaction: ${times.length?Math.round(avg):"no valid reactions"} ms. False starts: ${falseStarts}.`);return;}
+      green=false;
+      $("playerCareerDrillStage").innerHTML=`<h3>REACTION TIME • ATTEMPT ${trial+1} OF 5</h3><p>Keep your hand ready. The button starts RED. Click only when it turns GREEN.</p><div class="careerDrillButtonRow"><button id="careerReactionButton" class="careerDrillReactionButton">WAIT FOR GREEN</button></div><div style="text-align:center;color:#ffe08a;font-weight:1000">VALID REACTIONS: ${times.length} / 5 • FALSE STARTS: ${falseStarts}</div>`;
+      const button=$("careerReactionButton");
+      button.addEventListener("click",()=>{
+        if(!green){clearReactionTimers();falseStarts++;trial++;button.disabled=true;button.textContent="FALSE START";drillAfter(next,550);return;}
+        const ms=Date.now()-greenAt;times.push(ms);trial++;green=false;clearReactionTimers();button.disabled=true;button.textContent=`${ms} ms`;drillAfter(next,550);
+      });
+      greenWait=drillAfter(()=>{greenWait=null;green=true;greenAt=Date.now();button.classList.add("go");button.textContent="GO! CLICK NOW";expired=drillAfter(()=>{expired=null;if(!green)return;green=false;trial++;button.disabled=true;button.textContent="TOO SLOW";drillAfter(next,550);},1700);},randomInt(900,2400));
+    };
+    next();
+  }
+
+  function launchCoverageDrill() {
+    let cb={x:22,y:52},wr={x:34,y:52},target=0,covered=0,frames=0,seconds=12;
+    const route=[{x:55,y:22},{x:76,y:72},{x:43,y:14},{x:85,y:42},{x:64,y:88},{x:90,y:18},{x:48,y:55}];
+    const draw=()=>{$("playerCareerDrillStage").innerHTML=`<h3>MIRROR THE RECEIVER • 12 SECONDS</h3><p>Use the arrow keys to move your cornerback. Stay within a short distance of the receiver as the AI runs a changing route.</p><div class="careerDrillField"><div class="careerDrillRunner" id="careerCoverWR" style="left:${wr.x}%;top:${wr.y}%">WR</div><div class="careerDrillDefender" id="careerCoverCB" style="left:${cb.x}%;top:${cb.y}%">CB</div></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerCoverageReadout">COVERAGE: 0% • TIME: 12.0s</div>`;};
+    draw();
+    setCareerDrillKeys(e=>{const d={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];if(!d)return;e.preventDefault();cb.x=Math.max(3,Math.min(97,cb.x+d[0]));cb.y=Math.max(3,Math.min(97,cb.y+d[1]));const el=$("careerCoverCB");if(el){el.style.left=cb.x+"%";el.style.top=cb.y+"%";}});
+    let rem=12;
+    const timer=drillEvery(()=>{
+      const point=route[target];const dx=point.x-wr.x,dy=point.y-wr.y,dist=Math.hypot(dx,dy);if(dist<2.7)target=(target+1)%route.length;else{wr.x+=dx/dist*2.7;wr.y+=dy/dist*2.7;}
+      const w=$("careerCoverWR");if(w){w.style.left=wr.x+"%";w.style.top=wr.y+"%";}
+      if(Math.hypot(cb.x-wr.x,cb.y-wr.y)<16)covered++;frames++;rem=Math.max(0,rem-.08);
+      const read=$("careerCoverageReadout");if(read)read.textContent=`COVERAGE: ${Math.round(covered/frames*100)}% • TIME: ${rem.toFixed(1)}s`;
+      if(rem<=0){stopDrillInterval(timer);finishCareerDrill(covered/frames*100,`You stayed within coverage distance for ${Math.round(covered/frames*100)}% of the route.`);}
+    },80);
+  }
+
+  function launchBallTrackingDrill() {
+    const stage=$("playerCareerDrillStage");
+    stage.innerHTML=`<h3>BALL TRACKING • FIVE HIGH PASSES</h3><p>Move your mouse or finger to keep the pointer on the football as it travels through the air. Stay with it for all five passes.</p><div id="careerBallTrackField" class="careerDrillField"><div id="careerTrackBall" class="careerDrillBall" style="left:12%;top:50%">🏈</div><div id="careerTrackPointer" style="position:absolute;left:12%;top:50%;width:24px;height:24px;border:2px dashed #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></div></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerBallTrackReadout">PASSES: 0 / 5 • TRACKING: 0%</div>`;
+    const field=$("careerBallTrackField");let pointer={x:-1000,y:-1000},frame=0,tracked=0,pass=0;
+    const move=e=>{const r=field.getBoundingClientRect();pointer={x:(e.clientX-r.left)/r.width*800,y:(e.clientY-r.top)/r.height*420};const p=$("careerTrackPointer");if(p){p.style.left=(pointer.x/800*100)+"%";p.style.top=(pointer.y/420*100)+"%";}};
+    field.addEventListener("pointermove",move);
+    let t=0;
+    const timer=drillEvery(()=>{
+      t+=.055;const phase=(t%2.2)/2.2;const bx=80+phase*650,by=210+Math.sin(phase*Math.PI*2)*115;const ball=$("careerTrackBall");if(ball){ball.style.left=(bx/800*100)+"%";ball.style.top=(by/420*100)+"%";}
+      if(Math.hypot(pointer.x-bx,pointer.y-by)<58)tracked++;frame++;
+      const newPass=Math.floor(t/2.2);if(newPass>pass){pass=Math.min(5,newPass);if(pass>=5){stopDrillInterval(timer);finishCareerDrill(tracked/Math.max(1,frame)*100,`You tracked the football for ${Math.round(tracked/Math.max(1,frame)*100)}% of its flight time.`);return;}}
+      const read=$("careerBallTrackReadout");if(read)read.textContent=`PASSES: ${pass+1} / 5 • TRACKING: ${Math.round(tracked/Math.max(1,frame)*100)}%`;
+    },55);
+  }
+
   function generateDraft() {
     if (!save||!save.player.combineComplete) return;
     const p=save.player;
@@ -13497,9 +13784,9 @@ window.addEventListener("online", () => {
   $("continuePlayerCareerButton").addEventListener("click",continueCareer);
   $("playerCareerCreateBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
   $("createPlayerCareerConfirmButton").addEventListener("click",makeNewPlayer);
-  $("playerCareerRunCombineButton").addEventListener("click",runCombine);
   $("playerCareerAdvanceDraftButton").addEventListener("click",generateDraft);
   $("playerCareerCombineBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
+  $("playerCareerDrillBackButton").addEventListener("click",()=>{clearCareerDrillTimers();activeCareerDrillId=null;renderCombine();showCareerScreen("playerCareerCombineScreen");});
   $("playerCareerDraftContinueButton").addEventListener("click",()=>{renderCareerHub();showCareerScreen("playerCareerHubScreen");});
   $("playerCareerContinueToSeasonButton").addEventListener("click",()=>{$("playerCareerHubMessage").textContent="Your player has been drafted and is ready for the first pro-season update. Weekly game integration is the next development stage.";});
   $("playerCareerHubBackButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
@@ -13565,7 +13852,7 @@ window.addEventListener("online", () => {
 <script>
 (() => {
   // Keep Player Career panels hidden whenever another primary mode is opened.
-  const careerScreenIds=["playerCareerMenuScreen","playerCareerCreateScreen","playerCareerCombineScreen","playerCareerDraftScreen","playerCareerHubScreen"];
+  const careerScreenIds=["playerCareerMenuScreen","playerCareerCreateScreen","playerCareerCombineScreen","playerCareerDrillScreen","playerCareerDraftScreen","playerCareerHubScreen"];
   const hideCareerPanels=()=>careerScreenIds.forEach(id=>{const el=document.getElementById(id);if(el)el.style.display="none";});
   document.getElementById("fullGameModeButton")?.addEventListener("click",hideCareerPanels);
   document.getElementById("oneDriveModeButton")?.addEventListener("click",hideCareerPanels);
