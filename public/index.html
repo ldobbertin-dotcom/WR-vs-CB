@@ -2182,6 +2182,21 @@ button:disabled {
 .franchiseDraftProspectTop span:first-child { color:#f2d06b; font-weight:1000; }
 .franchiseDraftOverallRange { color:#f2d06b !important; font-size:13px !important; font-weight:1000; }
 .franchiseDraftProspect button { width:100%; margin-top:9px; }
+.franchiseDraftSortBar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:10px 0 12px; padding:10px; border:1px solid #3a566b; border-radius:9px; background:#102333; }
+.franchiseDraftSortBar label { color:#f2d06b; font-size:10px; font-weight:1000; letter-spacing:.6px; }
+.franchiseDraftSortBar select { min-width:170px; padding:8px 10px; border:1px solid #6a8295; border-radius:7px; background:#f4f7fa; color:#172a38; font-weight:800; }
+.franchiseDraftProspectMeta { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 5px; }
+.franchiseDraftProspectMeta span { padding:4px 6px; border-radius:5px; background:#263f51; color:#d8e5ed; font-size:9px; font-weight:900; }
+.franchiseDraftStoryline { margin:7px 0 2px; color:#d5e2eb; font-size:10px; line-height:1.45; min-height:30px; }
+.franchiseHeadlineList { display:grid; gap:11px; margin-top:14px; }
+.franchiseHeadlineCard { padding:15px; border:1px solid #405c70; border-left:4px solid #c9a344; border-radius:9px; background:linear-gradient(145deg,#1a3549,#102332); text-align:left; }
+.franchiseHeadlineTop { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:7px; }
+.franchiseHeadlineCategory { color:#f2d06b; font-size:10px; font-weight:1000; letter-spacing:.8px; }
+.franchiseHeadlineDate { color:#9fb4c4; font-size:10px; }
+.franchiseHeadlineCard h4 { margin:0 0 6px; color:#fff; font-size:15px; line-height:1.35; }
+.franchiseHeadlineCard p { margin:0; color:#c4d3de; font-size:12px; line-height:1.55; }
+.franchiseHeadlineLive { border-left-color:#65b7e8; }
+.franchiseHeadlineLive .franchiseHeadlineCategory { color:#8fd1ff; }
 @media(max-width:760px) { .franchiseTrainingSelectors { grid-template-columns:1fr; } .franchiseDraftTeamGrid,.franchiseDraftProspectGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .franchiseRecordSection { margin: 18px 0 24px; }
 .franchiseRecordSection > h3 { margin: 0 0 8px; color: #f2d06b; font-size: 15px; letter-spacing: .7px; }
@@ -2574,6 +2589,7 @@ button:disabled {
 
   <div class="franchiseHubTabs" role="tablist" aria-label="Franchise sections">
     <button class="franchiseHubTab active" type="button" data-franchise-view="overview" role="tab" aria-selected="true">OVERVIEW</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="headlines" role="tab" aria-selected="false">HEADLINES</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="training" role="tab" aria-selected="false">TRAINING</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
@@ -2611,6 +2627,12 @@ button:disabled {
       <span>TOP 8 MAKE PLAYOFFS</span>
       <span>5 STARTERS + BENCH</span>
     </div>
+  </section>
+
+  <section id="franchiseHeadlinesPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">LEAGUE HEADLINES</h3>
+    <p class="franchisePanelSubheading">Breaking stories from around the league, including the draft, combine standouts, game results, and your team's season.</p>
+    <div id="franchiseHeadlinesList" class="franchiseHeadlineList"></div>
   </section>
 
   <section id="franchiseRosterPanel" class="franchiseHubPanel" role="tabpanel" hidden>
@@ -4483,6 +4505,96 @@ function franchiseRandomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+const FRANCHISE_COLLEGES = [
+  "Wisconsin", "Michigan", "Ohio State", "Oregon", "USC", "Notre Dame", "Penn State", "Iowa",
+  "Alabama", "Georgia", "Florida State", "Clemson", "Texas", "Oklahoma", "LSU", "Tennessee",
+  "Michigan State", "UCLA", "Washington", "Miami", "Auburn", "Ole Miss", "Kansas State", "Purdue",
+  "North Carolina", "Arkansas", "Utah", "Nebraska", "Minnesota", "Missouri", "Louisville", "Arizona State"
+];
+let franchiseDraftPositionSort = "ALL";
+
+function escapeFranchiseHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+  }[character] || character));
+}
+
+function addFranchiseHeadline(save, category, title, detail, metadata = {}) {
+  if (!save) return null;
+  if (!Array.isArray(save.newsFeed)) save.newsFeed = [];
+  const headline = {
+    id: `news-${Number(save.season) || 1}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    season: Number(save.season) || 1,
+    week: Number(metadata.week ?? getFranchiseCurrentWeek(save)) || 1,
+    category: String(category || "LEAGUE"),
+    title: String(title || "League update"),
+    detail: String(detail || ""),
+    createdAt: new Date().toISOString()
+  };
+  save.newsFeed.unshift(headline);
+  save.newsFeed = save.newsFeed.slice(0, 60);
+  if (!save.viewedSections || typeof save.viewedSections !== "object") save.viewedSections = {};
+  const seasonKey = String(save.season || 1);
+  if (!save.viewedSections[seasonKey] || typeof save.viewedSections[seasonKey] !== "object") save.viewedSections[seasonKey] = {};
+  save.viewedSections[seasonKey].headlines = false;
+  return headline;
+}
+
+function ensureFranchiseHeadlineState(save) {
+  if (!save) return;
+  if (!Array.isArray(save.newsFeed)) save.newsFeed = [];
+  if (Number(save.headlinesVersion) >= 1) return;
+  if (!save.newsFeed.length) {
+    const team = FRANCHISE_TEAMS.find(item => item.id === save.teamId);
+    addFranchiseHeadline(save, "LEAGUE", "A new era begins across the league", `All 16 clubs are chasing the championship in Season ${Number(save.season) || 1}. ${team ? `${team.city} ${team.name} are preparing for the year ahead.` : "The season is ready to begin."}`);
+  }
+  save.headlinesVersion = 1;
+}
+
+function makeFranchiseProspectCollegeNote() {
+  const notes = [
+    "A three-year starter with a reputation for showing up in big games.",
+    "A team captain who became one of the leaders of the locker room.",
+    "Coming off a breakout season that put the prospect on the national radar.",
+    "A reliable multi-year contributor who improved every season.",
+    "A high-energy playmaker who became a fan favorite on campus.",
+    "A productive starter with plenty of experience against top competition."
+  ];
+  return notes[franchiseRandomInt(0, notes.length - 1)];
+}
+
+function makeFranchiseCombineStoryline(position, rank, total) {
+  const label = position === "QB" ? "quarterbacks" : position === "WR" ? "wide receivers" : "cornerbacks";
+  if (rank === 1) return `Combine standout: ranked No. 1 among ${total} ${label}.`;
+  if (rank === 2) return `A top-two ${position} after an impressive combine performance.`;
+  if (rank <= 3) return `A top-three ${position} in this year's combine group.`;
+  if (rank === total) return `A developmental prospect who will look to improve after ranking ${rank} of ${total} ${label}.`;
+  return `Currently ranked ${rank} of ${total} ${label} in the combine results.`;
+}
+
+function ensureFranchiseDraftProspectMetadata(save) {
+  const state = save?.draftState;
+  if (!state || !Array.isArray(state.prospects) || Number(state.storylinesVersion) >= 1) return;
+  state.prospects.forEach(prospect => {
+    if (!prospect.college) prospect.college = FRANCHISE_COLLEGES[franchiseRandomInt(0, FRANCHISE_COLLEGES.length - 1)];
+    if (!prospect.collegeNote) prospect.collegeNote = makeFranchiseProspectCollegeNote();
+    if (!Number.isFinite(Number(prospect.combineScore))) prospect.combineScore = franchiseRandomInt(60, 99);
+  });
+  ["QB", "WR", "CB"].forEach(position => {
+    const group = state.prospects.filter(player => player.position === position).sort((a, b) => b.combineScore - a.combineScore);
+    group.forEach((player, index) => {
+      player.combineRank = index + 1;
+      player.combineTotal = group.length;
+      player.combineStoryline = makeFranchiseCombineStoryline(position, index + 1, group.length);
+    });
+  });
+  state.storylinesVersion = 1;
+  const leaders = ["QB", "WR", "CB"].map(position => state.prospects.filter(player => player.position === position).sort((a, b) => a.combineRank - b.combineRank)[0]).filter(Boolean);
+  leaders.forEach(leader => {
+    addFranchiseHeadline(save, "COMBINE WATCH", `${leader.name} leads the ${leader.position} combine rankings`, `${leader.college} prospect ranked No. 1 among ${leader.combineTotal} ${leader.position}s at the combine. ${leader.collegeNote}`);
+  });
+}
+
 function calculateFranchiseOverall(position, ratings) {
   const weights = FRANCHISE_OVERALL_WEIGHTS[position];
   if (!weights || !ratings) return 70;
@@ -4606,6 +4718,8 @@ function ensureFranchisePlayerRatings(save) {
   }
   if (!Array.isArray(save.trainingHistory)) save.trainingHistory = [];
   if (!save.trainingSessions || typeof save.trainingSessions !== "object") save.trainingSessions = {};
+  ensureFranchiseHeadlineState(save);
+  ensureFranchiseDraftProspectMetadata(save);
   if (!Array.isArray(save.draftHistory)) save.draftHistory = [];
   rebalanceFranchisePotential(save);
   ensureFranchiseLineups(save);
@@ -4882,6 +4996,8 @@ function loadFranchiseSave() {
       trainingSessions: saved.trainingSessions && typeof saved.trainingSessions === "object" ? saved.trainingSessions : {},
       lastTrainingPlayerId: saved.lastTrainingPlayerId || null,
       viewedSections: saved.viewedSections && typeof saved.viewedSections === "object" ? saved.viewedSections : {},
+      newsFeed: Array.isArray(saved.newsFeed) ? saved.newsFeed : [],
+      headlinesVersion: Number(saved.headlinesVersion) || 0,
       potentialBalanceVersion: Number(saved.potentialBalanceVersion) || 0,
       draftHistory: Array.isArray(saved.draftHistory) ? saved.draftHistory : [],
       draftState: saved.draftState && typeof saved.draftState === "object" ? saved.draftState : null,
@@ -5659,6 +5775,9 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
     opponentScore: teamBScore,
     recap: game.recap
   };
+  const playoffTeam = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.teamId);
+  const playoffOpponent = FRANCHISE_TEAMS.find(item => item.id === matchInfo.opponentId);
+  addFranchiseHeadline(activeFranchise, "PLAYOFFS", `${activeFranchise.lastResult.result}: ${playoffTeam ? `${playoffTeam.city} ${playoffTeam.name}` : "Your team"} in the ${round.name}`, `${teamAScore}-${teamBScore}${playoffOpponent ? ` against ${playoffOpponent.city} ${playoffOpponent.name}` : ""}. ${game.winnerId === activeFranchise.teamId ? "The win keeps the championship dream alive." : "The result ends the team's postseason run."}`, { week: matchInfo.week });
 
   const saved = saveFranchiseSave(activeFranchise);
   matchInfo.completed = true;
@@ -5706,6 +5825,9 @@ function recordFranchiseMatchResult(data) {
     opponentScore: teamBScore,
     recap: game.recap
   };
+  const userTeamForNews = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.teamId);
+  const opponentForNews = FRANCHISE_TEAMS.find(item => item.id === match.opponentId);
+  addFranchiseHeadline(activeFranchise, "WEEKLY RECAP", `${userTeamForNews ? `${userTeamForNews.city} ${userTeamForNews.name}` : "Your team"} ${tied ? "finish in a tie" : userWon ? "earn a win" : "take a loss"}`, `${teamAScore}-${teamBScore}${opponentForNews ? ` against ${opponentForNews.city} ${opponentForNews.name}` : ""}. ${game.recap?.summary || "The result has been added to the league standings."}`, { week: match.week });
 
   const saved = saveFranchiseSave(activeFranchise);
   match.completed = true;
@@ -7220,17 +7342,46 @@ function createFranchiseDraftState(save) {
       },
       age: franchiseRandomInt(20, 22),
       isRookie: true,
-      draftYear: save.season + 1
+      draftYear: save.season + 1,
+      college: FRANCHISE_COLLEGES[franchiseRandomInt(0, FRANCHISE_COLLEGES.length - 1)],
+      collegeNote: makeFranchiseProspectCollegeNote(),
+      combineScore: franchiseRandomInt(60, 99)
     };
   });
-  return {
+
+  ["QB", "WR", "CB"].forEach(position => {
+    const group = prospects.filter(player => player.position === position)
+      .sort((a, b) => b.combineScore - a.combineScore);
+    group.forEach((player, index) => {
+      player.combineRank = index + 1;
+      player.combineTotal = group.length;
+      player.combineStoryline = makeFranchiseCombineStoryline(position, index + 1, group.length);
+    });
+  });
+
+  const state = {
     season: save.season + 1,
     order,
     prospects,
     picks: [],
     complete: false,
+    storylinesVersion: 1,
     createdAt: new Date().toISOString()
   };
+  ensureFranchiseHeadlineState(save);
+  ["QB", "WR", "CB"].forEach(position => {
+    const leader = prospects.filter(player => player.position === position).sort((a, b) => a.combineRank - b.combineRank)[0];
+    if (leader) {
+      const positionName = position === "QB" ? "quarterback" : position === "WR" ? "wide receiver" : "cornerback";
+      addFranchiseHeadline(save, "COMBINE WATCH", `${leader.name} leads the ${positionName} combine rankings`, `${leader.college} prospect ${leader.name} finished No. 1 among ${leader.combineTotal} ${position}s at the combine. ${leader.collegeNote}`);
+    }
+  });
+  const topProspect = prospects.slice().sort((a, b) => b.overall - a.overall)[0];
+  if (topProspect) {
+    addFranchiseHeadline(save, "DRAFT PREVIEW", `${topProspect.name} is a name to watch in the upcoming draft`, `${topProspect.position} prospect from ${topProspect.college} enters draft season with an estimated overall range of ${topProspect.overallRange.low}-${topProspect.overallRange.high}.`);
+  }
+  addFranchiseHeadline(save, "DRAFT", `The Season ${state.season} draft board is open`, `Sixteen prospects are available, one for every team. Position-specific combine rankings and college backgrounds are now part of the draft conversation.`);
+  return state;
 }
 
 function getFranchiseDraftLowestPlayer(roster, position) {
@@ -7276,9 +7427,15 @@ function selectFranchiseDraftProspect(save, teamId, prospectId, isCpu = false) {
     position: prospect.position,
     overall: prospect.overall,
     potential: prospect.potential,
+    college: prospect.college || "Undeclared",
+    combineRank: prospect.combineRank || null,
+    combineTotal: prospect.combineTotal || null,
     isCpu: Boolean(isCpu),
     addedToBench: true
   });
+  const draftingTeam = FRANCHISE_TEAMS.find(item => item.id === teamId);
+  const positionName = prospect.position === "QB" ? "quarterback" : prospect.position === "WR" ? "wide receiver" : "cornerback";
+  addFranchiseHeadline(save, "DRAFT NIGHT", `${draftingTeam ? `${draftingTeam.city} ${draftingTeam.name}` : "A league team"} draft ${prospect.name}`, `${prospect.college || "College prospect"} ${positionName} goes at pick No. ${pickNumber}. The rookie was ranked No. ${prospect.combineRank || "—"} among ${prospect.combineTotal || "—"} ${prospect.position}s at the combine and joins the team's bench.`);
   state.complete = state.picks.length === state.order.length;
   return replacement;
 }
@@ -7343,7 +7500,14 @@ function renderFranchiseDraft(save) {
     </article>`;
   }).join("");
 
-  const prospectCards = state.prospects.map(prospect => {
+  const positionOrder = franchiseDraftPositionSort === "ALL"
+    ? ["QB", "WR", "CB"]
+    : [franchiseDraftPositionSort, ...["QB", "WR", "CB"].filter(position => position !== franchiseDraftPositionSort)];
+  const sortedProspects = state.prospects.slice().sort((a, b) => {
+    const groupDifference = positionOrder.indexOf(a.position) - positionOrder.indexOf(b.position);
+    return groupDifference || (Number(a.combineRank) || 99) - (Number(b.combineRank) || 99);
+  });
+  const prospectCards = sortedProspects.map(prospect => {
     const pick = state.picks.find(item => item.prospectId === prospect.id);
     const pickedTeam = pick ? FRANCHISE_TEAMS.find(item => item.id === pick.teamId) : null;
     const range = prospect.overallRange || {
@@ -7354,10 +7518,15 @@ function renderFranchiseDraft(save) {
     const statusText = pick
       ? `PICKED #${pick.pickNumber} • ${pickedTeam ? `${pickedTeam.city} ${pickedTeam.name}` : "TEAM"}`
       : "AVAILABLE";
+    const college = escapeFranchiseHtml(prospect.college || "Undeclared");
+    const collegeNote = escapeFranchiseHtml(prospect.collegeNote || "College prospect looking to make an impact at the next level.");
+    const storyline = escapeFranchiseHtml(prospect.combineStoryline || "A prospect to watch during draft season.");
     return `<article class="franchiseDraftProspect ${pick ? "drafted" : "available"}">
-      <div class="franchiseDraftProspectTop"><span>${prospect.position}</span><span>${statusText}</span></div>
-      <strong>${prospect.name}</strong>
+      <div class="franchiseDraftProspectTop"><span>${escapeFranchiseHtml(prospect.position)}</span><span>${escapeFranchiseHtml(statusText)}</span></div>
+      <strong>${escapeFranchiseHtml(prospect.name)}</strong>
       <span class="franchiseDraftOverallRange">EST. OVR ${range.low}-${range.high}</span>
+      <div class="franchiseDraftProspectMeta"><span>COLLEGE: ${college}</span><span>COMBINE: #${Number(prospect.combineRank) || "—"} OF ${Number(prospect.combineTotal) || "—"} ${escapeFranchiseHtml(prospect.position)}S</span></div>
+      <p class="franchiseDraftStoryline"><strong>${storyline}</strong> ${collegeNote}</p>
       <span>AGE ${prospect.age} • ${pick ? `SELECTED BY ${pickedTeam ? pickedTeam.name.toUpperCase() : "TEAM"}` : "ROOKIE PROSPECT"}</span>
       ${canSelect ? `<button type="button" data-franchise-draft-prospect-id="${prospect.id}">DRAFT PLAYER</button>` : ""}
     </article>`;
@@ -7365,7 +7534,13 @@ function renderFranchiseDraft(save) {
 
   board.innerHTML = `
     <div class="franchiseDraftBoardSection"><h4>LEAGUE DRAFT BOARD • ALL 16 TEAMS</h4><div class="franchiseDraftTeamGrid">${teamBoard}</div></div>
-    <div class="franchiseDraftBoardSection"><h4>ROOKIE PLAYER CARDS • ALL 16 PROSPECTS</h4><div class="franchiseDraftProspectGrid">${prospectCards}</div></div>`;
+    <div class="franchiseDraftBoardSection">
+      <h4>ROOKIE PLAYER CARDS • ALL 16 PROSPECTS</h4>
+      <div class="franchiseDraftSortBar"><label for="franchiseDraftPositionSort">SORT BY POSITION</label><select id="franchiseDraftPositionSort"><option value="ALL">ALL POSITIONS</option><option value="QB">QUARTERBACKS FIRST</option><option value="WR">WIDE RECEIVERS FIRST</option><option value="CB">CORNERBACKS FIRST</option></select></div>
+      <div class="franchiseDraftProspectGrid">${prospectCards}</div>
+    </div>`;
+  const sortSelect = document.getElementById("franchiseDraftPositionSort");
+  if (sortSelect) sortSelect.value = franchiseDraftPositionSort;
   startButton.disabled = !state.complete;
   startButton.textContent = state.complete ? `START SEASON ${save.season + 1}` : "COMPLETE THE DRAFT FIRST";
 }
@@ -7398,6 +7573,62 @@ function handleFranchiseDraftSelection(prospectId) {
     high: Math.min(99, replacement.playerIn.overall + 4)
   };
   document.getElementById("franchiseHubNotice").textContent = `You drafted ${replacement.playerIn.name} (${replacement.playerIn.position}, estimated ${draftedRange.low}-${draftedRange.high} OVR). The rookie has been added to your bench. The 16-team draft is complete.`;
+}
+
+function renderFranchiseHeadlines(save = activeFranchise) {
+  const container = document.getElementById("franchiseHeadlinesList");
+  if (!container || !save) return;
+  ensureFranchiseHeadlineState(save);
+  const team = FRANCHISE_TEAMS.find(item => item.id === save.teamId);
+  const standings = getFranchiseStandings(save);
+  const userStandingIndex = standings.findIndex(row => row.team.id === save.teamId);
+  const userStanding = userStandingIndex >= 0 ? standings[userStandingIndex] : null;
+  const liveItems = [];
+  if (userStanding && team) {
+    const rank = userStandingIndex + 1;
+    const playoffText = rank <= 8 ? "currently holding a playoff position" : "currently outside the playoff field";
+    liveItems.push({
+      category: "POWER WATCH",
+      title: `${team.city} ${team.name} sit No. ${rank} in the league standings`,
+      detail: `The team is ${userStanding.wins}-${userStanding.losses}-${userStanding.ties} and is ${playoffText}. The latest result and remaining schedule will shape the playoff race.`,
+      createdAt: new Date().toISOString(),
+      live: true
+    });
+  }
+  if (save.draftState && !save.draftState.complete) {
+    const nextTeamId = save.draftState.order?.[save.draftState.picks?.length || 0];
+    const onClock = FRANCHISE_TEAMS.find(item => item.id === nextTeamId);
+    const available = (save.draftState.prospects || []).filter(prospect => !(save.draftState.picks || []).some(pick => pick.prospectId === prospect.id));
+    const nextProspect = available.slice().sort((a, b) => b.overall - a.overall)[0];
+    liveItems.push({
+      category: "DRAFT TRACKER",
+      title: onClock ? `${onClock.city} ${onClock.name} are on the clock` : "The draft is underway",
+      detail: `${save.draftState.picks?.length || 0} of 16 picks have been made.${nextProspect ? ` ${nextProspect.name} (${nextProspect.position}, ${nextProspect.college}) is among the top remaining prospects.` : ""}`,
+      createdAt: new Date().toISOString(),
+      live: true
+    });
+  } else if (save.draftState?.complete && save.lastDraftSummary?.userPick) {
+    const rookie = save.lastDraftSummary.userPick;
+    liveItems.push({
+      category: "ROOKIE WATCH",
+      title: `${rookie.playerName} arrives as the newest ${team?.name || "team"} rookie`,
+      detail: `${rookie.position} from ${rookie.college || "college"} was selected with pick No. ${rookie.pickNumber}. The rookie starts on the bench, and the coaching staff can adjust the lineup in the Roster tab.`,
+      createdAt: save.draftState.createdAt || new Date().toISOString(),
+      live: true
+    });
+  }
+  const feed = [...(save.newsFeed || [])].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const renderCard = item => {
+    const date = item.createdAt ? new Date(item.createdAt) : null;
+    const dateLabel = date && !Number.isNaN(date.getTime())
+      ? date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+      : `SEASON ${item.season || save.season}`;
+    return `<article class="franchiseHeadlineCard ${item.live ? "franchiseHeadlineLive" : ""}">
+      <div class="franchiseHeadlineTop"><span class="franchiseHeadlineCategory">${escapeFranchiseHtml(item.category || "LEAGUE")}</span><time class="franchiseHeadlineDate">${escapeFranchiseHtml(dateLabel)}</time></div>
+      <h4>${escapeFranchiseHtml(item.title)}</h4><p>${escapeFranchiseHtml(item.detail)}</p>
+    </article>`;
+  };
+  container.innerHTML = [...liveItems, ...feed].map(renderCard).join("") || `<div class="franchiseOverviewCard">No headlines yet. Draft updates, game results, and league news will appear here throughout the season.</div>`;
 }
 
 function renderFranchiseHistory(team) {
@@ -7475,6 +7706,7 @@ function startNextFranchiseSeason() {
   save.gameLineups = {};
   save.trainingHistory = Array.isArray(save.trainingHistory) ? save.trainingHistory : [];
   save.season = nextSeason;
+  addFranchiseHeadline(save, "SEASON OPENER", `A fresh race begins: Season ${nextSeason} is here`, `${FRANCHISE_TEAMS.find(item => item.id === save.teamId)?.city || "Your club"} ${FRANCHISE_TEAMS.find(item => item.id === save.teamId)?.name || "are"} begin a new campaign with a refreshed roster and a new rookie class around the league.`, { week: 1 });
   save.wins = 0;
   save.losses = 0;
   save.ties = 0;
@@ -7624,12 +7856,14 @@ function updateFranchiseNavHighlights() {
   const awardsUnread = Boolean(activeFranchise.seasonAwards);
   const historyUnread = week > 15 || isFranchiseSeasonComplete(activeFranchise);
   const rosterUnread = Boolean(activeFranchise.lastDraftSummary && Number(activeFranchise.lastDraftSummary.season) === Number(activeFranchise.season));
+  const headlinesUnread = Boolean(activeFranchise.newsFeed?.length && !viewed[getFranchiseViewReadKey("headlines", activeFranchise)]);
   const notifications = {
     training: trainingUnread,
     playoffs: playoffsUnread,
     awards: awardsUnread,
     history: historyUnread,
-    roster: rosterUnread
+    roster: rosterUnread,
+    headlines: headlinesUnread
   };
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
     const name = button.dataset.franchiseView;
@@ -7647,7 +7881,7 @@ function markFranchiseViewViewed(viewName) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "management"];
+  const validViews = ["overview", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "management"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   if (view !== "training" && franchiseTrainingDrillActive) stopFranchiseTrainingDrill();
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
@@ -8031,6 +8265,7 @@ function showFranchiseHub() {
   renderFranchiseAwards(team);
   renderFranchiseRecaps(team);
   renderFranchiseHistory(team);
+  renderFranchiseHeadlines(activeFranchise);
   renderFranchiseRecordBook();
   renderFranchiseManagement(team);
   setFranchiseView(activeFranchise.fired ? "management" : "overview");
@@ -8822,6 +9057,9 @@ function simulateCurrentFranchiseWeekNow(gameId = null) {
     simulated: true,
     recap: game.recap
   };
+  const simOpponent = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.lastResult.opponentId);
+  const simTeam = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.teamId);
+  addFranchiseHeadline(activeFranchise, "WEEKLY RECAP", `${simTeam ? `${simTeam.city} ${simTeam.name}` : "Your team"} ${result === "TIE" ? "finish even" : result === "WIN" ? "take care of business" : "fall in Week"} ${weekNumber}`, `${userScore}-${opponentScore}${simOpponent ? ` against ${simOpponent.city} ${simOpponent.name}` : ""}. ${game.recap?.summary || "The simulated result has been added to the league standings."}`, { week: weekNumber });
 
   if (!saveFranchiseSave(activeFranchise)) {
     // Keep the change visible in memory, but clearly report that it did not persist.
@@ -8989,6 +9227,8 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     trainingSessions: {},
     lastTrainingPlayerId: null,
     viewedSections: {},
+    newsFeed: [],
+    headlinesVersion: 0,
     potentialBalanceVersion: 0,
     draftHistory: [],
     draftState: null,
@@ -9037,6 +9277,11 @@ document.getElementById("franchiseDrillHitButton").addEventListener("click", res
 document.getElementById("franchiseDraftBoard").addEventListener("click", event => {
   const button = event.target.closest("[data-franchise-draft-prospect-id]");
   if (button) handleFranchiseDraftSelection(button.dataset.franchiseDraftProspectId);
+});
+document.getElementById("franchiseDraftBoard").addEventListener("change", event => {
+  if (event.target?.id !== "franchiseDraftPositionSort") return;
+  franchiseDraftPositionSort = ["ALL", "QB", "WR", "CB"].includes(event.target.value) ? event.target.value : "ALL";
+  if (activeFranchise) renderFranchiseDraft(activeFranchise);
 });
 document.getElementById("franchiseStartNewCareerButton").addEventListener("click", startNewFranchiseCoachingJob);
 
