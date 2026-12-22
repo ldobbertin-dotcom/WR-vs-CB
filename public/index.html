@@ -1802,6 +1802,25 @@ button:disabled {
   background: linear-gradient(145deg, #20394d, #0d1b28);
   text-align: center;
 }
+
+.franchiseCareerControls { display:grid; grid-template-columns: minmax(0,2fr) repeat(2,minmax(130px,1fr)); gap:9px; margin:14px 0; }
+.franchiseCareerControls input,.franchiseCareerControls select { width:100%; min-width:0; padding:10px; border:1px solid #536b7d; border-radius:7px; color:#e8f0f6; background:#102130; }
+.franchiseCareerGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:10px; margin:14px 0; }
+.franchiseCareerCard { border:1px solid #50687a; border-radius:9px; background:linear-gradient(145deg,#20394d,#0d1b28); overflow:hidden; }
+.franchiseCareerCard summary { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:12px; cursor:pointer; list-style:none; }
+.franchiseCareerCard summary::-webkit-details-marker { display:none; }
+.franchiseCareerName { flex:1 1 130px; color:#fff; font-weight:1000; font-size:13px; }
+.franchiseCareerMeta { width:100%; color:#a9c4d8; font-size:10px; font-weight:800; }
+.franchiseCareerBadge { padding:4px 7px; border-radius:5px; color:#102130; background:#f2d06b; font-size:9px; font-weight:1000; letter-spacing:.5px; }
+.franchiseCareerBadge.retired { color:#e3e8ed; background:#566675; }
+.franchiseCareerBody { padding:0 12px 13px; color:#d3e1ea; font-size:11px; }
+.franchiseCareerStatGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:9px 0; }
+.franchiseCareerStat { padding:8px; border:1px solid #405a6d; border-radius:6px; background:#0c1a26; }
+.franchiseCareerStat strong { display:block; color:#f2d06b; font-size:14px; }
+.franchiseCareerStat span { color:#9fb4c3; font-size:9px; font-weight:900; text-transform:uppercase; }
+.franchiseCareerTimeline { margin:8px 0 0; padding-left:17px; color:#adbfcc; line-height:1.6; }
+@media(max-width:650px){ .franchiseCareerControls { grid-template-columns:1fr; } }
+
 .franchisePlayerStatus { display:inline-block; margin-top:6px; padding:3px 7px; border-radius:5px; background:#173b2b; color:#8ce5a9; font-size:9px; font-weight:1000; letter-spacing:.7px; }
 .franchisePlayerStatus.bench { background:#283b4b; color:#c0d0dc; }
 .franchisePlayerNumber {
@@ -2610,6 +2629,7 @@ button:disabled {
     <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="records" role="tab" aria-selected="false">ALL-TIME RECORDS</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="careers" role="tab" aria-selected="false">PLAYER CAREERS</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="management" role="tab" aria-selected="false">TEAM MANAGEMENT</button>
   </div>
 
@@ -2829,6 +2849,17 @@ button:disabled {
     <h3 class="franchisePanelHeading">ALL-TIME RECORDS BOOK</h3>
     <p id="franchiseRecordsStatus" class="franchisePanelSubheading">Career records, single-season records, team history, and award legacies across every completed season.</p>
     <div id="franchiseRecordsWrap"></div>
+  </section>
+
+  <section id="franchiseCareersPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <h3 class="franchisePanelHeading">PLAYER CAREERS & RETIREMENTS</h3>
+    <p id="franchiseCareersStatus" class="franchisePanelSubheading">Follow every player's career across seasons, including age, career production, awards, championships, and retirement.</p>
+    <div class="franchiseCareerControls">
+      <input id="franchiseCareerSearch" type="search" placeholder="Search player or team" aria-label="Search player career profiles">
+      <select id="franchiseCareerPositionFilter" aria-label="Filter career profiles by position"><option value="ALL">ALL POSITIONS</option><option value="QB">QB</option><option value="WR">WR</option><option value="CB">CB</option></select>
+      <select id="franchiseCareerStatusFilter" aria-label="Filter career profiles by status"><option value="ALL">ACTIVE & RETIRED</option><option value="ACTIVE">ACTIVE PLAYERS</option><option value="RETIRED">RETIRED PLAYERS</option></select>
+    </div>
+    <div id="franchiseCareerProfilesWrap" class="franchiseCareerGrid"></div>
   </section>
 
   <section id="franchiseManagementPanel" class="franchiseHubPanel" role="tabpanel" hidden>
@@ -4783,7 +4814,10 @@ function ensureFranchisePlayerRatings(save) {
       const calculated = calculateFranchiseOverall(player.position, player.ratings);
       player.potential = franchiseClamp(player.potential ?? Math.min(99, calculated + 10), calculated, 99);
       player.overall = Math.min(calculated, player.potential);
-      player.age = franchiseClamp(player.age ?? franchiseRandomInt(21, 31), 20, 40);
+      player.age = franchiseClamp(player.age ?? franchiseRandomInt(21, 31), 20, 45);
+      player.seasonsPlayed = Math.max(0, Math.floor(Number.isFinite(Number(player.seasonsPlayed)) ? Number(player.seasonsPlayed) : Math.max(0, player.age - 21)));
+      if (player.isRookie && !Number.isFinite(Number(player.draftYear))) player.draftYear = Number(save.season) || 1;
+      if (typeof player.isRetired !== "boolean") player.isRetired = false;
     }
   }
   if (!Array.isArray(save.trainingHistory)) save.trainingHistory = [];
@@ -5032,7 +5066,7 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 12,
+      version: 14,
       teamId: team.id,
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -5071,6 +5105,9 @@ function loadFranchiseSave() {
       headlinesVersion: Number(saved.headlinesVersion) || 0,
       potentialBalanceVersion: Number(saved.potentialBalanceVersion) || 0,
       draftHistory: Array.isArray(saved.draftHistory) ? saved.draftHistory : [],
+      retiredPlayers: Array.isArray(saved.retiredPlayers) ? saved.retiredPlayers : [],
+      careerMilestones: saved.careerMilestones && typeof saved.careerMilestones === "object" ? saved.careerMilestones : {},
+      agingProcessedThroughSeason: Math.max(0, Number(saved.agingProcessedThroughSeason) || 0),
       draftState: saved.draftState && typeof saved.draftState === "object" ? saved.draftState : null,
       lastDraftSummary: saved.lastDraftSummary && typeof saved.lastDraftSummary === "object" ? saved.lastDraftSummary : null,
       playoffs: saved.playoffs && typeof saved.playoffs === "object" && Array.isArray(saved.playoffs.rounds)
@@ -5097,6 +5134,7 @@ function loadFranchiseSave() {
 
     // Upgrade saves created by earlier Franchise Mode builds without resetting progress.
     ensureFranchisePlayerRatings(normalized);
+    seedFranchiseCareerMilestoneState(normalized);
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(normalized));
     return normalized;
   } catch (error) {
@@ -5107,7 +5145,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 13;
+    save.version = 14;
     ensureFranchisePlayerRatings(save);
     save.updatedAt = new Date().toISOString();
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
@@ -6330,6 +6368,7 @@ function recordFranchiseSimulatedGame(save, game, period = (Number(game.week) >=
   addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
   addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
   game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
+  checkFranchiseCareerMilestones(save);
 }
 
 function recordFranchisePlayedGame(save, game, data, period = (Number(game.week) >= 1 && Number(game.week) <= 15 ? "regular" : "postseason")) {
@@ -6339,6 +6378,7 @@ function recordFranchisePlayedGame(save, game, data, period = (Number(game.week)
   addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
   addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
   game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
+  checkFranchiseCareerMilestones(save);
 }
 
 function renderFranchiseRecaps(team) {
@@ -6429,6 +6469,126 @@ function renderFranchiseAwards(team) {
   }).join("") : `<p class="franchisePanelSubheading">No selections yet.</p>`}</div>`;
   allLeagueWrap.innerHTML = `<h3 class="franchisePanelHeading">ALL-LEAGUE FIRST TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.firstTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.firstTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.firstTeam?.CB)}</div>
     <h3 class="franchisePanelHeading" style="margin-top:20px">ALL-LEAGUE SECOND TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.secondTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.secondTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.secondTeam?.CB)}</div>`;
+}
+
+function getFranchiseRetirementChance(player) {
+  const age = Number(player?.age) || 0;
+  let chance = age >= 42 ? 0.99 : age === 41 ? 0.96 : age === 40 ? 0.91 : age === 39 ? 0.78 : age === 38 ? 0.62 : age === 37 ? 0.43 : age === 36 ? 0.27 : age === 35 ? 0.15 : age === 34 ? 0.07 : age === 33 ? 0.025 : 0;
+  const overall = Number(player?.overall) || 0;
+  const potential = Number(player?.potential) || 0;
+  if (overall >= 95) chance -= 0.18;
+  else if (overall >= 90) chance -= 0.10;
+  if (potential >= 95) chance -= 0.04;
+  if (overall > 0 && overall <= 70) chance += 0.08;
+  return Math.max(0, Math.min(0.99, chance));
+}
+
+function processFranchiseOffseasonAging(save, nextSeason) {
+  if (!save || Number(save.agingProcessedThroughSeason) >= Number(save.season)) return [];
+  if (!Array.isArray(save.retiredPlayers)) save.retiredPlayers = [];
+  const retirements = [];
+  const minimumByPosition = { QB: 1, WR: 2, CB: 2 };
+  for (const team of FRANCHISE_TEAMS) {
+    const roster = save.rosters?.[team.id] || [];
+    const positionCounts = { QB: 0, WR: 0, CB: 0 };
+    roster.forEach(player => { if (positionCounts[player.position] != null) positionCounts[player.position]++; });
+    const kept = [];
+    for (const player of roster) {
+      // A rookie selected for the upcoming season has not played a pro season yet.
+      if (Number(player.draftYear) === Number(nextSeason)) {
+        player.isRookie = true;
+        player.seasonsPlayed = Math.max(0, Number(player.seasonsPlayed) || 0);
+        kept.push(player);
+        continue;
+      }
+      if (Number(player.lastAgeAdvancedSeason) !== Number(save.season)) {
+        player.age = Math.min(45, (Number(player.age) || 21) + 1);
+        player.seasonsPlayed = Math.max(0, Number(player.seasonsPlayed) || 0) + 1;
+        player.lastAgeAdvancedSeason = Number(save.season);
+      }
+      if (player.isRookie && Number(player.draftYear) <= Number(save.season)) player.isRookie = false;
+      const minimum = minimumByPosition[player.position] || 0;
+      const canRetire = (positionCounts[player.position] || 0) > minimum;
+      const chance = getFranchiseRetirementChance(player);
+      if (canRetire && Math.random() < chance && !save.retiredPlayers.some(item => item.playerId === player.id)) {
+        const retiredPlayerSnapshot = cloneFranchiseData(player);
+        retiredPlayerSnapshot.isRetired = true;
+        const retirement = {
+          playerId: player.id,
+          player: retiredPlayerSnapshot,
+          teamId: team.id,
+          teamName: `${team.city} ${team.name}`,
+          retiredSeason: Number(save.season),
+          age: Number(player.age) || 0,
+          overall: Number(player.overall) || 0,
+          seasonsPlayed: Number(player.seasonsPlayed) || 0,
+          retiredAt: new Date().toISOString()
+        };
+        save.retiredPlayers.push(retirement);
+        retirements.push({ name: player.name, teamId: team.id, position: player.position, age: retirement.age, teamName: retirement.teamName });
+        positionCounts[player.position] = Math.max(0, (positionCounts[player.position] || 0) - 1);
+        addFranchiseHeadline(save, "RETIREMENT", `${player.name} announces retirement at age ${retirement.age}`, `${retirement.teamName} say goodbye to the ${player.position}. The veteran finishes with ${retirement.seasonsPlayed} professional season${retirement.seasonsPlayed === 1 ? "" : "s"} and a final ${retirement.overall} overall rating.`, { season: save.season });
+      } else {
+        kept.push(player);
+      }
+    }
+    save.rosters[team.id] = kept;
+  }
+  save.agingProcessedThroughSeason = Number(save.season);
+  save.lastOffseasonRetirements = retirements;
+  ensureFranchiseLineups(save);
+  return retirements;
+}
+
+function seedFranchiseCareerMilestoneState(save) {
+  if (!save) return;
+  if (!save.careerMilestones || typeof save.careerMilestones !== "object") save.careerMilestones = {};
+  const rules = {
+    QB: [{ key: "pass-5000", stat: "passingYards", threshold: 5000 }, { key: "pass-10000", stat: "passingYards", threshold: 10000 }, { key: "pass-50td", stat: "passingTouchdowns", threshold: 50 }],
+    WR: [{ key: "rec-2500", stat: "receivingYards", threshold: 2500 }, { key: "rec-5000", stat: "receivingYards", threshold: 5000 }, { key: "catch-250", stat: "catches", threshold: 250 }],
+    CB: [{ key: "tackles-250", stat: "tackles", threshold: 250 }, { key: "tackles-500", stat: "tackles", threshold: 500 }, { key: "int-10", stat: "defensiveInterceptions", threshold: 10 }, { key: "int-20", stat: "defensiveInterceptions", threshold: 20 }]
+  };
+  const data = getFranchiseRecordBookData(save);
+  for (const entry of data.careerPlayers) {
+    for (const rule of rules[entry.player.position] || []) {
+      if ((Number(entry.stats?.[rule.stat]) || 0) >= rule.threshold) save.careerMilestones[`${entry.player.id}:${rule.key}`] = true;
+    }
+  }
+}
+
+function checkFranchiseCareerMilestones(save) {
+  if (!save) return;
+  if (!save.careerMilestones || typeof save.careerMilestones !== "object") save.careerMilestones = {};
+  const data = getFranchiseRecordBookData(save);
+  const milestoneRules = {
+    QB: [
+      { key: "pass-5000", stat: "passingYards", threshold: 5000, label: "5,000 career passing yards" },
+      { key: "pass-10000", stat: "passingYards", threshold: 10000, label: "10,000 career passing yards" },
+      { key: "pass-50td", stat: "passingTouchdowns", threshold: 50, label: "50 career passing touchdowns" }
+    ],
+    WR: [
+      { key: "rec-2500", stat: "receivingYards", threshold: 2500, label: "2,500 career receiving yards" },
+      { key: "rec-5000", stat: "receivingYards", threshold: 5000, label: "5,000 career receiving yards" },
+      { key: "catch-250", stat: "catches", threshold: 250, label: "250 career catches" }
+    ],
+    CB: [
+      { key: "tackles-250", stat: "tackles", threshold: 250, label: "250 career tackles" },
+      { key: "tackles-500", stat: "tackles", threshold: 500, label: "500 career tackles" },
+      { key: "int-10", stat: "defensiveInterceptions", threshold: 10, label: "10 career interceptions" },
+      { key: "int-20", stat: "defensiveInterceptions", threshold: 20, label: "20 career interceptions" }
+    ]
+  };
+  for (const entry of data.careerPlayers) {
+    for (const rule of milestoneRules[entry.player.position] || []) {
+      const key = `${entry.player.id}:${rule.key}`;
+      const value = Number(entry.stats?.[rule.stat]) || 0;
+      if (value >= rule.threshold && !save.careerMilestones[key]) {
+        save.careerMilestones[key] = true;
+        const teamName = entry.team ? `${entry.team.city} ${entry.team.name}` : "the league";
+        addFranchiseHeadline(save, "CAREER MILESTONE", `${entry.player.name} reaches ${rule.label}`, `${teamName} celebrate the ${entry.player.position}'s milestone after another standout performance.`, { playerId: entry.player.id });
+      }
+    }
+  }
 }
 
 function cloneFranchiseData(value) {
@@ -6545,6 +6705,7 @@ function getFranchiseRecordBookData(save) {
     const rosterById = new Map();
     for (const leagueTeam of FRANCHISE_TEAMS) {
       for (const player of archive.rosters?.[leagueTeam.id] || []) {
+        if (Number(player.draftYear) > seasonNumber) continue;
         rosterById.set(player.id, { player, team: leagueTeam });
         const stats = getArchivedPlayerSeasonStats(archive, player.id);
         const seasonEntry = { player, team: leagueTeam, season: seasonNumber, stats };
@@ -6739,6 +6900,82 @@ function renderFranchiseRecordBook() {
       <h3>CHAMPIONSHIP HISTORY</h3>
       <div class="franchiseStatTableWrap"><table class="franchiseRecordTable"><thead><tr><th>SEASON</th><th>CHAMPION</th><th>RUNNER-UP</th><th>MVP</th></tr></thead><tbody>${championRows}</tbody></table></div>
     </section>`;
+}
+
+function renderFranchiseCareers(save = activeFranchise) {
+  const wrap = document.getElementById("franchiseCareerProfilesWrap");
+  const status = document.getElementById("franchiseCareersStatus");
+  if (!wrap || !status || !save) return;
+  const data = getFranchiseRecordBookData(save);
+  const retiredById = new Map((save.retiredPlayers || []).map(item => [item.playerId, item]));
+  const activeById = new Map();
+  for (const team of FRANCHISE_TEAMS) {
+    for (const player of save.rosters?.[team.id] || []) activeById.set(player.id, { player, team });
+  }
+  const historyById = new Map();
+  const titlesById = new Map();
+  for (const archive of data.seasons) {
+    for (const team of FRANCHISE_TEAMS) {
+      for (const player of archive.rosters?.[team.id] || []) {
+        if (Number(player.draftYear) > Number(archive.season)) continue;
+        if (!historyById.has(player.id)) historyById.set(player.id, []);
+        const stats = getArchivedPlayerSeasonStats(archive, player.id);
+        historyById.get(player.id).push({ season: archive.season, team, age: player.age, overall: player.overall, stats });
+        if (archive.championId === team.id) titlesById.set(player.id, (titlesById.get(player.id) || 0) + 1);
+      }
+    }
+  }
+  const profiles = new Map();
+  for (const entry of data.careerPlayers) profiles.set(entry.player.id, { ...entry, player: { ...entry.player }, stats: { ...entry.stats } });
+  for (const [playerId, current] of activeById) {
+    if (!profiles.has(playerId)) profiles.set(playerId, { player: { ...current.player }, team: current.team, stats: emptyFranchisePlayerStats() });
+    else { profiles.get(playerId).player = { ...current.player }; profiles.get(playerId).team = current.team; }
+  }
+  for (const [playerId, retired] of retiredById) {
+    if (!profiles.has(playerId)) profiles.set(playerId, { player: { ...(retired.player || {}) }, team: FRANCHISE_TEAMS.find(team => team.id === retired.teamId), stats: emptyFranchisePlayerStats() });
+  }
+
+  const positionFilter = document.getElementById("franchiseCareerPositionFilter")?.value || "ALL";
+  const statusFilter = document.getElementById("franchiseCareerStatusFilter")?.value || "ALL";
+  const search = (document.getElementById("franchiseCareerSearch")?.value || "").trim().toLowerCase();
+  const cards = [...profiles.entries()].map(([playerId, entry]) => {
+    const current = activeById.get(playerId);
+    const retired = retiredById.get(playerId);
+    const history = historyById.get(playerId) || [];
+    const player = current?.player || retired?.player || entry.player;
+    const team = current?.team || retired?.teamId ? (current?.team || FRANCHISE_TEAMS.find(item => item.id === retired?.teamId)) : entry.team;
+    const isRetired = Boolean(retired);
+    const honors = data.awardCounts.get(playerId) || {};
+    const totalAwards = (honors.MVP || 0) + (honors.OPOY || 0) + (honors.DPOY || 0) + (honors.firstTeam || 0) + (honors.secondTeam || 0);
+    const careerSeasons = history.filter(item => (Number(item.stats?.gamesPlayed) || 0) > 0).length || Number(player.seasonsPlayed) || 0;
+    const seasonRows = history.slice().sort((a, b) => Number(b.season) - Number(a.season)).map(item => {
+      const teamLabel = `${item.team.city} ${item.team.name}`;
+      return `<li>Season ${item.season} • ${teamLabel} • Age ${item.age ?? "—"} • ${item.overall ?? "—"} OVR</li>`;
+    }).join("");
+    let statCells = [];
+    if (player.position === "QB") statCells = [["PASS YARDS", entry.stats.passingYards], ["PASS TD", entry.stats.passingTouchdowns], ["INTERCEPTIONS", entry.stats.qbInterceptions], ["GAMES", entry.stats.gamesPlayed]];
+    else if (player.position === "WR") statCells = [["REC YARDS", entry.stats.receivingYards], ["CATCHES", entry.stats.catches], ["REC TD", entry.stats.receivingTouchdowns], ["GAMES", entry.stats.gamesPlayed]];
+    else statCells = [["TACKLES", entry.stats.tackles], ["DEF INT", entry.stats.defensiveInterceptions], ["GAMES", entry.stats.gamesPlayed], ["AWARDS", totalAwards]];
+    const championships = titlesById.get(playerId) || 0;
+    const searchText = `${player.name} ${team?.city || ""} ${team?.name || ""} ${player.position}`.toLowerCase();
+    return { playerId, player, team, retired, isRetired, history, careerSeasons, totalAwards, championships, honors, statCells, seasonRows, searchText };
+  }).filter(item => (positionFilter === "ALL" || item.player.position === positionFilter)
+    && (statusFilter === "ALL" || (statusFilter === "RETIRED" ? item.isRetired : !item.isRetired))
+    && (!search || item.searchText.includes(search)))
+    .sort((a, b) => Number(a.isRetired) - Number(b.isRetired) || (Number(b.player.overall) || 0) - (Number(a.player.overall) || 0) || a.player.name.localeCompare(b.player.name));
+
+  status.textContent = `${profiles.size} player careers tracked across ${data.seasons.length} season${data.seasons.length === 1 ? "" : "s"}. ${retiredById.size} player${retiredById.size === 1 ? " has" : "s have"} retired. Select a player to open their career profile.`;
+  wrap.innerHTML = cards.length ? cards.map(item => {
+    const teamLabel = item.team ? `${item.team.city} ${item.team.name}` : item.retired?.teamName || "Former player";
+    const badge = item.isRetired ? `<span class="franchiseCareerBadge retired">RETIRED</span>` : `<span class="franchiseCareerBadge">ACTIVE</span>`;
+    const awards = [`MVP ${item.honors.MVP || 0}`, `OPOY ${item.honors.OPOY || 0}`, `DPOY ${item.honors.DPOY || 0}`, `All-League ${((item.honors.firstTeam || 0) + (item.honors.secondTeam || 0))}`].join(" • ");
+    const statsHtml = item.statCells.map(([label, value]) => `<div class="franchiseCareerStat"><strong>${(Number(value) || 0).toLocaleString()}</strong><span>${label}</span></div>`).join("");
+    return `<details class="franchiseCareerCard"><summary>${badge}<span class="franchiseCareerName">${escapeFranchiseHtml(item.player.name)}</span><span class="franchiseCareerBadge">${escapeFranchiseHtml(item.player.position)} • ${Number(item.player.overall) || 0} OVR</span><span class="franchiseCareerMeta">${escapeFranchiseHtml(teamLabel)} • Age ${Number(item.player.age) || item.retired?.age || "—"} • ${item.careerSeasons} seasons</span></summary>
+      <div class="franchiseCareerBody"><div class="franchiseCareerStatGrid">${statsHtml}<div class="franchiseCareerStat"><strong>${item.championships}</strong><span>CHAMPIONSHIPS</span></div><div class="franchiseCareerStat"><strong>${item.totalAwards}</strong><span>CAREER HONORS</span></div></div>
+      <p><strong>Career honors:</strong> ${escapeFranchiseHtml(awards)}</p>
+      ${item.isRetired ? `<p><strong>Retired:</strong> After Season ${item.retired.retiredSeason} at age ${item.retired.age}. Final overall: ${item.retired.overall}.</p>` : `<p><strong>Status:</strong> Active • ${Number(item.player.seasonsPlayed) || item.careerSeasons} pro seasons.</p>`}
+      <strong>SEASON-BY-SEASON HISTORY</strong><ul class="franchiseCareerTimeline">${item.seasonRows || `<li>No season statistics recorded yet.</li>`}</ul></div></details>`;
+  }).join("") : `<div class="franchiseOverviewCard">No players match those filters. Try a different search or filter.</div>`;
 }
 
 function getFranchiseTrainingContext(save = activeFranchise) {
@@ -7412,6 +7649,7 @@ function createFranchiseDraftState(save) {
         high: Math.min(99, generated.overall + franchiseRandomInt(2, 5))
       },
       age: franchiseRandomInt(20, 22),
+      seasonsPlayed: 0,
       isRookie: true,
       draftYear: save.season + 1,
       college: FRANCHISE_COLLEGES[franchiseRandomInt(0, FRANCHISE_COLLEGES.length - 1)],
@@ -7764,6 +8002,7 @@ function renderFranchiseHistory(team) {
     const archiveRows = [];
     for (const leagueTeam of FRANCHISE_TEAMS) {
       for (const player of archive.rosters?.[leagueTeam.id] || []) {
+        if (Number(player.draftYear) > Number(archive.season)) continue;
         const stats = { ...emptyFranchisePlayerStats(), ...(archive.playerStats?.[player.id] || {}) };
         archiveRows.push(`<tr><td>${leagueTeam.city} ${leagueTeam.name}</td><td>${player.name}</td><td>${player.position}</td><td>${stats.gamesPlayed}</td><td>${stats.passingYards}</td><td>${stats.passingTouchdowns}</td><td>${stats.catches}</td><td>${stats.receivingYards}</td><td>${stats.receivingTouchdowns}</td><td>${stats.tackles}</td><td>${stats.defensiveInterceptions}</td></tr>`);
       }
@@ -7808,6 +8047,7 @@ function startNextFranchiseSeason() {
   }
 
   const nextSeason = save.season + 1;
+  const retirements = processFranchiseOffseasonAging(save, nextSeason);
   const moveSummary = save.lastDraftSummary?.userPick || null;
   save.lastOffseasonMove = moveSummary;
   if (!Array.isArray(save.draftHistory)) save.draftHistory = [];
@@ -7850,7 +8090,8 @@ function startNextFranchiseSeason() {
   const moveText = moveSummary
     ? ` ${moveSummary.playerName} joined your bench at ${moveSummary.position} (${moveSummary.overall} OVR).`
     : " Your draft class was processed.";
-  document.getElementById("franchiseHubNotice").textContent = `Season ${nextSeason} has begun! Your record, schedule, stats, training weeks, and playoff race have reset for the new year.${moveText}`;
+  const retirementText = retirements.length ? ` ${retirements.length} player${retirements.length === 1 ? "" : "s"} retired during the offseason: ${retirements.slice(0, 3).map(item => item.name).join(", ")}${retirements.length > 3 ? ` and ${retirements.length - 3} more` : ""}.` : " No players retired this offseason.";
+  document.getElementById("franchiseHubNotice").textContent = `Season ${nextSeason} has begun! Your record, schedule, stats, training weeks, and playoff race have reset for the new year.${moveText}${retirementText}`;
   setFranchiseView("overview");
   return true;
 }
@@ -7992,7 +8233,7 @@ function markFranchiseViewViewed(viewName) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "management"];
+  const validViews = ["overview", "headlines", "roster", "training", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "management"];
   const view = validViews.includes(viewName) ? viewName : "overview";
   if (view !== "training" && franchiseTrainingDrillActive) stopFranchiseTrainingDrill();
   document.querySelectorAll(".franchiseHubTab").forEach(button => {
@@ -8089,6 +8330,7 @@ function renderFranchiseRoster(team) {
       <div class="franchisePlayerName">${player.name}</div>
       <div class="franchisePlayerStatus ${starter ? "" : "bench"}">${starter ? "STARTER" : "BENCH"}${player.isRookie ? " • ROOKIE" : ""}</div>
       <div class="franchisePlayerOverall">${player.overall} OVR</div>
+      <div class="franchisePlayerPotential">AGE ${player.age} • ${player.seasonsPlayed || 0} PRO SEASON${Number(player.seasonsPlayed) === 1 ? "" : "S"}</div>
       <div class="franchisePlayerPotential">${player.potential} POTENTIAL</div>
       <div class="franchisePlayerRatingList">${(FRANCHISE_POSITION_STATS[player.position] || []).map(stat => `<div class="franchisePlayerRatingRow"><span>${FRANCHISE_STAT_LABELS[stat]}</span><strong>${player.ratings?.[stat] ?? 0}</strong></div>`).join("")}</div>
     </div>`;
@@ -8378,6 +8620,7 @@ function showFranchiseHub() {
   renderFranchiseHistory(team);
   renderFranchiseHeadlines(activeFranchise);
   renderFranchiseRecordBook();
+  renderFranchiseCareers(activeFranchise);
   renderFranchiseManagement(team);
   setFranchiseView(activeFranchise.fired ? "management" : "overview");
   updateFranchiseNavHighlights();
@@ -9342,6 +9585,9 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     headlinesVersion: 0,
     potentialBalanceVersion: 0,
     draftHistory: [],
+    retiredPlayers: [],
+    careerMilestones: {},
+    agingProcessedThroughSeason: 0,
     draftState: null,
     lastDraftSummary: null,
     playoffs: null,
@@ -9369,6 +9615,11 @@ document.querySelectorAll(".franchiseHubTab").forEach(button => {
     markFranchiseViewViewed(button.dataset.franchiseView);
     setFranchiseView(button.dataset.franchiseView);
   });
+});
+["franchiseCareerSearch", "franchiseCareerPositionFilter", "franchiseCareerStatusFilter"].forEach(id => {
+  const control = document.getElementById(id);
+  if (control) control.addEventListener("input", () => renderFranchiseCareers(activeFranchise));
+  if (control && control.tagName === "SELECT") control.addEventListener("change", () => renderFranchiseCareers(activeFranchise));
 });
 document.getElementById("franchiseStartNextSeasonButton").addEventListener("click", startNextFranchiseSeason);
 document.getElementById("franchiseSaveRosterLineupButton").addEventListener("click", saveFranchiseRosterLineup);
