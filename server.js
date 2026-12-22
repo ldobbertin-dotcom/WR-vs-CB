@@ -523,6 +523,8 @@ const VALID_HAIR_COLORS = new Set([
 const VALID_HAIR_LENGTHS = new Set([
   "short", "medium", "long"
 ]);
+const VALID_HAIR_STYLES = new Set(["short", "fade", "curly", "medium", "long"]);
+const VALID_FACE_SHAPES = new Set(["oval", "round", "square", "wide"]);
 
 const VALID_SKIN_TONES = new Set([
   "porcelain", "light", "medium", "olive", "brown", "deep"
@@ -536,6 +538,8 @@ function defaultAppearance() {
   return {
     hairColor: "brown",
     hairLength: "short",
+    hairStyle: "short",
+    faceShape: "oval",
     skinTone: "light",
     hat: "none",
     shirt: "plain-white",
@@ -553,6 +557,8 @@ function sanitizeAppearance(raw) {
   const hairLength = VALID_HAIR_LENGTHS.has(raw.hairLength)
     ? raw.hairLength
     : "short";
+  const hairStyle = VALID_HAIR_STYLES.has(raw.hairStyle) ? raw.hairStyle : hairLength;
+  const faceShape = VALID_FACE_SHAPES.has(raw.faceShape) ? raw.faceShape : "oval";
 
   const skinTone = VALID_SKIN_TONES.has(raw.skinTone)
     ? raw.skinTone
@@ -578,6 +584,8 @@ function sanitizeAppearance(raw) {
   return {
     hairColor,
     hairLength,
+    hairStyle,
+    faceShape,
     skinTone,
     hat,
     shirt,
@@ -3177,6 +3185,7 @@ function buildIntroductionRoster(room) {
         name: room.franchiseOffensePlayerName,
         team: "A",
         position: room.franchiseOffensePlayerRole.toUpperCase(),
+        jerseyNumber: human?.jerseyNumber ?? room.franchisePlayerNumber,
         appearance
       });
     }
@@ -3186,6 +3195,7 @@ function buildIntroductionRoster(room) {
         name: room.franchiseDefensePlayerName,
         team: "A",
         position: "CB",
+        jerseyNumber: human?.jerseyNumber ?? room.franchisePlayerNumber,
         appearance
       });
     }
@@ -3442,6 +3452,9 @@ io.on("connection", socket => {
       franchiseOffensePlayerName: franchiseMode ? selectedFranchiseOffenseName : null,
       franchiseOffensePlayerRole: franchiseMode ? selectedFranchiseOffenseRole : null,
       franchiseDefensePlayerName: franchiseMode ? selectedFranchiseDefenseName : null,
+      franchisePlayerNumber: franchiseMode && Number.isFinite(Number(settings.franchisePlayerNumber))
+        ? Math.max(0, Math.min(99, Math.floor(Number(settings.franchisePlayerNumber))))
+        : null,
       franchisePresentation: franchiseMode ? {
         kickoffTime: ["noon", "afternoon", "night"].includes(settings.franchiseKickoffTime) ? settings.franchiseKickoffTime : "noon",
         weather: ["clear", "rain", "snow"].includes(settings.franchiseWeather) ? settings.franchiseWeather : "clear",
@@ -3558,6 +3571,7 @@ io.on("connection", socket => {
           room.franchisePlayerEffects?.[selectedFranchiseDefenseName]?.speedMultiplier
         ) || 1)),
         speedMultiplier: 1,
+        jerseyNumber: room.franchisePlayerNumber,
         appearance: sanitizeAppearance(settings.franchiseAppearance || room.pendingAppearances[socket.id])
       };
     }
