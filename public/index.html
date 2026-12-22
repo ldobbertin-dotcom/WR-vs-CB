@@ -2188,6 +2188,17 @@ button:disabled {
 .franchiseDraftProspectMeta { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 5px; }
 .franchiseDraftProspectMeta span { padding:4px 6px; border-radius:5px; background:#263f51; color:#d8e5ed; font-size:9px; font-weight:900; }
 .franchiseDraftStoryline { margin:7px 0 2px; color:#d5e2eb; font-size:10px; line-height:1.45; min-height:30px; }
+.franchiseScoutingStatus { display:flex; flex-direction:column; gap:5px; margin:10px 0 12px; padding:11px 13px; border:1px solid #927638; border-radius:9px; background:linear-gradient(145deg,#243b4a,#172b39); }
+.franchiseScoutingStatus strong { color:#f2d06b; font-size:12px; letter-spacing:.5px; }
+.franchiseScoutingStatus span { color:#c9d8e2; font-size:11px; line-height:1.45; }
+.franchiseDraftCardActions { display:flex; gap:7px; flex-wrap:wrap; margin-top:8px; }
+.franchiseDraftCardActions button { flex:1 1 120px; margin-top:0 !important; }
+.franchiseScoutReport { display:grid; gap:5px; margin-top:9px; padding:9px; border:1px solid #9a8245; border-radius:7px; background:#172c3a; }
+.franchiseScoutReport > strong { color:#f2d06b; font-size:10px; letter-spacing:.4px; }
+.franchiseScoutReport > span { color:#dae5ec; font-size:10px; line-height:1.4; }
+.franchiseScoutReport > span b { color:#f2d06b; }
+.franchiseScoutReport p { margin:2px 0 0; color:#bdceda; font-size:10px; line-height:1.45; }
+.franchiseDraftCardActions button:disabled { opacity:.6; cursor:default; }
 .franchiseHeadlineList { display:grid; gap:11px; margin-top:14px; }
 .franchiseHeadlineCard { padding:15px; border:1px solid #405c70; border-left:4px solid #c9a344; border-radius:9px; background:linear-gradient(145deg,#1a3549,#102332); text-align:left; }
 .franchiseHeadlineTop { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:7px; }
@@ -4572,6 +4583,65 @@ function makeFranchiseCombineStoryline(position, rank, total) {
   return `Currently ranked ${rank} of ${total} ${label} in the combine results.`;
 }
 
+function buildFranchiseScoutingReport(prospect) {
+  const stats = FRANCHISE_POSITION_STATS[prospect.position] || [];
+  const ordered = stats.map(stat => ({
+    stat,
+    label: FRANCHISE_STAT_LABELS[stat] || stat,
+    value: Number(prospect.ratings?.[stat]) || 0
+  })).sort((a, b) => b.value - a.value);
+  const strengths = ordered.slice(0, 2).map(item => item.label);
+  const developmentAreas = ordered.slice(-2).reverse().map(item => item.label);
+  const actualOverall = Number(prospect.overall) || calculateFranchiseOverall(prospect.position, prospect.ratings);
+  const low = Math.max(50, actualOverall - franchiseRandomInt(1, 2));
+  const high = Math.min(99, actualOverall + franchiseRandomInt(1, 2));
+  let evaluation;
+  if (actualOverall >= 88) {
+    evaluation = "High-end prospect. The evaluation team sees a player who could contribute quickly, with a polished skill set and few major concerns.";
+  } else if (actualOverall >= 82) {
+    evaluation = "Strong prospect. There is a clear path to a meaningful role, especially if the player continues developing the weaker parts of their game.";
+  } else if (actualOverall >= 76) {
+    evaluation = "Intriguing developmental prospect. There are useful tools here, but the player may need time and a focused development plan.";
+  } else {
+    evaluation = "Long-term project. The player has a couple of traits worth investing in, but may need patience before becoming a reliable contributor.";
+  }
+  return {
+    overallRange: { low, high },
+    strengths,
+    developmentAreas,
+    evaluation,
+    completedAt: new Date().toISOString()
+  };
+}
+
+function ensureFranchiseDraftScoutingState(save) {
+  const state = save?.draftState;
+  if (!state || !Array.isArray(state.prospects)) return;
+  if (!state.scoutingReports || typeof state.scoutingReports !== "object") state.scoutingReports = {};
+  if (!Array.isArray(state.scoutedProspectIds)) state.scoutedProspectIds = Object.keys(state.scoutingReports);
+  state.scoutedProspectIds = [...new Set(state.scoutedProspectIds)].slice(0, 3);
+  for (const id of state.scoutedProspectIds) {
+    const prospect = state.prospects.find(item => item.id === id);
+    if (prospect && !state.scoutingReports[id]) state.scoutingReports[id] = buildFranchiseScoutingReport(prospect);
+  }
+}
+
+function scoutFranchiseDraftProspect(save, prospectId) {
+  const state = save?.draftState;
+  if (!state || state.complete || !Array.isArray(state.prospects)) return false;
+  ensureFranchiseDraftScoutingState(save);
+  if (state.scoutingReports[prospectId]) return true;
+  if (state.scoutedProspectIds.length >= 3) return false;
+  const alreadyPicked = (state.picks || []).some(pick => pick.prospectId === prospectId);
+  const prospect = state.prospects.find(item => item.id === prospectId);
+  if (!prospect || alreadyPicked) return false;
+  state.scoutingReports[prospectId] = buildFranchiseScoutingReport(prospect);
+  state.scoutedProspectIds.push(prospectId);
+  ensureFranchiseHeadlineState(save);
+  addFranchiseHeadline(save, "SCOUTING REPORT", `${prospect.name} moves onto your scouting shortlist`, `Your staff filed a report on the ${prospect.position} prospect from ${prospect.college || "college"}. The report identifies strengths and development areas, but does not reveal potential.`);
+  return true;
+}
+
 function ensureFranchiseDraftProspectMetadata(save) {
   const state = save?.draftState;
   if (!state || !Array.isArray(state.prospects) || Number(state.storylinesVersion) >= 1) return;
@@ -4720,6 +4790,7 @@ function ensureFranchisePlayerRatings(save) {
   if (!save.trainingSessions || typeof save.trainingSessions !== "object") save.trainingSessions = {};
   ensureFranchiseHeadlineState(save);
   ensureFranchiseDraftProspectMetadata(save);
+  ensureFranchiseDraftScoutingState(save);
   if (!Array.isArray(save.draftHistory)) save.draftHistory = [];
   rebalanceFranchisePotential(save);
   ensureFranchiseLineups(save);
@@ -5036,7 +5107,7 @@ function loadFranchiseSave() {
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 12;
+    save.version = 13;
     ensureFranchisePlayerRatings(save);
     save.updatedAt = new Date().toISOString();
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
@@ -7364,6 +7435,8 @@ function createFranchiseDraftState(save) {
     order,
     prospects,
     picks: [],
+    scoutingReports: {},
+    scoutedProspectIds: [],
     complete: false,
     storylinesVersion: 1,
     createdAt: new Date().toISOString()
@@ -7521,14 +7594,32 @@ function renderFranchiseDraft(save) {
     const college = escapeFranchiseHtml(prospect.college || "Undeclared");
     const collegeNote = escapeFranchiseHtml(prospect.collegeNote || "College prospect looking to make an impact at the next level.");
     const storyline = escapeFranchiseHtml(prospect.combineStoryline || "A prospect to watch during draft season.");
+    const scoutingReport = state.scoutingReports?.[prospect.id] || null;
+    const displayedRange = scoutingReport?.overallRange || range;
+    const scoutingCount = (state.scoutedProspectIds || []).length;
+    const canScout = !scoutingReport && !pick && !state.complete && scoutingCount < 3;
+    const scoutingButton = scoutingReport
+      ? `<button type="button" class="secondary" disabled>SCOUTED</button>`
+      : canScout
+        ? `<button type="button" class="secondary" data-franchise-scout-prospect-id="${prospect.id}">SCOUT PLAYER</button>`
+        : !pick && !state.complete
+          ? `<button type="button" class="secondary" disabled>3 SCOUTING REPORTS USED</button>`
+          : "";
+    const reportMarkup = scoutingReport ? `<div class="franchiseScoutReport">
+      <strong>SCOUTING REPORT • EST. OVR ${displayedRange.low}-${displayedRange.high}</strong>
+      <span><b>STRENGTHS:</b> ${scoutingReport.strengths.map(escapeFranchiseHtml).join(" • ")}</span>
+      <span><b>AREAS TO DEVELOP:</b> ${scoutingReport.developmentAreas.map(escapeFranchiseHtml).join(" • ")}</span>
+      <p>${escapeFranchiseHtml(scoutingReport.evaluation)}</p>
+    </div>` : "";
     return `<article class="franchiseDraftProspect ${pick ? "drafted" : "available"}">
       <div class="franchiseDraftProspectTop"><span>${escapeFranchiseHtml(prospect.position)}</span><span>${escapeFranchiseHtml(statusText)}</span></div>
       <strong>${escapeFranchiseHtml(prospect.name)}</strong>
-      <span class="franchiseDraftOverallRange">EST. OVR ${range.low}-${range.high}</span>
+      <span class="franchiseDraftOverallRange">EST. OVR ${displayedRange.low}-${displayedRange.high}</span>
       <div class="franchiseDraftProspectMeta"><span>COLLEGE: ${college}</span><span>COMBINE: #${Number(prospect.combineRank) || "—"} OF ${Number(prospect.combineTotal) || "—"} ${escapeFranchiseHtml(prospect.position)}S</span></div>
       <p class="franchiseDraftStoryline"><strong>${storyline}</strong> ${collegeNote}</p>
       <span>AGE ${prospect.age} • ${pick ? `SELECTED BY ${pickedTeam ? pickedTeam.name.toUpperCase() : "TEAM"}` : "ROOKIE PROSPECT"}</span>
-      ${canSelect ? `<button type="button" data-franchise-draft-prospect-id="${prospect.id}">DRAFT PLAYER</button>` : ""}
+      ${reportMarkup}
+      <div class="franchiseDraftCardActions">${scoutingButton}${canSelect ? `<button type="button" data-franchise-draft-prospect-id="${prospect.id}">DRAFT PLAYER</button>` : ""}</div>
     </article>`;
   }).join("");
 
@@ -7536,6 +7627,7 @@ function renderFranchiseDraft(save) {
     <div class="franchiseDraftBoardSection"><h4>LEAGUE DRAFT BOARD • ALL 16 TEAMS</h4><div class="franchiseDraftTeamGrid">${teamBoard}</div></div>
     <div class="franchiseDraftBoardSection">
       <h4>ROOKIE PLAYER CARDS • ALL 16 PROSPECTS</h4>
+      <div class="franchiseScoutingStatus"><strong>SCOUTING BUDGET: ${Math.min(3, (state.scoutedProspectIds || []).length)} / 3 USED</strong><span>Choose up to three prospects for a closer evaluation. Reports narrow the overall range and reveal two strengths and two development areas. Potential always stays hidden.</span></div>
       <div class="franchiseDraftSortBar"><label for="franchiseDraftPositionSort">SORT BY POSITION</label><select id="franchiseDraftPositionSort"><option value="ALL">ALL POSITIONS</option><option value="QB">QUARTERBACKS FIRST</option><option value="WR">WIDE RECEIVERS FIRST</option><option value="CB">CORNERBACKS FIRST</option></select></div>
       <div class="franchiseDraftProspectGrid">${prospectCards}</div>
     </div>`;
@@ -7543,6 +7635,25 @@ function renderFranchiseDraft(save) {
   if (sortSelect) sortSelect.value = franchiseDraftPositionSort;
   startButton.disabled = !state.complete;
   startButton.textContent = state.complete ? `START SEASON ${save.season + 1}` : "COMPLETE THE DRAFT FIRST";
+}
+
+function handleFranchiseDraftScouting(prospectId) {
+  if (!activeFranchise?.draftState) return;
+  const usedBefore = (activeFranchise.draftState.scoutedProspectIds || []).length;
+  const alreadyScouted = Boolean(activeFranchise.draftState.scoutingReports?.[prospectId]);
+  if (!alreadyScouted && usedBefore >= 3) {
+    const status = document.getElementById("franchiseDraftStatus");
+    if (status) status.textContent = "SCOUTING LIMIT REACHED • You can scout only three prospects per draft.";
+    return;
+  }
+  if (!scoutFranchiseDraftProspect(activeFranchise, prospectId)) return;
+  saveFranchiseSave(activeFranchise);
+  renderFranchiseDraft(activeFranchise);
+  const status = document.getElementById("franchiseDraftStatus");
+  const used = (activeFranchise.draftState.scoutedProspectIds || []).length;
+  if (status && !activeFranchise.draftState.complete) {
+    status.textContent = `SCOUTING REPORT ADDED • ${used} of 3 reports used. Your draft pick is still #${activeFranchise.draftState.order.indexOf(activeFranchise.teamId) + 1}.`;
+  }
 }
 
 function handleFranchiseDraftSelection(prospectId) {
@@ -9275,6 +9386,11 @@ document.getElementById("franchiseQuickTrainButton").addEventListener("click", (
 document.getElementById("franchisePlayTrainingButton").addEventListener("click", startFranchiseTrainingDrill);
 document.getElementById("franchiseDrillHitButton").addEventListener("click", resolveFranchiseTrainingDrill);
 document.getElementById("franchiseDraftBoard").addEventListener("click", event => {
+  const scoutButton = event.target.closest("[data-franchise-scout-prospect-id]");
+  if (scoutButton) {
+    handleFranchiseDraftScouting(scoutButton.dataset.franchiseScoutProspectId);
+    return;
+  }
   const button = event.target.closest("[data-franchise-draft-prospect-id]");
   if (button) handleFranchiseDraftSelection(button.dataset.franchiseDraftProspectId);
 });
