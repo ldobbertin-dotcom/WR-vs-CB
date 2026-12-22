@@ -1570,7 +1570,7 @@ button:disabled {
 .franchiseCustomField input, .franchiseCustomField select { width:100%; min-width:0; margin:0; color:#172330; background:#f3f6f8; }
 .franchiseCustomField input[type=color] { height:43px; padding:4px; cursor:pointer; }
 .franchiseCustomTeamPreview { display:flex; align-items:center; gap:14px; margin:14px 0; padding:12px; border:1px solid #63788a; border-radius:10px; background:#091722; }
-.franchiseCustomPreviewMark { width:64px; height:64px; display:grid; place-items:center; border-radius:13px; border:4px solid var(--custom-secondary); background:var(--custom-primary); color:white; font-size:21px; font-weight:1000; letter-spacing:1px; }
+.franchiseCustomPreviewMark { width:64px; height:64px; display:grid; place-items:center; border-radius:13px; border:4px solid var(--custom-tertiary); background:var(--custom-primary); color:white; font-size:21px; font-weight:1000; letter-spacing:1px; }
 .franchiseCustomPreviewJersey { width:56px; height:64px; display:grid; place-items:center; position:relative; overflow:hidden; border-radius:13px 13px 9px 9px; background:var(--custom-primary); border:2px solid #e7edf2; color:var(--custom-secondary); font-size:20px; font-weight:1000; }
 .franchiseCustomPreviewJersey::before,.franchiseCustomPreviewJersey::after { content:""; position:absolute; top:0; width:9px; height:25px; background:var(--custom-secondary); }
 .franchiseCustomPreviewJersey::before { left:0; }.franchiseCustomPreviewJersey::after { right:0; }
@@ -2992,7 +2992,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   <section id="franchiseCustomTeamEditor" hidden aria-label="Custom team builder">
     <div class="franchiseEyebrow">TEAM BUILDER</div>
     <h3 style="margin:5px 0 12px">CREATE YOUR OWN TEAM</h3>
-    <p style="color:#b9cbd8;font-size:12px;margin:0 0 13px">Choose a league slot to replace. Your custom city, name, logo initials, uniforms, and field colors will appear throughout your Franchise.</p>
+    <p style="color:#b9cbd8;font-size:12px;margin:0 0 13px">Choose a league slot to replace. Your custom city, name, logo initials, uniform colors, accent color, and field branding will appear throughout your Franchise. The playing surface always stays green.</p>
     <div class="franchiseCustomTeamGrid">
       <label class="franchiseCustomField">REPLACE LEAGUE TEAM
         <select id="franchiseCustomTeamSlot"></select>
@@ -3012,8 +3012,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <label class="franchiseCustomField">SECONDARY / TRIM COLOR
         <input id="franchiseCustomTeamSecondary" type="color" value="#f4d35e">
       </label>
-      <label class="franchiseCustomField">FIELD / TURF COLOR
-        <input id="franchiseCustomTeamField" type="color" value="#247a48">
+      <label class="franchiseCustomField">TERTIARY / ACCENT COLOR
+        <input id="franchiseCustomTeamTertiary" type="color" value="#ffffff">
       </label>
       <label class="franchiseCustomField">JERSEY STYLE
         <select id="franchiseCustomTeamJerseyStyle">
@@ -3024,10 +3024,10 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         </select>
       </label>
     </div>
-    <div id="franchiseCustomTeamPreview" class="franchiseCustomTeamPreview" style="--custom-primary:#2367a5;--custom-secondary:#f4d35e">
+    <div id="franchiseCustomTeamPreview" class="franchiseCustomTeamPreview" style="--custom-primary:#2367a5;--custom-secondary:#f4d35e;--custom-tertiary:#ffffff">
       <div id="franchiseCustomTeamPreviewMark" class="franchiseCustomPreviewMark">MB</div>
       <div class="franchiseCustomPreviewJersey">00</div>
-      <div class="franchiseCustomTeamPreviewText"><strong id="franchiseCustomTeamPreviewName">MADISON BLIZZARD</strong><span id="franchiseCustomTeamPreviewDetails">PRIMARY / SECONDARY • CUSTOM FIELD</span></div>
+      <div class="franchiseCustomTeamPreviewText"><strong id="franchiseCustomTeamPreviewName">MADISON BLIZZARD</strong><span id="franchiseCustomTeamPreviewDetails">PRIMARY / SECONDARY / ACCENT • GREEN TURF</span></div>
     </div>
     <div class="franchiseCustomTeamEditorButtons">
       <button id="franchiseCustomTeamCancelButton" class="franchiseSecondaryButton" type="button">CLOSE</button>
@@ -5039,7 +5039,9 @@ function normalizeCustomFranchiseTeam(slotId, raw) {
     mark: cleanText(raw.mark, 4, base.mark).replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 4) || base.mark,
     color: FRANCHISE_TEAM_HEX.test(raw.color || "") ? raw.color : base.color,
     secondaryColor: FRANCHISE_TEAM_HEX.test(raw.secondaryColor || "") ? raw.secondaryColor : "#ffffff",
-    fieldColor: FRANCHISE_TEAM_HEX.test(raw.fieldColor || "") ? raw.fieldColor : "#247a48",
+    // Keep compatibility with older saves that stored the third team color as fieldColor.
+    tertiaryColor: FRANCHISE_TEAM_HEX.test(raw.tertiaryColor || raw.fieldColor || "") ? (raw.tertiaryColor || raw.fieldColor) : "#ffffff",
+    fieldColor: "#278447",
     jerseyStyle: ["classic", "shoulder", "sleeve", "side"].includes(raw.jerseyStyle) ? raw.jerseyStyle : "classic",
     isCustom: true
   };
@@ -10006,7 +10008,7 @@ function drawFranchiseFieldBranding(drawCtx) {
   const homeTeam = pendingFranchiseMatch.isHome ? teamA : teamB;
   drawCtx.save();
   drawCtx.globalAlpha = 0.34;
-  drawCtx.fillStyle = homeTeam.isCustom && FRANCHISE_TEAM_HEX.test(homeTeam.fieldColor || "") ? homeTeam.fieldColor : "#ffffff";
+  drawCtx.fillStyle = homeTeam.isCustom && FRANCHISE_TEAM_HEX.test(homeTeam.tertiaryColor || "") ? homeTeam.tertiaryColor : "#ffffff";
   drawCtx.strokeStyle = homeTeam.secondaryColor || homeTeam.color;
   drawCtx.lineWidth = 11;
   drawCtx.beginPath();
@@ -10884,13 +10886,14 @@ function refreshFranchiseCustomTeamPreview() {
   const mark = document.getElementById("franchiseCustomTeamMark").value.trim().toUpperCase() || "XX";
   const primary = document.getElementById("franchiseCustomTeamPrimary").value;
   const secondary = document.getElementById("franchiseCustomTeamSecondary").value;
-  const field = document.getElementById("franchiseCustomTeamField").value;
+  const tertiary = document.getElementById("franchiseCustomTeamTertiary").value;
   const preview = document.getElementById("franchiseCustomTeamPreview");
   preview.style.setProperty("--custom-primary", primary);
   preview.style.setProperty("--custom-secondary", secondary);
+  preview.style.setProperty("--custom-tertiary", tertiary);
   document.getElementById("franchiseCustomTeamPreviewMark").textContent = mark.slice(0,4);
   document.getElementById("franchiseCustomTeamPreviewName").textContent = `${city} ${name}`.toUpperCase();
-  document.getElementById("franchiseCustomTeamPreviewDetails").textContent = `${primary.toUpperCase()} / ${secondary.toUpperCase()} • FIELD ${field.toUpperCase()}`;
+  document.getElementById("franchiseCustomTeamPreviewDetails").textContent = `${primary.toUpperCase()} / ${secondary.toUpperCase()} / ${tertiary.toUpperCase()} • GREEN TURF`;
 }
 
 function openFranchiseCustomTeamEditor() {
@@ -10905,7 +10908,7 @@ function openFranchiseCustomTeamEditor() {
   document.getElementById("franchiseCustomTeamMark").value = current?.mark || "";
   document.getElementById("franchiseCustomTeamPrimary").value = current?.color || "#2367a5";
   document.getElementById("franchiseCustomTeamSecondary").value = current?.secondaryColor || "#f4d35e";
-  document.getElementById("franchiseCustomTeamField").value = current?.fieldColor || "#247a48";
+  document.getElementById("franchiseCustomTeamTertiary").value = current?.tertiaryColor || current?.fieldColor || "#ffffff";
   document.getElementById("franchiseCustomTeamJerseyStyle").value = current?.jerseyStyle || "classic";
   editor.hidden = false;
   document.getElementById("franchiseCustomTeamMessage").textContent = "Create one or more custom teams by replacing different league slots.";
@@ -10917,7 +10920,7 @@ document.getElementById("franchiseCreateCustomTeamButton").addEventListener("cli
 document.getElementById("franchiseCustomTeamCancelButton").addEventListener("click", () => {
   document.getElementById("franchiseCustomTeamEditor").hidden = true;
 });
-["franchiseCustomTeamCity", "franchiseCustomTeamName", "franchiseCustomTeamMark", "franchiseCustomTeamPrimary", "franchiseCustomTeamSecondary", "franchiseCustomTeamField", "franchiseCustomTeamJerseyStyle"].forEach(id => {
+["franchiseCustomTeamCity", "franchiseCustomTeamName", "franchiseCustomTeamMark", "franchiseCustomTeamPrimary", "franchiseCustomTeamSecondary", "franchiseCustomTeamTertiary", "franchiseCustomTeamJerseyStyle"].forEach(id => {
   document.getElementById(id).addEventListener("input", refreshFranchiseCustomTeamPreview);
   document.getElementById(id).addEventListener("change", refreshFranchiseCustomTeamPreview);
 });
@@ -10928,7 +10931,7 @@ document.getElementById("franchiseCustomTeamSlot").addEventListener("change", ev
   document.getElementById("franchiseCustomTeamMark").value = existing?.mark || "";
   document.getElementById("franchiseCustomTeamPrimary").value = existing?.color || "#2367a5";
   document.getElementById("franchiseCustomTeamSecondary").value = existing?.secondaryColor || "#f4d35e";
-  document.getElementById("franchiseCustomTeamField").value = existing?.fieldColor || "#247a48";
+  document.getElementById("franchiseCustomTeamTertiary").value = existing?.tertiaryColor || existing?.fieldColor || "#ffffff";
   document.getElementById("franchiseCustomTeamJerseyStyle").value = existing?.jerseyStyle || "classic";
   refreshFranchiseCustomTeamPreview();
 });
@@ -10949,7 +10952,8 @@ document.getElementById("franchiseCustomTeamSaveButton").addEventListener("click
     city, name, mark,
     color: document.getElementById("franchiseCustomTeamPrimary").value,
     secondaryColor: document.getElementById("franchiseCustomTeamSecondary").value,
-    fieldColor: document.getElementById("franchiseCustomTeamField").value,
+    tertiaryColor: document.getElementById("franchiseCustomTeamTertiary").value,
+    fieldColor: "#278447",
     jerseyStyle: document.getElementById("franchiseCustomTeamJerseyStyle").value
   });
   pendingFranchiseCustomTeams[slotId] = custom;
@@ -13922,10 +13926,8 @@ function drawField(replayFrame = null, drawingContext = ctx) {
   const customHomeTeam = pendingFranchiseMatch
     ? getFranchiseTeamForSide(pendingFranchiseMatch.isHome ? "A" : "B")
     : null;
-  const customFieldColor = customHomeTeam?.isCustom && FRANCHISE_TEAM_HEX.test(customHomeTeam.fieldColor || "")
-    ? customHomeTeam.fieldColor
-    : "#278447";
-  ctx.fillStyle = customFieldColor;
+  // Playing turf is always green; team accent colors only affect uniforms and field branding.
+  ctx.fillStyle = "#278447";
   ctx.fillRect(0, 0, 900, 500);
 
   ctx.fillStyle = "#1f6f3a";
