@@ -13486,6 +13486,12 @@ window.addEventListener("online", () => {
         parsed.stage = "combine";
         try { localStorage.setItem(STORE_KEY, JSON.stringify(parsed)); } catch {}
       }
+      if (parsed.player.position === "CB" && ["combine","draft"].includes(parsed.stage) && parsed.player.combine?.rulesVersion !== 4) {
+        parsed.player.combine = { ...(parsed.player.combine || {}), results: {}, rulesVersion: 4 };
+        parsed.player.combineComplete = false;
+        parsed.stage = "combine";
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(parsed)); } catch {}
+      }
       // V1's combine scores were randomized. Any prospect who has not reached draft night
       // must complete the new playable events instead.
       if (["combine","draft"].includes(parsed.stage) && !parsed.player.combine?.results) {
@@ -13525,7 +13531,7 @@ window.addEventListener("online", () => {
     const college=$("playerCareerCollegeSelect").value;
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
-    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"?4:3},combineComplete:false};
+    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
     save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
     writeSave(); renderCombine(); showCareerScreen("playerCareerCombineScreen");
   }
@@ -13939,34 +13945,128 @@ window.addEventListener("online", () => {
   }
 
   function launchCoverageDrill() {
-    let cb={x:22,y:52},wr={x:34,y:52},target=0,covered=0,frames=0,seconds=12;
-    const route=[{x:55,y:22},{x:76,y:72},{x:43,y:14},{x:85,y:42},{x:64,y:88},{x:90,y:18},{x:48,y:55}];
-    const draw=()=>{$("playerCareerDrillStage").innerHTML=`<h3>MIRROR THE RECEIVER • 12 SECONDS</h3><p>Use the arrow keys to move your cornerback. Stay within a short distance of the receiver as the AI runs a changing route.</p><div class="careerDrillField"><div class="careerDrillRunner" id="careerCoverWR" style="left:${wr.x}%;top:${wr.y}%">WR</div><div class="careerDrillDefender" id="careerCoverCB" style="left:${cb.x}%;top:${cb.y}%">CB</div></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerCoverageReadout">COVERAGE: 0% • TIME: 12.0s</div>`;};
+    let cb={x:29,y:52},wr={x:38,y:52},targetIndex=1,covered=0,frames=0,remaining=12,releaseDelay=0.9,elapsed=0;
+    const routeChoices=[
+      [{x:46,y:32},{x:57,y:39},{x:69,y:70},{x:80,y:57},{x:90,y:25},{x:96,y:47}],
+      [{x:45,y:69},{x:56,y:58},{x:68,y:29},{x:78,y:43},{x:89,y:76},{x:96,y:54}],
+      [{x:48,y:47},{x:59,y:24},{x:70,y:40},{x:79,y:78},{x:89,y:59},{x:96,y:30}],
+      [{x:46,y:58},{x:57,y:78},{x:68,y:56},{x:78,y:25},{x:89,y:42},{x:96,y:72}]
+    ];
+    const makeRoute=position=>[ {...position}, ...pick(routeChoices).map(point=>({...point})) ];
+    let route=makeRoute(wr);
+    const held=new Set();
+    const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;
+    const validKeys=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d']);
+    const draw=()=>{
+      $('playerCareerDrillStage').innerHTML=`<h3>MIRROR THE RECEIVER • 12 SECONDS</h3><p>The receiver waits briefly before releasing. Use arrow keys or WASD; diagonal movement is allowed. Stay close through the receiver's slower, sharp route changes.</p><div class="careerDrillField"><div class="careerDrillRunner" id="careerCoverWR" style="left:${wr.x}%;top:${wr.y}%">WR</div><div class="careerDrillDefender" id="careerCoverCB" style="left:${cb.x}%;top:${cb.y}%">CB</div></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerCoverageReadout">GET READY • RECEIVER RELEASES IN 0.9s</div>`;
+    };
     draw();
-    setCareerDrillKeys(e=>{const d={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];if(!d)return;e.preventDefault();cb.x=Math.max(3,Math.min(97,cb.x+d[0]));cb.y=Math.max(3,Math.min(97,cb.y+d[1]));const el=$("careerCoverCB");if(el){el.style.left=cb.x+"%";el.style.top=cb.y+"%";}});
-    let rem=12;
+    setCareerDrillKeys(e=>{
+      const key=keyName(e);
+      if(validKeys.has(key)){e.preventDefault();held.add(key);}
+    },e=>held.delete(keyName(e)));
     const timer=drillEvery(()=>{
-      const point=route[target];const dx=point.x-wr.x,dy=point.y-wr.y,dist=Math.hypot(dx,dy);if(dist<2.7)target=(target+1)%route.length;else{wr.x+=dx/dist*2.7;wr.y+=dy/dist*2.7;}
-      const w=$("careerCoverWR");if(w){w.style.left=wr.x+"%";w.style.top=wr.y+"%";}
-      if(Math.hypot(cb.x-wr.x,cb.y-wr.y)<16)covered++;frames++;rem=Math.max(0,rem-.08);
-      const read=$("careerCoverageReadout");if(read)read.textContent=`COVERAGE: ${Math.round(covered/frames*100)}% • TIME: ${rem.toFixed(1)}s`;
-      if(rem<=0){stopDrillInterval(timer);finishCareerDrill(covered/frames*100,`You stayed within coverage distance for ${Math.round(covered/frames*100)}% of the route.`);}
+      if(elapsed<releaseDelay){
+        elapsed+=.08;
+        const read=$('careerCoverageReadout');
+        if(read)read.textContent=`GET READY • RECEIVER RELEASES IN ${Math.max(0,releaseDelay-elapsed).toFixed(1)}s`;
+        return;
+      }
+      const dx=(held.has('ArrowRight')||held.has('d')?1:0)-(held.has('ArrowLeft')||held.has('a')?1:0);
+      const dy=(held.has('ArrowDown')||held.has('s')?1:0)-(held.has('ArrowUp')||held.has('w')?1:0);
+      const magnitude=Math.hypot(dx,dy)||1;
+      // Normalize diagonal input so diagonal travel is not faster than straight-line travel.
+      cb.x=Math.max(3,Math.min(97,cb.x+(dx/magnitude)*1.65));
+      cb.y=Math.max(3,Math.min(97,cb.y+(dy/magnitude)*1.65));
+      let moveLeft=1.42;
+      let guard=0;
+      while(moveLeft>0 && guard++<6){
+        const point=route[targetIndex];
+        const rx=point.x-wr.x,ry=point.y-wr.y,dist=Math.hypot(rx,ry);
+        if(dist<1.8){
+          targetIndex++;
+          if(targetIndex>=route.length){route=makeRoute(wr);targetIndex=1;}
+          continue;
+        }
+        const step=Math.min(moveLeft,dist);
+        wr.x+=rx/dist*step;wr.y+=ry/dist*step;moveLeft-=step;
+      }
+      const w=$('careerCoverWR'),c=$('careerCoverCB');
+      if(w){w.style.left=wr.x+'%';w.style.top=wr.y+'%';}
+      if(c){c.style.left=cb.x+'%';c.style.top=cb.y+'%';}
+      if(Math.hypot(cb.x-wr.x,cb.y-wr.y)<=15)covered++;
+      frames++;remaining=Math.max(0,remaining-.08);
+      const percent=Math.round(covered/Math.max(1,frames)*100);
+      const read=$('careerCoverageReadout');
+      if(read)read.textContent=`COVERAGE: ${percent}% • TIME: ${remaining.toFixed(1)}s`;
+      if(remaining<=0){
+        stopDrillInterval(timer);
+        finishCareerDrill(percent,`You stayed within coverage distance for ${percent}% of the route. Diagonal movement and the receiver's release delay are included.`);
+      }
     },80);
   }
 
   function launchBallTrackingDrill() {
-    const stage=$("playerCareerDrillStage");
-    stage.innerHTML=`<h3>BALL TRACKING • FIVE HIGH PASSES</h3><p>Move your mouse or finger to keep the pointer on the football as it travels through the air. Stay with it for all five passes.</p><div id="careerBallTrackField" class="careerDrillField"><div id="careerTrackBall" class="careerDrillBall" style="left:12%;top:50%">🏈</div><div id="careerTrackPointer" style="position:absolute;left:12%;top:50%;width:24px;height:24px;border:2px dashed #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></div></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerBallTrackReadout">PASSES: 0 / 5 • TRACKING: 0%</div>`;
-    const field=$("careerBallTrackField");let pointer={x:-1000,y:-1000},frame=0,tracked=0,pass=0;
-    const move=e=>{const r=field.getBoundingClientRect();pointer={x:(e.clientX-r.left)/r.width*800,y:(e.clientY-r.top)/r.height*420};const p=$("careerTrackPointer");if(p){p.style.left=(pointer.x/800*100)+"%";p.style.top=(pointer.y/420*100)+"%";}};
-    field.addEventListener("pointermove",move);
-    let t=0;
+    const stage=$('playerCareerDrillStage');
+    stage.innerHTML=`<h3>BALL TRACKING • FIVE HIGH PASSES</h3><p>Move your mouse or finger to keep the pointer on the football as it travels through the air. Each pass is slower and follows a different, less predictable flight path.</p><div id="careerBallTrackField" class="careerDrillField" style="touch-action:none"><div id="careerTrackBall" class="careerDrillBall" style="left:10%;top:50%">🏈</div><div id="careerTrackPointer" style="position:absolute;left:10%;top:50%;width:24px;height:24px;border:2px dashed #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none"></div></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerBallTrackReadout">PASSES: 0 / 5 • TRACKING: 0%</div>`;
+    const field=$('careerBallTrackField');
+    let pointer={x:-1000,y:-1000},frames=0,tracked=0,pass=0,flightStarted=performance.now();
+    const move=e=>{
+      const r=field.getBoundingClientRect();
+      pointer={x:(e.clientX-r.left)/r.width*800,y:(e.clientY-r.top)/r.height*420};
+      const p=$('careerTrackPointer');
+      if(p){p.style.left=(pointer.x/800*100)+'%';p.style.top=(pointer.y/420*100)+'%';}
+    };
+    field.addEventListener('pointermove',move);
+    const makeFlight=()=>{
+      // Five progressively spaced points create a smooth, individually randomized arc.
+      const y0=randomInt(105,315),y4=randomInt(105,315);
+      return {
+        points:[
+          {x:80,y:y0},
+          {x:230+randomInt(-25,25),y:randomInt(60,360)},
+          {x:405+randomInt(-35,35),y:randomInt(60,360)},
+          {x:595+randomInt(-30,30),y:randomInt(60,360)},
+          {x:735,y:y4}
+        ],
+        duration:3600+randomInt(0,700)
+      };
+    };
+    let flight=makeFlight();
+    const catmull=(p0,p1,p2,p3,t)=>{
+      const t2=t*t,t3=t2*t;
+      return .5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t2+(-p0+3*p1-3*p2+p3)*t3);
+    };
+    const pointOnFlight=progress=>{
+      const scaled=Math.max(0,Math.min(.999999,progress))*4;
+      const index=Math.floor(scaled),u=scaled-index,pts=flight.points;
+      const p0=pts[Math.max(0,index-1)],p1=pts[index],p2=pts[index+1],p3=pts[Math.min(4,index+2)];
+      return {
+        x:Math.max(55,Math.min(755,catmull(p0.x,p1.x,p2.x,p3.x,u))),
+        y:Math.max(45,Math.min(375,catmull(p0.y,p1.y,p2.y,p3.y,u)))
+      };
+    };
     const timer=drillEvery(()=>{
-      t+=.055;const phase=(t%2.2)/2.2;const bx=80+phase*650,by=210+Math.sin(phase*Math.PI*2)*115;const ball=$("careerTrackBall");if(ball){ball.style.left=(bx/800*100)+"%";ball.style.top=(by/420*100)+"%";}
-      if(Math.hypot(pointer.x-bx,pointer.y-by)<58)tracked++;frame++;
-      const newPass=Math.floor(t/2.2);if(newPass>pass){pass=Math.min(5,newPass);if(pass>=5){stopDrillInterval(timer);finishCareerDrill(tracked/Math.max(1,frame)*100,`You tracked the football for ${Math.round(tracked/Math.max(1,frame)*100)}% of its flight time.`);return;}}
-      const read=$("careerBallTrackReadout");if(read)read.textContent=`PASSES: ${pass+1} / 5 • TRACKING: ${Math.round(tracked/Math.max(1,frame)*100)}%`;
-    },55);
+      const now=performance.now();
+      const progress=Math.min(1,(now-flightStarted)/flight.duration);
+      const pos=pointOnFlight(progress);
+      const ball=$('careerTrackBall');
+      if(ball){ball.style.left=(pos.x/800*100)+'%';ball.style.top=(pos.y/420*100)+'%';}
+      if(Math.hypot(pointer.x-pos.x,pointer.y-pos.y)<58)tracked++;
+      frames++;
+      if(progress>=1){
+        pass++;
+        if(pass>=5){
+          stopDrillInterval(timer);
+          const percent=Math.round(tracked/Math.max(1,frames)*100);
+          finishCareerDrill(percent,`You tracked the football for ${percent}% of its flight time across five different, randomized paths.`);
+          return;
+        }
+        flight=makeFlight();flightStarted=now;
+      }
+      const read=$('careerBallTrackReadout');
+      if(read)read.textContent=`PASSES: ${pass+1} / 5 • TRACKING: ${Math.round(tracked/Math.max(1,frames)*100)}%`;
+    },40);
   }
 
   function generateDraft() {
