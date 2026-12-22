@@ -14067,12 +14067,15 @@ function getCareerCameraBasis(me) {
     rightY: forwardX,
     playerX: Number(me.x) || 0,
     playerY: Number(me.y) || 0,
-    cameraBack: firstPerson ? 175 : 205,
-    nearPlane: 75,
+    // First person sits at player eye level, close to the receiver group.
+    // The previous settings placed the viewpoint far behind and high above
+    // the player, which made the view feel like a broadcast camera.
+    cameraBack: firstPerson ? 60 : 205,
+    nearPlane: firstPerson ? 40 : 75,
     focal: firstPerson ? 390 : 410,
-    horizon: firstPerson ? 84 : 80,
-    cameraHeight: firstPerson ? 218 : 242,
-    lateralScale: firstPerson ? 1.02 : 1.0
+    horizon: firstPerson ? 122 : 80,
+    cameraHeight: firstPerson ? 64 : 242,
+    lateralScale: firstPerson ? 0.62 : 1.0
   };
 }
 
@@ -14211,6 +14214,96 @@ function drawCareerPerspectiveField(replayFrame, drawingContext = ctx) {
     drawCtx.stroke();
     drawCtx.restore();
   };
+
+  // Draw perspective polygons from real field coordinates. Clipping against
+  // the near plane keeps the end zones visible even when the camera is close
+  // to one of their corners.
+  const drawWorldPolygon = (worldPoints, fillStyle, strokeStyle = null, lineWidth = 2) => {
+    const near = 22;
+    let polygon = worldPoints.map(point => {
+      const dx = point.x - camera.playerX;
+      const dy = point.y - camera.playerY;
+      const forward = dx * camera.forwardX + dy * camera.forwardY;
+      const lateral = dx * camera.rightX + dy * camera.rightY;
+      return { forward, lateral, denominator: forward + cameraDistance };
+    });
+    const clipped = [];
+    for (let index = 0; index < polygon.length; index++) {
+      const current = polygon[index];
+      const previous = polygon[(index + polygon.length - 1) % polygon.length];
+      const currentInside = current.denominator >= near;
+      const previousInside = previous.denominator >= near;
+      if (currentInside !== previousInside) {
+        const t = (near - previous.denominator) / (current.denominator - previous.denominator);
+        clipped.push({
+          forward: previous.forward + (current.forward - previous.forward) * t,
+          lateral: previous.lateral + (current.lateral - previous.lateral) * t,
+          denominator: near
+        });
+      }
+      if (currentInside) clipped.push(current);
+    }
+    if (clipped.length < 3) return;
+
+    const screenPoints = clipped.map(point => ({
+      x: 450 + point.lateral * camera.focal / point.denominator * camera.lateralScale,
+      y: camera.horizon + camera.cameraHeight * camera.focal / point.denominator
+    }));
+    drawCtx.save();
+    drawCtx.beginPath();
+    drawCtx.moveTo(screenPoints[0].x, screenPoints[0].y);
+    for (let index = 1; index < screenPoints.length; index++) {
+      drawCtx.lineTo(screenPoints[index].x, screenPoints[index].y);
+    }
+    drawCtx.closePath();
+    drawCtx.fillStyle = fillStyle;
+    drawCtx.fill();
+    if (strokeStyle) {
+      drawCtx.strokeStyle = strokeStyle;
+      drawCtx.lineWidth = lineWidth;
+      drawCtx.stroke();
+    }
+    drawCtx.restore();
+  };
+
+  // Add real end zones and an end line at both ends of the field. The
+  // perspective turf used to continue forever, so there was no visible end
+  // to the playing surface in either camera angle.
+  const teamAForEndZone = getFranchiseTeamForSide("A");
+  const teamBForEndZone = getFranchiseTeamForSide("B");
+  const leftEndZoneTeam = pendingFranchiseMatch?.fieldFlip ? teamBForEndZone : teamAForEndZone;
+  const rightEndZoneTeam = pendingFranchiseMatch?.fieldFlip ? teamAForEndZone : teamBForEndZone;
+  const paintPerspectiveEndZone = (startX, endX, team) => {
+    const zoneColor = team?.color || "#174d35";
+    drawWorldPolygon(
+      [
+        { x: startX, y: 8 },
+        { x: endX, y: 8 },
+        { x: endX, y: 492 },
+        { x: startX, y: 492 }
+      ],
+      hexToRgba(zoneColor, 0.96),
+      "rgba(255,255,255,.9)",
+      2.5
+    );
+
+    const center = project((startX + endX) / 2, 250);
+    if (center && center.y > camera.horizon + 8 && center.y < height + 25 && center.x > -80 && center.x < width + 80) {
+      drawCtx.save();
+      drawCtx.textAlign = "center";
+      drawCtx.textBaseline = "middle";
+      drawCtx.font = `1000 ${Math.max(9, Math.min(26, 34 * center.scale))}px Arial`;
+      drawCtx.lineWidth = Math.max(1.5, Math.min(4, 4 * center.scale));
+      drawCtx.strokeStyle = "rgba(0,0,0,.42)";
+      drawCtx.fillStyle = "rgba(255,255,255,.92)";
+      const label = String(team?.name || "END ZONE").toUpperCase();
+      drawCtx.strokeText(label, center.x, center.y, Math.max(40, 420 * center.scale));
+      drawCtx.fillText(label, center.x, center.y, Math.max(40, 420 * center.scale));
+      drawCtx.restore();
+    }
+  };
+  paintPerspectiveEndZone(0, FIELD_START, leftEndZoneTeam);
+  paintPerspectiveEndZone(FIELD_END, 900, rightEndZoneTeam);
 
   // Build the sidelines and stadium environment in the same camera space as
   // the field. These are visual-only surfaces: player coordinates, throwing,
@@ -14391,6 +14484,46 @@ function drawCareerPerspectiveField(replayFrame, drawingContext = ctx) {
   // game view, so player positions and ball targets remain unchanged.
   drawWorldLine(FIELD_START, 8, FIELD_END, 8, "rgba(255,255,255,.9)", 3);
   drawWorldLine(FIELD_START, 492, FIELD_END, 492, "rgba(255,255,255,.9)", 3);
+  drawWorldLine(0, 8, 0, 492, "rgba(255,255,255,.96)", 3.5);
+  drawWorldLine(900, 8, 900, 492, "rgba(255,255,255,.96)", 3.5);
+
+  // Goalposts sit just beyond each painted end line, making the boundary
+  // unmistakable as the player looks downfield.
+  const drawPerspectiveGoalpost = goalX => {
+    const base = project(goalX, 250);
+    if (!base || base.y < camera.horizon - 15 || base.y > height + 70 || base.x < -100 || base.x > width + 100) return;
+    const span = Math.max(7, Math.min(31, 58 * base.scale));
+    const rise = Math.max(12, Math.min(62, 118 * base.scale));
+    const crossbarY = base.y - rise * 0.40;
+    drawCtx.save();
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+    drawCtx.strokeStyle = "rgba(12,20,25,.75)";
+    drawCtx.lineWidth = Math.max(3, 7 * base.scale);
+    drawCtx.beginPath();
+    drawCtx.moveTo(base.x, base.y + 3);
+    drawCtx.lineTo(base.x, crossbarY);
+    drawCtx.lineTo(base.x - span, crossbarY);
+    drawCtx.lineTo(base.x - span, crossbarY - rise * 0.60);
+    drawCtx.moveTo(base.x, crossbarY);
+    drawCtx.lineTo(base.x + span, crossbarY);
+    drawCtx.lineTo(base.x + span, crossbarY - rise * 0.60);
+    drawCtx.stroke();
+    drawCtx.strokeStyle = "#f2c94c";
+    drawCtx.lineWidth = Math.max(1.8, 4 * base.scale);
+    drawCtx.beginPath();
+    drawCtx.moveTo(base.x, base.y + 2);
+    drawCtx.lineTo(base.x, crossbarY);
+    drawCtx.lineTo(base.x - span, crossbarY);
+    drawCtx.lineTo(base.x - span, crossbarY - rise * 0.60);
+    drawCtx.moveTo(base.x, crossbarY);
+    drawCtx.lineTo(base.x + span, crossbarY);
+    drawCtx.lineTo(base.x + span, crossbarY - rise * 0.60);
+    drawCtx.stroke();
+    drawCtx.restore();
+  };
+  drawPerspectiveGoalpost(0);
+  drawPerspectiveGoalpost(900);
 
   for (let yardLine = 0; yardLine <= 8; yardLine++) {
     const x = FIELD_START + PIXELS_PER_YARD * yardLine * 10;
