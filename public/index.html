@@ -13447,6 +13447,7 @@ window.addEventListener("online", () => {
   const careerDrillIntervals = new Set();
   const careerDrillTimeouts = new Set();
   let careerDrillKeyHandler = null;
+  let careerDrillKeyUpHandler = null;
   function drillAfter(fn,ms) { const h=setTimeout(()=>{careerDrillTimeouts.delete(h);fn();},ms); careerDrillTimeouts.add(h); return h; }
   function drillEvery(fn,ms) { const h=setInterval(fn,ms); careerDrillIntervals.add(h); return h; }
   function stopDrillInterval(h) { clearInterval(h); careerDrillIntervals.delete(h); }
@@ -13454,10 +13455,14 @@ window.addEventListener("online", () => {
     careerDrillIntervals.forEach(clearInterval); careerDrillIntervals.clear();
     careerDrillTimeouts.forEach(clearTimeout); careerDrillTimeouts.clear();
     if (careerDrillKeyHandler) { document.removeEventListener("keydown",careerDrillKeyHandler); careerDrillKeyHandler=null; }
+    if (careerDrillKeyUpHandler) { document.removeEventListener("keyup",careerDrillKeyUpHandler); careerDrillKeyUpHandler=null; }
   }
-  function setCareerDrillKeys(handler) {
+  function setCareerDrillKeys(handler,upHandler=null) {
     if (careerDrillKeyHandler) document.removeEventListener("keydown",careerDrillKeyHandler);
+    if (careerDrillKeyUpHandler) document.removeEventListener("keyup",careerDrillKeyUpHandler);
     careerDrillKeyHandler=handler; document.addEventListener("keydown",careerDrillKeyHandler);
+    careerDrillKeyUpHandler=upHandler;
+    if (careerDrillKeyUpHandler) document.addEventListener("keyup",careerDrillKeyUpHandler);
   }
   const clampScore = n => Math.max(0,Math.min(100,Math.round(n)));
   const careerDrillList = position => posInfo[position]?.drills || [];
@@ -13471,6 +13476,12 @@ window.addEventListener("online", () => {
       // pre-draft QB scores from older rules so results from the previous passing controls cannot carry forward.
       if (parsed.player.position === "QB" && ["combine","draft"].includes(parsed.stage) && parsed.player.combine?.rulesVersion !== 3) {
         parsed.player.combine = { ...(parsed.player.combine || {}), results: {}, rulesVersion: 3 };
+        parsed.player.combineComplete = false;
+        parsed.stage = "combine";
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(parsed)); } catch {}
+      }
+      if (parsed.player.position === "WR" && ["combine","draft"].includes(parsed.stage) && parsed.player.combine?.rulesVersion !== 4) {
+        parsed.player.combine = { ...(parsed.player.combine || {}), results: {}, rulesVersion: 4 };
         parsed.player.combineComplete = false;
         parsed.stage = "combine";
         try { localStorage.setItem(STORE_KEY, JSON.stringify(parsed)); } catch {}
@@ -13514,7 +13525,7 @@ window.addEventListener("online", () => {
     const college=$("playerCareerCollegeSelect").value;
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
-    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:3},combineComplete:false};
+    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"?4:3},combineComplete:false};
     save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
     writeSave(); renderCombine(); showCareerScreen("playerCareerCombineScreen");
   }
@@ -13804,27 +13815,104 @@ window.addEventListener("online", () => {
   }
 
   function launchRouteDrill() {
-    const pts=[{x:95,y:330},{x:240,y:330},{x:240,y:215},{x:430,y:215},{x:430,y:85},{x:705,y:85}];
-    let x=95,y=330,wp=1,hits=0,preview=true,remaining=18,trace=[{x,y}];
-    const draw=()=>{
-      const line=pts.map(p=>`${p.x},${p.y}`).join(" ");
-      const traced=trace.map(p=>`${p.x},${p.y}`).join(" ");
-      $("playerCareerDrillStage").innerHTML=`<h3>ROUTE RUNNING • ${preview?"MEMORIZE THE ROUTE":"RUN THE ROUTE"}</h3><p>${preview?"Study the yellow route. It disappears in three seconds.":"Use the arrow keys to follow the route from the start to the finish."} • WAYPOINTS ${hits} / 5</p><div class="careerDrillField"><svg id="careerRouteSvg" class="careerDrillSvg" viewBox="0 0 800 420"><polyline points="${preview?line:traced}" fill="none" stroke="${preview?"#ffe08a":"#f5f5f5"}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${preview?"":"10 8"}" opacity="${preview?".9":".65"}"/><circle cx="95" cy="330" r="18" fill="#e8e8e8" stroke="#122" stroke-width="4"/><circle cx="705" cy="85" r="24" fill="#f1cf6c" stroke="#fff" stroke-width="4"/><circle id="careerRouteRunner" cx="${x}" cy="${y}" r="17" fill="#1982bd" stroke="#fff" stroke-width="4"/></svg></div><div style="text-align:center;color:#ffe08a;font-weight:1000">TIME LEFT: ${remaining.toFixed(1)}s</div>`;
+    // This is the same route-recall exercise used by Franchise training:
+    // identical route choices, three-second preview, ten-second run,
+    // held WASD/arrow movement, and average path-deviation scoring.
+    const routes=[
+      [{x:120,y:215},{x:280,y:215},{x:340,y:105},{x:520,y:105},{x:625,y:205}],
+      [{x:120,y:215},{x:275,y:215},{x:330,y:325},{x:510,y:325},{x:635,y:225}],
+      [{x:120,y:215},{x:265,y:215},{x:320,y:115},{x:440,y:115},{x:500,y:275},{x:625,y:275}],
+      [{x:120,y:215},{x:280,y:215},{x:365,y:300},{x:470,y:300},{x:535,y:130},{x:640,y:130}]
+    ];
+    const path=pick(routes).map(point=>({...point}));
+    const endpoint=path[path.length-1];
+    let player={...path[0]},preview=true,remaining=10,distanceTotal=0,samples=0,finished=false;
+    const held=new Set();
+    const nearestDistance=point=>{
+      let best=Infinity;
+      for(let i=0;i<path.length-1;i++){
+        const a=path[i],b=path[i+1],dx=b.x-a.x,dy=b.y-a.y;
+        const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.y-a.y)*dy)/(dx*dx+dy*dy||1)));
+        best=Math.min(best,Math.hypot(point.x-(a.x+t*dx),point.y-(a.y+t*dy)));
+      }
+      return best;
     };
-    const move=e=>{if(preview)return;const map={ArrowLeft:[-13,0],ArrowRight:[13,0],ArrowUp:[0,-13],ArrowDown:[0,13]};const d=map[e.key];if(!d)return;e.preventDefault();x=Math.max(25,Math.min(775,x+d[0]));y=Math.max(25,Math.min(395,y+d[1]));trace.push({x,y});if(wp<pts.length&&Math.hypot(x-pts[wp].x,y-pts[wp].y)<42){hits++;wp++;if(wp>=pts.length){finishCareerDrill(hits/5*100,`You reached all ${hits} route landmarks.`);return;}}const dot=$("careerRouteRunner");if(dot){dot.setAttribute("cx",x);dot.setAttribute("cy",y);}const poly=$("careerRouteSvg")?.querySelector("polyline");if(poly)poly.setAttribute("points",trace.map(p=>`${p.x},${p.y}`).join(" "));const status=$("playerCareerDrillStage").querySelector("p");if(status)status.textContent=`Follow the route using the arrow keys. Waypoints: ${hits} / 5.`;};
-    draw();
-    drillAfter(()=>{preview=false;draw();setCareerDrillKeys(move);const timer=drillEvery(()=>{remaining=Math.max(0,remaining-.1);const read=$("playerCareerDrillStage").querySelector("p");if(read)read.textContent=`Follow the route using the arrow keys. Waypoints: ${hits} / 5. Time: ${remaining.toFixed(1)}s.`;if(remaining<=0){stopDrillInterval(timer);finishCareerDrill(hits/5*100,`You reached ${hits} of five route landmarks.`);}},100);},3000);
+    const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;
+    const validKeys=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d']);
+    const render=()=>{
+      const read=$('careerRouteReadout');
+      if(read)read.textContent=preview?'MEMORIZE THE ROUTE • 3.0s':`TIME LEFT: ${remaining.toFixed(1)}s • ROUTE DEVIATION: ${samples?Math.round(distanceTotal/samples):0}px`;
+      const dot=$('careerRouteRunner');
+      if(dot){dot.setAttribute('cx',player.x);dot.setAttribute('cy',player.y);}
+    };
+    const finish=(completed)=>{
+      if(finished)return;finished=true;
+      const average=samples?distanceTotal/samples:999;
+      let score;
+      if(completed)score=average<=23?100:average<=48?82:60;
+      else score=average<=32?55:average<=48?35:20;
+      finishCareerDrill(score,`Route ${completed?'completed':'time expired'}. Average path deviation: ${Math.round(average)} pixels. ${completed?'You reached the endpoint.':'You did not reach the endpoint in ten seconds.'}`);
+    };
+    $('playerCareerDrillStage').innerHTML=`<h3>ROUTE RUNNING • MEMORIZE THE ROUTE</h3><p>Study the yellow route for three seconds. It disappears. Then use the arrow keys or WASD to run the route as accurately as possible. You have ten seconds.</p><div class="careerDrillField"><svg id="careerRouteSvg" class="careerDrillSvg" viewBox="0 0 900 430" aria-label="Football route-running field"><rect width="900" height="430" fill="#12583a"/>${Array.from({length:9},(_,i)=>`<line x1="${90*(i+1)}" y1="0" x2="${90*(i+1)}" y2="430" stroke="rgba(255,255,255,.22)" stroke-width="2"/>`).join('')}<line x1="36" y1="0" x2="36" y2="430" stroke="rgba(255,255,255,.5)" stroke-width="3"/><line x1="864" y1="0" x2="864" y2="430" stroke="rgba(255,255,255,.5)" stroke-width="3"/><polyline id="careerRoutePreviewLine" points="${path.map(point=>`${point.x},${point.y}`).join(' ')}" fill="none" stroke="#ffe05c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle id="careerRouteStart" cx="${path[0].x}" cy="${path[0].y}" r="18" fill="#e8e8e8" stroke="#102a20" stroke-width="4"/><circle id="careerRouteEnd" cx="${endpoint.x}" cy="${endpoint.y}" r="19" fill="none" stroke="#ffe05c" stroke-width="4" opacity="0"/><circle id="careerRouteRunner" cx="${player.x}" cy="${player.y}" r="21" fill="#f2d06b" stroke="#fff" stroke-width="4"/></svg></div><div id="careerRouteReadout" style="text-align:center;color:#ffe08a;font-weight:1000">MEMORIZE THE ROUTE • 3.0s</div>`;
+    const previewTimer=drillAfter(()=>{
+      preview=false;
+      const line=$('careerRoutePreviewLine');if(line)line.setAttribute('opacity','0');
+      const start=$('careerRouteStart');if(start)start.setAttribute('opacity','0');
+      const end=$('careerRouteEnd');if(end)end.setAttribute('opacity','1');
+      $('playerCareerDrillStage').querySelector('h3').textContent='ROUTE RUNNING • RUN THE ROUTE';
+      $('playerCareerDrillStage').querySelector('p').textContent='The yellow route is gone. Hold the arrow keys or WASD to follow it from memory and reach the gold endpoint.';
+      render();
+      setCareerDrillKeys(e=>{const key=keyName(e);if(validKeys.has(key)){e.preventDefault();held.add(key);}},e=>{held.delete(keyName(e));});
+      const timer=drillEvery(()=>{
+        if(finished)return;
+        const step=4.3;
+        if(held.has('ArrowUp')||held.has('w'))player.y-=step;
+        if(held.has('ArrowDown')||held.has('s'))player.y+=step;
+        if(held.has('ArrowLeft')||held.has('a'))player.x-=step;
+        if(held.has('ArrowRight')||held.has('d'))player.x+=step;
+        player.x=Math.max(18,Math.min(882,player.x));
+        player.y=Math.max(18,Math.min(412,player.y));
+        distanceTotal+=nearestDistance(player);samples++;
+        remaining=Math.max(0,remaining-.016);
+        render();
+        if(Math.hypot(player.x-endpoint.x,player.y-endpoint.y)<34){stopDrillInterval(timer);finish(true);}
+        else if(remaining<=0){stopDrillInterval(timer);finish(false);}
+      },16);
+    },3000);
   }
 
   function launchContestedDrill() {
-    let rep=0,hits=0,x=0,runTimer=null;
-    const draw=()=>{
-      $("playerCareerDrillStage").innerHTML=`<h3>CONTESTED CATCHES • PASS ${rep+1} OF 8</h3><p>Watch the football move across the lane. Press CATCH when it reaches the highlighted window.</p><div class="careerDrillTrack"><div class="catchZone"></div><div id="careerContestedBall" class="movingBall"></div></div><div style="text-align:center;color:#ffe08a;font-weight:1000">CAUGHT: ${hits} / 8</div><div class="careerDrillButtonRow"><button class="careerDrillButton" id="careerContestedCatch">CATCH THE BALL</button></div>`;
-      x=0;const ball=$("careerContestedBall");
-      runTimer=drillEvery(()=>{x+=2.6;if(ball)ball.style.left=`${x}%`;if(x>=100){stopDrillInterval(runTimer);rep++;if(rep>=8)finishCareerDrill(hits/8*100,`You made ${hits} of eight contested catches.`);else draw();}},55);
-      $("careerContestedCatch").addEventListener("click",()=>{if(x>=40&&x<=60)hits++;stopDrillInterval(runTimer);rep++;if(rep>=8)finishCareerDrill(hits/8*100,`You made ${hits} of eight contested catches.`);else draw();});
+    let rep=0,hits=0,x=0,runTimer=null,catchLeft=0,catchWidth=12,speed=3.2;
+    const next=()=>{
+      if(rep>=8){finishCareerDrill(hits/8*100,`You made ${hits} of eight contested catches. The catch window changed position and the ball speed varied on every pass.`);return;}
+      catchLeft=randomInt(30,75);
+      catchWidth=12;
+      speed=3.2+(randomInt(0,8)/10);
+      x=0;
+      $('playerCareerDrillStage').innerHTML=`<h3>CONTESTED CATCHES • PASS ${rep+1} OF 8</h3><p>The ball moves faster on every pass, and the highlighted catch window shifts. Click CATCH only when the football reaches the gold window.</p><div class="careerDrillTrack"><div class="catchZone" style="left:${catchLeft}%;width:${catchWidth}%"></div><div id="careerContestedBall" class="movingBall"></div></div><div style="text-align:center;color:#ffe08a;font-weight:1000">CAUGHT: ${hits} / 8 • ATTEMPT: ${rep+1} / 8</div><div id="careerContestedFeedback" style="text-align:center;color:#c5d4df;min-height:22px">One chance per pass. Watch the ball's speed.</div><div class="careerDrillButtonRow"><button class="careerDrillButton" id="careerContestedCatch">CATCH THE BALL</button></div>`;
+      const ball=$('careerContestedBall');
+      runTimer=drillEvery(()=>{
+        x+=speed;
+        if(ball)ball.style.left=`${x}%`;
+        if(x>=100){
+          if(runTimer)stopDrillInterval(runTimer);runTimer=null;
+          const feedback=$('careerContestedFeedback');if(feedback)feedback.textContent='MISSED — the ball passed the catch window.';
+          const button=$('careerContestedCatch');if(button)button.disabled=true;
+          rep++;drillAfter(next,260);
+        }
+      },45);
+      $('careerContestedCatch').addEventListener('click',()=>{
+        if(!runTimer)return;
+        const caught=x>=catchLeft&&x<=catchLeft+catchWidth;
+        stopDrillInterval(runTimer);runTimer=null;
+        if(caught)hits++;
+        const feedback=$('careerContestedFeedback');
+        if(feedback)feedback.textContent=caught?'CAUGHT! Good timing.':x<catchLeft?'TOO EARLY — the ball had not reached the window.':'TOO LATE — the ball had passed the window.';
+        const button=$('careerContestedCatch');if(button)button.disabled=true;
+        rep++;drillAfter(next,360);
+      });
     };
-    draw();
+    next();
   }
 
   function launchReactionDrill() {
