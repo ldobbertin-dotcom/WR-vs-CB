@@ -846,6 +846,55 @@ button:disabled {
   from { background-position: 0 -150px, 30px -119px, 60px -151px; }
   to { background-position: 35px 0, -10px 0, 15px 0; }
 }
+/* Player Career live-game camera selector */
+#careerCameraControls {
+  position:absolute;
+  z-index:10;
+  top:43px;
+  left:50%;
+  transform:translateX(-50%);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:6px;
+  width:max-content;
+  max-width:calc(100% - 24px);
+  padding:7px 9px;
+  border:1px solid rgba(242,208,107,.75);
+  border-radius:9px;
+  background:rgba(7,18,28,.88);
+  box-shadow:0 4px 14px #0008;
+  color:#f8e3a0;
+  font-size:10px;
+  font-weight:1000;
+  letter-spacing:.7px;
+  backdrop-filter:blur(5px);
+}
+#careerCameraControls .careerCameraLabel { padding:0 5px; white-space:nowrap; }
+#careerCameraControls button {
+  padding:7px 10px;
+  border:1px solid #71899b;
+  border-radius:6px;
+  background:#1b3448;
+  color:#eaf2f7;
+  font-size:10px;
+  font-weight:1000;
+  cursor:pointer;
+}
+#careerCameraControls button.active {
+  border-color:#ffe08a;
+  background:#d4a83f;
+  color:#172433;
+  box-shadow:0 0 0 1px #ffe08a55;
+}
+#careerCameraControls small { color:#bbcad5; font-size:9px; font-weight:800; white-space:nowrap; }
+@media(max-width:600px) {
+  #careerCameraControls { top:35px; gap:4px; padding:5px 6px; }
+  #careerCameraControls button { padding:6px 7px; font-size:9px; }
+  #careerCameraControls small { display:none; }
+}
+
 #touchdownReplayOverlay {
   position: absolute;
   z-index: 8;
@@ -3585,6 +3634,13 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
   <div id="stadiumShell" class="night">
     <canvas id="field" width="900" height="500"></canvas>
+    <div id="careerCameraControls" role="group" aria-label="Player Career camera angle">
+      <span class="careerCameraLabel">CAMERA</span>
+      <button type="button" class="careerCameraButton active" data-camera="classic" aria-pressed="true">CLASSIC</button>
+      <button type="button" class="careerCameraButton" data-camera="third" aria-pressed="false">3RD PERSON</button>
+      <button type="button" class="careerCameraButton" data-camera="first" aria-pressed="false">1ST PERSON</button>
+      <small>PRESS C TO CYCLE</small>
+    </div>
     <div class="weatherOverlay" aria-hidden="true"></div>
     <div id="touchdownReplayOverlay" aria-live="polite">
       <div id="touchdownReplayBanner">TOUCHDOWN REPLAY</div>
@@ -13447,6 +13503,12 @@ document.addEventListener("keydown", event => {
     targetTag === "button" ||
     event.target?.isContentEditable;
 
+  if (key === "c" && !event.repeat && !typingInField && isPlayerCareerCameraEnabled() && gameScreen.style.display === "block") {
+    cycleCareerCamera();
+    event.preventDefault();
+    return;
+  }
+
   if (key === "shift" && !event.repeat) {
     // Wait until Shift is released so Shift+1 / Shift+2 can select a
     // specific receiver without first changing Receiver 1 by accident.
@@ -13546,14 +13608,22 @@ function getMyPlayer() {
 
 function getCanvasPoint(event) {
   const rect = canvas.getBoundingClientRect();
-
-  return {
-    x: (event.clientX - rect.left) *
-      canvas.width / rect.width,
-
-    y: (event.clientY - rect.top) *
-      canvas.height / rect.height
+  const screenPoint = {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
   };
+
+  // In the perspective cameras, convert the clicked screen position back
+  // into the shared field coordinates expected by the passing system.
+  if (isPlayerCareerCameraEnabled() && careerCameraMode !== "classic") {
+    const me = getMyPlayer();
+    if (me) {
+      const worldPoint = careerCameraScreenToWorld(screenPoint, me);
+      if (worldPoint) return worldPoint;
+    }
+  }
+
+  return screenPoint;
 }
 
 function throwAtPoint(point, bullet) {
@@ -13669,6 +13739,10 @@ function moveMyPlayer(deltaMs) {
 
   dx = (dx / length) * frameSpeed;
   dy = (dy / length) * frameSpeed;
+
+  if (isPlayerCareerCameraEnabled()) {
+    updateCareerCameraHeading(dx, dy, deltaMs);
+  }
 
   let newX = me.x + dx;
 
@@ -13903,8 +13977,329 @@ function getTouchdownReplayFrame(now) {
   return getReplayFrame(touchdownReplay, now);
 }
 
+// The camera selector is intentionally limited to Player Career games.
+let careerCameraMode = "classic";
+let careerCameraHeading = null;
+const careerCameraControls = document.getElementById("careerCameraControls");
+const careerCameraButtons = Array.from(document.querySelectorAll(".careerCameraButton"));
+
+try {
+  const savedCamera = localStorage.getItem("wrvscbPlayerCareerCamera");
+  if (["classic", "third", "first"].includes(savedCamera)) careerCameraMode = savedCamera;
+} catch (error) {
+  // Camera selection still works for this session when storage is unavailable.
+}
+
+function isPlayerCareerCameraEnabled() {
+  return Boolean(
+    (typeof activeFranchise !== "undefined" && activeFranchise?.playerCareerMode) ||
+    window.__playerCareerMatch
+  );
+}
+
+function updateCareerCameraControls() {
+  if (!careerCameraControls) return;
+  const visible = isPlayerCareerCameraEnabled();
+  careerCameraControls.style.display = visible ? "flex" : "none";
+  careerCameraButtons.forEach(button => {
+    const selected = button.dataset.camera === careerCameraMode;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", selected ? "true" : "false");
+  });
+}
+
+function setCareerCameraMode(mode) {
+  if (!["classic", "third", "first"].includes(mode)) return;
+  careerCameraMode = mode;
+  updateCareerCameraControls();
+  try { localStorage.setItem("wrvscbPlayerCareerCamera", mode); } catch (error) {}
+}
+
+function cycleCareerCamera() {
+  const modes = ["classic", "third", "first"];
+  const index = modes.indexOf(careerCameraMode);
+  setCareerCameraMode(modes[(index + 1) % modes.length]);
+}
+
+careerCameraButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    if (!isPlayerCareerCameraEnabled()) return;
+    setCareerCameraMode(button.dataset.camera);
+  });
+});
+
+function updateCareerCameraHeading(dx, dy, deltaMs) {
+  if (Math.hypot(dx, dy) < 0.001) return;
+  const target = Math.atan2(dy, dx);
+  if (!Number.isFinite(careerCameraHeading)) {
+    careerCameraHeading = target;
+    return;
+  }
+  let difference = target - careerCameraHeading;
+  while (difference > Math.PI) difference -= Math.PI * 2;
+  while (difference < -Math.PI) difference += Math.PI * 2;
+  const blend = Math.min(1, Math.max(0.12, (Number(deltaMs) || 16) / 90));
+  careerCameraHeading += difference * blend;
+}
+
+function getCareerCameraBasis(me) {
+  if (!Number.isFinite(careerCameraHeading)) {
+    careerCameraHeading = offenseDirection === -1 ? Math.PI : 0;
+  }
+  const forwardX = Math.cos(careerCameraHeading);
+  const forwardY = Math.sin(careerCameraHeading);
+  return {
+    forwardX,
+    forwardY,
+    rightX: -forwardY,
+    rightY: forwardX,
+    playerX: Number(me.x) || 0,
+    playerY: Number(me.y) || 0,
+    cameraBack: 80,
+    nearPlane: 55,
+    focal: 340,
+    horizon: 108,
+    cameraHeight: 103
+  };
+}
+
+function projectCareerWorldPoint(x, y, camera) {
+  const dx = x - camera.playerX;
+  const dy = y - camera.playerY;
+  const forward = dx * camera.forwardX + dy * camera.forwardY;
+  const lateral = dx * camera.rightX + dy * camera.rightY;
+  const depth = forward + camera.cameraBack;
+  if (depth < -camera.nearPlane + 8) return null;
+  const denominator = Math.max(18, depth + camera.nearPlane);
+  const scale = camera.focal / denominator;
+  return {
+    x: 450 + lateral * scale * 0.88,
+    y: camera.horizon + (camera.cameraHeight * camera.focal) / denominator,
+    scale: 130 / denominator,
+    depth: denominator
+  };
+}
+
+function careerCameraScreenToWorld(point, me) {
+  const camera = getCareerCameraBasis(me);
+  const vertical = Math.max(8, point.y - camera.horizon);
+  const denominator = (camera.cameraHeight * camera.focal) / vertical;
+  const forward = denominator - camera.cameraBack - camera.nearPlane;
+  const lateral = (point.x - 450) / ((camera.focal / Math.max(18, denominator)) * 0.88);
+  const x = camera.playerX + camera.forwardX * forward + camera.rightX * lateral;
+  const y = camera.playerY + camera.forwardY * forward + camera.rightY * lateral;
+  return {
+    x: Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, x)),
+    y: Math.max(20, Math.min(480, y))
+  };
+}
+
+function drawCareerPerspectiveField(replayFrame, drawingContext = ctx) {
+  const drawCtx = drawingContext;
+  const renderPlayers = replayFrame ? replayFrame.players : players;
+  const renderBall = replayFrame ? replayFrame.ball : ball;
+  const renderBallCarrier = replayFrame ? replayFrame.ballCarrier : ballCarrier;
+  const renderLineOfScrimmage = replayFrame ? replayFrame.lineOfScrimmage : lineOfScrimmage;
+  const renderMidfieldReached = replayFrame ? replayFrame.midfieldReached : midfieldReached;
+  const renderTime = replayFrame ? replayFrame.timestamp : Date.now();
+  const me = renderPlayers.find(player => player.id === socket.id);
+
+  if (!me) return false;
+
+  const camera = getCareerCameraBasis(me);
+  const width = canvas.width;
+  const height = canvas.height;
+  const project = (x, y) => projectCareerWorldPoint(x, y, camera);
+
+  drawCtx.clearRect(0, 0, width, height);
+
+  // Sky, stadium bowl, and a wide green playing surface.
+  const sky = drawCtx.createLinearGradient(0, 0, 0, 155);
+  sky.addColorStop(0, "#071321");
+  sky.addColorStop(1, "#29445a");
+  drawCtx.fillStyle = sky;
+  drawCtx.fillRect(0, 0, width, height);
+  drawCtx.fillStyle = "#182838";
+  drawCtx.fillRect(0, 72, width, 55);
+  drawCtx.fillStyle = "#34495a";
+  for (let x = 0; x < width; x += 36) {
+    drawCtx.fillRect(x, 83 + (x % 3) * 2, 24, 29);
+  }
+  drawCtx.fillStyle = "rgba(240,248,255,.72)";
+  for (let x = 28; x < width; x += 76) {
+    drawCtx.fillRect(x, 58, 3, 20);
+  }
+
+  const turf = drawCtx.createLinearGradient(0, 120, 0, height);
+  turf.addColorStop(0, "#155c35");
+  turf.addColorStop(.48, "#207a40");
+  turf.addColorStop(1, "#2c914b");
+  drawCtx.fillStyle = turf;
+  drawCtx.beginPath();
+  drawCtx.moveTo(275, 118);
+  drawCtx.lineTo(625, 118);
+  drawCtx.lineTo(900, 500);
+  drawCtx.lineTo(0, 500);
+  drawCtx.closePath();
+  drawCtx.fill();
+
+  // Draw world-space field markings through the perspective projection.
+  const drawWorldLine = (x1, y1, x2, y2, color = "rgba(255,255,255,.86)", lineWidth = 2, dash = []) => {
+    const a = project(x1, y1);
+    const b = project(x2, y2);
+    if (!a || !b) return;
+    drawCtx.save();
+    drawCtx.strokeStyle = color;
+    drawCtx.lineWidth = lineWidth;
+    drawCtx.setLineDash(dash);
+    drawCtx.beginPath();
+    drawCtx.moveTo(a.x, a.y);
+    drawCtx.lineTo(b.x, b.y);
+    drawCtx.stroke();
+    drawCtx.restore();
+  };
+
+  drawWorldLine(FIELD_START, 8, FIELD_END, 8, "rgba(255,255,255,.75)", 3);
+  drawWorldLine(FIELD_START, 492, FIELD_END, 492, "rgba(255,255,255,.75)", 3);
+  for (let yardLine = 0; yardLine <= 8; yardLine++) {
+    const x = FIELD_START + PIXELS_PER_YARD * yardLine * 10;
+    drawWorldLine(x, 8, x, 492, "rgba(255,255,255,.75)", 2);
+    const center = project(x, 250);
+    if (center && center.y > 112 && center.y < 490 && center.x > 15 && center.x < 885) {
+      drawCtx.save();
+      drawCtx.fillStyle = "rgba(255,255,255,.8)";
+      drawCtx.font = `bold ${Math.max(8, Math.min(17, 12 * center.scale))}px Arial`;
+      drawCtx.textAlign = "center";
+      drawCtx.fillText(String(yardLine * 10), center.x, center.y - 4);
+      drawCtx.restore();
+    }
+  }
+  for (let x = FIELD_START + 22; x < FIELD_END; x += 40) {
+    drawWorldLine(x, 190, x, 208, "rgba(255,255,255,.58)", 1.4);
+    drawWorldLine(x, 292, x, 310, "rgba(255,255,255,.58)", 1.4);
+  }
+
+  // First-down, midfield, and line-of-scrimmage indicators.
+  const midfield = project(MIDFIELD_X, 8);
+  if (midfield) {
+    drawWorldLine(MIDFIELD_X, 8, MIDFIELD_X, 492, renderMidfieldReached ? "#39e47b" : "#00d9ff", 4, [10, 7]);
+  }
+  drawWorldLine(renderLineOfScrimmage, 8, renderLineOfScrimmage, 492, "#ffe34f", 4);
+
+  // Sort opponents from farthest to nearest so close players draw on top.
+  const projectedPlayers = renderPlayers
+    .filter(player => player.id !== me.id)
+    .map(player => ({ player, point: project(player.x, player.y) }))
+    .filter(entry => entry.point && entry.point.y > 95 && entry.point.y < 555 && entry.point.x > -100 && entry.point.x < 1000)
+    .sort((a, b) => b.point.depth - a.point.depth);
+
+  for (const entry of projectedPlayers) {
+    const player = entry.player;
+    const point = entry.point;
+    const avatarScale = Math.max(.34, Math.min(1.22, point.scale));
+    drawAvatar(drawCtx, point.x, point.y, player, avatarScale, renderTime);
+    const playerId = String(player.id || "");
+    const label = String(player.name || player.chatName || player.role || "PLAYER").trim().slice(0, 15);
+    if (point.scale > .45 && point.y < 430) {
+      drawCtx.save();
+      drawCtx.textAlign = "center";
+      drawCtx.font = `bold ${Math.max(8, Math.min(12, 10 * point.scale))}px Arial`;
+      drawCtx.fillStyle = player.team === "B" ? "#ffc5bd" : "#c6edff";
+      drawCtx.fillText(playerId.startsWith("AI_") ? label : label, point.x, point.y - 23 * avatarScale);
+      drawCtx.restore();
+    }
+    if (player.id === renderBallCarrier) {
+      drawCtx.save();
+      drawCtx.fillStyle = "#ffe34f";
+      drawCtx.font = "bold 11px Arial";
+      drawCtx.textAlign = "center";
+      drawCtx.fillText("BALL", point.x, point.y - 35 * avatarScale);
+      drawCtx.restore();
+    }
+  }
+
+  // Show the controlled player in the foreground only in third person.
+  if (careerCameraMode === "third") {
+    drawAvatar(drawCtx, 450, 345, me, 1.45, renderTime);
+    drawCtx.save();
+    drawCtx.fillStyle = "rgba(5,15,24,.72)";
+    drawCtx.fillRect(405, 382, 90, 18);
+    drawCtx.fillStyle = "#fff0b3";
+    drawCtx.font = "bold 10px Arial";
+    drawCtx.textAlign = "center";
+    drawCtx.fillText("YOU", 450, 395);
+    drawCtx.restore();
+  } else {
+    // Simple sleeves and hands at the bottom edge create a first-person view.
+    const visual = getFranchiseTeamForSide(me.team || "A");
+    const sleeveColor = visual?.color || (me.team === "B" ? "#a83939" : "#286a9e");
+    const appearance = { ...DEFAULT_APPEARANCE, ...(me.appearance || {}) };
+    const skin = SKIN_TONE_COLORS[appearance.skinTone] || SKIN_TONE_COLORS.light;
+    drawCtx.save();
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+    drawCtx.strokeStyle = sleeveColor;
+    drawCtx.lineWidth = 48;
+    drawCtx.beginPath(); drawCtx.moveTo(205, 525); drawCtx.lineTo(330, 448); drawCtx.stroke();
+    drawCtx.beginPath(); drawCtx.moveTo(695, 525); drawCtx.lineTo(570, 448); drawCtx.stroke();
+    drawCtx.strokeStyle = skin;
+    drawCtx.lineWidth = 24;
+    drawCtx.beginPath(); drawCtx.moveTo(330, 448); drawCtx.lineTo(350, 430); drawCtx.stroke();
+    drawCtx.beginPath(); drawCtx.moveTo(570, 448); drawCtx.lineTo(550, 430); drawCtx.stroke();
+    if (renderBallCarrier === me.id) {
+      drawCtx.fillStyle = "#8b4513";
+      drawCtx.beginPath();
+      drawCtx.ellipse(450, 446, 27, 16, -.25, 0, Math.PI * 2);
+      drawCtx.fill();
+      drawCtx.strokeStyle = "#f3e8d2";
+      drawCtx.lineWidth = 2;
+      drawCtx.beginPath(); drawCtx.moveTo(438, 446); drawCtx.lineTo(462, 446); drawCtx.stroke();
+    }
+    drawCtx.restore();
+  }
+
+  // Ball, pass target, and status markers are projected into the same view.
+  if (renderBall && (replayFrame || (playStarted && !playEnded))) {
+    const point = project(renderBall.x, renderBall.y);
+    if (point) {
+      drawCtx.fillStyle = "#8b4513";
+      drawCtx.beginPath();
+      drawCtx.ellipse(point.x, point.y, Math.max(4, 9 * point.scale), Math.max(3, 6 * point.scale), 0, 0, Math.PI * 2);
+      drawCtx.fill();
+    }
+  }
+  if (!replayFrame && landingMarker && Date.now() < landingMarker.expiresAt) {
+    const point = project(landingMarker.x, landingMarker.y);
+    if (point) {
+      drawCtx.save(); drawCtx.strokeStyle = "#ffeb3b"; drawCtx.lineWidth = 2; drawCtx.setLineDash([5, 4]);
+      drawCtx.beginPath(); drawCtx.arc(point.x, point.y, Math.max(7, 18 * point.scale), 0, Math.PI * 2); drawCtx.stroke(); drawCtx.restore();
+    }
+  }
+  if (!replayFrame && aimMarker && Date.now() < aimMarker.expiresAt) {
+    const point = project(aimMarker.x, aimMarker.y);
+    if (point) {
+      drawCtx.save(); drawCtx.strokeStyle = "#ffeb3b"; drawCtx.lineWidth = 2;
+      drawCtx.beginPath(); drawCtx.arc(point.x, point.y, Math.max(6, 12 * point.scale), 0, Math.PI * 2); drawCtx.stroke(); drawCtx.restore();
+    }
+  }
+
+  drawCtx.save();
+  drawCtx.fillStyle = "rgba(5,15,24,.68)";
+  drawCtx.fillRect(12, 12, 190, 27);
+  drawCtx.fillStyle = "#ffe08a";
+  drawCtx.font = "bold 12px Arial";
+  drawCtx.textAlign = "left";
+  drawCtx.fillText(careerCameraMode === "third" ? "THIRD-PERSON VIEW" : "FIRST-PERSON VIEW", 22, 30);
+  drawCtx.restore();
+  return true;
+}
+
 function drawField(replayFrame = null, drawingContext = ctx) {
   const ctx = drawingContext;
+  updateCareerCameraControls();
+  if (isPlayerCareerCameraEnabled() && careerCameraMode !== "classic") {
+    if (drawCareerPerspectiveField(replayFrame, drawingContext)) return;
+  }
   const renderPlayers = replayFrame ? replayFrame.players : players;
   const renderBall = replayFrame ? replayFrame.ball : ball;
   const renderBallCarrier = replayFrame ? replayFrame.ballCarrier : ballCarrier;
