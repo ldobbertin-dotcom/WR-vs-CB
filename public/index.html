@@ -13421,10 +13421,10 @@ window.addEventListener("online", () => {
   const last = ["Adams","Bennett","Brooks","Carter","Clark","Collins","Davis","Edwards","Foster","Garcia","Gray","Green","Hall","Harris","Hill","Jackson","James","Johnson","Kelly","Lewis","Martin","Miller","Parker","Reed","Rivera","Robinson","Smith","Taylor","Thomas","Walker","Washington","Wilson"];
   const posInfo = {
     QB: {label:"QUARTERBACK", drills:[
-      {id:"dash",name:"40-Yard Dash",description:"Alternate left and right steps as quickly as possible during the timed sprint."},
-      {id:"accuracy",name:"Throwing Accuracy",description:"Drag the throw arrow from the quarterback toward the target. Direction controls placement and distance controls power. Complete eight throws."},
-      {id:"pocket",name:"Moving-Pocket Throws",description:"Use the arrow keys to move away from pressure, then choose the open receiver. Complete five plays."},
-      {id:"decision",name:"Decision Making",description:"Read the coverage and identify the unguarded receiver on eight quick plays."}
+      {id:"dash",name:"40-Yard Dash",description:"Alternate left and right steps with a steady, fast rhythm. Repeating a side or clicking too quickly will not count."},
+      {id:"accuracy",name:"Throwing Accuracy",description:"Throw five passes to five receivers running real routes. Lead the receiver and complete as many catches as possible before the clock expires."},
+      {id:"pocket",name:"Moving-Pocket Throws",description:"Move in the pocket while three defenders pursue you. Two receivers run routes with two defensive backs in coverage. Complete five passes before pressure arrives."},
+      {id:"decision",name:"Decision Making",description:"Read two receivers running routes against two moving defensive backs. Choose the receiver with the best separation on six timed plays."}
     ]},
     WR: {label:"WIDE RECEIVER", drills:[
       {id:"dash",name:"40-Yard Dash",description:"Alternate left and right steps as quickly as possible during the timed sprint."},
@@ -13467,6 +13467,14 @@ window.addEventListener("online", () => {
     try {
       const raw=localStorage.getItem(STORE_KEY); const parsed=raw?JSON.parse(raw):null;
       if (!parsed || !parsed.player || !["QB","WR","CB"].includes(parsed.player.position)) return null;
+      // The QB combine drills have been substantially redesigned. Reset only unfinished
+      // pre-draft QB scores from older rules so old easier results cannot carry forward.
+      if (parsed.player.position === "QB" && ["combine","draft"].includes(parsed.stage) && parsed.player.combine?.rulesVersion !== 2) {
+        parsed.player.combine = { ...(parsed.player.combine || {}), results: {}, rulesVersion: 2 };
+        parsed.player.combineComplete = false;
+        parsed.stage = "combine";
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(parsed)); } catch {}
+      }
       // V1's combine scores were randomized. Any prospect who has not reached draft night
       // must complete the new playable events instead.
       if (["combine","draft"].includes(parsed.stage) && !parsed.player.combine?.results) {
@@ -13506,7 +13514,7 @@ window.addEventListener("online", () => {
     const college=$("playerCareerCollegeSelect").value;
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
-    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null},combineComplete:false};
+    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:2},combineComplete:false};
     save={version:1,stage:"combine",createdAt:new Date().toISOString(),player:prospect,career:{seasons:0,games:0,wins:0,losses:0,ties:0,stats:{passingYards:0,passingTDs:0,interceptions:0,receptions:0,receivingYards:0,receivingTDs:0,tackles:0,defensiveINTs:0},awards:[],history:[]},draft:null};
     writeSave(); renderCombine(); showCareerScreen("playerCareerCombineScreen");
   }
@@ -13598,52 +13606,157 @@ window.addEventListener("online", () => {
 
   function launchDashDrill() {
     const stage=$("playerCareerDrillStage");
-    stage.innerHTML=`<h3>40-YARD DASH</h3><p>Alternate LEFT and RIGHT steps. Repeating the same side will not move your runner. Sprint for seven seconds.</p><div class="careerDashTrack"><div id="careerDashRunner" class="careerDashRunner">🏃</div></div><div style="text-align:center;color:#ffe08a;font-weight:900" id="careerDashReadout">STEPS: 0 • TIME: 7.0</div><div class="careerDrillButtonRow"><button class="careerDrillButton careerDashStep" id="careerDashLeft">◀ LEFT</button><button class="careerDrillButton careerDashStep" id="careerDashRight">RIGHT ▶</button></div>`;
-    let steps=0,last="",timeLeft=7;
-    const tap=dir=>{if(timeLeft<=0||last===dir)return;last=dir;steps++;const runner=$("careerDashRunner");if(runner)runner.style.left=`${Math.min(90,4+steps*4.6)}%`;const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;};
-    $("careerDashLeft").addEventListener("click",()=>tap("L")); $("careerDashRight").addEventListener("click",()=>tap("R"));
+    stage.innerHTML=`<h3>40-YARD DASH</h3><p>Alternate LEFT and RIGHT with a steady rhythm. Each step must be at least 225 ms after the previous step. Repeating a side or tapping too quickly will not count. Sprint for seven seconds.</p><div class="careerDashTrack"><div id="careerDashRunner" class="careerDashRunner">🏃</div></div><div style="text-align:center;color:#ffe08a;font-weight:900" id="careerDashReadout">STEPS: 0 • TIME: 7.0</div><div class="careerDrillButtonRow"><button class="careerDrillButton careerDashStep" id="careerDashLeft">◀ LEFT</button><button class="careerDrillButton careerDashStep" id="careerDashRight">RIGHT ▶</button></div><div id="careerDashFeedback" style="text-align:center;color:#c5d4df;font-size:12px;min-height:18px">Build speed without breaking your rhythm.</div>`;
+    let steps=0,last="",timeLeft=7,lastTapAt=0;
+    const tap=dir=>{
+      if(timeLeft<=0)return;
+      const now=performance.now();
+      if(last===dir){$("careerDashFeedback").textContent="Alternate feet! Use the opposite side.";return;}
+      if(lastTapAt&&now-lastTapAt<225){$("careerDashFeedback").textContent="Too quick—keep a controlled sprint rhythm.";return;}
+      last=dir;lastTapAt=now;steps++;
+      const runner=$("careerDashRunner");if(runner)runner.style.left=`${Math.min(90,4+steps*2.75)}%`;
+      const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;
+      $("careerDashFeedback").textContent="Good stride. Switch feet.";
+    };
+    $("careerDashLeft").addEventListener("click",()=>tap("L"));$("careerDashRight").addEventListener("click",()=>tap("R"));
     setCareerDrillKeys(e=>{if(["ArrowLeft","a","A"].includes(e.key)){e.preventDefault();tap("L");}else if(["ArrowRight","d","D"].includes(e.key)){e.preventDefault();tap("R");}});
-    const timer=drillEvery(()=>{timeLeft=Math.max(0,timeLeft-.1);const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;if(timeLeft<=0){stopDrillInterval(timer);const score=clampScore(38+steps*3.2);const time=Math.max(4.25,5.85-steps*.075).toFixed(2);finishCareerDrill(score,`40-yard time: ${time} seconds. You completed ${steps} alternating steps.`);}},100);
+    const timer=drillEvery(()=>{
+      timeLeft=Math.max(0,timeLeft-.1);const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;
+      if(timeLeft<=0){stopDrillInterval(timer);const score=clampScore(28+steps*2.35);const time=Math.max(4.55,6.8-steps*.072).toFixed(2);finishCareerDrill(score,`40-yard time: ${time} seconds. You completed ${steps} valid alternating steps. A fast result requires quick, consistent timing.`);}
+    },100);
   }
-
   function launchAccuracyDrill() {
     const stage=$("playerCareerDrillStage");
-    stage.innerHTML=`<h3>THROWING ACCURACY • 8 THROWS</h3><p>Start dragging from the quarterback marker. Point toward the target and release. A longer arrow means more power; aim for the target ring.</p><div class="careerDrillField"><svg id="careerAccuracySvg" class="careerDrillSvg" viewBox="0 0 800 420"><defs><marker id="careerThrowArrow" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#ffe08a"/></marker></defs><g stroke="rgba(255,255,255,.5)" stroke-width="2"><path d="M100 0V420 M200 0V420 M300 0V420 M400 0V420 M500 0V420 M600 0V420 M700 0V420" stroke-dasharray="8 10"/></g><circle cx="95" cy="210" r="28" fill="#f0cf6a" stroke="#fff" stroke-width="4"/><text x="95" y="216" font-size="20" text-anchor="middle" fill="#152433" font-weight="900">QB</text><circle id="careerAccuracyTargetOuter" cx="610" cy="210" r="38" fill="none" stroke="#e7cc69" stroke-width="5"/><circle id="careerAccuracyTargetInner" cx="610" cy="210" r="14" fill="#e7cc69"/><line id="careerAccuracyArrow" x1="95" y1="210" x2="95" y2="210" stroke="#ffe08a" stroke-width="7" marker-end="url(#careerThrowArrow)"/><circle id="careerAccuracyBall" cx="95" cy="210" r="9" fill="#fff" opacity="0"/></svg></div><div style="text-align:center;color:#ffe08a;font-weight:1000" id="careerAccuracyReadout">THROW 1 OF 8 • HITS 0</div>`;
-    const svg=$("careerAccuracySvg"), arrow=$("careerAccuracyArrow"), targetOuter=$("careerAccuracyTargetOuter"), targetInner=$("careerAccuracyTargetInner"), ball=$("careerAccuracyBall");
-    let tx=600,ty=210,throwNo=0,points=0,dragging=false,aim={x:360,y:210};
-    const nextTarget=()=>{tx=randomInt(420,720);ty=randomInt(65,355);targetOuter.setAttribute("cx",tx);targetOuter.setAttribute("cy",ty);targetInner.setAttribute("cx",tx);targetInner.setAttribute("cy",ty);};
+    const routes=[
+      [{x:230,y:62},{x:350,y:62},{x:440,y:112},{x:600,y:92},{x:760,y:105}],
+      [{x:230,y:135},{x:390,y:135},{x:520,y:95},{x:700,y:90},{x:760,y:65}],
+      [{x:230,y:210},{x:370,y:210},{x:500,y:155},{x:650,y:170},{x:760,y:150}],
+      [{x:230,y:285},{x:370,y:285},{x:500,y:330},{x:650,y:300},{x:760,y:330}],
+      [{x:230,y:358},{x:360,y:358},{x:485,y:300},{x:630,y:340},{x:760,y:365}]
+    ];
+    const names=["WR 1","WR 2","WR 3","WR 4","WR 5"];
+    const runners=routes.map((path,i)=>({path,segment:1,x:path[0].x,y:path[0].y,vx:0,vy:0,speed:54+i*3}));
+    let throws=0,catches=0,remaining=25,dragging=false,throwBusy=false,flight=null;
+    const stageMarkup=`<h3>THROWING ACCURACY • FIVE RECEIVERS</h3><p>Each receiver runs a route. Drag from the QB and release toward where the highlighted receiver will be when the ball arrives. You have five passes and 25 seconds. Only completed catches score.</p><div class="careerDrillField" style="aspect-ratio:16/8.5"><svg id="careerAccuracySvg" class="careerDrillSvg" viewBox="0 0 800 420"><defs><marker id="careerThrowArrow" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#ffe08a"/></marker></defs><g stroke="rgba(255,255,255,.25)" stroke-width="2"><path d="M100 0V420 M200 0V420 M300 0V420 M400 0V420 M500 0V420 M600 0V420 M700 0V420" stroke-dasharray="8 10"/></g>${routes.map((path,i)=>`<polyline points="${path.map(p=>`${p.x},${p.y}`).join(" ")}" fill="none" stroke="#f6d56f" stroke-width="4" stroke-dasharray="8 9" opacity=".2"/>`).join("")}<circle cx="95" cy="210" r="28" fill="#f0cf6a" stroke="#fff" stroke-width="4"/><text x="95" y="216" font-size="20" text-anchor="middle" fill="#152433" font-weight="900">QB</text>${runners.map((r,i)=>`<circle id="careerAccuracyWR${i}" cx="${r.x}" cy="${r.y}" r="19" fill="#f1cd66" stroke="#fff" stroke-width="3"/><text id="careerAccuracyLabel${i}" x="${r.x}" y="${r.y-27}" fill="#fff" font-size="15" text-anchor="middle" font-weight="900">${i+1}</text><circle id="careerAccuracyRing${i}" cx="${r.x}" cy="${r.y}" r="35" fill="none" stroke="#ffe08a" stroke-width="5" opacity="${i===0?".95":"0"}"/>`).join("")}<line id="careerAccuracyArrow" x1="95" y1="210" x2="95" y2="210" stroke="#ffe08a" stroke-width="7" marker-end="url(#careerThrowArrow)"/><circle id="careerAccuracyBall" cx="95" cy="210" r="9" fill="#fff" opacity="0"/></svg></div><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#ffe08a;font-weight:1000" id="careerAccuracyReadout">PASS 1 OF 5 • CATCHES 0 • TIME 25.0s</div><div id="careerAccuracyFeedback" style="text-align:center;color:#c5d4df;font-size:12px;min-height:18px">Lead the receiver. A pass that arrives behind the route will be incomplete.</div>`;
+    stage.innerHTML=stageMarkup;
+    const svg=$("careerAccuracySvg"),arrow=$("careerAccuracyArrow"),ball=$("careerAccuracyBall");
     const coords=e=>{const r=svg.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*800,y:(e.clientY-r.top)/r.height*420};};
-    svg.addEventListener("pointerdown",e=>{const c=coords(e);if(Math.hypot(c.x-95,c.y-210)<75){dragging=true;svg.setPointerCapture?.(e.pointerId);aim=c;arrow.setAttribute("x2",c.x);arrow.setAttribute("y2",c.y);}});
-    svg.addEventListener("pointermove",e=>{if(!dragging)return;aim=coords(e);arrow.setAttribute("x2",aim.x);arrow.setAttribute("y2",aim.y);});
-    svg.addEventListener("pointerup",e=>{if(!dragging)return;dragging=false;aim=coords(e);const dx=aim.x-95,dy=aim.y-210;const length=Math.hypot(dx,dy);if(length<70){arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);return;}const endX=Math.max(100,Math.min(790,95+dx)),endY=Math.max(5,Math.min(415,210+dy));const distance=Math.hypot(endX-tx,endY-ty);const earned=distance<28?12:distance<55?10:distance<85?7:distance<125?4:0;points+=earned;throwNo++;ball.setAttribute("cx",endX);ball.setAttribute("cy",endY);ball.setAttribute("opacity","1");$("careerAccuracyReadout").textContent=`THROW ${throwNo} OF 8 • LAST THROW ${earned} PTS • TOTAL ${points}`;if(throwNo>=8){finishCareerDrill(points/96*100,`You scored ${points} points out of 96 possible across eight throws.`);return;}drillAfter(()=>{ball.setAttribute("opacity","0");arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);nextTarget();$("careerAccuracyReadout").textContent=`THROW ${throwNo+1} OF 8 • TOTAL ${points}`;},450);});
-    nextTarget();
+    const moveRunner=(r,dt)=>{
+      let remainingMove=r.speed*dt,guard=0;
+      while(remainingMove>0&&guard++<8){
+        const target=r.path[r.segment],dx=target.x-r.x,dy=target.y-r.y,dist=Math.hypot(dx,dy);
+        if(dist<1){r.segment++;if(r.segment>=r.path.length){r.segment=1;r.x=r.path[0].x;r.y=r.path[0].y;continue;}continue;}
+        const step=Math.min(remainingMove,dist),ux=dx/dist,uy=dy/dist;r.vx=ux*r.speed;r.vy=uy*r.speed;r.x+=ux*step;r.y+=uy*step;remainingMove-=step;
+      }
+    };
+    const updateReadout=()=>{const read=$("careerAccuracyReadout");if(read)read.textContent=`PASS ${Math.min(throws+1,5)} OF 5 • CATCHES ${catches} • TIME ${remaining.toFixed(1)}s`;};
+    const complete=()=>{if(flight)return;stopDrillInterval(timer);finishCareerDrill(catches*20,`You completed ${catches} of five passes. Your accuracy score is based entirely on catches.`);};
+    const release=e=>{
+      if(!dragging||throwBusy)return;dragging=false;const point=coords(e),dx=point.x-95,dy=point.y-210,length=Math.hypot(dx,dy);
+      if(length<150){arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);$("careerAccuracyFeedback").textContent="Use a longer throwing motion to get the ball downfield.";return;}
+      const endX=Math.max(120,Math.min(790,point.x)),endY=Math.max(12,Math.min(408,point.y));
+      const receiver=runners[throws];const distance=Math.hypot(endX-receiver.x,endY-receiver.y);const travel=Math.max(.32,Math.min(.88,.25+length/1050));
+      const projected={x:receiver.x+receiver.vx*travel,y:receiver.y+receiver.vy*travel};
+      const catchIt=Math.hypot(endX-projected.x,endY-projected.y)<=43;
+      throwBusy=true;flight={x:95,y:210,endX,endY,t:0,duration:travel,caught:catchIt};
+      arrow.setAttribute("x2",endX);arrow.setAttribute("y2",endY);ball.setAttribute("opacity","1");
+      $("careerAccuracyFeedback").textContent=`PASS IN THE AIR — targeting ${names[throws]}.`;
+    };
+    svg.addEventListener("pointerdown",e=>{if(throwBusy||throws>=5)return;const c=coords(e);if(Math.hypot(c.x-95,c.y-210)<58){dragging=true;svg.setPointerCapture?.(e.pointerId);arrow.setAttribute("x2",c.x);arrow.setAttribute("y2",c.y);}});
+    svg.addEventListener("pointermove",e=>{if(!dragging)return;const c=coords(e);arrow.setAttribute("x2",c.x);arrow.setAttribute("y2",c.y);});
+    svg.addEventListener("pointerup",release);svg.addEventListener("pointercancel",()=>{dragging=false;arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);});
+    const timer=drillEvery(()=>{
+      const dt=.05;remaining=Math.max(0,remaining-dt);runners.forEach((r,i)=>{moveRunner(r,dt);const circle=$("careerAccuracyWR"+i),label=$("careerAccuracyLabel"+i),ring=$("careerAccuracyRing"+i);if(circle){circle.setAttribute("cx",r.x);circle.setAttribute("cy",r.y);}if(label){label.setAttribute("x",r.x);label.setAttribute("y",r.y-27);}if(ring){ring.setAttribute("cx",r.x);ring.setAttribute("cy",r.y);ring.setAttribute("opacity",i===throws&&!throwBusy?".95":"0");}});
+      if(flight){flight.t+=dt;const p=Math.min(1,flight.t/flight.duration),x=flight.x+(flight.endX-flight.x)*p,y=flight.y+(flight.endY-flight.y)*p;ball.setAttribute("cx",x);ball.setAttribute("cy",y);if(p>=1){const wasCaught=flight.caught;if(wasCaught)catches++;throws++;flight=null;throwBusy=false;ball.setAttribute("opacity","0");arrow.setAttribute("x2",95);arrow.setAttribute("y2",210);const read=$("careerAccuracyReadout");if(read)read.textContent=`${throws>=5?"COMPLETE":`PASS ${throws+1} OF 5`} • CATCHES ${catches} • TIME ${remaining.toFixed(1)}s`;$("careerAccuracyFeedback").textContent=wasCaught?"COMPLETE — the receiver made the catch!":"INCOMPLETE — adjust your lead on the next throw.";if(throws>=5){complete();return;}}
+      updateReadout();if(remaining<=0){if(flight){flight=null;throwBusy=false;ball.setAttribute("opacity","0");}throws=5;complete();}
+    },50);
+    updateReadout();
   }
-
   function launchPocketDrill() {
     const stage=$("playerCareerDrillStage");
-    let qx=18,qy=50,rep=0,total=0,open=0,rushers=[];
-    const makeRep=()=>{open=randomInt(0,2);rushers=[{x:42+randomInt(-4,7),y:24+randomInt(-7,12)},{x:49+randomInt(-5,7),y:73+randomInt(-9,9)},{x:66+randomInt(-7,4),y:48+randomInt(-10,10)}];draw();};
-    const draw=()=>{
-      stage.innerHTML=`<h3>MOVING-POCKET THROWS • PLAY ${rep+1} OF 5</h3><p>Move the quarterback with the arrow keys. Avoid the red rushers, read the coverage, and select the open receiver.</p><div class="careerDrillField" style="aspect-ratio:16/8.5"><div class="careerDrillRunner" style="left:${qx}%;top:${qy}%">QB</div>${rushers.map(r=>`<div class="careerDrillRusher" style="left:${r.x}%;top:${r.y}%">DL</div>`).join("") }<div style="position:absolute;right:3%;top:12%;color:white;font-size:11px;font-weight:900">DOWNFIELD</div></div><div class="careerDrillButtonRow">${[0,1,2].map(i=>`<button class="careerDrillReceiver ${i===open?"":"covered"}" data-target="${i}"><span>🏈</span>RECEIVER ${String.fromCharCode(65+i)}<small>${i===open?"OPEN":"COVERED"}</small></button>`).join("")}</div><div style="text-align:center;color:#ffe08a;font-weight:1000">COMPLETED THROWS: ${rep} / 5 • POINTS: ${total}</div>`;
-      stage.querySelectorAll("[data-target]").forEach(button=>button.addEventListener("click",()=>{const target=Number(button.dataset.target);const nearest=Math.min(...rushers.map(r=>Math.hypot(r.x-qx,r.y-qy)));let earned=target===open?12:0;earned+=nearest>25?8:nearest>17?5:nearest>10?2:0;total+=earned;rep++;if(rep>=5){finishCareerDrill(total/100*100,`You completed five pocket throws and earned ${total} points out of 100.`);return;}makeRep();}));
+    let rep=0,total=0,qb={x:105,y:210},playClock=5,flight=null,tick=null,playActive=false;
+    const routeDefs=[
+      [{x:365,y:75},{x:470,y:145},{x:610,y:110},{x:745,y:135},{x:590,y:68},{x:285,y:112}],
+      [{x:360,y:340},{x:475,y:275},{x:610,y:315},{x:745,y:275},{x:590,y:365},{x:285,y:308}]
+    ];
+    let wrs=[],dbs=[],rushers=[];
+    const makeRunner=(x,y,path,speed)=>({x,y,path,segment:0,speed,vx:0,vy:0});
+    const advance=(p,dt)=>{let left=p.speed*dt,guard=0;while(left>0&&guard++<8){const target=p.path[p.segment],dx=target.x-p.x,dy=target.y-p.y,dist=Math.hypot(dx,dy);if(dist<1){p.segment=(p.segment+1)%p.path.length;continue;}const step=Math.min(left,dist),ux=dx/dist,uy=dy/dist;p.vx=ux*p.speed;p.vy=uy*p.speed;p.x+=ux*step;p.y+=uy*step;left-=step;}};
+    const moveToward=(p,x,y,speed,dt)=>{const dx=x-p.x,dy=y-p.y,dist=Math.hypot(dx,dy);if(dist>1){const step=Math.min(dist,speed*dt);p.x+=dx/dist*step;p.y+=dy/dist*step;}};
+    const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    const makePlay=()=>{
+      qb={x:105,y:210};playClock=5;flight=null;playActive=true;
+      wrs=[makeRunner(255,112,routeDefs[0],63),makeRunner(255,308,routeDefs[1],67)];
+      dbs=[{x:315,y:96,speed:57},{x:315,y:292,speed:59}];
+      rushers=[{x:270,y:155,speed:55},{x:280,y:265,speed:58},{x:355,y:210,speed:60}];
+      draw();updateVisuals();
+      tick=drillEvery(()=>{
+        const dt=.05;
+        wrs.forEach(w=>advance(w,dt));
+        dbs.forEach((d,i)=>moveToward(d,wrs[i].x-18,wrs[i].y+10,d.speed,dt));
+        rushers.forEach(r=>moveToward(r,qb.x,qb.y,r.speed,dt));
+        const nearest=Math.min(...rushers.map(r=>dist(r,qb)));
+        updateVisuals();
+        if(flight){flight.t+=dt;const a=Math.min(1,flight.t/flight.duration);$("careerPocketBall").setAttribute("cx",flight.sx+(flight.ex-flight.sx)*a);$("careerPocketBall").setAttribute("cy",flight.sy+(flight.ey-flight.sy)*a);if(a>=1){const i=flight.receiver,sep=dist(wrs[i],dbs[i]),pressure=Math.min(...rushers.map(r=>dist(r,qb)));let earned=sep>62?20:sep>43?10:0;if(pressure<42)earned=Math.max(0,earned-5);flight=null;$("careerPocketBall").setAttribute("opacity","0");endPlay(earned,earned===20?`WR ${i===0?"A":"B"} caught it with separation.`:earned?`WR ${i===0?"A":"B"} made a contested catch.`:`The pass was broken up by tight coverage or pressure.`);return;}}
+        if(nearest<30){endPlay(0,"SACK! The rush reached you before you could get the throw away.");return;}
+        playClock=Math.max(0,playClock-dt);const read=$("careerPocketReadout");if(read)read.textContent=`PLAY ${rep+1}/5 • POINTS ${total} • POCKET ${Math.round(nearest)} PX • ${playClock.toFixed(1)}s`;
+        if(playClock<=0)endPlay(0,"The pocket closed. No pass was completed before the rush arrived.");
+      },50);
     };
-    makeRep();
-    setCareerDrillKeys(e=>{const step=3.5;let changed=true;if(e.key==="ArrowLeft")qx=Math.max(5,qx-step);else if(e.key==="ArrowRight")qx=Math.min(88,qx+step);else if(e.key==="ArrowUp")qy=Math.max(7,qy-step);else if(e.key==="ArrowDown")qy=Math.min(92,qy+step);else changed=false;if(changed){e.preventDefault();draw();}});
+    const draw=()=>{
+      const pathMarkup=routeDefs.map((path,i)=>`<polyline points="${path.map(p=>`${p.x},${p.y}`).join(" ")}" fill="none" stroke="#f5d46f" stroke-width="5" stroke-dasharray="10 9" opacity=".45"/>`).join("");
+      stage.innerHTML=`<h3>MOVING-POCKET THROWS • PLAY ${rep+1} OF 5</h3><p>Move the QB with the arrow keys to avoid the three moving rushers. Two receivers run live routes and two DBs follow them. Click A or B to throw.</p><div class="careerDrillField" style="aspect-ratio:16/8.5"><svg id="careerPocketSvg" class="careerDrillSvg" viewBox="0 0 800 420">${pathMarkup}<circle id="careerPocketQB" cx="${qb.x}" cy="${qb.y}" r="24" fill="#f1cd66" stroke="#fff" stroke-width="4"/><text id="careerPocketQBLabel" x="${qb.x}" y="${qb.y+5}" text-anchor="middle" fill="#182532" font-size="16" font-weight="1000">QB</text>${wrs.map((w,i)=>`<circle id="careerPocketWR${i}" cx="${w.x}" cy="${w.y}" r="18" fill="#f1cd66" stroke="#fff" stroke-width="3"/><text id="careerPocketWRLabel${i}" x="${w.x}" y="${w.y-27}" text-anchor="middle" fill="#fff" font-size="15" font-weight="1000">WR ${i===0?"A":"B"}</text>`).join("")}${dbs.map((d,i)=>`<circle id="careerPocketDB${i}" cx="${d.x}" cy="${d.y}" r="17" fill="#d7e5ef" stroke="#a6c3d6" stroke-width="3"/><text id="careerPocketDBLabel${i}" x="${d.x}" y="${d.y-25}" text-anchor="middle" fill="#fff" font-size="13" font-weight="1000">DB ${i+1}</text>`).join("")}${rushers.map((r,i)=>`<circle id="careerPocketDL${i}" cx="${r.x}" cy="${r.y}" r="18" fill="#ad4b48" stroke="#fff" stroke-width="3"/><text id="careerPocketDLLabel${i}" x="${r.x}" y="${r.y+5}" text-anchor="middle" fill="#fff" font-size="12" font-weight="1000">DL</text>`).join("")}<circle id="careerPocketBall" cx="${qb.x}" cy="${qb.y}" r="9" fill="#fff" stroke="#5b351c" stroke-width="3" opacity="0"/></svg></div><div class="careerDrillButtonRow"><button class="careerDrillReceiver" data-pocket-target="0">🏈 WR A <small id="careerPocketStatus0">READING ROUTE</small></button><button class="careerDrillReceiver" data-pocket-target="1">🏈 WR B <small id="careerPocketStatus1">READING ROUTE</small></button></div><div id="careerPocketReadout" style="text-align:center;color:#ffe08a;font-weight:1000">PLAY ${rep+1}/5 • POINTS ${total} • POCKET 5.0s</div><div id="careerPocketFeedback" style="text-align:center;color:#c5d4df;font-size:12px;min-height:18px">Stay mobile and throw before the rush reaches you.</div>`;
+      stage.querySelectorAll("[data-pocket-target]").forEach(button=>button.addEventListener("click",()=>throwTo(Number(button.dataset.pocketTarget))));
+    };
+    const updateVisuals=()=>{
+      const set=(id,x,y)=>{const el=$(id);if(el){el.setAttribute("cx",x);el.setAttribute("cy",y);}};
+      set("careerPocketQB",qb.x,qb.y);const ql=$("careerPocketQBLabel");if(ql){ql.setAttribute("x",qb.x);ql.setAttribute("y",qb.y+5);}
+      wrs.forEach((p,i)=>{set(`careerPocketWR${i}`,p.x,p.y);const l=$(`careerPocketWRLabel${i}`);if(l){l.setAttribute("x",p.x);l.setAttribute("y",p.y-27);}const status=$(`careerPocketStatus${i}`);if(status){const gap=dist(p,dbs[i]);status.textContent=gap>62?"OPEN":gap>43?"WINDOW":"TIGHT";}});
+      dbs.forEach((p,i)=>{set(`careerPocketDB${i}`,p.x,p.y);const l=$(`careerPocketDBLabel${i}`);if(l){l.setAttribute("x",p.x);l.setAttribute("y",p.y-25);}});
+      rushers.forEach((p,i)=>{set(`careerPocketDL${i}`,p.x,p.y);const l=$(`careerPocketDLLabel${i}`);if(l){l.setAttribute("x",p.x);l.setAttribute("y",p.y+5);}});
+    };
+    const endPlay=(earned,detail)=>{
+      if(!playActive)return;playActive=false;if(tick){stopDrillInterval(tick);tick=null;}total+=earned;rep++;
+      const feedback=$("careerPocketFeedback");if(feedback)feedback.textContent=detail;
+      if(rep>=5){drillAfter(()=>finishCareerDrill(total,`You completed five moving-pocket plays and scored ${total} points out of 100.`),650);return;}
+      drillAfter(makePlay,850);
+    };
+    const throwTo=i=>{
+      if(!playActive||flight)return;
+      const w=wrs[i],length=dist(qb,w),duration=Math.max(.3,Math.min(.75,.28+length/1200));
+      flight={receiver:i,t:0,duration,sx:qb.x,sy:qb.y,ex:Math.max(40,Math.min(780,w.x+w.vx*duration)),ey:Math.max(30,Math.min(390,w.y+w.vy*duration))};
+      $("careerPocketBall").setAttribute("opacity","1");
+      const feedback=$("careerPocketFeedback");if(feedback)feedback.textContent=`Ball away to WR ${i===0?"A":"B"}!`;
+    };
+    makePlay();
+    let lastQBMove=0;
+    setCareerDrillKeys(e=>{if(!playActive)return;const now=performance.now();if(now-lastQBMove<85)return;const step=10;let changed=true;if(e.key==="ArrowLeft")qb.x=Math.max(55,qb.x-step);else if(e.key==="ArrowRight")qb.x=Math.min(350,qb.x+step);else if(e.key==="ArrowUp")qb.y=Math.max(55,qb.y-step);else if(e.key==="ArrowDown")qb.y=Math.min(365,qb.y+step);else changed=false;if(changed){e.preventDefault();lastQBMove=now;updateVisuals();}});
   }
-
   function launchDecisionDrill() {
-    let rep=0,correct=0,open=0,timeout=null;
+    let rep=0,correct=0,playTimer=null,tick=null,playClock=4.2,openIndex=0,wrs=[],dbs=[];
+    const routeChoices=[
+      [[{x:390,y:90},{x:510,y:160},{x:675,y:110},{x:755,y:125}],[{x:380,y:315},{x:500,y:255},{x:650,y:305},{x:755,y:285}]],
+      [[{x:390,y:110},{x:520,y:80},{x:675,y:165},{x:755,y:180}],[{x:385,y:300},{x:510,y:350},{x:640,y:260},{x:755,y:245}]],
+      [[{x:390,y:80},{x:500,y:130},{x:620,y:190},{x:755,y:200}],[{x:385,y:340},{x:505,y:280},{x:620,y:220},{x:755,y:210}]]
+    ];
+    const makeRunner=(x,y,path,speed)=>({x,y,path,segment:0,speed,vx:0,vy:0});
+    const advance=(p,dt)=>{let left=p.speed*dt,guard=0;while(left>0&&guard++<8){const target=p.path[p.segment],dx=target.x-p.x,dy=target.y-p.y,dist=Math.hypot(dx,dy);if(dist<1){p.segment=(p.segment+1)%p.path.length;continue;}const step=Math.min(left,dist),ux=dx/dist,uy=dy/dist;p.vx=ux*p.speed;p.vy=uy*p.speed;p.x+=ux*step;p.y+=uy*step;left-=step;}};
+    const moveToward=(p,x,y,speed,dt)=>{const dx=x-p.x,dy=y-p.y,dist=Math.hypot(dx,dy);if(dist>1){const step=Math.min(dist,speed*dt);p.x+=dx/dist*step;p.y+=dy/dist*step;}};
+    const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const draw=()=>{
-      open=randomInt(0,2);
-      $("playerCareerDrillStage").innerHTML=`<h3>READ THE DEFENSE • PLAY ${rep+1} OF 8</h3><p>One receiver has beaten coverage. Find the open target before the defense closes.</p><div class="careerDrillButtonRow">${[0,1,2].map(i=>`<button class="careerDrillReceiver ${i===open?"":"covered"}" data-read="${i}"><span>${i===0?"A":i===1?"B":"C"}</span>RECEIVER ${String.fromCharCode(65+i)}<small>${i===open?"FREE RELEASE":"DEFENDER ON ROUTE"}</small></button>`).join("")}</div><div style="text-align:center;color:#ffe08a;font-weight:1000">CORRECT READS: ${correct} / 8</div>`;
-      $("playerCareerDrillStage").querySelectorAll("[data-read]").forEach(button=>button.addEventListener("click",()=>answer(Number(button.dataset.read))));
-      timeout=drillAfter(()=>next(false),2600);
+      const paths=routeChoices[rep%routeChoices.length];openIndex=randomInt(0,1);playClock=4.2;
+      wrs=[makeRunner(250,115,paths[0],openIndex===0?67:61),makeRunner(250,305,paths[1],openIndex===1?69:62)];
+      dbs=[{x:300,y:96,speed:openIndex===0?37:69},{x:300,y:286,speed:openIndex===1?38:70}];
+      const pathMarkup=paths.map((path,i)=>`<polyline points="${[{x:250,y:i===0?115:305},...path].map(p=>`${p.x},${p.y}`).join(" ")}" fill="none" stroke="#f5d46f" stroke-width="5" stroke-dasharray="10 9" opacity=".6"/>`).join("");
+      $("playerCareerDrillStage").innerHTML=`<h3>DECISION MAKING • PLAY ${rep+1} OF 6</h3><p>Watch both route concepts develop. Two WRs are covered by two moving DBs. Choose the receiver with the bigger window before the four-second clock expires.</p><div class="careerDrillField" style="aspect-ratio:16/8.5"><svg id="careerDecisionSvg" class="careerDrillSvg" viewBox="0 0 800 420">${pathMarkup}${wrs.map((w,i)=>`<circle id="careerDecisionWR${i}" cx="${w.x}" cy="${w.y}" r="19" fill="#f1cd66" stroke="#fff" stroke-width="3"/><text id="careerDecisionWRLabel${i}" x="${w.x}" y="${w.y-27}" text-anchor="middle" fill="#fff" font-size="15" font-weight="1000">WR ${i===0?"A":"B"}</text>`).join("")}${dbs.map((d,i)=>`<circle id="careerDecisionDB${i}" cx="${d.x}" cy="${d.y}" r="18" fill="#d7e5ef" stroke="#a6c3d6" stroke-width="3"/><text id="careerDecisionDBLabel${i}" x="${d.x}" y="${d.y-25}" text-anchor="middle" fill="#fff" font-size="13" font-weight="1000">DB ${i+1}</text><line id="careerDecisionCoverage${i}" x1="${wrs[i].x}" y1="${wrs[i].y}" x2="${d.x}" y2="${d.y}" stroke="#ff8e86" stroke-width="3" stroke-dasharray="6 6" opacity=".85"/>`).join("")}</svg></div><div class="careerDrillButtonRow"><button class="careerDrillReceiver" data-decision="0">🏈 THROW TO WR A <small id="careerDecisionGap0">READING</small></button><button class="careerDrillReceiver" data-decision="1">🏈 THROW TO WR B <small id="careerDecisionGap1">READING</small></button></div><div id="careerDecisionReadout" style="text-align:center;color:#ffe08a;font-weight:1000">CORRECT READS: ${correct} / 6 • TIME: 4.2s</div>`;
+      $("playerCareerDrillStage").querySelectorAll("[data-decision]").forEach(button=>button.addEventListener("click",()=>answer(Number(button.dataset.decision))));
+      let resolved=false;
+      const answer=choice=>{if(resolved)return;resolved=true;if(tick){stopDrillInterval(tick);tick=null;}if(playTimer){clearTimeout(playTimer);careerDrillTimeouts.delete(playTimer);playTimer=null;}const gaps=wrs.map((w,i)=>distance(w,dbs[i]));const right=gaps[choice]>=gaps[1-choice]+5;if(right)correct++;const read=$("careerDecisionReadout");if(read)read.textContent=right?"GOOD READ — RECEIVER HAD MORE SEPARATION":"WRONG READ — THE OTHER RECEIVER HAD MORE ROOM";rep++;if(rep>=6){drillAfter(()=>finishCareerDrill(correct/6*100,`You made ${correct} correct reads out of six plays. You had to identify the receiver with more separation.`),650);}else drillAfter(draw,750);};
+      tick=drillEvery(()=>{const dt=.05;wrs.forEach(w=>advance(w,dt));dbs.forEach((d,i)=>moveToward(d,wrs[i].x-17,wrs[i].y+10,d.speed,dt));wrs.forEach((w,i)=>{const el=$("careerDecisionWR"+i),label=$("careerDecisionWRLabel"+i),db=$("careerDecisionDB"+i),dbLabel=$("careerDecisionDBLabel"+i),line=$("careerDecisionCoverage"+i);if(el){el.setAttribute("cx",w.x);el.setAttribute("cy",w.y);}if(label){label.setAttribute("x",w.x);label.setAttribute("y",w.y-27);}if(db){db.setAttribute("cx",dbs[i].x);db.setAttribute("cy",dbs[i].y);}if(dbLabel){dbLabel.setAttribute("x",dbs[i].x);dbLabel.setAttribute("y",dbs[i].y-25);}if(line){line.setAttribute("x1",w.x);line.setAttribute("y1",w.y);line.setAttribute("x2",dbs[i].x);line.setAttribute("y2",dbs[i].y);}const gap=$("careerDecisionGap"+i);if(gap){const d=distance(w,dbs[i]);gap.textContent=d>75?"SPACE":"TIGHT COVERAGE";}});playClock=Math.max(0,playClock-dt);const read=$("careerDecisionReadout");if(read)read.textContent=`CORRECT READS: ${correct} / 6 • TIME: ${playClock.toFixed(1)}s`;if(playClock<=0)answer(-1);},50);
+      playTimer=drillAfter(()=>{answer(-1);},4200);
     };
-    const answer=choice=>{if(timeout){clearTimeout(timeout);careerDrillTimeouts.delete(timeout);timeout=null;}next(choice===open);};
-    const next=right=>{if(right)correct++;rep++;if(rep>=8){finishCareerDrill(correct/8*100,`You made ${correct} correct reads out of eight plays.`);return;}draw();};
     draw();
   }
-
   function launchCatchingDrill() {
     let rep=0,hits=0;
     const next=()=>{
