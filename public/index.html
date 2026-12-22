@@ -13848,10 +13848,12 @@ window.addEventListener("online", () => {
     const finish=(completed)=>{
       if(finished)return;finished=true;
       const average=samples?distanceTotal/samples:999;
+      // Continuous scoring rewards route precision instead of broad score bands.
+      // A completed route can score highly, but never receives 100 automatically.
       let score;
-      if(completed)score=average<=23?100:average<=48?82:60;
-      else score=average<=32?55:average<=48?35:20;
-      finishCareerDrill(score,`Route ${completed?'completed':'time expired'}. Average path deviation: ${Math.round(average)} pixels. ${completed?'You reached the endpoint.':'You did not reach the endpoint in ten seconds.'}`);
+      if(completed) score=Math.round(Math.max(20,Math.min(95,95-average*1.25)));
+      else score=Math.round(Math.max(0,Math.min(42,42-average*0.45)));
+      finishCareerDrill(score,`Route ${completed?'completed':'time expired'}. Average path deviation: ${Math.round(average)} pixels. ${completed?'You reached the endpoint. Better route precision earns a higher score.':'You did not reach the endpoint in ten seconds. Finishing the route is important for a higher score.'}`);
     };
     $('playerCareerDrillStage').innerHTML=`<h3>ROUTE RUNNING • MEMORIZE THE ROUTE</h3><p>Study the yellow route for three seconds. It disappears. Then use the arrow keys or WASD to run the route as accurately as possible. You have ten seconds.</p><div class="careerDrillField"><svg id="careerRouteSvg" class="careerDrillSvg" viewBox="0 0 900 430" aria-label="Football route-running field"><rect width="900" height="430" fill="#12583a"/>${Array.from({length:9},(_,i)=>`<line x1="${90*(i+1)}" y1="0" x2="${90*(i+1)}" y2="430" stroke="rgba(255,255,255,.22)" stroke-width="2"/>`).join('')}<line x1="36" y1="0" x2="36" y2="430" stroke="rgba(255,255,255,.5)" stroke-width="3"/><line x1="864" y1="0" x2="864" y2="430" stroke="rgba(255,255,255,.5)" stroke-width="3"/><polyline id="careerRoutePreviewLine" points="${path.map(point=>`${point.x},${point.y}`).join(' ')}" fill="none" stroke="#ffe05c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle id="careerRouteStart" cx="${path[0].x}" cy="${path[0].y}" r="18" fill="#e8e8e8" stroke="#102a20" stroke-width="4"/><circle id="careerRouteEnd" cx="${endpoint.x}" cy="${endpoint.y}" r="19" fill="none" stroke="#ffe05c" stroke-width="4" opacity="0"/><circle id="careerRouteRunner" cx="${player.x}" cy="${player.y}" r="21" fill="#f2d06b" stroke="#fff" stroke-width="4"/></svg></div><div id="careerRouteReadout" style="text-align:center;color:#ffe08a;font-weight:1000">MEMORIZE THE ROUTE • 3.0s</div>`;
     const previewTimer=drillAfter(()=>{
