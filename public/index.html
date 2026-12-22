@@ -14546,6 +14546,95 @@ function drawCareerPerspectiveField(replayFrame, drawingContext = ctx) {
     drawWorldLine(x, 292, x, 310, "rgba(255,255,255,.64)", 1.5);
   }
 
+  // Madden-style play art: show the actual route preview supplied by the
+  // game server on the field before the snap. Each route uses the same world
+  // coordinates as receiver movement and pass targeting, then gets projected
+  // through the active career camera. Route art is intentionally hidden on
+  // defense and once the play is live, so it never gives the CB a route preview.
+  const shouldShowCareerRouteArt =
+    !replayFrame &&
+    !playStarted &&
+    !playEnded &&
+    Boolean(routePreview) &&
+    me.team === possessionTeam &&
+    (me.role === "qb" || me.role === "wr" || me.offensiveRole === "qb" || me.offensiveRole === "wr");
+
+  if (shouldShowCareerRouteArt) {
+    const routes = Array.isArray(routePreview) ? routePreview : [routePreview];
+    const routeColors = ["#ffe45c", "#54e5ff", "#ff9fe5", "#9bff8b"];
+
+    routes.forEach((route, routeIndex) => {
+      if (!route || !Array.isArray(route.points) || route.points.length < 2) return;
+      const color = routeColors[routeIndex % routeColors.length];
+      const points = route.points.filter(point =>
+        point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))
+      );
+      if (points.length < 2) return;
+
+      // Dark outline first keeps the play art readable over yard lines and turf.
+      for (let pointIndex = 1; pointIndex < points.length; pointIndex++) {
+        const from = points[pointIndex - 1];
+        const to = points[pointIndex];
+        drawWorldLine(from.x, from.y, to.x, to.y, "rgba(0,0,0,.72)", 7, []);
+      }
+      for (let pointIndex = 1; pointIndex < points.length; pointIndex++) {
+        const from = points[pointIndex - 1];
+        const to = points[pointIndex];
+        drawWorldLine(from.x, from.y, to.x, to.y, color, 4, [9, 6]);
+      }
+
+      const start = project(points[0].x, points[0].y);
+      const previous = project(points[points.length - 2].x, points[points.length - 2].y);
+      const end = project(points[points.length - 1].x, points[points.length - 1].y);
+
+      if (start && start.x > -35 && start.x < width + 35 && start.y > camera.horizon - 20 && start.y < height + 30) {
+        drawCtx.save();
+        drawCtx.fillStyle = "rgba(0,0,0,.78)";
+        drawCtx.beginPath();
+        drawCtx.arc(start.x, start.y, 8, 0, Math.PI * 2);
+        drawCtx.fill();
+        drawCtx.fillStyle = color;
+        drawCtx.beginPath();
+        drawCtx.arc(start.x, start.y, 5, 0, Math.PI * 2);
+        drawCtx.fill();
+        drawCtx.font = "bold 11px Arial";
+        drawCtx.textAlign = "left";
+        drawCtx.lineWidth = 3;
+        drawCtx.strokeStyle = "rgba(0,0,0,.9)";
+        const routeLabel = String(route.name || route.routeName || `WR ${routeIndex + 1}`).toUpperCase().slice(0, 18);
+        drawCtx.strokeText(routeLabel, start.x + 11, start.y - 10);
+        drawCtx.fillStyle = color;
+        drawCtx.fillText(routeLabel, start.x + 11, start.y - 10);
+        drawCtx.restore();
+      }
+
+      // Arrowhead marks the receiver's intended route direction.
+      if (previous && end && end.y > camera.horizon - 20 && end.y < height + 30 && end.x > -40 && end.x < width + 40) {
+        const angle = Math.atan2(end.y - previous.y, end.x - previous.x);
+        const arrowLength = Math.max(8, Math.min(17, 15 * end.scale));
+        const arrowWidth = arrowLength * .62;
+        drawCtx.save();
+        drawCtx.translate(end.x, end.y);
+        drawCtx.rotate(angle);
+        drawCtx.fillStyle = "rgba(0,0,0,.78)";
+        drawCtx.beginPath();
+        drawCtx.moveTo(arrowLength + 2, 0);
+        drawCtx.lineTo(-arrowLength * .65, -arrowWidth - 2);
+        drawCtx.lineTo(-arrowLength * .65, arrowWidth + 2);
+        drawCtx.closePath();
+        drawCtx.fill();
+        drawCtx.fillStyle = color;
+        drawCtx.beginPath();
+        drawCtx.moveTo(arrowLength, 0);
+        drawCtx.lineTo(-arrowLength * .65, -arrowWidth);
+        drawCtx.lineTo(-arrowLength * .65, arrowWidth);
+        drawCtx.closePath();
+        drawCtx.fill();
+        drawCtx.restore();
+      }
+    });
+  }
+
   if (project(MIDFIELD_X, 250)) {
     drawWorldLine(
       MIDFIELD_X, 8, MIDFIELD_X, 492,
