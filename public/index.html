@@ -2553,6 +2553,33 @@ button:disabled {
 .playerCareerCreatePreview canvas{max-height:175px}
 
 
+
+/* Player Career screens are true full-screen scenes. The page underneath stays hidden while a Career screen is open. */
+html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden !important; }
+.playerCareerScreenOverlay {
+  position:fixed !important; inset:0 !important; z-index:999999 !important;
+  width:100vw !important; max-width:none !important; height:100vh !important; height:100dvh !important;
+  max-height:100dvh !important; margin:0 !important; border-radius:0 !important;
+  box-sizing:border-box !important; overflow-y:auto !important; overflow-x:hidden !important;
+  overscroll-behavior:contain; padding:clamp(14px,3vw,30px) !important;
+}
+.playerCareerCreateLayout { grid-template-columns:minmax(0,1fr) 230px; }
+.playerCareerCreatePreview canvas { width:180px; height:210px; max-height:none; }
+.playerCareerDraftProspectShowcase { max-width:980px; margin:10px auto 14px; display:grid; grid-template-columns:210px minmax(0,1fr); gap:18px; align-items:center; padding:12px 18px; border:1px solid #927638; border-radius:14px; background:linear-gradient(115deg,#263c4e,#101f2c 72%); box-shadow:0 10px 28px #0005; text-align:left; }
+.playerCareerDraftProspectAvatarWrap { display:grid; place-items:center; min-height:205px; border-radius:10px; background:radial-gradient(ellipse at 50% 45%,#426078 0%,#142637 68%,#0c1721 100%); overflow:hidden; }
+.playerCareerDraftProspectAvatarWrap canvas { display:block; width:190px; height:222px; max-width:100%; }
+.playerCareerDraftProspectDetails { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.playerCareerDraftProspectDetails strong { color:#fff; font-size:clamp(24px,4vw,38px); font-weight:1000; line-height:1.05; overflow-wrap:anywhere; }
+.playerCareerDraftProspectDetails span:not(.draftRevealEyebrow) { color:#f4d77f; font-weight:900; font-size:13px; letter-spacing:.5px; }
+.playerCareerDraftProspectDetails small { color:#c6d5e1; font-weight:900; font-size:11px; letter-spacing:1px; }
+@media(max-width:650px) {
+  .playerCareerCreateLayout { grid-template-columns:1fr; }
+  .playerCareerCreatePreview { grid-row:1; }
+  .playerCareerDraftProspectShowcase { grid-template-columns:125px minmax(0,1fr); padding:9px; gap:10px; }
+  .playerCareerDraftProspectAvatarWrap { min-height:165px; }
+  .playerCareerDraftProspectAvatarWrap canvas { width:125px; height:146px; }
+}
+
 /* Player Career story mode: protagonist-first football and off-field narrative. */
 .franchiseCareerStoryPanel { max-width:1100px; margin:0 auto; }
 .franchiseCareerStoryHero { padding:18px; border:1px solid #806b3d; border-radius:13px; background:linear-gradient(125deg,#3e321a,#172c3d 58%,#102131); box-shadow:0 12px 30px #0003; }
@@ -2873,6 +2900,10 @@ button:disabled {
 </div>
 <div id="playerCareerDraftScreen" class="franchiseScreen careerModeScreen playerCareerDraftNightScreen">
   <div class="franchiseHero playerCareerDraftIntro"><div class="franchiseEyebrow">WR vs CB • LIVE DRAFT NIGHT</div><h2>THIS IS YOUR MOMENT</h2><p>Sixteen teams. Sixteen picks. Every selection gets revealed one at a time. Watch the board move and wait for your name.</p></div>
+  <div class="playerCareerDraftProspectShowcase" id="playerCareerDraftProspectShowcase">
+    <div class="playerCareerDraftProspectAvatarWrap"><canvas id="playerCareerDraftPlayerCanvas" width="230" height="270" aria-label="Your created player on draft night"></canvas></div>
+    <div class="playerCareerDraftProspectDetails"><span class="draftRevealEyebrow" id="playerCareerDraftProspectEyebrow">YOUR DRAFT PROSPECT</span><strong id="playerCareerDraftProspectName">YOUR PLAYER</strong><span id="playerCareerDraftProspectMeta">QB • COLLEGE</span><small id="playerCareerDraftProspectTeam">WAITING TO HEAR YOUR NAME</small></div>
+  </div>
   <div id="playerCareerDraftTicker" class="playerCareerDraftTicker">LIVE DRAFT CENTER • 16 TEAMS • ROUND 1</div>
   <div id="playerCareerDraftAnnouncement" class="playerCareerDraftAnnouncement" aria-live="polite">ROUND 1 IS ABOUT TO BEGIN</div>
   <div id="playerCareerDraftReveal" class="playerCareerDraftReveal"><div class="draftRevealEyebrow">THE LEAGUE IS READY</div><div class="draftRevealTitle">WHO WILL BE THE FIRST PICK?</div><p>Your combine performance helped shape your draft position. Start the draft to reveal each selection.</p></div>
@@ -4131,7 +4162,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
     SKIN_TONE_COLORS[appearance.skinTone] || SKIN_TONE_COLORS.light;
   const hatType = appearance.hat || "none";
   const { outfit: selectedOutfit, pants } = getOutfit(appearance);
-  const franchiseTeamVisual = getFranchiseTeamForSide(player.team);
+  const franchiseTeamVisual = player.careerTeamVisual || getFranchiseTeamForSide(player.team);
   const outfit = franchiseTeamVisual
     ? {
         ...selectedOutfit,
@@ -11998,6 +12029,7 @@ socket.on("roomCreated", data => {
       : "Room created. Choose your team and position.";
 
   if (window.__playerCareerMatch) {
+    window.__playerCareerDeactivateOverlay?.();
     lobby.style.display = "none";
     gameScreen.style.display = "block";
     customizeScreen.style.display = "none";
@@ -14554,6 +14586,7 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     pendingFranchiseMatch = null;
     window.__playerCareerMatch = null;
     activeFranchise = careerFranchise;
+    window.__playerCareerDeactivateOverlay?.();
     showFranchiseHub();
     saveFranchiseSave(activeFranchise);
     return true;
@@ -14743,7 +14776,20 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
       return parsed;
     } catch { return null; }
   }
-  function hideCareerScreens() { screens.forEach(id => { if ($(id)) $(id).style.display="none"; }); }
+  function hideCareerScreens() {
+    screens.forEach(id => { if ($(id)) { $(id).style.display="none"; $(id).classList.remove("playerCareerScreenOverlay"); } });
+    document.body.classList.remove("playerCareerOverlayActive");
+    document.documentElement.classList.remove("playerCareerOverlayActive");
+  }
+  window.__playerCareerDeactivateOverlay = () => hideCareerScreens();
+  window.__playerCareerResetActiveFranchise = () => {
+    if (activeFranchise?.playerCareerMode) {
+      activeFranchise = null;
+      pendingFranchiseMatch = null;
+      window.__playerCareerMatch = null;
+      if (typeof hideFranchiseScreens === "function") hideFranchiseScreens();
+    }
+  };
   function showCareerScreen(id) {
     document.getElementById("modeSelectScreen").style.display="none";
     document.getElementById("lobby").style.display="none";
@@ -14752,8 +14798,16 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     document.getElementById("endScreen").style.display="none";
     if (typeof hideFranchiseScreens === "function") hideFranchiseScreens();
     hideCareerScreens();
-    $(id).style.display = id === "playerCareerDrillScreen" ? "flex" : "block";
+    const screen=$(id);
+    if (screen) {
+      screen.classList.add("playerCareerScreenOverlay");
+      screen.style.display = id === "playerCareerDrillScreen" ? "flex" : "block";
+    }
+    document.body.classList.add("playerCareerOverlayActive");
+    document.documentElement.classList.add("playerCareerOverlayActive");
     window.scrollTo({top:0,behavior:"instant"});
+    if (id === "playerCareerCreateScreen") requestAnimationFrame(renderCareerCreatePreview);
+    if (id === "playerCareerDraftScreen") requestAnimationFrame(renderDraftPlayerPreview);
   }
   function refreshMenu() {
     save = readSave();
@@ -14788,7 +14842,20 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
     const appearance = getCareerAppearanceFromForm();
     const jerseyNumber = Math.max(0, Math.min(99, Number($("playerCareerNumberInput")?.value) || 0));
-    drawAvatar(ctx, 90, 105, { team: null, appearance, jerseyNumber, aiSlot: jerseyNumber }, 3.2);
+    try {
+      drawAvatar(ctx, canvas.width / 2, 120, {
+        team: null,
+        careerTeamVisual: { color: "#315b79", mark: "PROSPECT", city: "COMBINE", name: "PROSPECT" },
+        appearance, jerseyNumber, aiSlot: jerseyNumber
+      }, 3.25);
+    } catch (error) {
+      console.warn("[player career] Avatar preview renderer fallback:", error);
+      ctx.fillStyle = "#d9a77d"; ctx.beginPath(); ctx.arc(canvas.width/2, 65, 24, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = appearance.hairColor === "blonde" ? "#e4bd51" : appearance.hairColor === "black" ? "#202027" : appearance.hairColor === "ginger" ? "#bf642c" : "#70452b";
+      ctx.beginPath(); ctx.arc(canvas.width/2, 57, 25, Math.PI, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#315b79"; ctx.fillRect(canvas.width/2-32, 92, 64, 82);
+      ctx.fillStyle = "#fff"; ctx.font = "bold 22px Arial"; ctx.textAlign="center"; ctx.fillText(String(jerseyNumber).padStart(2,"0"), canvas.width/2, 139);
+    }
     const previewName = $("playerCareerCreatePreviewName");
     const previewMeta = $("playerCareerCreatePreviewMeta");
     if (previewName) previewName.textContent = ($("playerCareerNameInput")?.value || "YOUR PLAYER").trim().slice(0, 16).toUpperCase() || "YOUR PLAYER";
@@ -15405,6 +15472,32 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
     writeSave();
     renderDraft();
   }
+  function renderDraftPlayerPreview() {
+    const canvas=$("playerCareerDraftPlayerCanvas");
+    if(!canvas || !save?.player) return;
+    const ctx=canvas.getContext("2d");
+    if(!ctx) return;
+    const p=save.player;
+    const picked=Boolean(save.draft?.userPickRevealed);
+    const team=picked ? (FRANCHISE_TEAMS.find(item=>item.id===p.teamId) || null) : null;
+    const visual=team || {color:"#315b79",mark:"PROSPECT",city:p.college||"COMBINE",name:"PROSPECT"};
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const bg=ctx.createLinearGradient(0,0,0,canvas.height);
+    bg.addColorStop(0,"#34536a"); bg.addColorStop(1,"#0b1b29");
+    ctx.fillStyle=bg; ctx.fillRect(0,0,canvas.width,canvas.height);
+    drawAvatar(ctx,canvas.width/2,148,{
+      team:null,careerTeamVisual:visual,appearance:{...DEFAULT_APPEARANCE,...(p.appearance||{})},
+      jerseyNumber:p.number,aiSlot:p.number
+    },4.05);
+    const name=$("playerCareerDraftProspectName");
+    const meta=$("playerCareerDraftProspectMeta");
+    const teamLabel=$("playerCareerDraftProspectTeam");
+    const eyebrow=$("playerCareerDraftProspectEyebrow");
+    if(name)name.textContent=String(p.name||"YOUR PLAYER").toUpperCase();
+    if(meta)meta.textContent=`${p.position} • ${p.college||"COLLEGE"} • #${String(p.number??7).padStart(2,"0")}`;
+    if(teamLabel)teamLabel.textContent=picked?`DRAFTED BY THE ${p.teamName||"YOUR TEAM"}`:"WAITING TO HEAR YOUR NAME";
+    if(eyebrow)eyebrow.textContent=picked?"YOUR NEW TEAM UNIFORM":"YOUR DRAFT PROSPECT";
+  }
   function renderDraft() {
     if(!save?.draft)return;
     const draft=save.draft;
@@ -15454,6 +15547,7 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
       const content=isRevealed?`<strong>${escapeHTML(item.name)}${item.isUser?" • YOU":item.isFriend?" • YOUR BEST FRIEND":""}</strong><small>${escapeHTML(item.position)} • ${escapeHTML(item.college)}</small><b>${item.isUser?`${save.player.overall} OVR`:item.isFriend?`${save.bestFriend?.overall||78} OVR`:`GRADE ${draftLetterGrade(item.grade)}`}</b>`:isCurrent?`<strong>${escapeHTML(teamName)}</strong><small>ON THE CLOCK</small><b>SELECTING NOW</b>`:`<strong>${escapeHTML(teamName)}</strong><small>SELECTION PENDING</small><b>—</b>`;
       return `<div class="${cls}"><span class="pickNo">${isCurrent?"NOW":`#${item.pick}`}</span><span>${content}</span></div>`;
     }).join("");
+    renderDraftPlayerPreview();
   }
   function shuffleCareerList(list) {
     const copy=list.slice();
@@ -15682,8 +15776,27 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
   }
   $("playerCareerModeButton").addEventListener("click",()=>{refreshMenu();showCareerScreen("playerCareerMenuScreen");});
   $("playerCareerMenuBackButton").addEventListener("click",()=>{hideCareerScreens();document.getElementById("modeSelectScreen").style.display="block";});
-  $("newPlayerCareerButton").addEventListener("click",()=>{if(readSave()&&!window.confirm("Starting a new Player Career will replace your saved Player Career on this browser. Continue?"))return;$("playerCareerNameInput").value=(document.getElementById("playerNameInput")?.value.trim()||"").slice(0,16);$("playerCareerCreateMessage").textContent="";showCareerScreen("playerCareerCreateScreen");renderCareerCreatePreview();});
-  ["playerCareerNameInput","playerCareerNumberInput","playerCareerPositionSelect","playerCareerFaceShapeSelect","playerCareerHairStyleSelect","playerCareerHairColorSelect","playerCareerSkinToneSelect"].forEach(id=>{const control=$(id);if(control){control.addEventListener("input",renderCareerCreatePreview);control.addEventListener("change",renderCareerCreatePreview);}});
+  $("newPlayerCareerButton").addEventListener("click",()=>{
+    const previous=readSave();
+    if(previous&&!window.confirm("Start a completely new Player Career? This replaces the current Player Career save and resets its draft, team, season, and story. Your separate Franchise Mode save will not be changed."))return;
+    clearCareerDrillTimers();
+    try { localStorage.removeItem(STORE_KEY); } catch(error) { console.warn("[player career] Could not clear previous career save:",error); }
+    save=null; prospect=null; activeCareerDrillId=null;
+    window.__playerCareerResetActiveFranchise?.();
+    $("playerCareerNameInput").value="";
+    $("playerCareerNumberInput").value="7";
+    $("playerCareerPositionSelect").value="QB";
+    $("playerCareerCollegeSelect").value="Wisconsin";
+    $("playerCareerFaceShapeSelect").value="oval";
+    $("playerCareerHairStyleSelect").value="short";
+    $("playerCareerHairColorSelect").value="brown";
+    $("playerCareerSkinToneSelect").value="light";
+    $("playerCareerCreateMessage").textContent="Your previous Player Career has been reset. Create your new prospect below.";
+    refreshMenu();
+    showCareerScreen("playerCareerCreateScreen");
+    requestAnimationFrame(renderCareerCreatePreview);
+  });
+  ["playerCareerNameInput","playerCareerNumberInput","playerCareerPositionSelect","playerCareerFaceShapeSelect","playerCareerHairStyleSelect","playerCareerHairColorSelect","playerCareerSkinToneSelect"].forEach(id=>{const control=$(id);if(control){control.addEventListener("input",()=>requestAnimationFrame(renderCareerCreatePreview));control.addEventListener("change",()=>requestAnimationFrame(renderCareerCreatePreview));}});
   $("continuePlayerCareerButton").addEventListener("click",continueCareer);
   $("playerCareerCreateBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
   $("createPlayerCareerConfirmButton").addEventListener("click",makeNewPlayer);
