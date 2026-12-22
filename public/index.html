@@ -14212,6 +14212,181 @@ function drawCareerPerspectiveField(replayFrame, drawingContext = ctx) {
     drawCtx.restore();
   };
 
+  // Build the sidelines and stadium environment in the same camera space as
+  // the field. These are visual-only surfaces: player coordinates, throwing,
+  // collision checks, and the field dimensions are not changed.
+  const projectCameraPoint = (forwardDistance, lateralOffset) => {
+    const denominator = forwardDistance + cameraDistance;
+    if (denominator < 20) return null;
+    return {
+      x: 450 + lateralOffset * camera.focal / denominator * camera.lateralScale,
+      y: camera.horizon + (camera.cameraHeight * camera.focal) / denominator,
+      scale: 260 / denominator
+    };
+  };
+
+  const cameraWorldPoint = (forwardDistance, lateralOffset) => ({
+    x: camera.playerX + camera.forwardX * forwardDistance + camera.rightX * lateralOffset,
+    y: camera.playerY + camera.forwardY * forwardDistance + camera.rightY * lateralOffset
+  });
+
+  const drawCameraGroundQuad = (nearDistance, farDistance, lateralA, lateralB, fillStyle, strokeStyle = null) => {
+    const points = [
+      projectCameraPoint(nearDistance, lateralA),
+      projectCameraPoint(farDistance, lateralA),
+      projectCameraPoint(farDistance, lateralB),
+      projectCameraPoint(nearDistance, lateralB)
+    ];
+    if (points.some(point => !point)) return;
+    drawCtx.save();
+    drawCtx.fillStyle = fillStyle;
+    drawCtx.beginPath();
+    drawCtx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) drawCtx.lineTo(points[i].x, points[i].y);
+    drawCtx.closePath();
+    drawCtx.fill();
+    if (strokeStyle) {
+      drawCtx.strokeStyle = strokeStyle;
+      drawCtx.lineWidth = 1;
+      drawCtx.stroke();
+    }
+    drawCtx.restore();
+  };
+
+  const drawCameraSpaceLine = (forward1, lateral1, forward2, lateral2, color, lineWidth = 1.5, dash = []) => {
+    const a = cameraWorldPoint(forward1, lateral1);
+    const b = cameraWorldPoint(forward2, lateral2);
+    drawWorldLine(a.x, a.y, b.x, b.y, color, lineWidth, dash);
+  };
+
+  const lateralEdgeA = (8 - camera.playerY) * camera.rightY;
+  const lateralEdgeB = (492 - camera.playerY) * camera.rightY;
+  const leftFieldEdge = Math.min(lateralEdgeA, lateralEdgeB);
+  const rightFieldEdge = Math.max(lateralEdgeA, lateralEdgeB);
+  const sidelineNear = -cameraDistance + 205;
+  const sidelineFar = 1900;
+
+  // The broad gray apron is the out-of-bounds sideline area. A darker team
+  // zone sits between it and the lower edge of the stands on both sides.
+  drawCameraGroundQuad(sidelineNear, sidelineFar, leftFieldEdge - 46, leftFieldEdge - 9, "#77828a", "rgba(238,244,248,.38)");
+  drawCameraGroundQuad(sidelineNear, sidelineFar, rightFieldEdge + 9, rightFieldEdge + 46, "#77828a", "rgba(238,244,248,.38)");
+  drawCameraGroundQuad(sidelineNear, sidelineFar, leftFieldEdge - 104, leftFieldEdge - 46, "#34414b", "rgba(255,255,255,.12)");
+  drawCameraGroundQuad(sidelineNear, sidelineFar, rightFieldEdge + 46, rightFieldEdge + 104, "#34414b", "rgba(255,255,255,.12)");
+
+  // A narrow inner sideline stripe and dashed coach-area boundary make the
+  // edge of the playing surface easy to read at every depth.
+  drawCameraSpaceLine(sidelineNear, leftFieldEdge - 9, sidelineFar, leftFieldEdge - 9, "rgba(255,255,255,.82)", 2);
+  drawCameraSpaceLine(sidelineNear, rightFieldEdge + 9, sidelineFar, rightFieldEdge + 9, "rgba(255,255,255,.82)", 2);
+  drawCameraSpaceLine(80, leftFieldEdge - 46, 690, leftFieldEdge - 46, "rgba(255,255,255,.68)", 1.5, [12, 9]);
+  drawCameraSpaceLine(80, rightFieldEdge + 46, 690, rightFieldEdge + 46, "rgba(255,255,255,.68)", 1.5, [12, 9]);
+
+  // Team boxes and benches sit on the concrete beyond the sideline. They are
+  // projected as small ground rectangles so they stay aligned with the view.
+  const drawSidelineBench = (forwardCenter, lateralCenter, side) => {
+    const halfLength = 34;
+    const halfWidth = 7;
+    drawCameraGroundQuad(
+      forwardCenter - halfLength,
+      forwardCenter + halfLength,
+      lateralCenter - halfWidth,
+      lateralCenter + halfWidth,
+      side === "left" ? "#243748" : "#273c50",
+      "rgba(224,234,241,.72)"
+    );
+    drawCameraSpaceLine(forwardCenter - 28, lateralCenter, forwardCenter + 28, lateralCenter, "rgba(218,229,236,.62)", 1.2);
+  };
+  drawSidelineBench(245, leftFieldEdge - 75, "left");
+  drawSidelineBench(560, leftFieldEdge - 75, "left");
+  drawSidelineBench(245, rightFieldEdge + 75, "right");
+  drawSidelineBench(560, rightFieldEdge + 75, "right");
+
+  // Raised grandstands run down both sidelines. Each stand is a perspective
+  // wall with seating tiers, rails, and small crowd details rather than a
+  // featureless green margin.
+  const drawSidelineStand = (lateralPosition, sideIndex) => {
+    const samples = [];
+    for (let distance = sidelineFar; distance >= sidelineNear; distance -= 36) {
+      const base = projectCameraPoint(distance, lateralPosition);
+      if (base) samples.push({ base, distance });
+    }
+    if (samples.length < 2) return;
+
+    drawCtx.save();
+    drawCtx.beginPath();
+    samples.forEach((sample, index) => {
+      const y = sample.base.y - 112 * sample.base.scale;
+      if (index === 0) drawCtx.moveTo(sample.base.x, y);
+      else drawCtx.lineTo(sample.base.x, y);
+    });
+    for (let index = samples.length - 1; index >= 0; index--) {
+      drawCtx.lineTo(samples[index].base.x, samples[index].base.y);
+    }
+    drawCtx.closePath();
+    const wallGradient = drawCtx.createLinearGradient(0, 105, 0, 490);
+    wallGradient.addColorStop(0, "#536171");
+    wallGradient.addColorStop(.45, "#344454");
+    wallGradient.addColorStop(1, "#1a2734");
+    drawCtx.fillStyle = wallGradient;
+    drawCtx.fill();
+    drawCtx.strokeStyle = "rgba(207,220,231,.55)";
+    drawCtx.lineWidth = 2;
+    drawCtx.stroke();
+
+    // Seat rows and railings.
+    for (let row = 1; row <= 6; row++) {
+      drawCtx.beginPath();
+      samples.forEach((sample, index) => {
+        const y = sample.base.y - (row * 15) * sample.base.scale;
+        if (index === 0) drawCtx.moveTo(sample.base.x, y);
+        else drawCtx.lineTo(sample.base.x, y);
+      });
+      drawCtx.strokeStyle = row % 2 ? "rgba(8,16,25,.48)" : "rgba(197,211,222,.25)";
+      drawCtx.lineWidth = Math.max(.7, Math.min(2.2, 1.1 * samples[0].base.scale));
+      drawCtx.stroke();
+    }
+
+    // Deterministic spectator colors keep the crowd from flickering while the
+    // camera moves from frame to frame.
+    const crowdColors = ["#d5dce2", "#b94c4c", "#4d78a1", "#d6b15d", "#263746", "#8b9aa7"];
+    for (let distance = sidelineFar - 24; distance >= sidelineNear + 16; distance -= 25) {
+      const base = projectCameraPoint(distance, lateralPosition);
+      if (!base || base.x < -20 || base.x > width + 20) continue;
+      for (let row = 0; row < 6; row++) {
+        const seedValue = Math.sin((distance + 311) * 12.9898 + (row + 1) * 78.233 + sideIndex * 31.7) * 43758.5453;
+        const seed = seedValue - Math.floor(seedValue);
+        const dotSize = Math.max(1, Math.min(3.2, base.scale * 2.1));
+        const dotY = base.y - (13 + row * 15) * base.scale;
+        drawCtx.fillStyle = crowdColors[Math.floor(seed * crowdColors.length) % crowdColors.length];
+        drawCtx.fillRect(base.x - dotSize / 2, dotY - dotSize / 2, dotSize, dotSize);
+      }
+    }
+
+    // Top rail and occasional support posts add a recognizable stadium edge.
+    drawCtx.beginPath();
+    samples.forEach((sample, index) => {
+      const y = sample.base.y - 116 * sample.base.scale;
+      if (index === 0) drawCtx.moveTo(sample.base.x, y);
+      else drawCtx.lineTo(sample.base.x, y);
+    });
+    drawCtx.strokeStyle = "rgba(224,233,240,.78)";
+    drawCtx.lineWidth = 2;
+    drawCtx.stroke();
+    for (let index = 3; index < samples.length; index += 7) {
+      const sample = samples[index];
+      const topY = sample.base.y - 112 * sample.base.scale;
+      drawCtx.strokeStyle = "rgba(13,24,35,.82)";
+      drawCtx.lineWidth = Math.max(1, 2 * sample.base.scale);
+      drawCtx.beginPath();
+      drawCtx.moveTo(sample.base.x, topY);
+      drawCtx.lineTo(sample.base.x, sample.base.y);
+      drawCtx.stroke();
+    }
+    drawCtx.restore();
+  };
+
+  drawSidelineStand(leftFieldEdge - 132, 0);
+  drawSidelineStand(rightFieldEdge + 132, 1);
+
   // Field boundaries and yard lines use the same coordinates as the normal
   // game view, so player positions and ball targets remain unchanged.
   drawWorldLine(FIELD_START, 8, FIELD_END, 8, "rgba(255,255,255,.9)", 3);
