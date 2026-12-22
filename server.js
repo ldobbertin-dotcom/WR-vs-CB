@@ -600,7 +600,11 @@ function otherTeam(team) {
 }
 
 function franchisePhysicalTeam(team, room = null) {
-  return room?.franchiseMode && room.franchiseFlipField ? otherTeam(team) : team;
+  const flipped = Boolean(
+    (room?.franchiseMode && room.franchiseFlipField) ||
+    (room?.careerMode && room.careerFlipField)
+  );
+  return flipped ? otherTeam(team) : team;
 }
 
 function getDirection(team, room = null) {
@@ -748,6 +752,19 @@ function getEffectiveRole(room, player) {
     return "qb";
   }
 
+  // Player Career controls one position for the user's drafted pro. QB and WR
+  // careers are active only on their team's offense; CB careers are active
+  // only when their team is defending. During an interception return the
+  // early ball-carrier rule above temporarily makes the player the returner.
+  if (room.careerMode && player.isCareerPlayer) {
+    const careerPosition = room.careerPlayerPosition || player.careerPosition;
+    if (careerPosition === "CB") {
+      return player.team === room.possessionTeam ? "inactive" : "cb";
+    }
+    if (player.team !== room.possessionTeam) return "inactive";
+    return careerPosition === "QB" ? "qb" : "wr";
+  }
+
   // During an interception return, keep a user-selected Franchise WR on
   // the field as a defender so they can chase the interceptor. Normally the
   // human avatar only fills the selected offense or defense role.
@@ -889,9 +906,9 @@ function getDefenders(room) {
 }
 
 function allPlayersReady(room) {
-  if (room.franchiseMode) {
-    // Either side may be set to NONE, including both sides. Those plays are
-    // fully CPU-controlled and do not require a lobby player to be present.
+  if (room.franchiseMode || room.careerMode) {
+    // Franchise and Player Career rooms are preconfigured with one ready
+    // human controller and AI teammates/opponents.
     return getReceivers(room).length > 0;
   }
 
@@ -1029,6 +1046,10 @@ function roomInfo(room, viewer = null) {
     humanOffenseCount: getOffensivePlayers(room).length,
 
     gameMode: room.gameMode,
+    careerMode: Boolean(room.careerMode),
+    careerPlayerPosition: room.careerPlayerPosition || null,
+    careerTeamName: room.careerTeamName || null,
+    careerOpponentName: room.careerOpponentName || null,
     hasStartedGame: room.hasStartedGame,
     introActive: Boolean(room.introActive),
     introCompleted: Boolean(room.introCompleted),
@@ -1737,6 +1758,9 @@ function getPlayerStatName(room, playerId) {
 
   const human = room.players[playerId];
   if (human) {
+    if (room.careerMode && human.isCareerPlayer) {
+      return room.careerPlayerName || room.chatNames[playerId] || "Career Player";
+    }
     if (room.franchiseMode && human.team === "A") {
       if (room.interceptionReturn && room.ballCarrier === playerId) {
         return room.franchiseDefensePlayerName || room.franchiseOffensePlayerName || "Player";
@@ -1813,6 +1837,7 @@ function buildGameStats(room) {
       name: getPlayerStatName(room, playerId),
       team: human?.team || ai?.team ||
         (playerId === "AUTO_QB_A" ? "A" : playerId === "AUTO_QB_B" ? "B" : playerId === "AUTO_QB" ? "AI" : "-"),
+      careerPlayer: Boolean(human?.isCareerPlayer),
       ...stats
     };
   }).sort((a, b) => {
@@ -1966,9 +1991,9 @@ async function finishGame(room) {
   clearInterval(room.countdownTimer);
 
   try {
-    // Save career totals before announcing the final screen so the account
-    // panel can immediately show the completed game's updated numbers.
-    await persistCareerResults(room);
+    // Franchise/Player Career saves own their season statistics locally.
+    // Only multiplayer games update the account-wide career totals.
+    if (!room.careerMode) await persistCareerResults(room);
   } catch (error) {
     console.error("[career stats] Could not save completed game:", error.message);
   }
@@ -2405,10 +2430,12 @@ function chooseAIQBTargetReceiver(room, qb, receivers) {
     const awarenessMultiplier = qbRatings
       ? Math.max(0.88, Math.min(1.12, 1 + ((Number(qbRatings.awareness) || 80) - 80) * 0.003))
       : 1;
+    const careerTargetBonus = room.careerMode && receiver.isCareerPlayer && room.careerPlayerPosition === "WR" ? 18 : 0;
     const score =
       Math.min(140, nearestDefender) * awarenessMultiplier +
       routeProgress * 12 -
       qbDistance * 0.035 +
+      careerTargetBonus +
       Math.random() * 10;
 
     return { receiver, score, nearestDefender };
@@ -3020,19 +3047,20 @@ function updateAI(room) {
   // No automatic route-finished pass when a human receiver is present.
   // Press 1 for the human receiver or 2 for the AI receiver.
   // Preserve AI-to-AI passing if there are no human receivers.
+  const availableReceivers = room.careerMode ? getReceivers(room) : aiReceivers;
   if (
     !hasHumanQB(room) &&
-    aiReceivers.length > 0 &&
-    !getReceivers(room).some(p => !p.isAI) &&
+    availableReceivers.length > 0 &&
+    (room.careerMode || !getReceivers(room).some(p => !p.isAI)) &&
     !room.ballInFlight &&
     !room.hasCaughtBall &&
     now >= room.aiPassAt
   ) {
-    room.aiPassAt = now + 5000;
+    room.aiPassAt = now + (room.careerMode ? 4200 : 5000);
 
     const qb = getQB(room);
     const targetReceiver = qb
-      ? chooseAIQBTargetReceiver(room, qb, aiReceivers)
+      ? chooseAIQBTargetReceiver(room, qb, availableReceivers)
       : null;
 
     if (qb && targetReceiver) {
@@ -3055,10 +3083,14 @@ function createAIPlayers(room) {
   for (const team of ["A", "B"]) {
     let receiverNames = room.franchiseMode
       ? [...(room.franchiseRosterNames?.[team]?.wr || [])]
-      : (room[`aiReceiver${team}Enabled`] ? ["AI Receiver"] : []);
+      : room.careerMode
+        ? (room[`aiReceiver${team}Enabled`] ? Array.from({ length: room.careerPlayerPosition === "WR" && team === "A" ? 1 : 2 }, (_, index) => `Career Receiver ${index + 1}`) : [])
+        : (room[`aiReceiver${team}Enabled`] ? ["AI Receiver"] : []);
     let cornerbackNames = room.franchiseMode
       ? [...(room.franchiseRosterNames?.[team]?.cb || [])]
-      : (room[`aiCornerback${team}Enabled`] ? ["AI Cornerback"] : []);
+      : room.careerMode
+        ? (room[`aiCornerback${team}Enabled`] ? Array.from({ length: room.careerPlayerPosition === "CB" && team === "A" ? 1 : 2 }, (_, index) => `Career Cornerback ${index + 1}`) : [])
+        : (room[`aiCornerback${team}Enabled`] ? ["AI Cornerback"] : []);
 
     if (room.franchiseMode && team === "A") {
       if (room.franchiseOffensePlayerRole === "wr" && room.franchiseOffensePlayerName) {
@@ -3163,7 +3195,7 @@ function buildIntroductionRoster(room) {
         id: player.id,
         name: getPlayerStatName(room, player.id),
         team: player.team || "A",
-        position: String(player.offensiveRole || "player").toUpperCase(),
+        position: String(room.careerMode && player.isCareerPlayer ? room.careerPlayerPosition : (player.offensiveRole || "player")).toUpperCase(),
         appearance: player.appearance || defaultAppearance()
       });
     }
@@ -3246,7 +3278,9 @@ function startNewRoomGame(room) {
   room.overtimeNumber = 0;
   room.possessionTeam = room.franchiseMode
     ? (room.franchiseFirstPossession || (Math.random() < 0.5 ? "A" : "B"))
-    : "A";
+    : room.careerMode
+      ? (room.careerFirstPossession || (Math.random() < 0.5 ? "A" : "B"))
+      : "A";
   room.possessionsCompleted = { A: false, B: false };
   room.teamAScore = 0;
   room.teamBScore = 0;
@@ -3323,6 +3357,11 @@ io.on("connection", socket => {
     const selectedMode = settings.gameMode === "classic"
       ? "classic"
       : "full";
+    const careerPlayerPosition = ["QB", "WR", "CB"].includes(String(settings.careerPlayerPosition || "").toUpperCase())
+      ? String(settings.careerPlayerPosition).toUpperCase()
+      : null;
+    const careerPlayerName = cleanChatName(settings.careerPlayerName || settings.chatName || "Career Player");
+    const careerMode = settings.playerCareerMode === true && Boolean(careerPlayerPosition) && !Boolean(settings.franchiseMode === true);
 
     const franchiseRosterNames = settings.franchiseMode === true
       ? sanitizeFranchiseRosterNames(settings.franchiseRosterNames)
@@ -3383,8 +3422,15 @@ io.on("connection", socket => {
       pendingAIRoutes: {},
       lastAIQBTargetReceiverId: null,
 
-      gameMode: franchiseMode ? "full" : selectedMode,
+      gameMode: franchiseMode || careerMode ? "full" : selectedMode,
       franchiseMode,
+      careerMode,
+      careerPlayerPosition: careerMode ? careerPlayerPosition : null,
+      careerPlayerName: careerMode ? careerPlayerName : null,
+      careerTeamName: careerMode ? cleanChatName(settings.careerTeamName || "Career Team") : null,
+      careerOpponentName: careerMode ? cleanChatName(settings.careerOpponentName || "Opponent") : null,
+      careerFirstPossession: careerMode ? (Math.random() < 0.5 ? "A" : "B") : null,
+      careerFlipField: Boolean(careerMode && settings.careerFlipField),
       franchiseFlipField: Boolean(franchiseMode && settings.franchiseFlipField),
       franchiseFirstPossession: franchiseMode && (settings.franchiseFirstPossession === "A" || settings.franchiseFirstPossession === "B")
         ? settings.franchiseFirstPossession
@@ -3411,10 +3457,10 @@ io.on("connection", socket => {
       nextChatNumber: 1,
       nextChatMessageId: 1,
 
-      aiReceiverAEnabled: franchiseMode || Boolean(settings.aiReceiverAEnabled),
-      aiCornerbackAEnabled: franchiseMode || Boolean(settings.aiCornerbackAEnabled),
-      aiReceiverBEnabled: franchiseMode || Boolean(settings.aiReceiverBEnabled),
-      aiCornerbackBEnabled: franchiseMode || Boolean(settings.aiCornerbackBEnabled),
+      aiReceiverAEnabled: franchiseMode || careerMode || Boolean(settings.aiReceiverAEnabled),
+      aiCornerbackAEnabled: franchiseMode || careerMode || Boolean(settings.aiCornerbackAEnabled),
+      aiReceiverBEnabled: franchiseMode || careerMode || Boolean(settings.aiReceiverBEnabled),
+      aiCornerbackBEnabled: franchiseMode || careerMode || Boolean(settings.aiCornerbackBEnabled),
 
       autoQB: {
         id: "AUTO_QB",
@@ -3465,6 +3511,27 @@ io.on("connection", socket => {
       fieldGoalDistance: 0
     };
 
+    if (careerMode) {
+      room.players[socket.id] = {
+        id: socket.id,
+        team: "A",
+        offensiveRole: careerPlayerPosition === "QB" ? "qb" : "wr",
+        role: careerPlayerPosition === "QB" ? "qb" : "wr",
+        careerPosition: careerPlayerPosition,
+        isCareerPlayer: true,
+        x: 65,
+        y: 250,
+        vx: 0,
+        vy: 0,
+        lastMoveAt: Date.now(),
+        ready: true,
+        joinOrder: room.nextJoinOrder++,
+        accountUserId: socket.data.accountUserId || null,
+        speedMultiplier: 1,
+        appearance: sanitizeAppearance(settings.careerAppearance || room.pendingAppearances[socket.id])
+      };
+    }
+
     createAIPlayers(room);
 
     if (franchiseMode) {
@@ -3510,7 +3577,7 @@ io.on("connection", socket => {
     assignChatName(
       room,
       socket,
-      franchiseMode ? franchiseChatName : settings.chatName
+      franchiseMode ? franchiseChatName : careerMode ? careerPlayerName : settings.chatName
     );
 
     if (typeof callback === "function") {
@@ -3521,10 +3588,12 @@ io.on("connection", socket => {
       code,
       gameMode: room.gameMode,
       franchiseMode: room.franchiseMode,
+      careerMode: room.careerMode,
+      careerPlayerPosition: room.careerPlayerPosition,
       presentation: room.franchisePresentation
     });
 
-    if (room.franchiseMode) {
+    if (room.franchiseMode || room.careerMode) {
       // Franchise PLAY WEEK goes directly to the lineup presentation. The
       // room is preconfigured and its only human is already marked ready.
       startPregameIntroductions(room);
