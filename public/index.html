@@ -2649,6 +2649,64 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .playerCareerDraftPick.friendPick { border:2px solid #88b5d0; background:linear-gradient(120deg,#173b50,#152b3c); box-shadow:0 0 12px #6ca8cf24; }
 
 </style>
+
+<style>
+#franchiseOverviewGameActions { flex-wrap: wrap; }
+#franchiseCoachModeButton { color:#14202a; background:linear-gradient(135deg,#8ed7c6,#4f9f90); border:1px solid #b8f3e5; box-shadow:0 5px 15px rgba(30,130,111,.18); }
+#franchiseHubScreen.franchisePlayerCareerMode #franchiseCoachModeButton { display:none; }
+.franchiseCoachModeScreen { position:fixed; inset:0; z-index:10050; overflow-y:auto; padding:18px; background:radial-gradient(circle at 50% 0%,#24445c 0,#0a1722 54%,#061019 100%); color:#edf5fb; }
+.franchiseCoachModeScreen[hidden] { display:none !important; }
+.coachModeShell { max-width:1380px; margin:0 auto; }
+.coachModeHeader { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:10px 4px 16px; border-bottom:1px solid #385264; }
+.coachModeEyebrow { color:#85d7c4; font-size:10px; font-weight:1000; letter-spacing:2.2px; }
+.coachModeHeader h2 { margin:4px 0; font-size:clamp(23px,4vw,34px); letter-spacing:1.5px; }
+.coachModeHeader p { margin:0; color:#a9becd; font-size:11px; font-weight:800; letter-spacing:1px; }
+.coachModeExitButton { border:1px solid #60788b; background:#1a3040; color:#dce8f1; padding:10px 14px; border-radius:8px; font-weight:900; }
+.coachModeScoreboard { display:grid; grid-template-columns:1fr 150px 1fr; align-items:center; margin:14px 0 0; border:1px solid #496477; border-radius:12px; overflow:hidden; background:linear-gradient(90deg,#102536,#1a3448,#102536); box-shadow:0 10px 32px #0003; }
+.coachModeScoreTeam { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 20px; min-width:0; }
+.coachModeScoreTeam span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#d8e7f0; font-size:12px; font-weight:1000; letter-spacing:1px; }
+.coachModeScoreTeam strong { color:#fff; font-size:clamp(27px,4vw,38px); font-variant-numeric:tabular-nums; }
+.coachModeScoreCenter { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:7px; border-left:1px solid #496477; border-right:1px solid #496477; background:#071722; }
+.coachModeScoreCenter strong { color:#8ed7c6; font-size:13px; letter-spacing:1px; }
+.coachModeScoreCenter span { font-size:21px; font-weight:1000; font-variant-numeric:tabular-nums; }
+.coachModeScoreCenter small { color:#a9becd; font-size:10px; font-weight:900; }
+.coachModeSituation { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 22px; padding:10px 12px; margin:0 0 13px; border:1px solid #314d60; border-top:0; border-radius:0 0 10px 10px; background:#0d202e; color:#b8d0dc; font-size:10px; font-weight:1000; letter-spacing:1px; }
+.coachModeSituation span:first-child { color:#8ed7c6; }
+.coachModeLayout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(270px,.8fr); gap:13px; align-items:start; }
+.coachModeMainColumn,.coachModeSideColumn { display:grid; gap:13px; min-width:0; }
+.coachModePanel { min-width:0; padding:14px; border:1px solid #365365; border-radius:11px; background:linear-gradient(180deg,#142b3b,#0d202d); box-shadow:0 9px 24px #0002; }
+.coachModePanelHeading { display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin:0 0 12px; }
+.coachModePanelHeading span { color:#f2d06b; font-size:12px; font-weight:1000; letter-spacing:1.5px; }
+.coachModePanelHeading small { color:#8fa9b9; font-size:10px; text-align:right; }
+.coachModePlanGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+.coachModePlanGrid label,.coachModeCallGrid label,.coachModeRouteControls label,.coachModeSavedPlayRow label { display:flex; flex-direction:column; gap:6px; color:#9eb6c5; font-size:9px; font-weight:1000; letter-spacing:.8px; }
+.coachModePlanGrid select,.coachModeCallGrid select,.coachModeRouteControls select,.coachModeSavedPlayRow select,.coachModeSavePlayRow input { width:100%; min-width:0; padding:9px 10px; border:1px solid #496779; border-radius:7px; background:#081923; color:#e8f1f6; font-size:12px; font-weight:800; }
+.coachModeCallGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end; }
+.coachModeRouteEditor { margin-top:12px; padding-top:12px; border-top:1px solid #2d495a; }
+.coachModeRouteControls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:10px; }
+#coachModeRouteCanvas { display:block; width:100%; height:auto; max-height:310px; border:1px solid #456b61; border-radius:8px; background:#0b583d; }
+.coachModeSavePlayRow,.coachModeSavedPlayRow { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin-top:9px; align-items:end; }
+.coachModeSavePlayRow button,.coachModeSavedPlayRow button { white-space:nowrap; }
+.coachModeSavePlayRow button,.coachModeSavedPlayRow button,.coachModeActionRow button,.coachModeDecisionPanel button { border:1px solid #6da99e; border-radius:7px; padding:10px 12px; background:linear-gradient(135deg,#3a8277,#286056); color:#fff; font-size:10px; font-weight:1000; letter-spacing:.6px; }
+.coachModeSavedPlayRow label { min-width:0; }
+.coachModeDefenseHint { align-self:center; color:#9cb3c1; font-size:11px; line-height:1.5; }
+.coachModeActionRow { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.coachModeActionRow #coachModeCallPlayButton { min-width:150px; padding:13px 20px; background:linear-gradient(135deg,#f2d06b,#c28d27); border-color:#ffe9a0; color:#18212a; font-size:12px; font-weight:1000; letter-spacing:1px; }
+.coachModeActionRow #coachModeTimeoutButton { margin-left:auto; background:linear-gradient(135deg,#3c5f78,#29475e); border-color:#64839b; }
+#coachModeFourthDownControls { display:flex; flex-wrap:wrap; gap:8px; }
+#coachModeFourthDownControls button { background:linear-gradient(135deg,#bc7543,#8b492e); border-color:#e5a178; }
+.coachModeActionRow button:disabled,.coachModeDecisionPanel button:disabled { opacity:.45; cursor:not-allowed; }
+.coachModeLastPlay { min-height:48px; padding:12px 14px; border:1px solid #57786f; border-left:4px solid #8ed7c6; border-radius:7px; background:#0d2a2c; color:#e6f7f1; font-size:13px; font-weight:800; line-height:1.45; }
+.coachModePlayLog { display:flex; flex-direction:column; gap:7px; max-height:440px; overflow:auto; }
+.coachModeLogItem { padding:9px 10px; border:1px solid #2f4959; border-radius:7px; background:#0b1c28; color:#c2d2dc; font-size:11px; line-height:1.4; }
+.coachModeLogItem strong { color:#f0d277; }
+.coachModeDecisionPanel p { color:#a8bdca; font-size:11px; line-height:1.55; }
+.coachModeGameStatus { margin:10px 0; padding:10px; border-radius:7px; background:#0a1b26; color:#8ed7c6; font-size:11px; font-weight:900; line-height:1.45; }
+#coachModeFinishButton { width:100%; background:linear-gradient(135deg,#f2d06b,#c28d27); border-color:#ffe9a0; color:#17202a; }
+@media(max-width:900px) { .coachModeLayout{grid-template-columns:1fr;} .coachModePlayLog{max-height:250px;} }
+@media(max-width:650px) { .franchiseCoachModeScreen{padding:9px;} .coachModePlanGrid{grid-template-columns:repeat(2,minmax(0,1fr));} .coachModeScoreboard{grid-template-columns:1fr 95px 1fr;} .coachModeScoreTeam{padding:10px 8px; flex-direction:column; gap:2px;} .coachModeScoreTeam span{font-size:9px; max-width:100%;} .coachModeScoreCenter span{font-size:18px;} .coachModePanel{padding:10px;} .coachModePanelHeading{display:block;} .coachModePanelHeading small{display:block;text-align:left;margin-top:3px;} .coachModeSavePlayRow,.coachModeSavedPlayRow{grid-template-columns:1fr;} .coachModeActionRow #coachModeTimeoutButton{margin-left:0;} }
+</style>
+
 </head>
 
 <body>
@@ -3102,6 +3160,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <p class="franchisePlayerSelectHint">Choose a player on each side independently. Select NONE to let the AI simulate that entire side of the ball.</p>
     <div id="franchiseOverviewGameActions">
       <button id="franchisePlayWeekOverviewButton" type="button">PLAY NEXT GAME</button>
+      <button id="franchiseCoachModeButton" type="button">COACH MODE</button>
       <button id="franchiseSimWeekOverviewButton" type="button">SIM NEXT GAME</button>
     </div>
     <div class="franchiseFormatBar">
@@ -3720,6 +3779,159 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div id="accountMessage" role="status" aria-live="polite"></div>
   </div>
 </div>
+
+
+<section id="franchiseCoachModeScreen" class="franchiseCoachModeScreen" hidden aria-label="Franchise Coach Mode">
+  <div class="coachModeShell">
+    <header class="coachModeHeader">
+      <div>
+        <div class="coachModeEyebrow">FRANCHISE • HEAD COACH</div>
+        <h2>COACH MODE</h2>
+        <p id="coachModeMatchup">CALL THE GAME. YOUR TEAM PLAYS.</p>
+      </div>
+      <button id="coachModeExitButton" class="coachModeExitButton" type="button">EXIT GAME</button>
+    </header>
+
+    <div class="coachModeScoreboard">
+      <div class="coachModeScoreTeam"><span id="coachModeAwayName">AWAY</span><strong id="coachModeAwayScore">0</strong></div>
+      <div class="coachModeScoreCenter"><strong id="coachModeQuarter">1ST</strong><span id="coachModeClock">2:00</span><small id="coachModeDown">1ST &amp; 10</small></div>
+      <div class="coachModeScoreTeam"><span id="coachModeHomeName">HOME</span><strong id="coachModeHomeScore">0</strong></div>
+    </div>
+
+    <div class="coachModeSituation">
+      <span id="coachModePossession">OPENING KICKOFF</span>
+      <span id="coachModeFieldPosition">BALL ON YOUR 25</span>
+      <span id="coachModeTimeouts">TIMEOUTS: 3</span>
+    </div>
+
+    <div class="coachModeLayout">
+      <main class="coachModeMainColumn">
+        <section class="coachModePanel">
+          <div class="coachModePanelHeading"><span>YOUR GAME PLAN</span><small>Adjust your team's approach</small></div>
+          <div class="coachModePlanGrid">
+            <label>OFFENSIVE IDENTITY
+              <select id="coachModeOffensePlan">
+                <option value="balanced">Balanced</option>
+                <option value="run">Run Heavy</option>
+                <option value="pass">Pass Heavy</option>
+                <option value="aggressive">Aggressive</option>
+              </select>
+            </label>
+            <label>DEFENSIVE IDENTITY
+              <select id="coachModeDefensePlan">
+                <option value="balanced">Balanced</option>
+                <option value="zone">Zone First</option>
+                <option value="man">Man Coverage</option>
+                <option value="blitz">Blitz Heavy</option>
+                <option value="runstop">Stop the Run</option>
+              </select>
+            </label>
+            <label>GAME TEMPO
+              <select id="coachModeTempo">
+                <option value="balanced">Balanced</option>
+                <option value="hurry">No Huddle</option>
+                <option value="slow">Control the Clock</option>
+              </select>
+            </label>
+            <label>4TH-DOWN PHILOSOPHY
+              <select id="coachModeFourthDownPlan">
+                <option value="balanced">Balanced</option>
+                <option value="aggressive">Aggressive</option>
+                <option value="conservative">Conservative</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section id="coachModeOffensePanel" class="coachModePanel">
+          <div class="coachModePanelHeading"><span>OFFENSIVE PLAY CALLING</span><small>Choose the play your offense will run</small></div>
+          <div class="coachModeCallGrid">
+            <label>PLAY CALL
+              <select id="coachModeOffensePlay">
+                <option value="inside">Inside Zone</option>
+                <option value="outside">Outside Run</option>
+                <option value="draw">QB Draw</option>
+                <option value="quick">Quick Pass</option>
+                <option value="playaction">Play Action</option>
+                <option value="deep">Deep Shot</option>
+                <option value="screen">Screen Pass</option>
+                <option value="custom">Custom Routes</option>
+              </select>
+            </label>
+            <label>TARGET RECEIVER
+              <select id="coachModeTarget"></select>
+            </label>
+          </div>
+          <div id="coachModeRouteEditor" class="coachModeRouteEditor">
+            <div class="coachModeRouteControls">
+              <label>WR 1 ROUTE
+                <select id="coachModeRouteOne">
+                  <option value="slant">Slant</option><option value="go">Go</option><option value="out">Out</option><option value="post">Post</option><option value="corner">Corner</option><option value="curl">Curl</option><option value="drag">Drag</option><option value="comeback">Comeback</option><option value="in">In</option><option value="cross">Cross</option>
+                </select>
+              </label>
+              <label>WR 2 ROUTE
+                <select id="coachModeRouteTwo">
+                  <option value="go">Go</option><option value="slant">Slant</option><option value="out">Out</option><option value="post">Post</option><option value="corner">Corner</option><option value="curl">Curl</option><option value="drag">Drag</option><option value="comeback">Comeback</option><option value="in">In</option><option value="cross">Cross</option>
+                </select>
+              </label>
+            </div>
+            <canvas id="coachModeRouteCanvas" width="620" height="245" aria-label="Preview of your two receiver routes"></canvas>
+            <div class="coachModeSavePlayRow">
+              <input id="coachModeCustomPlayName" type="text" maxlength="24" placeholder="Name this route combination" aria-label="Custom play name">
+              <button id="coachModeSavePlayButton" type="button">SAVE TO PLAYBOOK</button>
+            </div>
+            <div class="coachModeSavedPlayRow">
+              <label>MY SAVED PLAYS
+                <select id="coachModeSavedPlays"><option value="">Choose a saved play...</option></select>
+              </label>
+              <button id="coachModeLoadPlayButton" type="button">LOAD PLAY</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="coachModeDefensePanel" class="coachModePanel" hidden>
+          <div class="coachModePanelHeading"><span>DEFENSIVE PLAY CALLING</span><small>Choose how your defense attacks this snap</small></div>
+          <div class="coachModeCallGrid">
+            <label>DEFENSIVE CALL
+              <select id="coachModeDefenseCall">
+                <option value="cover2">Cover 2</option>
+                <option value="cover3">Cover 3</option>
+                <option value="man">Man Coverage</option>
+                <option value="blitz">Blitz</option>
+                <option value="runstop">Run Commit</option>
+              </select>
+            </label>
+            <div class="coachModeDefenseHint">Your call changes the opponent's chances of completing a pass, finding a run lane, or making a big play. No player movement is required.</div>
+          </div>
+        </section>
+
+        <div class="coachModeActionRow">
+          <button id="coachModeCallPlayButton" type="button">CALL PLAY</button>
+          <div id="coachModeFourthDownControls" hidden>
+            <button id="coachModeGoButton" type="button">GO FOR IT</button>
+            <button id="coachModePuntButton" type="button">PUNT</button>
+            <button id="coachModeFieldGoalButton" type="button">FIELD GOAL</button>
+          </div>
+          <button id="coachModeTimeoutButton" type="button">USE TIMEOUT</button>
+        </div>
+        <div id="coachModeLastPlay" class="coachModeLastPlay" aria-live="polite">The referee is ready. Make your first call.</div>
+      </main>
+
+      <aside class="coachModeSideColumn">
+        <section class="coachModePanel coachModeGameFlowPanel">
+          <div class="coachModePanelHeading"><span>GAME FLOW</span><small>Play-by-play</small></div>
+          <div id="coachModePlayLog" class="coachModePlayLog"><div class="coachModeLogItem">Coin toss is coming up.</div></div>
+        </section>
+        <section class="coachModePanel coachModeDecisionPanel">
+          <div class="coachModePanelHeading"><span>COACH'S DECISIONS</span></div>
+          <p>Choose the play, set your route combinations, manage the clock, and decide what to do on fourth down. Your players execute the calls automatically.</p>
+          <div id="coachModeGameStatus" class="coachModeGameStatus">Ready to kick off.</div>
+          <button id="coachModeFinishButton" type="button" hidden>FINALIZE GAME</button>
+        </section>
+      </aside>
+    </div>
+  </div>
+</section>
 
 <script src="/socket.io/socket.io.js"></script>
 
@@ -6596,7 +6808,8 @@ function recordFranchiseMatchResult(data) {
 
 const FRANCHISE_STAT_KEYS = [
   "gamesPlayed", "tackles", "catches", "receivingYards", "passingYards",
-  "defensiveInterceptions", "qbInterceptions", "passingTouchdowns", "receivingTouchdowns"
+  "defensiveInterceptions", "qbInterceptions", "passingTouchdowns", "receivingTouchdowns",
+  "rushingYards", "rushingTouchdowns"
 ];
 
 function emptyFranchisePlayerStats() {
@@ -7108,7 +7321,7 @@ function recordFranchisePlayedGame(save, game, data, period = (Number(game.week)
     const playerLine = [...homeLines, ...awayLines].find(line => line.playerId === save.careerPlayerId);
     processCareerStoryGame(save, game, playerLine, false);
   }
-  game.recap = createFranchiseGameRecap(save, homeLines, awayLines);
+  game.recap = createFranchiseGameRecap(save, game, homeLines, awayLines);
   processFranchiseGameInjuries(save, game);
   checkFranchiseCareerMilestones(save);
 }
@@ -7155,11 +7368,11 @@ function renderFranchiseRecaps(team) {
   }).join("");
   const statRows = entries.sort((a, b) => a.team.name.localeCompare(b.team.name) || a.player.position.localeCompare(b.player.position) || a.player.name.localeCompare(b.player.name)).map(entry => {
     const stats = entry.stats;
-    return `<tr class="${entry.team.id === team.id ? "userTeam" : ""}"><td>${entry.team.city} ${entry.team.name}</td><td>${entry.player.name}</td><td>${entry.player.position}</td><td>${stats.gamesPlayed || 0}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
+    return `<tr class="${entry.team.id === team.id ? "userTeam" : ""}"><td>${entry.team.city} ${entry.team.name}</td><td>${entry.player.name}</td><td>${entry.player.position}</td><td>${stats.gamesPlayed || 0}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.rushingYards || 0}</td><td>${stats.rushingTouchdowns || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
   }).join("");
   statContainer.innerHTML = `<div class="franchiseStatLeaderGrid">${leaderCards}</div>
     <p class="franchisePanelSubheading">Full league totals for all 80 players. Totals include regular-season and playoff games; awards use regular-season statistics only.</p>
-    <div class="franchiseStatTableWrap"><table class="franchiseStandingsTable franchisePlayerStatsTable"><thead><tr><th>TEAM</th><th>PLAYER</th><th>POS</th><th>GP</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table></div>`;
+    <div class="franchiseStatTableWrap"><table class="franchiseStandingsTable franchisePlayerStatsTable"><thead><tr><th>TEAM</th><th>PLAYER</th><th>POS</th><th>GP</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>RUSH YDS</th><th>RUSH TD</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table></div>`;
 }
 
 function renderFranchiseAwards(team) {
@@ -9971,6 +10184,11 @@ function showFranchiseHub() {
 
   const playNextButton = document.getElementById("franchisePlayWeekOverviewButton");
   const simNextButton = document.getElementById("franchiseSimWeekOverviewButton");
+  const coachModeButton = document.getElementById("franchiseCoachModeButton");
+  if (coachModeButton) {
+    coachModeButton.disabled = Boolean(activeFranchise.fired || (pendingFranchiseMatch && !pendingFranchiseMatch.completed) || (week > 15 && !nextPlayoff));
+    coachModeButton.textContent = week > 15 && nextPlayoff ? `COACH ${nextPlayoff.round.name.toUpperCase()}` : week <= 15 ? `COACH WEEK ${week}` : "COACH MODE";
+  }
   playNextButton.disabled = Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed) || (week > 15 && !nextPlayoff);
   playNextButton.textContent = week <= 15
     ? `PLAY WEEK ${week}`
@@ -14979,6 +15197,740 @@ window.__wrvscbCareerBridge = Object.freeze({
     return false;
   }
 });
+
+
+// ------------------------------------------------------------
+// FRANCHISE COACH MODE
+// A play-calling-only game mode. Players execute; the user coaches.
+// ------------------------------------------------------------
+let franchiseCoachState = null;
+
+const COACH_ROUTE_POINTS = {
+  go: [[0,0],[0,-94]],
+  slant: [[0,0],[0,-34],[48,-83]],
+  out: [[0,0],[0,-40],[62,-40]],
+  post: [[0,0],[0,-38],[43,-91]],
+  corner: [[0,0],[0,-38],[72,-80]],
+  curl: [[0,0],[0,-83],[0,-57]],
+  drag: [[0,0],[0,-18],[128,-18]],
+  comeback: [[0,0],[0,-93],[0,-62]],
+  in: [[0,0],[0,-42],[-62,-42]],
+  cross: [[0,0],[0,-27],[128,-62]]
+};
+const COACH_ROUTE_LABELS = {
+  go:"Go", slant:"Slant", out:"Out", post:"Post", corner:"Corner", curl:"Curl",
+  drag:"Drag", comeback:"Comeback", in:"In", cross:"Cross"
+};
+const COACH_ROUTE_YARDS = {
+  go:[14,29], slant:[6,17], out:[5,14], post:[11,24], corner:[10,22],
+  curl:[3,10], drag:[3,12], comeback:[7,16], in:[6,14], cross:[7,18]
+};
+const COACH_ROUTE_BONUS = {
+  go:-0.035, slant:0.025, out:0.005, post:-0.005, corner:-0.02,
+  curl:0.035, drag:0.045, comeback:0.015, in:0.015, cross:0.02
+};
+
+function coachModeTeam(side) {
+  const teamId = side === "A" ? pendingFranchiseMatch?.userTeamId : pendingFranchiseMatch?.opponentId;
+  return FRANCHISE_TEAMS.find(team => team.id === teamId) || null;
+}
+
+function coachModeRoster(side) {
+  const teamId = side === "A" ? pendingFranchiseMatch?.userTeamId : pendingFranchiseMatch?.opponentId;
+  const roster = activeFranchise?.rosters?.[teamId] || [];
+  const lineup = side === "A"
+    ? getFranchiseLineupForGame(activeFranchise, teamId, pendingFranchiseMatch?.gameId)
+    : getFranchiseBestLineup(roster);
+  const find = id => roster.find(player => player.id === id) || null;
+  return {
+    qb: find(lineup?.qb) || roster.find(player => player.position === "QB") || null,
+    wrs: (lineup?.wr || []).map(find).filter(Boolean).slice(0, 2),
+    cbs: (lineup?.cb || []).map(find).filter(Boolean).slice(0, 2),
+    roster
+  };
+}
+
+function coachModeStatLine(side, player) {
+  if (!franchiseCoachState || !player) return null;
+  const key = `${side}:${player.id}`;
+  if (!franchiseCoachState.statLines[key]) {
+    franchiseCoachState.statLines[key] = {
+      team: side, id: player.id, playerId: player.id, name: player.name, position: player.position,
+      gamesPlayed: 0, tackles: 0, catches: 0, receivingYards: 0, passingYards: 0,
+      defensiveInterceptions: 0, qbInterceptions: 0, passingTouchdowns: 0, receivingTouchdowns: 0,
+      rushingYards: 0, rushingTouchdowns: 0
+    };
+  }
+  return franchiseCoachState.statLines[key];
+}
+
+function coachModeAddStat(side, player, key, amount = 1) {
+  const line = coachModeStatLine(side, player);
+  if (!line) return;
+  line[key] = (Number(line[key]) || 0) + (Number(amount) || 0);
+}
+
+function coachModeRating(player, key, fallback = 78) {
+  return Number(player?.ratings?.[key]) || Number(player?.overall) || fallback;
+}
+
+function coachModeClamp(value, low, high) {
+  return Math.max(low, Math.min(high, value));
+}
+
+function coachModeRandomInt(low, high) {
+  return Math.floor(Math.random() * (high - low + 1)) + low;
+}
+
+function coachModeOrdinal(quarter) {
+  if (quarter === 1) return "1ST";
+  if (quarter === 2) return "2ND";
+  if (quarter === 3) return "3RD";
+  if (quarter === 4) return "4TH";
+  return `OT ${quarter - 4}`;
+}
+
+function coachModeClockText(seconds) {
+  const safe = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
+}
+
+function coachModeSetMessage(message) {
+  const last = document.getElementById("coachModeLastPlay");
+  const status = document.getElementById("coachModeGameStatus");
+  if (last) last.textContent = message;
+  if (status) status.textContent = message;
+}
+
+function coachModeLog(message) {
+  if (!franchiseCoachState) return;
+  franchiseCoachState.log.unshift(message);
+  franchiseCoachState.log = franchiseCoachState.log.slice(0, 28);
+  const log = document.getElementById("coachModePlayLog");
+  if (log) log.innerHTML = franchiseCoachState.log.map((item, index) =>
+    `<div class="coachModeLogItem"><strong>${index === 0 ? "LATEST • " : ""}</strong>${escapeFranchiseHtml(item)}</div>`
+  ).join("");
+}
+
+function coachModeGetPossessionPlayers() {
+  return coachModeRoster(franchiseCoachState?.possession || "A");
+}
+
+function coachModeRenderTargetOptions() {
+  const target = document.getElementById("coachModeTarget");
+  if (!target || !franchiseCoachState) return;
+  const wrs = coachModeRoster("A").wrs;
+  const previous = target.value;
+  target.innerHTML = wrs.length
+    ? wrs.map((player, index) => `<option value="${escapeFranchiseHtml(player.id)}">${index + 1}. ${escapeFranchiseHtml(player.name)} • ${Number(player.overall) || 0} OVR</option>`).join("")
+    : '<option value="">No healthy WR selected</option>';
+  if (wrs.some(player => player.id === previous)) target.value = previous;
+}
+
+function coachModeDrawRoutes() {
+  const canvas = document.getElementById("coachModeRouteCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = "#0b583d";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,255,255,.20)";
+  ctx.lineWidth = 1;
+  for (let x = 28; x < w; x += 56) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  }
+  for (let y = 25; y < h; y += 45) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(255,255,255,.72)";
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, h - 34); ctx.lineTo(w, h - 34); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "900 10px Arial";
+  ctx.fillText("LINE OF SCRIMMAGE", 12, h - 42);
+  const startY = h - 34;
+  const starts = [{x:190,y:startY,color:"#ffd86d",label:"WR 1"},{x:405,y:startY,color:"#72d7ff",label:"WR 2"}];
+  const routeOne = document.getElementById("coachModeRouteOne")?.value || "slant";
+  const routeTwo = document.getElementById("coachModeRouteTwo")?.value || "go";
+  [routeOne, routeTwo].forEach((routeKey, index) => {
+    const start = starts[index];
+    const points = COACH_ROUTE_POINTS[routeKey] || COACH_ROUTE_POINTS.go;
+    const scale = 1.1;
+    const absolute = points.map(point => ({x:start.x + point[0] * scale, y:start.y + point[1] * scale}));
+    ctx.strokeStyle = start.color;
+    ctx.fillStyle = start.color;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(absolute[0].x, absolute[0].y);
+    absolute.slice(1).forEach(point => ctx.lineTo(point.x, point.y));
+    ctx.stroke();
+    const end = absolute[absolute.length - 1];
+    const before = absolute[absolute.length - 2] || absolute[0];
+    const angle = Math.atan2(end.y - before.y, end.x - before.x);
+    ctx.beginPath();
+    ctx.moveTo(end.x, end.y);
+    ctx.lineTo(end.x - 12 * Math.cos(angle - .5), end.y - 12 * Math.sin(angle - .5));
+    ctx.lineTo(end.x - 12 * Math.cos(angle + .5), end.y - 12 * Math.sin(angle + .5));
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(start.x, start.y, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.font = "1000 10px Arial"; ctx.fillText(start.label, start.x - 17, start.y - 12);
+    ctx.font = "900 9px Arial"; ctx.fillText(COACH_ROUTE_LABELS[routeKey] || "Go", end.x + 7, end.y - 2);
+  });
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  ctx.font = "900 10px Arial";
+  ctx.fillText("OFFENSE MOVES UPFIELD ↑", w - 177, 17);
+}
+
+function coachModeRefreshSavedPlays() {
+  if (!activeFranchise) return;
+  if (!Array.isArray(activeFranchise.coachPlaybook)) activeFranchise.coachPlaybook = [];
+  const select = document.getElementById("coachModeSavedPlays");
+  if (!select) return;
+  const old = select.value;
+  select.innerHTML = '<option value="">Choose a saved play...</option>' + activeFranchise.coachPlaybook.map(play =>
+    `<option value="${escapeFranchiseHtml(play.id)}">${escapeFranchiseHtml(play.name)}</option>`
+  ).join("");
+  if (activeFranchise.coachPlaybook.some(play => play.id === old)) select.value = old;
+}
+
+function coachModeSaveCustomPlay() {
+  if (!activeFranchise) return;
+  const nameInput = document.getElementById("coachModeCustomPlayName");
+  const name = String(nameInput?.value || "").trim().slice(0, 24);
+  if (!name) {
+    coachModeSetMessage("Give your custom route combination a name before saving it.");
+    nameInput?.focus();
+    return;
+  }
+  if (!Array.isArray(activeFranchise.coachPlaybook)) activeFranchise.coachPlaybook = [];
+  const play = {
+    id: `coach-play-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+    name,
+    wr1: document.getElementById("coachModeRouteOne").value,
+    wr2: document.getElementById("coachModeRouteTwo").value
+  };
+  activeFranchise.coachPlaybook.push(play);
+  activeFranchise.coachPlaybook = activeFranchise.coachPlaybook.slice(-30);
+  saveFranchiseSave(activeFranchise);
+  coachModeRefreshSavedPlays();
+  document.getElementById("coachModeSavedPlays").value = play.id;
+  nameInput.value = "";
+  coachModeSetMessage(`Saved "${name}" to your custom playbook.`);
+}
+
+function coachModeLoadCustomPlay() {
+  const id = document.getElementById("coachModeSavedPlays")?.value;
+  const play = activeFranchise?.coachPlaybook?.find(item => item.id === id);
+  if (!play) return;
+  document.getElementById("coachModeRouteOne").value = play.wr1 || "slant";
+  document.getElementById("coachModeRouteTwo").value = play.wr2 || "go";
+  document.getElementById("coachModeOffensePlay").value = "custom";
+  coachModeDrawRoutes();
+  coachModeSetMessage(`Loaded custom play: ${play.name}. Choose your target and call it when your team has the ball.`);
+}
+
+function coachModeSaveGamePlan() {
+  if (!activeFranchise) return;
+  activeFranchise.coachGamePlan = {
+    offense: document.getElementById("coachModeOffensePlan")?.value || "balanced",
+    defense: document.getElementById("coachModeDefensePlan")?.value || "balanced",
+    tempo: document.getElementById("coachModeTempo")?.value || "balanced",
+    fourthDown: document.getElementById("coachModeFourthDownPlan")?.value || "balanced"
+  };
+  saveFranchiseSave(activeFranchise);
+}
+
+function coachModeSetupMatch() {
+  if (!activeFranchise || activeFranchise.fired || pendingFranchiseMatch) return false;
+  const userTeam = franchiseTeamForSave(activeFranchise);
+  if (!userTeam) return false;
+  const weekNumber = getFranchiseCurrentWeek(activeFranchise);
+  if (weekNumber <= 15) {
+    const week = activeFranchise.schedule.find(item => item.week === weekNumber);
+    const game = week?.games.find(item => item.homeTeamId === userTeam.id || item.awayTeamId === userTeam.id);
+    if (!game || game.played) return false;
+    const opponentId = game.homeTeamId === userTeam.id ? game.awayTeamId : game.homeTeamId;
+    pendingFranchiseMatch = {
+      competition: "regular", gameId: game.id, season: activeFranchise.season, week: weekNumber,
+      opponentId, userTeamId: userTeam.id, kickoffTime: game.kickoffTime || "noon",
+      weather: game.weather || "clear", isHome: game.homeTeamId === userTeam.id,
+      fieldFlip: Math.random() < .5, firstPossession: Math.random() < .5 ? "A" : "B",
+      completed: false, saved: false
+    };
+    return true;
+  }
+  const next = getNextFranchisePlayoffMatch(activeFranchise);
+  if (!next) return false;
+  const game = next.match;
+  const opponentId = game.homeTeamId === userTeam.id ? game.awayTeamId : game.homeTeamId;
+  const playoffWeek = next.round.id === "quarterfinals" ? 16 : next.round.id === "semifinals" ? 17 : 18;
+  pendingFranchiseMatch = {
+    competition: "playoff", season: activeFranchise.season, roundId: next.round.id,
+    roundName: next.round.name, gameId: game.id, week: playoffWeek, opponentId,
+    userTeamId: userTeam.id, kickoffTime: "night", weather: "clear",
+    isHome: game.homeTeamId === userTeam.id, fieldFlip: Math.random() < .5,
+    firstPossession: Math.random() < .5 ? "A" : "B", completed: false, saved: false
+  };
+  return true;
+}
+
+function coachModeStart() {
+  if (!coachModeSetupMatch()) {
+    const notice = document.getElementById("franchiseHubNotice");
+    if (notice) notice.textContent = "There is no unplayed Franchise matchup available for Coach Mode. Check your schedule and playoff status.";
+    return;
+  }
+  const userTeam = coachModeTeam("A");
+  const opponent = coachModeTeam("B");
+  if (!userTeam || !opponent) {
+    pendingFranchiseMatch = null;
+    return;
+  }
+  ensureFranchiseLineups(activeFranchise);
+  const userLineup = coachModeRoster("A");
+  const opponentLineup = coachModeRoster("B");
+  const plan = activeFranchise.coachGamePlan || {};
+  document.getElementById("coachModeOffensePlan").value = plan.offense || "balanced";
+  document.getElementById("coachModeDefensePlan").value = plan.defense || "balanced";
+  document.getElementById("coachModeTempo").value = plan.tempo || "balanced";
+  document.getElementById("coachModeFourthDownPlan").value = plan.fourthDown || "balanced";
+  coachModeRenderTargetOptions();
+  coachModeRefreshSavedPlays();
+  const match = pendingFranchiseMatch;
+  franchiseCoachState = {
+    userTeamId: userTeam.id, opponentId: opponent.id, isHome: Boolean(match.isHome),
+    userScore: 0, opponentScore: 0, quarter: 1, timeLeft: 120,
+    possession: match.firstPossession || (Math.random() < .5 ? "A" : "B"),
+    ballOn: 25, down: 1, toGo: 10, timeouts: 3, timeoutProtectsClock: false,
+    gameOver: false, statLines: {}, log: [], plays: 0,
+    lineups: { A: userLineup, B: opponentLineup }
+  };
+  document.getElementById("coachModeMatchup").textContent = `${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name} • ${match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`}`;
+  document.getElementById("coachModeLastPlay").textContent = "The captains are at midfield. Your first call is coming up.";
+  document.getElementById("coachModePlayLog").innerHTML = "";
+  document.getElementById("coachModeFinishButton").hidden = true;
+  document.getElementById("coachModeCallPlayButton").hidden = false;
+  document.getElementById("coachModeTimeoutButton").disabled = false;
+  document.getElementById("franchiseHubScreen").style.display = "none";
+  document.getElementById("franchiseCoachModeScreen").hidden = false;
+  document.body.classList.add("franchiseCoachModeActive");
+  coachModeLog(`${userTeam.name} and ${opponent.name} are ready. ${franchiseCoachState.possession === "A" ? "Your team" : "The opponent"} receives the opening possession.`);
+  coachModeRender();
+  coachModeSetMessage(franchiseCoachState.possession === "A" ? "Your offense has the ball. Build a play and make your call." : "Your defense is on the field. Choose a defensive call.");
+}
+
+function coachModeRender() {
+  const state = franchiseCoachState;
+  if (!state || !pendingFranchiseMatch) return;
+  const userTeam = coachModeTeam("A");
+  const opponent = coachModeTeam("B");
+  const homeName = state.isHome ? userTeam?.name : opponent?.name;
+  const awayName = state.isHome ? opponent?.name : userTeam?.name;
+  const homeScore = state.isHome ? state.userScore : state.opponentScore;
+  const awayScore = state.isHome ? state.opponentScore : state.userScore;
+  document.getElementById("coachModeHomeName").textContent = String(homeName || "HOME").toUpperCase();
+  document.getElementById("coachModeAwayName").textContent = String(awayName || "AWAY").toUpperCase();
+  document.getElementById("coachModeHomeScore").textContent = String(homeScore);
+  document.getElementById("coachModeAwayScore").textContent = String(awayScore);
+  document.getElementById("coachModeQuarter").textContent = coachModeOrdinal(state.quarter);
+  document.getElementById("coachModeClock").textContent = coachModeClockText(state.timeLeft);
+  document.getElementById("coachModeDown").textContent = state.gameOver ? "FINAL" : `${state.down}${state.down === 1 ? "ST" : state.down === 2 ? "ND" : state.down === 3 ? "RD" : "TH"} & ${Math.max(1, Math.ceil(state.toGo))}`;
+  const possessionTeam = state.possession === "A" ? userTeam : opponent;
+  document.getElementById("coachModePossession").textContent = state.gameOver ? "FINAL SCORE" : `${possessionTeam?.name || "TEAM"} • ${state.possession === "A" ? "YOUR OFFENSE" : "YOUR DEFENSE"}`;
+  document.getElementById("coachModeFieldPosition").textContent = state.gameOver ? "GAME COMPLETE" : `BALL ON ${Math.round(state.ballOn)} • ${Math.round(100 - state.ballOn)} TO GOAL`;
+  document.getElementById("coachModeTimeouts").textContent = `TIMEOUTS: ${state.timeouts}`;
+  const userOnOffense = state.possession === "A";
+  document.getElementById("coachModeCallPlayButton").textContent = userOnOffense ? "CALL PLAY" : "CALL DEFENSE";
+  document.getElementById("coachModeOffensePanel").hidden = !userOnOffense || state.gameOver;
+  document.getElementById("coachModeDefensePanel").hidden = userOnOffense || state.gameOver;
+  document.getElementById("coachModeCallPlayButton").hidden = state.gameOver || (userOnOffense && state.down === 4);
+  document.getElementById("coachModeFourthDownControls").hidden = state.gameOver || !(userOnOffense && state.down === 4);
+  document.getElementById("coachModeTimeoutButton").disabled = state.gameOver || state.timeouts <= 0;
+  document.getElementById("coachModeFinishButton").hidden = !state.gameOver;
+  if (userOnOffense) coachModeDrawRoutes();
+}
+
+function coachModePlayerRatingAdvantage(player, key, baseline = 78) {
+  return (coachModeRating(player, key, baseline) - baseline) * .0018;
+}
+
+function coachModeSwitchPossession(reason, spot = null) {
+  const state = franchiseCoachState;
+  const previous = state.possession;
+  const changedSpot = spot === null ? 100 - state.ballOn : 100 - spot;
+  state.possession = previous === "A" ? "B" : "A";
+  state.ballOn = coachModeClamp(changedSpot, 12, 88);
+  state.down = 1;
+  state.toGo = 10;
+  coachModeLog(reason);
+}
+
+function coachModeAfterTouchdown(side, description) {
+  const state = franchiseCoachState;
+  if (side === "A") state.userScore += 7;
+  else state.opponentScore += 7;
+  coachModeLog(`${side === "A" ? "YOUR TEAM" : "OPPONENT"} TOUCHDOWN! ${description}`);
+  if (state.quarter >= 5 && pendingFranchiseMatch?.competition === "playoff") state.gameOver = true;
+  state.possession = side === "A" ? "B" : "A";
+  state.ballOn = 25;
+  state.down = 1;
+  state.toGo = 10;
+}
+
+function coachModeAwardTackle(defendingSide) {
+  const defenders = coachModeRoster(defendingSide).cbs.filter(Boolean);
+  if (!defenders.length) return;
+  const tackler = defenders[Math.floor(Math.random() * defenders.length)];
+  coachModeAddStat(defendingSide, tackler, "tackles", 1);
+}
+
+function coachModeClockAfterPlay() {
+  const state = franchiseCoachState;
+  if (state.timeoutProtectsClock) {
+    state.timeoutProtectsClock = false;
+    return;
+  }
+  const tempo = activeFranchise.coachGamePlan?.tempo || "balanced";
+  const base = tempo === "hurry" && state.possession === "A" ? 12 : tempo === "slow" ? 25 : 18;
+  state.timeLeft = Math.max(0, state.timeLeft - coachModeRandomInt(base, base + 9));
+  if (state.timeLeft > 0) return;
+  if (state.quarter === 2) {
+    state.quarter = 3;
+    state.timeLeft = 120;
+    state.timeouts = 3;
+    coachModeLog(`HALFTIME • ${state.userScore}-${state.opponentScore}. Your team has three timeouts for the second half.`);
+  } else if (state.quarter === 4) {
+    if (state.userScore === state.opponentScore) {
+      if (pendingFranchiseMatch.competition === "playoff") {
+        state.quarter = 5;
+        state.timeLeft = 120;
+        coachModeLog("REGULATION ENDS TIED. OVERTIME IS UNDERWAY.");
+      } else {
+        state.gameOver = true;
+        coachModeLog("FINAL WHISTLE • THE GAME ENDS IN A TIE.");
+      }
+    } else {
+      state.gameOver = true;
+      coachModeLog("FINAL WHISTLE • GAME OVER.");
+    }
+  } else if (state.quarter >= 5) {
+    if (state.userScore !== state.opponentScore) {
+      state.gameOver = true;
+      coachModeLog("FINAL WHISTLE • OVERTIME IS OVER.");
+    } else {
+      // A short sudden-death overtime keeps playoff games from stalling indefinitely.
+      state.quarter++;
+      state.timeLeft = 90;
+      coachModeLog("OVERTIME CONTINUES • NEXT SCORE WINS.");
+    }
+  } else {
+    state.quarter++;
+    state.timeLeft = 120;
+    if (state.quarter === 3) state.timeouts = 3;
+    coachModeLog(`${coachModeOrdinal(state.quarter)} QUARTER.`);
+  }
+}
+
+function coachModeCompleteSnap(yards, details, statSide = null, receiver = null, isPass = false, isTouchdown = false) {
+  const state = franchiseCoachState;
+  const offenseSide = state.possession;
+  const defenseSide = offenseSide === "A" ? "B" : "A";
+  const oldDown = state.down;
+  state.ballOn += yards;
+  if (isPass && receiver) {
+    coachModeAddStat(offenseSide, receiver, "catches", 1);
+    coachModeAddStat(offenseSide, receiver, "receivingYards", yards);
+  }
+  coachModeAwardTackle(defenseSide);
+  if (state.ballOn >= 100 || isTouchdown) {
+    if (isPass && receiver) coachModeAddStat(offenseSide, receiver, "receivingTouchdowns", 1);
+    if (isPass) coachModeAddStat(offenseSide, coachModeRoster(offenseSide).qb, "passingTouchdowns", 1);
+    else coachModeAddStat(offenseSide, coachModeRoster(offenseSide).qb, "rushingTouchdowns", 1);
+    coachModeAfterTouchdown(offenseSide, details);
+  } else if (state.ballOn <= 0) {
+    if (offenseSide === "A") state.opponentScore += 2;
+    else state.userScore += 2;
+    coachModeLog("SAFETY! THE DEFENSE GETS TWO POINTS.");
+    coachModeSwitchPossession("The free kick gives the ball to the team that scored.", 80);
+  } else {
+    const needed = state.toGo;
+    if (yards >= needed) {
+      state.down = 1;
+      state.toGo = Math.min(10, 100 - state.ballOn);
+      coachModeLog(`${details} • ${yards >= 0 ? "+" : ""}${yards} yards. FIRST DOWN.`);
+    } else {
+      state.down++;
+      state.toGo = Math.max(1, needed - yards);
+      coachModeLog(`${details} • ${yards >= 0 ? "+" : ""}${yards} yards. ${state.down === 2 ? "2ND" : state.down === 3 ? "3RD" : "4TH"} AND ${Math.ceil(state.toGo)}.`);
+      if (state.down > 4) coachModeSwitchPossession("TURNOVER ON DOWNS • THE OTHER TEAM TAKES OVER.");
+    }
+  }
+  state.plays++;
+  coachModeClockAfterPlay();
+  coachModeRender();
+  if (state.gameOver) coachModeFinishReady();
+}
+
+function coachModeResolveFumble(offenseSide, player, yards) {
+  const state = franchiseCoachState;
+  coachModeAddStat(offenseSide, player, "rushingYards", yards);
+  state.ballOn = coachModeClamp(state.ballOn + yards, 1, 99);
+  coachModeLog("FUMBLE! THE DEFENSE RECOVERS THE FOOTBALL.");
+  coachModeAwardTackle(offenseSide === "A" ? "B" : "A");
+  coachModeSwitchPossession("TURNOVER • POSSESSION CHANGES.");
+  state.plays++;
+  coachModeClockAfterPlay();
+  coachModeRender();
+  if (state.gameOver) coachModeFinishReady();
+}
+
+function coachModeResolveInterception(offenseSide, qb, defender, spot, text) {
+  coachModeAddStat(offenseSide, qb, "qbInterceptions", 1);
+  coachModeAddStat(offenseSide === "A" ? "B" : "A", defender, "defensiveInterceptions", 1);
+  franchiseCoachState.ballOn = coachModeClamp(spot, 5, 95);
+  coachModeLog(`INTERCEPTION! ${text}`);
+  coachModeSwitchPossession("THE DEFENSE TAKES OVER AFTER THE PICK.", franchiseCoachState.ballOn);
+  franchiseCoachState.plays++;
+  coachModeClockAfterPlay();
+  coachModeRender();
+  if (franchiseCoachState.gameOver) coachModeFinishReady();
+}
+
+function coachModeResolveRun(offenseSide, playId, userCall = false) {
+  const state = franchiseCoachState;
+  const offense = coachModeRoster(offenseSide);
+  const defenseCall = userCall ? "balanced" : (document.getElementById("coachModeDefenseCall")?.value || "cover2");
+  const plan = activeFranchise.coachGamePlan || {};
+  const qb = offense.qb;
+  const qbSpeed = coachModeRating(qb, "speed", 75);
+  const qbAwareness = coachModeRating(qb, "awareness", 78);
+  let yards = playId === "outside" ? coachModeRandomInt(0, 11) : playId === "draw" ? coachModeRandomInt(2, 9) : coachModeRandomInt(1, 9);
+  yards += Math.round((qbSpeed - 78) * .055 + (qbAwareness - 78) * .025);
+  if (offenseSide === "A" && plan.offense === "run") yards += 1;
+  if (offenseSide === "A" && plan.offense === "pass") yards -= 1;
+  if (offenseSide === "A" && plan.offense === "aggressive") yards += 1;
+  if (offenseSide === "B" && defenseCall === "runstop") yards -= 2;
+  if (offenseSide === "B" && plan.defense === "runstop") yards -= 1;
+  yards = coachModeClamp(yards, -4, 18);
+  const fumbleChance = .012 + (defenseCall === "blitz" ? .006 : 0);
+  if (Math.random() < fumbleChance) {
+    coachModeResolveFumble(offenseSide, qb, yards);
+    return;
+  }
+  coachModeAddStat(offenseSide, qb, "rushingYards", yards);
+  coachModeCompleteSnap(yards, `${playId === "outside" ? "Outside Run" : playId === "draw" ? "QB Draw" : "Inside Zone"}`, offenseSide, null, false, state.ballOn + yards >= 100);
+}
+
+function coachModeResolvePass(offenseSide, playId, userCall = false) {
+  const state = franchiseCoachState;
+  const offense = coachModeRoster(offenseSide);
+  const defense = coachModeRoster(offenseSide === "A" ? "B" : "A");
+  const qb = offense.qb;
+  const receiver = userCall
+    ? offense.wrs.find(player => player.id === document.getElementById("coachModeTarget").value) || offense.wrs[0]
+    : (offense.wrs.length ? offense.wrs[Math.floor(Math.random() * offense.wrs.length)] : null);
+  const selectedRoute = userCall
+    ? (receiver && offense.wrs[0]?.id === receiver.id ? document.getElementById("coachModeRouteOne").value : document.getElementById("coachModeRouteTwo").value)
+    : ["slant","go","curl","out","post","cross"][Math.floor(Math.random() * 6)];
+  const route = playId === "deep" ? "go" : playId === "screen" ? "drag" : selectedRoute;
+  const cover = offenseSide === "B" ? document.getElementById("coachModeDefenseCall").value : ["cover2","cover3","man","blitz","runstop"][Math.floor(Math.random() * 5)];
+  const corner = defense.cbs.length ? defense.cbs[Math.floor(Math.random() * defense.cbs.length)] : null;
+  const qbAccuracy = coachModeRating(qb, "accuracy", 78);
+  const catchRating = coachModeRating(receiver, "catching", 78);
+  const routeRating = coachModeRating(receiver, "routeRunning", 78);
+  const coverage = coachModeRating(corner, "coverage", 78);
+  let completionChance = .585 + (qbAccuracy - 78) * .0032 + (catchRating - 78) * .0018 + (routeRating - 78) * .0016 - (coverage - 78) * .0022;
+  completionChance += COACH_ROUTE_BONUS[route] || 0;
+  if (playId === "quick") completionChance += .055;
+  if (playId === "playaction") completionChance += .025;
+  if (playId === "deep") completionChance -= .085;
+  if (playId === "screen") completionChance += .08;
+  if (offenseSide === "A") {
+    const plan = activeFranchise.coachGamePlan || {};
+    if (plan.offense === "pass") completionChance += .02;
+    if (plan.offense === "run") completionChance -= .015;
+    if (plan.offense === "aggressive" && playId === "deep") completionChance -= .02;
+  } else {
+    if (cover === "blitz") completionChance -= .065;
+    if (cover === "man") completionChance -= .035;
+    if (cover === "cover2") completionChance -= .018;
+    if (cover === "cover3") completionChance -= route === "go" || route === "post" ? .055 : .01;
+    if (cover === "runstop") completionChance += .04;
+    const defensivePlan = activeFranchise.coachGamePlan?.defense || "balanced";
+    if (defensivePlan === "zone" && ["cover2", "cover3"].includes(cover)) completionChance -= .018;
+    if (defensivePlan === "man" && cover === "man") completionChance -= .02;
+    if (defensivePlan === "blitz" && cover === "blitz") completionChance -= .025;
+  }
+  completionChance = coachModeClamp(completionChance, .31, .84);
+  const intChance = coachModeClamp(.022 + (coverage - 78) * .00055 + (cover === "blitz" ? .012 : 0) + (route === "go" || route === "post" ? .01 : 0), .012, .095);
+  const isInterception = Math.random() < intChance;
+  if (isInterception && corner) {
+    coachModeResolveInterception(offenseSide, qb, corner, state.ballOn + 4, `${corner.name} makes the interception.`);
+    return;
+  }
+  if (Math.random() > completionChance || !receiver) {
+    coachModeLog(`${playId === "deep" ? "Deep Shot" : playId === "screen" ? "Screen Pass" : playId === "playaction" ? "Play Action" : "Quick Pass"} • INCOMPLETE. ${state.down}${state.down === 1 ? "ST" : state.down === 2 ? "ND" : state.down === 3 ? "RD" : "TH"} DOWN.`);
+    state.down++;
+    if (state.down > 4) coachModeSwitchPossession("TURNOVER ON DOWNS • THE DEFENSE TAKES OVER.");
+    state.plays++;
+    coachModeClockAfterPlay();
+    coachModeRender();
+    if (state.gameOver) coachModeFinishReady();
+    return;
+  }
+  const range = COACH_ROUTE_YARDS[route] || [6,14];
+  let yards = coachModeRandomInt(range[0], range[1]);
+  yards += Math.round((coachModeRating(receiver, "speed", 78) - 78) * .045);
+  if (playId === "deep") yards += 3;
+  if (playId === "screen") yards = Math.min(12, yards);
+  if (playId === "playaction") yards += 2;
+  const detail = `${receiver.name} catches the ${COACH_ROUTE_LABELS[route] || "route"}`;
+  coachModeAddStat(offenseSide, qb, "passingYards", yards);
+  coachModeCompleteSnap(yards, detail, offenseSide, receiver, true, state.ballOn + yards >= 100);
+}
+
+function coachModeResolveFieldGoal() {
+  const state = franchiseCoachState;
+  const offenseSide = state.possession;
+  const distance = Math.ceil(100 - state.ballOn + 17);
+  const makeChance = coachModeClamp(.95 - Math.max(0, distance - 25) * .012, .30, .95);
+  if (Math.random() < makeChance) {
+    if (offenseSide === "A") state.userScore += 3;
+    else state.opponentScore += 3;
+    coachModeLog(`FIELD GOAL GOOD • ${distance}-YARD KICK. THREE POINTS.`);
+    if (state.quarter >= 5 && pendingFranchiseMatch?.competition === "playoff") state.gameOver = true;
+    state.possession = offenseSide === "A" ? "B" : "A";
+    state.ballOn = 25; state.down = 1; state.toGo = 10;
+  } else {
+    coachModeLog(`FIELD GOAL NO GOOD • THE ${distance}-YARD ATTEMPT IS WIDE.`);
+    coachModeSwitchPossession("THE OTHER TEAM TAKES OVER AFTER THE MISSED KICK.");
+  }
+  state.plays++;
+  coachModeClockAfterPlay();
+  coachModeRender();
+  if (state.gameOver) coachModeFinishReady();
+}
+
+function coachModePunt() {
+  const state = franchiseCoachState;
+  const spot = coachModeClamp(state.ballOn + coachModeRandomInt(29, 44), 5, 95);
+  coachModeLog(`PUNT • THE KICK TRAVELS ${Math.round(spot - state.ballOn)} YARDS. THE OPPONENT TAKES OVER.`);
+  coachModeSwitchPossession("NEW POSSESSION AFTER THE PUNT.", spot);
+  state.plays++;
+  coachModeClockAfterPlay();
+  coachModeRender();
+  if (state.gameOver) coachModeFinishReady();
+}
+
+function coachModeCallPlay(forceGo = false) {
+  const state = franchiseCoachState;
+  if (!state || state.gameOver) return;
+  if (state.possession === "A" && state.down === 4 && !forceGo) return;
+  if (state.possession === "B" && state.down === 4) {
+    const canKick = state.ballOn >= 55;
+    const goAggressive = activeFranchise.coachGamePlan?.fourthDown === "aggressive";
+    if (canKick && Math.random() < (goAggressive ? .25 : .72)) {
+      coachModeResolveFieldGoal();
+      return;
+    }
+    if (!goAggressive && state.toGo > 3) {
+      coachModePunt();
+      return;
+    }
+  }
+  if (state.possession === "A") {
+    const playId = document.getElementById("coachModeOffensePlay").value;
+    if (["inside","outside","draw"].includes(playId)) coachModeResolveRun("A", playId, true);
+    else coachModeResolvePass("A", playId, true);
+  } else {
+    const defenseCall = document.getElementById("coachModeDefenseCall").value;
+    const plan = activeFranchise.coachGamePlan || {};
+    const runRate = .37;
+    const chooseRun = Math.random() < runRate;
+    if (chooseRun) coachModeResolveRun("B", defenseCall === "runstop" ? "inside" : (Math.random() < .5 ? "inside" : "outside"), false);
+    else coachModeResolvePass("B", Math.random() < .28 ? "deep" : "quick", false);
+  }
+}
+
+function coachModeGoForIt() { coachModeCallPlay(true); }
+function coachModeUseTimeout() {
+  const state = franchiseCoachState;
+  if (!state || state.gameOver || state.timeouts <= 0) return;
+  state.timeouts--;
+  state.timeoutProtectsClock = true;
+  coachModeLog(`TIMEOUT • YOU HAVE ${state.timeouts} LEFT. THE NEXT PLAY WILL NOT USE GAME-CLOCK TIME.`);
+  coachModeRender();
+}
+
+function coachModeFinishReady() {
+  const state = franchiseCoachState;
+  if (!state) return;
+  state.gameOver = true;
+  document.getElementById("coachModeCallPlayButton").hidden = true;
+  document.getElementById("coachModeFourthDownControls").hidden = true;
+  document.getElementById("coachModeTimeoutButton").disabled = true;
+  document.getElementById("coachModeFinishButton").hidden = false;
+  document.getElementById("coachModeGameStatus").textContent = `FINAL: ${state.userScore}-${state.opponentScore}. Finalize the result to update your standings, player stats, and league schedule.`;
+  document.getElementById("coachModeLastPlay").textContent = `FINAL SCORE • ${state.userScore}-${state.opponentScore}. Your team finished ${state.userScore > state.opponentScore ? "with a win" : state.userScore < state.opponentScore ? "with a loss" : "in a tie"}.`;
+}
+
+function coachModeFinalizeGame() {
+  if (!franchiseCoachState?.gameOver || !pendingFranchiseMatch || !activeFranchise) return;
+  const state = franchiseCoachState;
+  const statLines = Object.values(state.statLines);
+  const saved = recordFranchiseMatchResult({
+    teamAScore: state.userScore,
+    teamBScore: state.opponentScore,
+    stats: statLines
+  });
+  const wasPlayoff = pendingFranchiseMatch.competition === "playoff";
+  franchiseCoachState = null;
+  pendingFranchiseMatch = null;
+  document.getElementById("franchiseCoachModeScreen").hidden = true;
+  document.body.classList.remove("franchiseCoachModeActive");
+  showFranchiseHub();
+  const notice = document.getElementById("franchiseHubNotice");
+  if (notice) notice.textContent = saved
+    ? `Coach Mode complete: ${state.userScore}-${state.opponentScore}. Your play calls, team statistics, standings, and ${wasPlayoff ? "playoff bracket" : "weekly league results"} have been updated.`
+    : `Coach Mode ended ${state.userScore}-${state.opponentScore}. The result was processed, but the browser could not confirm that the save persisted. Check your save before continuing.`;
+  if (saved) startNextManagementEventIfAny();
+}
+
+function coachModeExit() {
+  if (!franchiseCoachState) {
+    document.getElementById("franchiseCoachModeScreen").hidden = true;
+    showFranchiseHub();
+    return;
+  }
+  const leave = window.confirm("Exit Coach Mode and abandon this unfinished game? The result will not be recorded.");
+  if (!leave) return;
+  franchiseCoachState = null;
+  pendingFranchiseMatch = null;
+  document.getElementById("franchiseCoachModeScreen").hidden = true;
+  document.body.classList.remove("franchiseCoachModeActive");
+  showFranchiseHub();
+}
+
+// Button wiring stays in the same module as the Franchise state.
+document.getElementById("franchiseCoachModeButton")?.addEventListener("click", coachModeStart);
+document.getElementById("coachModeExitButton")?.addEventListener("click", coachModeExit);
+document.getElementById("coachModeCallPlayButton")?.addEventListener("click", () => coachModeCallPlay(false));
+document.getElementById("coachModeGoButton")?.addEventListener("click", coachModeGoForIt);
+document.getElementById("coachModePuntButton")?.addEventListener("click", coachModePunt);
+document.getElementById("coachModeFieldGoalButton")?.addEventListener("click", coachModeResolveFieldGoal);
+document.getElementById("coachModeTimeoutButton")?.addEventListener("click", coachModeUseTimeout);
+document.getElementById("coachModeFinishButton")?.addEventListener("click", coachModeFinalizeGame);
+document.getElementById("coachModeRouteOne")?.addEventListener("change", coachModeDrawRoutes);
+document.getElementById("coachModeRouteTwo")?.addEventListener("change", coachModeDrawRoutes);
+document.getElementById("coachModeSavePlayButton")?.addEventListener("click", coachModeSaveCustomPlay);
+document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", coachModeLoadCustomPlay);
+["coachModeOffensePlan","coachModeDefensePlan","coachModeTempo","coachModeFourthDownPlan"].forEach(id => {
+  document.getElementById(id)?.addEventListener("change", coachModeSaveGamePlan);
+});
+
 </script>
 
 <script>
