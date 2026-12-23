@@ -846,55 +846,6 @@ button:disabled {
   from { background-position: 0 -150px, 30px -119px, 60px -151px; }
   to { background-position: 35px 0, -10px 0, 15px 0; }
 }
-/* Player Career live-game camera selector */
-#careerCameraControls {
-  position:absolute;
-  z-index:10;
-  top:43px;
-  left:50%;
-  transform:translateX(-50%);
-  display:none;
-  align-items:center;
-  justify-content:center;
-  flex-wrap:wrap;
-  gap:6px;
-  width:max-content;
-  max-width:calc(100% - 24px);
-  padding:7px 9px;
-  border:1px solid rgba(242,208,107,.75);
-  border-radius:9px;
-  background:rgba(7,18,28,.88);
-  box-shadow:0 4px 14px #0008;
-  color:#f8e3a0;
-  font-size:10px;
-  font-weight:1000;
-  letter-spacing:.7px;
-  backdrop-filter:blur(5px);
-}
-#careerCameraControls .careerCameraLabel { padding:0 5px; white-space:nowrap; }
-#careerCameraControls button {
-  padding:7px 10px;
-  border:1px solid #71899b;
-  border-radius:6px;
-  background:#1b3448;
-  color:#eaf2f7;
-  font-size:10px;
-  font-weight:1000;
-  cursor:pointer;
-}
-#careerCameraControls button.active {
-  border-color:#ffe08a;
-  background:#d4a83f;
-  color:#172433;
-  box-shadow:0 0 0 1px #ffe08a55;
-}
-#careerCameraControls small { color:#bbcad5; font-size:9px; font-weight:800; white-space:nowrap; }
-@media(max-width:600px) {
-  #careerCameraControls { top:35px; gap:4px; padding:5px 6px; }
-  #careerCameraControls button { padding:6px 7px; font-size:9px; }
-  #careerCameraControls small { display:none; }
-}
-
 #touchdownReplayOverlay {
   position: absolute;
   z-index: 8;
@@ -3634,13 +3585,6 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
   <div id="stadiumShell" class="night">
     <canvas id="field" width="900" height="500"></canvas>
-    <div id="careerCameraControls" role="group" aria-label="Player Career camera angle">
-      <span class="careerCameraLabel">CAMERA</span>
-      <button type="button" class="careerCameraButton active" data-camera="classic" aria-pressed="true">CLASSIC</button>
-      <button type="button" class="careerCameraButton" data-camera="third" aria-pressed="false">3RD PERSON</button>
-      <button type="button" class="careerCameraButton" data-camera="first" aria-pressed="false">1ST PERSON</button>
-      <small>PRESS C TO CYCLE</small>
-    </div>
     <div class="weatherOverlay" aria-hidden="true"></div>
     <div id="touchdownReplayOverlay" aria-live="polite">
       <div id="touchdownReplayBanner">TOUCHDOWN REPLAY</div>
@@ -4270,11 +4214,14 @@ function triggerPlayerReaction(playerId, reaction, duration = 750) {
   const player = players.find(p => p.id === playerId);
   if (!player) return;
 
+  const now = Date.now();
   player.visualReaction = reaction;
-  player.visualReactionUntil = Date.now() + duration;
+  player.visualReactionStartedAt = now;
+  player.visualReactionDuration = duration;
+  player.visualReactionUntil = now + duration;
 }
 
-function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
+function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), hasBall = false) {
   const appearance = {
     ...DEFAULT_APPEARANCE,
     ...(player.appearance || {})
@@ -4307,13 +4254,27 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
   const animationPhase = Number(player.visualPhase) || 0;
   const reactionActive = visualNow < (player.visualReactionUntil || 0);
   const reaction = reactionActive ? player.visualReaction : null;
+  const reactionStartedAt = Number(player.visualReactionStartedAt) || visualNow;
+  const reactionDuration = Math.max(1, Number(player.visualReactionDuration) || 650);
+  const reactionProgress = reactionActive
+    ? Math.max(0, Math.min(1, (visualNow - reactionStartedAt) / reactionDuration))
+    : 0;
+  const cutActive = visualNow < (player.visualCutUntil || 0);
+  const cutSide = Number(player.visualCutSide) || 1;
+  const roleName = String(player.position || player.role || player.offensiveRole || "").toLowerCase();
+  const isReceiver = roleName === "wr" || roleName.includes("receiver");
+  const isCornerback = roleName === "cb" || roleName.includes("corner");
+  const isQuarterback = roleName === "qb" || roleName.includes("quarterback");
+  const carriesBall = Boolean(hasBall || player.hasBallVisual);
   const bob = isMoving
-    ? Math.abs(Math.sin(animationPhase * 2)) * 1.15 * s
+    ? Math.abs(Math.sin(animationPhase * 2)) * (isReceiver ? 1.8 : 1.35) * s
     : reaction === "celebrate"
-      ? Math.abs(Math.sin(animationPhase * 2.2)) * 2.8 * s
+      ? Math.abs(Math.sin(animationPhase * 2.2)) * 3.2 * s
       : reaction === "tackle"
-        ? 1.4 * s
-        : 0;
+        ? 2.0 * s
+        : reaction === "catch" || reaction === "intercept"
+          ? Math.sin(reactionProgress * Math.PI) * 1.3 * s
+          : Math.sin(animationPhase) * 0.35 * s;
 
   const shirtColor = outfit.shirtColor;
   const pantsColor = franchiseTeamVisual ? "#f0f1f3" : pants.color;
@@ -4397,20 +4358,26 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
     );
   }
 
-  // Legs and shoes swing in opposite directions while running.
+  // Position-specific footwork: WRs use a longer sprint stride, QBs a
+  // compact pocket stride, and CBs use shorter, quicker recovery steps.
+  const strideAmount = isReceiver ? 0.57 : isCornerback ? 0.34 : 0.43;
+  const lateralShuffle = isCornerback &&
+    Math.abs(Number(player.visualMoveY) || 0) > Math.abs(Number(player.visualMoveX) || 0) * 0.72;
   const legSwing = isMoving
-    ? Math.sin(animationPhase) * 0.42
+    ? Math.sin(animationPhase) * (lateralShuffle ? 0.22 : strideAmount)
     : 0;
-  const tackleLegAngle = reaction === "tackle" ? 0.16 : 0;
+  const tackleLegAngle = reaction === "tackle" ? 0.22 : 0;
+  const releaseDip = reaction === "release" ? Math.sin(reactionProgress * Math.PI) * 0.16 : 0;
+  const cutPlant = cutActive ? cutSide * 0.24 : 0;
   const celebrateLegSwing = reaction === "celebrate"
-    ? Math.sin(animationPhase * 2.4) * 0.18
+    ? Math.sin(animationPhase * 2.4) * 0.22
     : 0;
 
   drawCtx.fillStyle = pantsColor;
 
   drawCtx.save();
   drawCtx.translate(x - 4 * s, y + 8 * s);
-  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing);
+  drawCtx.rotate(legSwing + tackleLegAngle + celebrateLegSwing + releaseDip + cutPlant);
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
   drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
@@ -4418,31 +4385,53 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
 
   drawCtx.save();
   drawCtx.translate(x + 4 * s, y + 8 * s);
-  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing);
+  drawCtx.rotate(-legSwing - tackleLegAngle - celebrateLegSwing - releaseDip - cutPlant);
   drawCtx.fillStyle = pantsColor;
   drawCtx.fillRect(-3 * s, 0, 6 * s, 12 * s);
   drawCtx.fillStyle = "#33343a";
   drawCtx.fillRect(-4 * s, 10 * s, 8 * s, 4 * s);
   drawCtx.restore();
 
-  // Arms pump while running and lift for catches and interceptions.
+  // Arms now have distinct football actions instead of one generic run loop.
+  const armPower = isReceiver ? 0.57 : isCornerback ? 0.38 : 0.46;
   const armSwing = isMoving
-    ? Math.sin(animationPhase + Math.PI) * 0.48
-    : 0;
+    ? Math.sin(animationPhase + Math.PI) * (lateralShuffle ? 0.22 : armPower)
+    : Math.sin(animationPhase * 0.65) * 0.035;
 
   let leftArmAngle = armSwing;
   let rightArmAngle = -armSwing;
 
-  if (reaction === "catch" || reaction === "intercept") {
-    leftArmAngle = -2.45;
-    rightArmAngle = 2.45;
+  if (reaction === "release") {
+    const burst = Math.sin(reactionProgress * Math.PI);
+    leftArmAngle = -0.55 - burst * 0.48;
+    rightArmAngle = 0.55 + burst * 0.48;
+  } else if (reaction === "backpedal") {
+    leftArmAngle = -0.18 + Math.sin(animationPhase) * 0.12;
+    rightArmAngle = 0.18 - Math.sin(animationPhase) * 0.12;
+  } else if (reaction === "throw" && isQuarterback) {
+    // A short wind-up followed by a forward arm whip.
+    const whip = Math.max(0, Math.min(1, (reactionProgress - 0.20) / 0.58));
+    const easedWhip = whip * whip * (3 - 2 * whip);
+    rightArmAngle = -2.25 + easedWhip * 3.05;
+    leftArmAngle = -0.8 + easedWhip * 0.42;
+  } else if (reaction === "catch" || reaction === "intercept") {
+    // Reach for the ball, bring both hands together, then tuck it in.
+    const reach = Math.min(1, reactionProgress / 0.46);
+    const tuck = Math.max(0, (reactionProgress - 0.46) / 0.54);
+    leftArmAngle = -1.95 + reach * 0.82 + tuck * 0.60;
+    rightArmAngle = 1.95 - reach * 0.82 - tuck * 0.60;
   } else if (reaction === "celebrate") {
-    const cheerSwing = Math.sin(animationPhase * 2.4) * 0.38;
-    leftArmAngle = -2.45 + cheerSwing;
-    rightArmAngle = 2.45 - cheerSwing;
+    const cheerSwing = Math.sin(animationPhase * 2.4) * 0.42;
+    leftArmAngle = -2.55 + cheerSwing;
+    rightArmAngle = 2.55 - cheerSwing;
   } else if (reaction === "tackle") {
-    leftArmAngle = -0.85;
-    rightArmAngle = 0.85;
+    leftArmAngle = -1.02;
+    rightArmAngle = 1.02;
+  }
+
+  if (carriesBall && reaction !== "throw" && reaction !== "catch" && reaction !== "intercept" && reaction !== "celebrate") {
+    // Keep the ball-side arm tucked while the free arm continues to pump.
+    rightArmAngle = 0.42 + (isMoving ? Math.sin(animationPhase + 0.6) * 0.10 : 0);
   }
 
   drawCtx.fillStyle = shirtColor;
@@ -4710,6 +4699,25 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now()) {
       drawCtx.stroke();
     }
 
+    drawCtx.restore();
+  }
+
+  // A carried ball stays tucked against the runner instead of disappearing
+  // after the catch/interception animation finishes.
+  if (carriesBall) {
+    drawCtx.save();
+    drawCtx.translate(x + 12 * s, y + 5 * s);
+    drawCtx.rotate(-0.38);
+    drawCtx.fillStyle = "#8b4513";
+    drawCtx.beginPath();
+    drawCtx.ellipse(0, 0, 4.2 * s, 7.2 * s, 0, 0, Math.PI * 2);
+    drawCtx.fill();
+    drawCtx.strokeStyle = "#f3e8d2";
+    drawCtx.lineWidth = 0.9 * s;
+    drawCtx.beginPath();
+    drawCtx.moveTo(-2.2 * s, 0);
+    drawCtx.lineTo(2.2 * s, 0);
+    drawCtx.stroke();
     drawCtx.restore();
   }
 
@@ -12678,6 +12686,13 @@ socket.on("roomUpdate", data => {
       visualMoving: old?.visualMoving ?? false,
       visualReaction: old?.visualReaction ?? null,
       visualReactionUntil: old?.visualReactionUntil ?? 0,
+      visualReactionStartedAt: old?.visualReactionStartedAt ?? 0,
+      visualReactionDuration: old?.visualReactionDuration ?? 0,
+      visualCutUntil: old?.visualCutUntil ?? 0,
+      visualCutSide: old?.visualCutSide ?? 0,
+      visualMoveX: old?.visualMoveX ?? 0,
+      visualMoveY: old?.visualMoveY ?? 0,
+      visualMoveAngle: old?.visualMoveAngle ?? null,
       _visualLastX: old?._visualLastX ?? p.x,
       _visualLastY: old?._visualLastY ?? p.y
     };
@@ -12910,6 +12925,18 @@ socket.on("playStarted", data => {
   playStarted = true;
   playEnded = false;
   countdownStarted = false;
+
+  if (isPlayerCareerCameraEnabled()) {
+    for (const player of players) {
+      const roleName = String(player.position || player.role || player.offensiveRole || "").toLowerCase();
+      if ((roleName === "wr" || roleName.includes("receiver")) && player.team === possessionTeam) {
+        triggerPlayerReaction(player.id, "release", 420);
+      } else if ((roleName === "cb" || roleName.includes("corner")) && player.team !== possessionTeam) {
+        triggerPlayerReaction(player.id, "backpedal", 420);
+      }
+    }
+  }
+
   touchdownReplayBuffer = [];
   lastTouchdownReplayCaptureAt = 0;
   routePreview = null;
@@ -12978,6 +13005,13 @@ socket.on("receiverCalling", data => {
 
 socket.on("passThrown", data => {
   ballCarrier = null;
+
+  const passer = players.find(player =>
+    player.team === possessionTeam &&
+    (String(player.position || player.role || player.offensiveRole || "").toLowerCase() === "qb" ||
+      String(player.position || player.role || player.offensiveRole || "").toLowerCase().includes("quarterback"))
+  );
+  if (passer) triggerPlayerReaction(passer.id, "throw", 560);
 
   ball = {
     x: data.startX,
@@ -13503,12 +13537,6 @@ document.addEventListener("keydown", event => {
     targetTag === "button" ||
     event.target?.isContentEditable;
 
-  if (key === "c" && !event.repeat && !typingInField && isPlayerCareerCameraEnabled() && gameScreen.style.display === "block") {
-    cycleCareerCamera();
-    event.preventDefault();
-    return;
-  }
-
   if (key === "shift" && !event.repeat) {
     // Wait until Shift is released so Shift+1 / Shift+2 can select a
     // specific receiver without first changing Receiver 1 by accident.
@@ -13613,16 +13641,7 @@ function getCanvasPoint(event) {
     y: (event.clientY - rect.top) * canvas.height / rect.height
   };
 
-  // In the perspective cameras, convert the clicked screen position back
-  // into the shared field coordinates expected by the passing system.
-  if (isPlayerCareerCameraEnabled() && careerCameraMode !== "classic") {
-    const me = getMyPlayer();
-    if (me) {
-      const worldPoint = careerCameraScreenToWorld(screenPoint, me);
-      if (worldPoint) return worldPoint;
-    }
-  }
-
+  // The original overhead camera uses the canvas coordinates directly.
   return screenPoint;
 }
 
@@ -13740,10 +13759,6 @@ function moveMyPlayer(deltaMs) {
   dx = (dx / length) * frameSpeed;
   dy = (dy / length) * frameSpeed;
 
-  if (isPlayerCareerCameraEnabled()) {
-    updateCareerCameraHeading(dx, dy, deltaMs);
-  }
-
   let newX = me.x + dx;
 
   const newY = Math.max(
@@ -13800,34 +13815,64 @@ function updatePlayerAnimations(deltaMs) {
         : 0;
       player.visualPhase = Number(player.visualPhase) || 0;
       player.visualMoving = false;
+      player.visualMoveX = 0;
+      player.visualMoveY = 0;
+      player.visualMoveAngle = null;
       continue;
     }
 
     const dx = player.x - player._visualLastX;
     const dy = player.y - player._visualLastY;
-
     player._visualLastX = player.x;
     player._visualLastY = player.y;
 
     const distance = Math.hypot(dx, dy);
     const moving = distance > 0.08 && elapsed > 0;
-
     player.visualMoving = moving;
 
-    const celebrating =
-      player.visualReaction === "celebrate" &&
-      now < (player.visualReactionUntil || 0);
+    if (moving) {
+      const moveX = dx / distance;
+      const moveY = dy / distance;
+      const nextAngle = Math.atan2(moveY, moveX);
 
-    if (moving || celebrating) {
-      const animationSpeed = moving ? 0.015 : 0.024;
-      player.visualPhase =
-        ((Number(player.visualPhase) || 0) + elapsed * animationSpeed) %
-        (Math.PI * 2);
+      // A quick route-direction change produces a short plant/cut animation.
+      // The avatar itself remains upright; only the footwork and arm timing shift.
+      if (Number.isFinite(player.visualMoveAngle)) {
+        let turn = nextAngle - player.visualMoveAngle;
+        while (turn > Math.PI) turn -= Math.PI * 2;
+        while (turn < -Math.PI) turn += Math.PI * 2;
+        if (Math.abs(turn) > 0.82) {
+          player.visualCutUntil = now + 210;
+          player.visualCutSide = Math.sign(turn) || 1;
+        }
+      }
+
+      player.visualMoveAngle = nextAngle;
+      player.visualMoveX = moveX;
+      player.visualMoveY = moveY;
+      const roleName = String(player.position || player.role || player.offensiveRole || "").toLowerCase();
+      const phaseRate = roleName === "wr" || roleName.includes("receiver") ? 0.014 :
+        roleName === "cb" || roleName.includes("corner") ? 0.011 : 0.012;
+      player.visualPhase = ((Number(player.visualPhase) || 0) + elapsed * phaseRate) % (Math.PI * 2);
+    } else {
+      // Keep a very small idle loop so players do not look like frozen cutouts.
+      player.visualMoveX = 0;
+      player.visualMoveY = 0;
+      const activeReaction = now < (player.visualReactionUntil || 0);
+      const idleRate = activeReaction ? 0.017 : 0.0028;
+      player.visualPhase = ((Number(player.visualPhase) || 0) + elapsed * idleRate) % (Math.PI * 2);
     }
 
     if (player.visualReactionUntil && now >= player.visualReactionUntil) {
       player.visualReaction = null;
       player.visualReactionUntil = 0;
+      player.visualReactionStartedAt = 0;
+      player.visualReactionDuration = 0;
+    }
+
+    if (player.visualCutUntil && now >= player.visualCutUntil) {
+      player.visualCutUntil = 0;
+      player.visualCutSide = 0;
     }
   }
 }
@@ -13923,7 +13968,13 @@ function captureTouchdownReplayFrame() {
     visualMoving: Boolean(player.visualMoving),
     visualPhase: Number(player.visualPhase) || 0,
     visualReaction: player.visualReaction || null,
-    visualReactionUntil: Number(player.visualReactionUntil) || 0
+    visualReactionUntil: Number(player.visualReactionUntil) || 0,
+    visualReactionStartedAt: Number(player.visualReactionStartedAt) || 0,
+    visualReactionDuration: Number(player.visualReactionDuration) || 0,
+    visualCutUntil: Number(player.visualCutUntil) || 0,
+    visualCutSide: Number(player.visualCutSide) || 0,
+    visualMoveX: Number(player.visualMoveX) || 0,
+    visualMoveY: Number(player.visualMoveY) || 0
   }));
 
   touchdownReplayBuffer.push({
@@ -13977,19 +14028,7 @@ function getTouchdownReplayFrame(now) {
   return getReplayFrame(touchdownReplay, now);
 }
 
-// The camera selector is intentionally limited to Player Career games.
-let careerCameraMode = "classic";
-let careerCameraHeading = null;
-const careerCameraControls = document.getElementById("careerCameraControls");
-const careerCameraButtons = Array.from(document.querySelectorAll(".careerCameraButton"));
-
-try {
-  const savedCamera = localStorage.getItem("wrvscbPlayerCareerCamera");
-  if (["classic", "third", "first"].includes(savedCamera)) careerCameraMode = savedCamera;
-} catch (error) {
-  // Camera selection still works for this session when storage is unavailable.
-}
-
+// Player Career uses the original overhead field camera only.
 function isPlayerCareerCameraEnabled() {
   return Boolean(
     (typeof activeFranchise !== "undefined" && activeFranchise?.playerCareerMode) ||
@@ -13997,793 +14036,8 @@ function isPlayerCareerCameraEnabled() {
   );
 }
 
-function updateCareerCameraControls() {
-  if (!careerCameraControls) return;
-  const visible = isPlayerCareerCameraEnabled();
-  careerCameraControls.style.display = visible ? "flex" : "none";
-  careerCameraButtons.forEach(button => {
-    const selected = button.dataset.camera === careerCameraMode;
-    button.classList.toggle("active", selected);
-    button.setAttribute("aria-pressed", selected ? "true" : "false");
-  });
-}
-
-function setCareerCameraMode(mode) {
-  if (!["classic", "third", "first"].includes(mode)) return;
-  careerCameraMode = mode;
-  updateCareerCameraControls();
-  try { localStorage.setItem("wrvscbPlayerCareerCamera", mode); } catch (error) {}
-}
-
-function cycleCareerCamera() {
-  const modes = ["classic", "third", "first"];
-  const index = modes.indexOf(careerCameraMode);
-  setCareerCameraMode(modes[(index + 1) % modes.length]);
-}
-
-careerCameraButtons.forEach(button => {
-  button.addEventListener("click", () => {
-    if (!isPlayerCareerCameraEnabled()) return;
-    setCareerCameraMode(button.dataset.camera);
-  });
-});
-
-function updateCareerCameraHeading(dx, dy, deltaMs) {
-  // Football cameras stay aligned with the length of the field. Lateral
-  // movement should not swing the whole camera 90 degrees like the old view.
-  if (Math.abs(dx) < Math.max(0.08, Math.abs(dy) * 0.38)) return;
-
-  const target = dx >= 0 ? 0 : Math.PI;
-  if (!Number.isFinite(careerCameraHeading)) {
-    careerCameraHeading = target;
-    return;
-  }
-
-  let difference = target - careerCameraHeading;
-  while (difference > Math.PI) difference -= Math.PI * 2;
-  while (difference < -Math.PI) difference += Math.PI * 2;
-
-  const elapsed = Math.min(60, Math.max(8, Number(deltaMs) || 16));
-  const blend = 1 - Math.exp(-elapsed / 230);
-  careerCameraHeading += difference * blend;
-}
-
-function getCareerCameraBasis(me) {
-  if (!Number.isFinite(careerCameraHeading)) {
-    careerCameraHeading = offenseDirection === -1 ? Math.PI : 0;
-  }
-
-  const forwardX = Math.cos(careerCameraHeading);
-  const forwardY = Math.sin(careerCameraHeading);
-  const firstPerson = careerCameraMode === "first";
-
-  // Both angles use the same field projection and the same world coordinates
-  // as the original game. The wider, higher camera shows the routes and nearby
-  // defenders without changing the underlying passing or movement simulation.
-  return {
-    forwardX,
-    forwardY,
-    rightX: -forwardY,
-    rightY: forwardX,
-    playerX: Number(me.x) || 0,
-    playerY: Number(me.y) || 0,
-    // First person sits at player eye level, close to the receiver group.
-    // The previous settings placed the viewpoint far behind and high above
-    // the player, which made the view feel like a broadcast camera.
-    cameraBack: firstPerson ? 60 : 205,
-    nearPlane: firstPerson ? 40 : 75,
-    focal: firstPerson ? 390 : 410,
-    horizon: firstPerson ? 122 : 80,
-    cameraHeight: firstPerson ? 64 : 242,
-    lateralScale: firstPerson ? 0.62 : 1.0
-  };
-}
-
-function projectCareerWorldPoint(x, y, camera) {
-  const dx = x - camera.playerX;
-  const dy = y - camera.playerY;
-  const forward = dx * camera.forwardX + dy * camera.forwardY;
-  const lateral = dx * camera.rightX + dy * camera.rightY;
-  const cameraDistance = camera.cameraBack + camera.nearPlane;
-  const denominator = forward + cameraDistance;
-
-  if (denominator < 20) return null;
-
-  const perspectiveScale = camera.focal / denominator;
-  return {
-    x: 450 + lateral * perspectiveScale * camera.lateralScale,
-    y: camera.horizon + (camera.cameraHeight * camera.focal) / denominator,
-    scale: 260 / denominator,
-    depth: denominator
-  };
-}
-
-function careerCameraScreenToWorld(point, me) {
-  const camera = getCareerCameraBasis(me);
-  const cameraDistance = camera.cameraBack + camera.nearPlane;
-  const vertical = Math.max(12, point.y - camera.horizon);
-  const denominator = (camera.cameraHeight * camera.focal) / vertical;
-  const forward = denominator - cameraDistance;
-  const lateral = (point.x - 450) * denominator / (camera.focal * camera.lateralScale);
-
-  const x = camera.playerX + camera.forwardX * forward + camera.rightX * lateral;
-  const y = camera.playerY + camera.forwardY * forward + camera.rightY * lateral;
-
-  return {
-    x: Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, x)),
-    y: Math.max(20, Math.min(480, y))
-  };
-}
-
-function drawCareerPerspectiveField(replayFrame, drawingContext = ctx) {
-  const drawCtx = drawingContext;
-  const renderPlayers = replayFrame ? replayFrame.players : players;
-  const renderBall = replayFrame ? replayFrame.ball : ball;
-  const renderBallCarrier = replayFrame ? replayFrame.ballCarrier : ballCarrier;
-  const renderLineOfScrimmage = replayFrame ? replayFrame.lineOfScrimmage : lineOfScrimmage;
-  const renderMidfieldReached = replayFrame ? replayFrame.midfieldReached : midfieldReached;
-  const renderTime = replayFrame ? replayFrame.timestamp : Date.now();
-  const me = renderPlayers.find(player => player.id === socket.id);
-
-  if (!me) return false;
-
-  const camera = getCareerCameraBasis(me);
-  const width = canvas.width;
-  const height = canvas.height;
-  const project = (x, y) => projectCareerWorldPoint(x, y, camera);
-  const cameraDistance = camera.cameraBack + camera.nearPlane;
-
-  drawCtx.clearRect(0, 0, width, height);
-
-  // Stadium and sky. The playing surface fills the bottom of the view instead
-  // of ending in the small, disconnected trapezoid from the previous version.
-  const sky = drawCtx.createLinearGradient(0, 0, 0, 145);
-  sky.addColorStop(0, "#071321");
-  sky.addColorStop(1, "#314b5d");
-  drawCtx.fillStyle = sky;
-  drawCtx.fillRect(0, 0, width, height);
-
-  drawCtx.fillStyle = "#172838";
-  drawCtx.fillRect(0, 64, width, 48);
-  drawCtx.fillStyle = "#34495a";
-  for (let x = 0; x < width; x += 34) {
-    const standHeight = 19 + (x % 5) * 2;
-    drawCtx.fillRect(x, 91 - standHeight, 23, standHeight);
-  }
-  drawCtx.fillStyle = "rgba(240,248,255,.68)";
-  for (let x = 28; x < width; x += 76) {
-    drawCtx.fillRect(x, 54, 3, 26);
-  }
-
-  const turf = drawCtx.createLinearGradient(0, 108, 0, height);
-  turf.addColorStop(0, "#155b35");
-  turf.addColorStop(.48, "#207a40");
-  turf.addColorStop(1, "#2a8b48");
-  drawCtx.fillStyle = turf;
-  drawCtx.beginPath();
-  drawCtx.moveTo(155, camera.horizon + 10);
-  drawCtx.lineTo(745, camera.horizon + 10);
-  drawCtx.lineTo(1080, 520);
-  drawCtx.lineTo(-180, 520);
-  drawCtx.closePath();
-  drawCtx.fill();
-
-  // Project and clip each world-space line at the camera's near plane. This
-  // prevents an entire sideline from disappearing just because one endpoint
-  // is behind the player.
-  const drawWorldLine = (x1, y1, x2, y2, color = "rgba(255,255,255,.86)", lineWidth = 2, dash = []) => {
-    const toCamera = (x, y) => {
-      const dx = x - camera.playerX;
-      const dy = y - camera.playerY;
-      const forward = dx * camera.forwardX + dy * camera.forwardY;
-      const lateral = dx * camera.rightX + dy * camera.rightY;
-      return { x, y, lateral, denominator: forward + cameraDistance };
-    };
-
-    let a = toCamera(x1, y1);
-    let b = toCamera(x2, y2);
-    const near = 20;
-    if (a.denominator < near && b.denominator < near) return;
-
-    if (a.denominator < near) {
-      const t = (near - a.denominator) / (b.denominator - a.denominator);
-      a = {
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t
-      };
-    }
-    if (b.denominator < near) {
-      const t = (near - b.denominator) / (a.denominator - b.denominator);
-      b = {
-        x: b.x + (a.x - b.x) * t,
-        y: b.y + (a.y - b.y) * t
-      };
-    }
-
-    const first = project(a.x, a.y);
-    const second = project(b.x, b.y);
-    if (!first || !second) return;
-
-    drawCtx.save();
-    drawCtx.strokeStyle = color;
-    drawCtx.lineWidth = lineWidth;
-    drawCtx.setLineDash(dash);
-    drawCtx.beginPath();
-    drawCtx.moveTo(first.x, first.y);
-    drawCtx.lineTo(second.x, second.y);
-    drawCtx.stroke();
-    drawCtx.restore();
-  };
-
-  // Draw perspective polygons from real field coordinates. Clipping against
-  // the near plane keeps the end zones visible even when the camera is close
-  // to one of their corners.
-  const drawWorldPolygon = (worldPoints, fillStyle, strokeStyle = null, lineWidth = 2) => {
-    const near = 22;
-    let polygon = worldPoints.map(point => {
-      const dx = point.x - camera.playerX;
-      const dy = point.y - camera.playerY;
-      const forward = dx * camera.forwardX + dy * camera.forwardY;
-      const lateral = dx * camera.rightX + dy * camera.rightY;
-      return { forward, lateral, denominator: forward + cameraDistance };
-    });
-    const clipped = [];
-    for (let index = 0; index < polygon.length; index++) {
-      const current = polygon[index];
-      const previous = polygon[(index + polygon.length - 1) % polygon.length];
-      const currentInside = current.denominator >= near;
-      const previousInside = previous.denominator >= near;
-      if (currentInside !== previousInside) {
-        const t = (near - previous.denominator) / (current.denominator - previous.denominator);
-        clipped.push({
-          forward: previous.forward + (current.forward - previous.forward) * t,
-          lateral: previous.lateral + (current.lateral - previous.lateral) * t,
-          denominator: near
-        });
-      }
-      if (currentInside) clipped.push(current);
-    }
-    if (clipped.length < 3) return;
-
-    const screenPoints = clipped.map(point => ({
-      x: 450 + point.lateral * camera.focal / point.denominator * camera.lateralScale,
-      y: camera.horizon + camera.cameraHeight * camera.focal / point.denominator
-    }));
-    drawCtx.save();
-    drawCtx.beginPath();
-    drawCtx.moveTo(screenPoints[0].x, screenPoints[0].y);
-    for (let index = 1; index < screenPoints.length; index++) {
-      drawCtx.lineTo(screenPoints[index].x, screenPoints[index].y);
-    }
-    drawCtx.closePath();
-    drawCtx.fillStyle = fillStyle;
-    drawCtx.fill();
-    if (strokeStyle) {
-      drawCtx.strokeStyle = strokeStyle;
-      drawCtx.lineWidth = lineWidth;
-      drawCtx.stroke();
-    }
-    drawCtx.restore();
-  };
-
-  // Add real end zones and an end line at both ends of the field. The
-  // perspective turf used to continue forever, so there was no visible end
-  // to the playing surface in either camera angle.
-  const teamAForEndZone = getFranchiseTeamForSide("A");
-  const teamBForEndZone = getFranchiseTeamForSide("B");
-  const leftEndZoneTeam = pendingFranchiseMatch?.fieldFlip ? teamBForEndZone : teamAForEndZone;
-  const rightEndZoneTeam = pendingFranchiseMatch?.fieldFlip ? teamAForEndZone : teamBForEndZone;
-  const paintPerspectiveEndZone = (startX, endX, team) => {
-    const zoneColor = team?.color || "#174d35";
-    drawWorldPolygon(
-      [
-        { x: startX, y: 8 },
-        { x: endX, y: 8 },
-        { x: endX, y: 492 },
-        { x: startX, y: 492 }
-      ],
-      hexToRgba(zoneColor, 0.96),
-      "rgba(255,255,255,.9)",
-      2.5
-    );
-
-    const center = project((startX + endX) / 2, 250);
-    if (center && center.y > camera.horizon + 8 && center.y < height + 25 && center.x > -80 && center.x < width + 80) {
-      drawCtx.save();
-      drawCtx.textAlign = "center";
-      drawCtx.textBaseline = "middle";
-      drawCtx.font = `1000 ${Math.max(9, Math.min(26, 34 * center.scale))}px Arial`;
-      drawCtx.lineWidth = Math.max(1.5, Math.min(4, 4 * center.scale));
-      drawCtx.strokeStyle = "rgba(0,0,0,.42)";
-      drawCtx.fillStyle = "rgba(255,255,255,.92)";
-      const label = String(team?.name || "END ZONE").toUpperCase();
-      drawCtx.strokeText(label, center.x, center.y, Math.max(40, 420 * center.scale));
-      drawCtx.fillText(label, center.x, center.y, Math.max(40, 420 * center.scale));
-      drawCtx.restore();
-    }
-  };
-  paintPerspectiveEndZone(0, FIELD_START, leftEndZoneTeam);
-  paintPerspectiveEndZone(FIELD_END, 900, rightEndZoneTeam);
-
-  // Build the sidelines and stadium environment in the same camera space as
-  // the field. These are visual-only surfaces: player coordinates, throwing,
-  // collision checks, and the field dimensions are not changed.
-  const projectCameraPoint = (forwardDistance, lateralOffset) => {
-    const denominator = forwardDistance + cameraDistance;
-    if (denominator < 20) return null;
-    return {
-      x: 450 + lateralOffset * camera.focal / denominator * camera.lateralScale,
-      y: camera.horizon + (camera.cameraHeight * camera.focal) / denominator,
-      scale: 260 / denominator
-    };
-  };
-
-  const cameraWorldPoint = (forwardDistance, lateralOffset) => ({
-    x: camera.playerX + camera.forwardX * forwardDistance + camera.rightX * lateralOffset,
-    y: camera.playerY + camera.forwardY * forwardDistance + camera.rightY * lateralOffset
-  });
-
-  const drawCameraGroundQuad = (nearDistance, farDistance, lateralA, lateralB, fillStyle, strokeStyle = null) => {
-    const points = [
-      projectCameraPoint(nearDistance, lateralA),
-      projectCameraPoint(farDistance, lateralA),
-      projectCameraPoint(farDistance, lateralB),
-      projectCameraPoint(nearDistance, lateralB)
-    ];
-    if (points.some(point => !point)) return;
-    drawCtx.save();
-    drawCtx.fillStyle = fillStyle;
-    drawCtx.beginPath();
-    drawCtx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) drawCtx.lineTo(points[i].x, points[i].y);
-    drawCtx.closePath();
-    drawCtx.fill();
-    if (strokeStyle) {
-      drawCtx.strokeStyle = strokeStyle;
-      drawCtx.lineWidth = 1;
-      drawCtx.stroke();
-    }
-    drawCtx.restore();
-  };
-
-  const drawCameraSpaceLine = (forward1, lateral1, forward2, lateral2, color, lineWidth = 1.5, dash = []) => {
-    const a = cameraWorldPoint(forward1, lateral1);
-    const b = cameraWorldPoint(forward2, lateral2);
-    drawWorldLine(a.x, a.y, b.x, b.y, color, lineWidth, dash);
-  };
-
-  const lateralEdgeA = (8 - camera.playerY) * camera.rightY;
-  const lateralEdgeB = (492 - camera.playerY) * camera.rightY;
-  const leftFieldEdge = Math.min(lateralEdgeA, lateralEdgeB);
-  const rightFieldEdge = Math.max(lateralEdgeA, lateralEdgeB);
-  const sidelineNear = -cameraDistance + 205;
-  const sidelineFar = 1900;
-
-  // The broad gray apron is the out-of-bounds sideline area. A darker team
-  // zone sits between it and the lower edge of the stands on both sides.
-  drawCameraGroundQuad(sidelineNear, sidelineFar, leftFieldEdge - 46, leftFieldEdge - 9, "#77828a", "rgba(238,244,248,.38)");
-  drawCameraGroundQuad(sidelineNear, sidelineFar, rightFieldEdge + 9, rightFieldEdge + 46, "#77828a", "rgba(238,244,248,.38)");
-  drawCameraGroundQuad(sidelineNear, sidelineFar, leftFieldEdge - 104, leftFieldEdge - 46, "#34414b", "rgba(255,255,255,.12)");
-  drawCameraGroundQuad(sidelineNear, sidelineFar, rightFieldEdge + 46, rightFieldEdge + 104, "#34414b", "rgba(255,255,255,.12)");
-
-  // A narrow inner sideline stripe and dashed coach-area boundary make the
-  // edge of the playing surface easy to read at every depth.
-  drawCameraSpaceLine(sidelineNear, leftFieldEdge - 9, sidelineFar, leftFieldEdge - 9, "rgba(255,255,255,.82)", 2);
-  drawCameraSpaceLine(sidelineNear, rightFieldEdge + 9, sidelineFar, rightFieldEdge + 9, "rgba(255,255,255,.82)", 2);
-  drawCameraSpaceLine(80, leftFieldEdge - 46, 690, leftFieldEdge - 46, "rgba(255,255,255,.68)", 1.5, [12, 9]);
-  drawCameraSpaceLine(80, rightFieldEdge + 46, 690, rightFieldEdge + 46, "rgba(255,255,255,.68)", 1.5, [12, 9]);
-
-  // Team boxes and benches sit on the concrete beyond the sideline. They are
-  // projected as small ground rectangles so they stay aligned with the view.
-  const drawSidelineBench = (forwardCenter, lateralCenter, side) => {
-    const halfLength = 34;
-    const halfWidth = 7;
-    drawCameraGroundQuad(
-      forwardCenter - halfLength,
-      forwardCenter + halfLength,
-      lateralCenter - halfWidth,
-      lateralCenter + halfWidth,
-      side === "left" ? "#243748" : "#273c50",
-      "rgba(224,234,241,.72)"
-    );
-    drawCameraSpaceLine(forwardCenter - 28, lateralCenter, forwardCenter + 28, lateralCenter, "rgba(218,229,236,.62)", 1.2);
-  };
-  drawSidelineBench(245, leftFieldEdge - 75, "left");
-  drawSidelineBench(560, leftFieldEdge - 75, "left");
-  drawSidelineBench(245, rightFieldEdge + 75, "right");
-  drawSidelineBench(560, rightFieldEdge + 75, "right");
-
-  // Raised grandstands run down both sidelines. Each stand is a perspective
-  // wall with seating tiers, rails, and small crowd details rather than a
-  // featureless green margin.
-  const drawSidelineStand = (lateralPosition, sideIndex) => {
-    const samples = [];
-    for (let distance = sidelineFar; distance >= sidelineNear; distance -= 36) {
-      const base = projectCameraPoint(distance, lateralPosition);
-      if (base) samples.push({ base, distance });
-    }
-    if (samples.length < 2) return;
-
-    drawCtx.save();
-    drawCtx.beginPath();
-    samples.forEach((sample, index) => {
-      const y = sample.base.y - 112 * sample.base.scale;
-      if (index === 0) drawCtx.moveTo(sample.base.x, y);
-      else drawCtx.lineTo(sample.base.x, y);
-    });
-    for (let index = samples.length - 1; index >= 0; index--) {
-      drawCtx.lineTo(samples[index].base.x, samples[index].base.y);
-    }
-    drawCtx.closePath();
-    const wallGradient = drawCtx.createLinearGradient(0, 105, 0, 490);
-    wallGradient.addColorStop(0, "#536171");
-    wallGradient.addColorStop(.45, "#344454");
-    wallGradient.addColorStop(1, "#1a2734");
-    drawCtx.fillStyle = wallGradient;
-    drawCtx.fill();
-    drawCtx.strokeStyle = "rgba(207,220,231,.55)";
-    drawCtx.lineWidth = 2;
-    drawCtx.stroke();
-
-    // Seat rows and railings.
-    for (let row = 1; row <= 6; row++) {
-      drawCtx.beginPath();
-      samples.forEach((sample, index) => {
-        const y = sample.base.y - (row * 15) * sample.base.scale;
-        if (index === 0) drawCtx.moveTo(sample.base.x, y);
-        else drawCtx.lineTo(sample.base.x, y);
-      });
-      drawCtx.strokeStyle = row % 2 ? "rgba(8,16,25,.48)" : "rgba(197,211,222,.25)";
-      drawCtx.lineWidth = Math.max(.7, Math.min(2.2, 1.1 * samples[0].base.scale));
-      drawCtx.stroke();
-    }
-
-    // Deterministic spectator colors keep the crowd from flickering while the
-    // camera moves from frame to frame.
-    const crowdColors = ["#d5dce2", "#b94c4c", "#4d78a1", "#d6b15d", "#263746", "#8b9aa7"];
-    for (let distance = sidelineFar - 24; distance >= sidelineNear + 16; distance -= 25) {
-      const base = projectCameraPoint(distance, lateralPosition);
-      if (!base || base.x < -20 || base.x > width + 20) continue;
-      for (let row = 0; row < 6; row++) {
-        const seedValue = Math.sin((distance + 311) * 12.9898 + (row + 1) * 78.233 + sideIndex * 31.7) * 43758.5453;
-        const seed = seedValue - Math.floor(seedValue);
-        const dotSize = Math.max(1, Math.min(3.2, base.scale * 2.1));
-        const dotY = base.y - (13 + row * 15) * base.scale;
-        drawCtx.fillStyle = crowdColors[Math.floor(seed * crowdColors.length) % crowdColors.length];
-        drawCtx.fillRect(base.x - dotSize / 2, dotY - dotSize / 2, dotSize, dotSize);
-      }
-    }
-
-    // Top rail and occasional support posts add a recognizable stadium edge.
-    drawCtx.beginPath();
-    samples.forEach((sample, index) => {
-      const y = sample.base.y - 116 * sample.base.scale;
-      if (index === 0) drawCtx.moveTo(sample.base.x, y);
-      else drawCtx.lineTo(sample.base.x, y);
-    });
-    drawCtx.strokeStyle = "rgba(224,233,240,.78)";
-    drawCtx.lineWidth = 2;
-    drawCtx.stroke();
-    for (let index = 3; index < samples.length; index += 7) {
-      const sample = samples[index];
-      const topY = sample.base.y - 112 * sample.base.scale;
-      drawCtx.strokeStyle = "rgba(13,24,35,.82)";
-      drawCtx.lineWidth = Math.max(1, 2 * sample.base.scale);
-      drawCtx.beginPath();
-      drawCtx.moveTo(sample.base.x, topY);
-      drawCtx.lineTo(sample.base.x, sample.base.y);
-      drawCtx.stroke();
-    }
-    drawCtx.restore();
-  };
-
-  drawSidelineStand(leftFieldEdge - 132, 0);
-  drawSidelineStand(rightFieldEdge + 132, 1);
-
-  // Field boundaries and yard lines use the same coordinates as the normal
-  // game view, so player positions and ball targets remain unchanged.
-  drawWorldLine(FIELD_START, 8, FIELD_END, 8, "rgba(255,255,255,.9)", 3);
-  drawWorldLine(FIELD_START, 492, FIELD_END, 492, "rgba(255,255,255,.9)", 3);
-  drawWorldLine(0, 8, 0, 492, "rgba(255,255,255,.96)", 3.5);
-  drawWorldLine(900, 8, 900, 492, "rgba(255,255,255,.96)", 3.5);
-
-  // Goalposts sit just beyond each painted end line, making the boundary
-  // unmistakable as the player looks downfield.
-  const drawPerspectiveGoalpost = goalX => {
-    const base = project(goalX, 250);
-    if (!base || base.y < camera.horizon - 15 || base.y > height + 70 || base.x < -100 || base.x > width + 100) return;
-    const span = Math.max(7, Math.min(31, 58 * base.scale));
-    const rise = Math.max(12, Math.min(62, 118 * base.scale));
-    const crossbarY = base.y - rise * 0.40;
-    drawCtx.save();
-    drawCtx.lineCap = "round";
-    drawCtx.lineJoin = "round";
-    drawCtx.strokeStyle = "rgba(12,20,25,.75)";
-    drawCtx.lineWidth = Math.max(3, 7 * base.scale);
-    drawCtx.beginPath();
-    drawCtx.moveTo(base.x, base.y + 3);
-    drawCtx.lineTo(base.x, crossbarY);
-    drawCtx.lineTo(base.x - span, crossbarY);
-    drawCtx.lineTo(base.x - span, crossbarY - rise * 0.60);
-    drawCtx.moveTo(base.x, crossbarY);
-    drawCtx.lineTo(base.x + span, crossbarY);
-    drawCtx.lineTo(base.x + span, crossbarY - rise * 0.60);
-    drawCtx.stroke();
-    drawCtx.strokeStyle = "#f2c94c";
-    drawCtx.lineWidth = Math.max(1.8, 4 * base.scale);
-    drawCtx.beginPath();
-    drawCtx.moveTo(base.x, base.y + 2);
-    drawCtx.lineTo(base.x, crossbarY);
-    drawCtx.lineTo(base.x - span, crossbarY);
-    drawCtx.lineTo(base.x - span, crossbarY - rise * 0.60);
-    drawCtx.moveTo(base.x, crossbarY);
-    drawCtx.lineTo(base.x + span, crossbarY);
-    drawCtx.lineTo(base.x + span, crossbarY - rise * 0.60);
-    drawCtx.stroke();
-    drawCtx.restore();
-  };
-  drawPerspectiveGoalpost(0);
-  drawPerspectiveGoalpost(900);
-
-  for (let yardLine = 0; yardLine <= 8; yardLine++) {
-    const x = FIELD_START + PIXELS_PER_YARD * yardLine * 10;
-    drawWorldLine(x, 8, x, 492, "rgba(255,255,255,.78)", 2);
-
-    const center = project(x, 250);
-    if (center && center.y > camera.horizon + 12 && center.y < 495 && center.x > 12 && center.x < 888) {
-      drawCtx.save();
-      drawCtx.fillStyle = "rgba(255,255,255,.88)";
-      drawCtx.font = `bold ${Math.max(8, Math.min(18, 14 * center.scale))}px Arial`;
-      drawCtx.textAlign = "center";
-      drawCtx.fillText(String(yardLine * 10), center.x, center.y - 4);
-      drawCtx.restore();
-    }
-  }
-
-  // Hash marks on both sides of the center of the field.
-  for (let x = FIELD_START + 22; x < FIELD_END; x += 40) {
-    drawWorldLine(x, 190, x, 208, "rgba(255,255,255,.64)", 1.5);
-    drawWorldLine(x, 292, x, 310, "rgba(255,255,255,.64)", 1.5);
-  }
-
-  // Madden-style play art: show the actual route preview supplied by the
-  // game server on the field before the snap. Each route uses the same world
-  // coordinates as receiver movement and pass targeting, then gets projected
-  // through the active career camera. Route art is intentionally hidden on
-  // defense and once the play is live, so it never gives the CB a route preview.
-  const shouldShowCareerRouteArt =
-    !replayFrame &&
-    !playStarted &&
-    !playEnded &&
-    Boolean(routePreview) &&
-    me.team === possessionTeam &&
-    (me.role === "qb" || me.role === "wr" || me.offensiveRole === "qb" || me.offensiveRole === "wr");
-
-  if (shouldShowCareerRouteArt) {
-    const routes = Array.isArray(routePreview) ? routePreview : [routePreview];
-    const routeColors = ["#ffe45c", "#54e5ff", "#ff9fe5", "#9bff8b"];
-
-    routes.forEach((route, routeIndex) => {
-      if (!route || !Array.isArray(route.points) || route.points.length < 2) return;
-      const color = routeColors[routeIndex % routeColors.length];
-      const points = route.points.filter(point =>
-        point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))
-      );
-      if (points.length < 2) return;
-
-      // Dark outline first keeps the play art readable over yard lines and turf.
-      for (let pointIndex = 1; pointIndex < points.length; pointIndex++) {
-        const from = points[pointIndex - 1];
-        const to = points[pointIndex];
-        drawWorldLine(from.x, from.y, to.x, to.y, "rgba(0,0,0,.72)", 7, []);
-      }
-      for (let pointIndex = 1; pointIndex < points.length; pointIndex++) {
-        const from = points[pointIndex - 1];
-        const to = points[pointIndex];
-        drawWorldLine(from.x, from.y, to.x, to.y, color, 4, [9, 6]);
-      }
-
-      const start = project(points[0].x, points[0].y);
-      const previous = project(points[points.length - 2].x, points[points.length - 2].y);
-      const end = project(points[points.length - 1].x, points[points.length - 1].y);
-
-      if (start && start.x > -35 && start.x < width + 35 && start.y > camera.horizon - 20 && start.y < height + 30) {
-        drawCtx.save();
-        drawCtx.fillStyle = "rgba(0,0,0,.78)";
-        drawCtx.beginPath();
-        drawCtx.arc(start.x, start.y, 8, 0, Math.PI * 2);
-        drawCtx.fill();
-        drawCtx.fillStyle = color;
-        drawCtx.beginPath();
-        drawCtx.arc(start.x, start.y, 5, 0, Math.PI * 2);
-        drawCtx.fill();
-        drawCtx.font = "bold 11px Arial";
-        drawCtx.textAlign = "left";
-        drawCtx.lineWidth = 3;
-        drawCtx.strokeStyle = "rgba(0,0,0,.9)";
-        const routeLabel = String(route.name || route.routeName || `WR ${routeIndex + 1}`).toUpperCase().slice(0, 18);
-        drawCtx.strokeText(routeLabel, start.x + 11, start.y - 10);
-        drawCtx.fillStyle = color;
-        drawCtx.fillText(routeLabel, start.x + 11, start.y - 10);
-        drawCtx.restore();
-      }
-
-      // Arrowhead marks the receiver's intended route direction.
-      if (previous && end && end.y > camera.horizon - 20 && end.y < height + 30 && end.x > -40 && end.x < width + 40) {
-        const angle = Math.atan2(end.y - previous.y, end.x - previous.x);
-        const arrowLength = Math.max(8, Math.min(17, 15 * end.scale));
-        const arrowWidth = arrowLength * .62;
-        drawCtx.save();
-        drawCtx.translate(end.x, end.y);
-        drawCtx.rotate(angle);
-        drawCtx.fillStyle = "rgba(0,0,0,.78)";
-        drawCtx.beginPath();
-        drawCtx.moveTo(arrowLength + 2, 0);
-        drawCtx.lineTo(-arrowLength * .65, -arrowWidth - 2);
-        drawCtx.lineTo(-arrowLength * .65, arrowWidth + 2);
-        drawCtx.closePath();
-        drawCtx.fill();
-        drawCtx.fillStyle = color;
-        drawCtx.beginPath();
-        drawCtx.moveTo(arrowLength, 0);
-        drawCtx.lineTo(-arrowLength * .65, -arrowWidth);
-        drawCtx.lineTo(-arrowLength * .65, arrowWidth);
-        drawCtx.closePath();
-        drawCtx.fill();
-        drawCtx.restore();
-      }
-    });
-  }
-
-  if (project(MIDFIELD_X, 250)) {
-    drawWorldLine(
-      MIDFIELD_X, 8, MIDFIELD_X, 492,
-      renderMidfieldReached ? "#39e47b" : "#00d9ff",
-      3.5,
-      [10, 7]
-    );
-  }
-  drawWorldLine(renderLineOfScrimmage, 8, renderLineOfScrimmage, 492, "#ffe34f", 4);
-
-  // Opponents are drawn from farthest to nearest, as in a trailing football
-  // camera. Their labels stay attached to their actual world positions.
-  const projectedPlayers = renderPlayers
-    .filter(player => player.id !== me.id)
-    .map(player => ({ player, point: project(player.x, player.y) }))
-    .filter(entry => entry.point && entry.point.y > camera.horizon && entry.point.y < 560 && entry.point.x > -100 && entry.point.x < 1000)
-    .sort((a, b) => b.point.depth - a.point.depth);
-
-  for (const entry of projectedPlayers) {
-    const player = entry.player;
-    const point = entry.point;
-    const avatarScale = Math.max(.30, Math.min(1.12, point.scale * 1.12));
-    drawAvatar(drawCtx, point.x, point.y, player, avatarScale, renderTime);
-
-    const label = String(player.name || player.chatName || player.role || "PLAYER").trim().slice(0, 15);
-    if (point.scale > .39 && point.y < 438) {
-      drawCtx.save();
-      drawCtx.textAlign = "center";
-      drawCtx.font = `bold ${Math.max(8, Math.min(12, 10 * point.scale))}px Arial`;
-      drawCtx.fillStyle = player.team === "B" ? "#ffc5bd" : "#c6edff";
-      drawCtx.fillText(label, point.x, point.y - 22 * avatarScale);
-      drawCtx.restore();
-    }
-    if (player.id === renderBallCarrier) {
-      drawCtx.save();
-      drawCtx.fillStyle = "#ffe34f";
-      drawCtx.font = "bold 11px Arial";
-      drawCtx.textAlign = "center";
-      drawCtx.fillText("BALL", point.x, point.y - 34 * avatarScale);
-      drawCtx.restore();
-    }
-  }
-
-  // Third person: keep the controlled athlete planted in the foreground at
-  // the exact projected location of their world-space position.
-  if (careerCameraMode === "third") {
-    const mePoint = project(me.x, me.y);
-    if (mePoint) {
-      drawAvatar(drawCtx, mePoint.x, mePoint.y, me, 1.22, renderTime);
-      drawCtx.save();
-      drawCtx.fillStyle = "rgba(5,15,24,.72)";
-      drawCtx.fillRect(mePoint.x - 37, mePoint.y + 23, 74, 16);
-      drawCtx.fillStyle = "#fff0b3";
-      drawCtx.font = "bold 10px Arial";
-      drawCtx.textAlign = "center";
-      drawCtx.fillText("YOU", mePoint.x, mePoint.y + 34);
-      drawCtx.restore();
-    }
-  } else {
-    // First person: two short, rounded sleeves and hands sit low in frame so
-    // they do not cover the center of the field or the passing target.
-    const visual = getFranchiseTeamForSide(me.team || "A");
-    const sleeveColor = visual?.color || (me.team === "B" ? "#a83939" : "#286a9e");
-    const appearance = { ...DEFAULT_APPEARANCE, ...(me.appearance || {}) };
-    const skin = SKIN_TONE_COLORS[appearance.skinTone] || SKIN_TONE_COLORS.light;
-    drawCtx.save();
-    drawCtx.lineCap = "round";
-    drawCtx.lineJoin = "round";
-    drawCtx.strokeStyle = "rgba(0,0,0,.28)";
-    drawCtx.lineWidth = 42;
-    drawCtx.beginPath(); drawCtx.moveTo(190, 530); drawCtx.quadraticCurveTo(238, 475, 310, 466); drawCtx.stroke();
-    drawCtx.beginPath(); drawCtx.moveTo(710, 530); drawCtx.quadraticCurveTo(662, 475, 590, 466); drawCtx.stroke();
-    drawCtx.strokeStyle = sleeveColor;
-    drawCtx.lineWidth = 36;
-    drawCtx.beginPath(); drawCtx.moveTo(190, 526); drawCtx.quadraticCurveTo(238, 475, 310, 466); drawCtx.stroke();
-    drawCtx.beginPath(); drawCtx.moveTo(710, 526); drawCtx.quadraticCurveTo(662, 475, 590, 466); drawCtx.stroke();
-    drawCtx.strokeStyle = skin;
-    drawCtx.lineWidth = 21;
-    drawCtx.beginPath(); drawCtx.moveTo(310, 466); drawCtx.lineTo(337, 451); drawCtx.stroke();
-    drawCtx.beginPath(); drawCtx.moveTo(590, 466); drawCtx.lineTo(563, 451); drawCtx.stroke();
-
-    if (renderBallCarrier === me.id) {
-      drawCtx.fillStyle = "#8b4513";
-      drawCtx.beginPath();
-      drawCtx.ellipse(450, 449, 27, 16, -.25, 0, Math.PI * 2);
-      drawCtx.fill();
-      drawCtx.strokeStyle = "#f3e8d2";
-      drawCtx.lineWidth = 2;
-      drawCtx.beginPath(); drawCtx.moveTo(438, 449); drawCtx.lineTo(462, 449); drawCtx.stroke();
-    }
-    drawCtx.restore();
-  }
-
-  // Ball and aim indicators are projected with the same exact transformation
-  // used to convert a mouse click back into a field target.
-  if (renderBall && (replayFrame || (playStarted && !playEnded))) {
-    const point = project(renderBall.x, renderBall.y);
-    if (point) {
-      drawCtx.fillStyle = "#8b4513";
-      drawCtx.beginPath();
-      drawCtx.ellipse(point.x, point.y, Math.max(4, 9 * point.scale), Math.max(3, 6 * point.scale), 0, 0, Math.PI * 2);
-      drawCtx.fill();
-      drawCtx.strokeStyle = "#f3e8d2";
-      drawCtx.lineWidth = Math.max(1, 1.5 * point.scale);
-      drawCtx.beginPath(); drawCtx.moveTo(point.x - 4 * point.scale, point.y); drawCtx.lineTo(point.x + 4 * point.scale, point.y); drawCtx.stroke();
-    }
-  }
-
-  if (!replayFrame && landingMarker && Date.now() < landingMarker.expiresAt) {
-    const point = project(landingMarker.x, landingMarker.y);
-    if (point) {
-      drawCtx.save();
-      drawCtx.strokeStyle = "#ffeb3b";
-      drawCtx.lineWidth = 2;
-      drawCtx.setLineDash([5, 4]);
-      drawCtx.beginPath(); drawCtx.arc(point.x, point.y, Math.max(7, 18 * point.scale), 0, Math.PI * 2); drawCtx.stroke();
-      drawCtx.restore();
-    }
-  }
-  if (!replayFrame && aimMarker && Date.now() < aimMarker.expiresAt) {
-    const point = project(aimMarker.x, aimMarker.y);
-    if (point) {
-      drawCtx.save();
-      drawCtx.strokeStyle = "#ffeb3b";
-      drawCtx.lineWidth = 2;
-      drawCtx.beginPath(); drawCtx.arc(point.x, point.y, Math.max(6, 12 * point.scale), 0, Math.PI * 2); drawCtx.stroke();
-      drawCtx.restore();
-    }
-  }
-
-  // Small camera label; this is only visual UI and does not affect gameplay.
-  drawCtx.save();
-  drawCtx.fillStyle = "rgba(5,15,24,.68)";
-  drawCtx.fillRect(12, 12, 190, 27);
-  drawCtx.fillStyle = "#ffe08a";
-  drawCtx.font = "bold 12px Arial";
-  drawCtx.textAlign = "left";
-  drawCtx.fillText(careerCameraMode === "third" ? "THIRD-PERSON VIEW" : "FIRST-PERSON VIEW", 22, 30);
-  drawCtx.restore();
-
-  return true;
-}
-
 function drawField(replayFrame = null, drawingContext = ctx) {
   const ctx = drawingContext;
-  updateCareerCameraControls();
-  if (isPlayerCareerCameraEnabled() && careerCameraMode !== "classic") {
-    if (drawCareerPerspectiveField(replayFrame, drawingContext)) return;
-  }
   const renderPlayers = replayFrame ? replayFrame.players : players;
   const renderBall = replayFrame ? replayFrame.ball : ball;
   const renderBallCarrier = replayFrame ? replayFrame.ballCarrier : ballCarrier;
@@ -14905,7 +14159,7 @@ function drawField(replayFrame = null, drawingContext = ctx) {
   if (!replayFrame) drawRoutePreview();
 
   renderPlayers.forEach(player => {
-    drawAvatar(ctx, player.x, player.y, player, 1, renderTime);
+    drawAvatar(ctx, player.x, player.y, player, 1, renderTime, player.id === renderBallCarrier);
 
     ctx.textAlign = "center";
 
