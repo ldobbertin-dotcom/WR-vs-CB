@@ -2305,9 +2305,18 @@ function finishDown(room, reason) {
     });
 
     updateRoom(room);
+
+    // A normal offensive touchdown always gives the next possession to
+    // the team that did NOT score. Pass this explicitly so a quarter or
+    // overtime transition cannot fall back to the default opening team.
+    const scoringTeam = room.possessionTeam;
     scheduleTouchdownNextPossession(
       room,
-      getTargetEnd(room.possessionTeam, room)
+      getTargetEnd(scoringTeam, room),
+      {
+        completedPossessionTeam: scoringTeam,
+        nextPossessionTeam: otherTeam(scoringTeam)
+      }
     );
     return;
   }
@@ -2364,9 +2373,17 @@ function finishDown(room, reason) {
         });
 
         updateRoom(room);
+
+        // Use the same post-touchdown possession rule when a runner crosses
+        // the goal line during the tackle/end-of-play check.
+        const scoringTeam = room.possessionTeam;
         scheduleTouchdownNextPossession(
           room,
-          getTargetEnd(room.possessionTeam, room)
+          getTargetEnd(scoringTeam, room),
+          {
+            completedPossessionTeam: scoringTeam,
+            nextPossessionTeam: otherTeam(scoringTeam)
+          }
         );
 
         return;
