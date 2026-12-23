@@ -15372,7 +15372,7 @@ window.__wrvscbCareerBridge = Object.freeze({
     setCareerDrillKeys(e=>{if(["ArrowLeft","a","A"].includes(e.key)){e.preventDefault();tap("L");}else if(["ArrowRight","d","D"].includes(e.key)){e.preventDefault();tap("R");}});
     const timer=drillEvery(()=>{
       timeLeft=Math.max(0,timeLeft-.1);const read=$("careerDashReadout");if(read)read.textContent=`STEPS: ${steps} • TIME: ${timeLeft.toFixed(1)}`;
-      if(timeLeft<=0){stopDrillInterval(timer);const score=clampScore(28+steps*2.35);const time=Math.max(4.55,6.8-steps*.072).toFixed(2);finishCareerDrill(score,`40-yard time: ${time} seconds. You completed ${steps} valid alternating steps. A fast result requires quick, consistent timing.`);}
+      if(timeLeft<=0){stopDrillInterval(timer);const score=clampScore(28+steps*2.35);const time=Math.max(4.2,steps<=20?6.4-steps*.085:4.7-(steps-20)*.045).toFixed(2);finishCareerDrill(score,`40-yard time: ${time} seconds. You completed ${steps} valid alternating steps. A fast result requires quick, consistent timing.`);}
     },100);
   }
   function launchAccuracyDrill() {
