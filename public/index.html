@@ -2206,6 +2206,12 @@ button:disabled {
 @media(max-width:560px) { .franchiseLineupGrid { grid-template-columns:1fr; } .franchisePowerGame { grid-template-columns:82px 1fr; } }
 .franchisePlayerOverall { display:inline-flex; align-items:center; justify-content:center; min-width:52px; padding:5px 8px; border-radius:7px; margin:8px auto 4px; background:#253f52; color:#f7d77c; font-weight:1000; font-size:18px; }
 .franchisePlayerPotential { color:#a9c4d8; font-size:11px; font-weight:800; margin-bottom:7px; }
+.franchisePlayerStyle{display:grid;gap:3px;margin:8px 0;padding:8px 9px;border:1px solid #6b5b34;border-radius:7px;background:linear-gradient(135deg,#253747,#1a2a37)}
+.franchisePlayerStyle strong{color:#f2d06b;font-size:10px;letter-spacing:.5px}
+.franchisePlayerStyle span{color:#e2f0f4;font-size:10px;font-weight:900}
+.franchisePlayerStyle small{color:#9fb8c8;font-size:9px;line-height:1.35}
+.playerCareerStyleInfo{grid-column:1/-1;margin:-2px 0 4px;padding:10px 12px;border:1px solid #6c5e3e;border-radius:8px;background:#172b38;color:#c4d5df;font-size:11px;line-height:1.45}
+.playerCareerStyleInfo strong{color:#f2d06b}
 .franchisePlayerRatingList { display:grid; gap:4px; margin-top:9px; text-align:left; }
 .franchisePlayerRatingRow { display:flex; justify-content:space-between; gap:7px; color:#c8d6e0; font-size:10px; }
 .franchiseDraftStatus { margin:12px 0; color:#f2d06b; font-weight:900; }
@@ -2994,6 +3000,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <label>PLAYER NAME<input id="playerCareerNameInput" maxlength="16" placeholder="Enter player name" autocomplete="off"></label>
       <label>JERSEY NUMBER<input id="playerCareerNumberInput" type="number" min="0" max="99" value="7"></label>
       <label>POSITION<select id="playerCareerPositionSelect"><option value="QB">QUARTERBACK (QB)</option><option value="WR">WIDE RECEIVER (WR)</option><option value="CB">CORNERBACK (CB)</option></select></label>
+      <label>PLAYER ARCHETYPE<select id="playerCareerArchetypeSelect"></select></label>
+      <div id="playerCareerStyleInfo" class="playerCareerStyleInfo" aria-live="polite">Your archetype gives you a signature ability that creates a small, specialized advantage.</div>
       <label>COLLEGE<select id="playerCareerCollegeSelect"><option>Wisconsin</option><option>Alabama</option><option>Ohio State</option><option>Georgia</option><option>Michigan</option><option>Notre Dame</option><option>Oregon</option><option>Texas</option><option>LSU</option><option>Clemson</option><option>Florida State</option><option>USC</option><option>Penn State</option><option>Miami</option><option>Florida</option><option>UCLA</option><option>Washington</option><option>Ole Miss</option></select></label>
       <label>FACE SHAPE<select id="playerCareerFaceShapeSelect"><option value="oval">OVAL</option><option value="round">ROUND</option><option value="square">SQUARE</option><option value="wide">WIDE</option></select></label>
       <label>HAIR STYLE<select id="playerCareerHairStyleSelect"><option value="short">SHORT</option><option value="fade">FADE</option><option value="curly">CURLY</option><option value="medium">MEDIUM</option><option value="long">LONG</option></select></label>
@@ -5480,6 +5488,95 @@ const FRANCHISE_OVERALL_WEIGHTS = {
   CB: { speed: 0.25, coverage: 0.35, reaction: 0.25, ballSkills: 0.15 }
 };
 
+
+// Player styles give similarly rated players different strengths. Each archetype
+// carries one signature ability with a small, position-specific gameplay effect.
+const FRANCHISE_ARCHETYPE_OPTIONS = {
+  QB: [
+    { id: "pocket-passer", name: "Pocket Passer", description: "Calm under pressure and comfortable delivering from a clean pocket.", abilityId: "pocket-poise", abilityName: "Pocket Poise", abilityDescription: "Pressure has a slightly smaller effect on throwing accuracy." },
+    { id: "gunslinger", name: "Gunslinger", description: "Attacks tight windows and pushes the ball downfield.", abilityId: "cannon-arm", abilityName: "Cannon Arm", abilityDescription: "Deep throws gain a small velocity and completion boost." },
+    { id: "field-general", name: "Field General", description: "Reads coverage and keeps the offense on schedule.", abilityId: "field-vision", abilityName: "Field Vision", abilityDescription: "Gets a small boost when reading coverage and choosing a target." },
+    { id: "precision-passer", name: "Precision Passer", description: "Wins with placement, timing, and accuracy.", abilityId: "pinpoint", abilityName: "Pinpoint", abilityDescription: "Receives a modest accuracy bonus on throws." }
+  ],
+  WR: [
+    { id: "deep-threat", name: "Deep Threat", description: "Uses speed to stretch the field and win vertically.", abilityId: "takeoff", abilityName: "Takeoff", abilityDescription: "Gets a small speed and separation boost on deep routes." },
+    { id: "route-technician", name: "Route Technician", description: "Creates separation with sharp breaks and precise routes.", abilityId: "quick-cuts", abilityName: "Quick Cuts", abilityDescription: "Gets a small separation boost on breaking routes." },
+    { id: "possession-receiver", name: "Possession Receiver", description: "Reliable hands and awareness in traffic.", abilityId: "sure-hands", abilityName: "Sure Hands", abilityDescription: "Gets a modest boost on contested catches." },
+    { id: "physical-receiver", name: "Physical Receiver", description: "Uses strength and body positioning to finish plays.", abilityId: "box-out", abilityName: "Box-Out", abilityDescription: "Gets a small contested-catch and downfield-blocking boost." }
+  ],
+  CB: [
+    { id: "shutdown-corner", name: "Shutdown Corner", description: "Uses disciplined coverage to stay attached to receivers.", abilityId: "mirror-match", abilityName: "Mirror Match", abilityDescription: "Gets a small coverage advantage when staying with a receiver." },
+    { id: "ball-hawk", name: "Ball Hawk", description: "Tracks the football and attacks passing lanes.", abilityId: "ball-hawk", abilityName: "Ball Hawk", abilityDescription: "Gets a slight increase in interception opportunities." },
+    { id: "press-specialist", name: "Press Specialist", description: "Disrupts routes early and contests releases.", abilityId: "press-jam", abilityName: "Press Jam", abilityDescription: "Gets a small advantage against receivers near the line." },
+    { id: "zone-specialist", name: "Zone Specialist", description: "Reads the quarterback and closes passing windows.", abilityId: "zone-eyes", abilityName: "Zone Eyes", abilityDescription: "Gets a small reaction and zone-coverage advantage." }
+  ]
+};
+
+function getFranchiseArchetypeConfig(position, archetypeId) {
+  return (FRANCHISE_ARCHETYPE_OPTIONS[String(position || "").toUpperCase()] || [])
+    .find(item => item.id === String(archetypeId || "")) || null;
+}
+
+function inferFranchiseArchetypeId(player) {
+  const ratings = player?.ratings || {};
+  const position = String(player?.position || "").toUpperCase();
+  if (position === "QB") {
+    const power = Number(ratings.throwPower) || 78;
+    const accuracy = Number(ratings.accuracy) || 78;
+    const awareness = Number(ratings.awareness) || 78;
+    if (power >= accuracy + 4) return "gunslinger";
+    if (accuracy >= awareness + 4) return "precision-passer";
+    if (awareness >= power + 4) return "field-general";
+    return "pocket-passer";
+  }
+  if (position === "WR") {
+    const speed = Number(ratings.speed) || 78;
+    const hands = Number(ratings.catching) || 78;
+    const routes = Number(ratings.routeRunning) || 78;
+    const release = Number(ratings.release) || 78;
+    if (speed >= Math.max(hands, routes) + 2) return "deep-threat";
+    if (routes >= hands + 2) return "route-technician";
+    if (hands >= release) return "possession-receiver";
+    return "physical-receiver";
+  }
+  if (position === "CB") {
+    const coverage = Number(ratings.coverage) || 78;
+    const reaction = Number(ratings.reaction) || 78;
+    const ballSkills = Number(ratings.ballSkills) || 78;
+    const speed = Number(ratings.speed) || 78;
+    if (ballSkills >= coverage + 3) return "ball-hawk";
+    if (coverage >= reaction + 2) return "shutdown-corner";
+    if (speed >= 86 && reaction >= 80) return "press-specialist";
+    return "zone-specialist";
+  }
+  return "";
+}
+
+function applyFranchisePlayerStyle(player, preferredId = null) {
+  if (!player || !FRANCHISE_POSITION_STATS[player.position]) return null;
+  const options = FRANCHISE_ARCHETYPE_OPTIONS[player.position] || [];
+  const legacyMatch = options.find(item => item.name === player.archetype);
+  const requestedId = preferredId || player.archetypeId || legacyMatch?.id || inferFranchiseArchetypeId(player);
+  const config = getFranchiseArchetypeConfig(player.position, requestedId) || options[0];
+  if (!config) return null;
+  player.archetypeId = config.id;
+  player.archetype = config.name;
+  player.signatureAbilityId = config.abilityId;
+  player.signatureAbility = config.abilityName;
+  player.signatureAbilityDescription = config.abilityDescription;
+  return config;
+}
+
+function franchisePlayerHasAbility(player, abilityId) {
+  const config = applyFranchisePlayerStyle(player);
+  return Boolean(config && config.abilityId === abilityId);
+}
+
+function franchiseArchetypeDisplay(player) {
+  const config = applyFranchisePlayerStyle(player);
+  return config ? `${config.name} • ${config.abilityName}` : "Balanced Prospect";
+}
+
 function franchiseClamp(value, min, max) {
   return Math.max(min, Math.min(max, Number(value) || 0));
 }
@@ -5759,6 +5856,7 @@ function ensureFranchisePlayerRatings(save) {
       player.seasonsPlayed = Math.max(0, Math.floor(Number.isFinite(Number(player.seasonsPlayed)) ? Number(player.seasonsPlayed) : Math.max(0, player.age - 21)));
       if (player.isRookie && !Number.isFinite(Number(player.draftYear))) player.draftYear = Number(save.season) || 1;
       if (typeof player.isRetired !== "boolean") player.isRetired = false;
+      applyFranchisePlayerStyle(player);
       if (!Array.isArray(player.injuryHistory)) player.injuryHistory = [];
       if (player.injury && typeof player.injury === "object") {
         const remaining = Math.max(0, Math.floor(Number(player.injury.weeksRemaining) || 0));
@@ -5877,7 +5975,7 @@ function generateLeagueRosters() {
       usedNames.add(name);
       const startingOverall = franchiseRandomInt(76, 88);
       const generated = makeFranchiseRatings(position, startingOverall);
-      return {
+      const player = {
         id: `${team.id}-player-${index + 1}`,
         name,
         position,
@@ -5887,6 +5985,8 @@ function generateLeagueRosters() {
         age: franchiseRandomInt(21, 31),
         jerseyNumber: franchiseRandomInt(0, 99)
       };
+      applyFranchisePlayerStyle(player);
+      return player;
     });
   }
 
@@ -6662,10 +6762,22 @@ function getFranchiseLineupOverall(save, teamId, gameId = null, bestForCPU = fal
   return players.reduce((sum, player) => sum + (Number(player.overall) || 70), 0) / players.length;
 }
 
-function franchiseScoreWithLineup(baseScore, averageOverall) {
-  // Lineup quality matters in simulations, but only by a small margin.
-  const adjustment = Math.round((Number(averageOverall || 80) - 80) * 0.12);
+function franchiseScoreWithLineup(baseScore, averageOverall, styleBonus = 0) {
+  // Overall and signature abilities both matter, but only by a controlled margin.
+  const adjustment = Math.round((Number(averageOverall || 80) - 80) * 0.12 + franchiseClamp(styleBonus, -1.2, 1.2));
   return Math.max(0, Math.min(45, baseScore + adjustment));
+}
+
+function franchiseLineupStyleBonus(save, teamId, gameId = null, bestForCPU = false) {
+  const roster = save?.rosters?.[teamId] || [];
+  const lineup = bestForCPU ? getFranchiseBestLineup(roster) : getFranchiseLineupForGame(save, teamId, gameId);
+  const ids = [lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])];
+  const players = ids.map(id => roster.find(player => player.id === id)).filter(Boolean);
+  const impact = players.reduce((sum, player) => {
+    applyFranchisePlayerStyle(player);
+    return sum + (player.signatureAbilityId ? 0.22 : 0);
+  }, 0);
+  return franchiseClamp(impact, 0, 1.2);
 }
 
 function simulateOtherGamesForWeek(save, weekNumber, userGameId) {
@@ -6958,19 +7070,40 @@ function makeSimulatedFranchisePlayerStats(save, teamId) {
   const corners = lines.filter(player => player.position === "CB");
   let totalReceivingYards = 0;
   for (const receiver of receivers) {
+    const player = roster.find(item => item.id === receiver.playerId);
+    applyFranchisePlayerStyle(player);
     receiver.catches = 2 + Math.floor(Math.random() * 7);
     receiver.receivingYards = 22 + Math.floor(Math.random() * 105);
     receiver.receivingTouchdowns = Math.floor(Math.random() * 3);
+    if (player?.signatureAbilityId === "takeoff") receiver.receivingYards = Math.round(receiver.receivingYards * 1.055);
+    if (player?.signatureAbilityId === "quick-cuts") receiver.catches = Math.min(10, receiver.catches + 1);
+    if (player?.signatureAbilityId === "sure-hands") {
+      receiver.catches = Math.min(10, receiver.catches + 1);
+      if (Math.random() < 0.12) receiver.receivingTouchdowns++;
+    }
+    if (player?.signatureAbilityId === "box-out" && Math.random() < 0.12) receiver.receivingTouchdowns++;
     totalReceivingYards += receiver.receivingYards;
   }
   if (qb) {
+    const qbPlayer = roster.find(item => item.id === qb.playerId);
+    applyFranchisePlayerStyle(qbPlayer);
     qb.passingYards = totalReceivingYards + 15 + Math.floor(Math.random() * 55);
+    if (qbPlayer?.signatureAbilityId === "cannon-arm") qb.passingYards = Math.round(qb.passingYards * 1.035);
+    let simulatedInterceptions = Math.floor(Math.random() * 3);
+    // Reading the defense and staying calm under pressure each reduce mistakes
+    // slightly in season simulations, without making turnovers disappear.
+    if (qbPlayer?.signatureAbilityId === "field-vision" && Math.random() < 0.52) simulatedInterceptions = Math.max(0, simulatedInterceptions - 1);
+    if (qbPlayer?.signatureAbilityId === "pocket-poise" && Math.random() < 0.28) simulatedInterceptions = Math.max(0, simulatedInterceptions - 1);
+    qb.qbInterceptions = simulatedInterceptions;
     qb.passingTouchdowns = receivers.reduce((sum, player) => sum + player.receivingTouchdowns, 0);
-    qb.qbInterceptions = Math.floor(Math.random() * 3);
+    if ((qbPlayer?.signatureAbilityId === "pinpoint" || qbPlayer?.signatureAbilityId === "field-vision") && Math.random() < 0.12) qb.passingTouchdowns++;
   }
   for (const corner of corners) {
+    const player = roster.find(item => item.id === corner.playerId);
+    applyFranchisePlayerStyle(player);
     corner.tackles = 2 + Math.floor(Math.random() * 7);
-    corner.defensiveInterceptions = Math.random() < 0.22 ? 1 : 0;
+    const pickChance = player?.signatureAbilityId === "ball-hawk" ? 0.29 : player?.signatureAbilityId === "zone-eyes" ? 0.255 : 0.22;
+    corner.defensiveInterceptions = Math.random() < pickChance ? 1 : 0;
   }
   for (const line of lines) {
     const effect = save.playerEffects?.[line.playerId];
@@ -9564,6 +9697,7 @@ function renderFranchiseRoster(team) {
       <div class="franchisePlayerStatus ${injured ? "injured" : starter ? "" : "bench"}">${statusText}</div>
       ${injured ? `<div class="franchisePlayerPotential">${escapeFranchiseHtml(player.injury.type)}</div>` : ""}
       <div class="franchisePlayerOverall">${player.overall} OVR</div>
+      <div class="franchisePlayerStyle"><strong>${escapeFranchiseHtml(franchiseArchetypeDisplay(player).split(" • ")[0])}</strong><span>${escapeFranchiseHtml(player.signatureAbility || "No ability")}</span><small>${escapeFranchiseHtml(player.signatureAbilityDescription || "")}</small></div>
       <div class="franchisePlayerPotential">AGE ${player.age} • ${player.seasonsPlayed || 0} PRO SEASON${Number(player.seasonsPlayed) === 1 ? "" : "S"}</div>
       ${activeFranchise.playerCareerMode ? "" : `<div class="franchisePlayerPotential">${player.potential} POTENTIAL</div>`}
       <div class="franchisePlayerRatingList">${(FRANCHISE_POSITION_STATS[player.position] || []).map(stat => `<div class="franchisePlayerRatingRow"><span>${FRANCHISE_STAT_LABELS[stat]}</span><strong>${player.ratings?.[stat] ?? 0}</strong></div>`).join("")}</div>
@@ -9861,7 +9995,8 @@ function renderFranchiseScouting(save = activeFranchise) {
     const weakness = franchiseScoutingBestStat(player, false);
     const recent = franchiseScoutingRecentPlayerForm(save, context.opponentId, player, 2);
     const recentText = recent.length ? recent.map(item => `W${item.week}: ${franchiseScoutingRecordLine(item.line, player.position)}`).join(" | ") : "No recent game stats recorded.";
-    return `<div class="franchiseScoutingPlayerCard"><span>${label}</span><h4>${escapeFranchiseHtml(player.name)}</h4><p>${player.position} • ${Number(player.overall) || 0} OVR • #${Number(player.jerseyNumber) || 0}</p><p><b>Strength:</b> ${escapeFranchiseHtml(strength.label)} (${strength.value})</p><p><b>Potential weakness:</b> ${escapeFranchiseHtml(weakness.label)} (${weakness.value})</p><p><b>Recent form:</b> ${escapeFranchiseHtml(recentText)}</p><div class="franchiseScoutingRating"><span>Overall rating</span><strong>${Number(player.overall) || 0}</strong></div></div>`;
+    applyFranchisePlayerStyle(player);
+    return `<div class="franchiseScoutingPlayerCard"><span>${label}</span><h4>${escapeFranchiseHtml(player.name)}</h4><p>${player.position} • ${Number(player.overall) || 0} OVR • #${Number(player.jerseyNumber) || 0}</p><p><b>Playing style:</b> ${escapeFranchiseHtml(player.archetype)} • <b>Signature:</b> ${escapeFranchiseHtml(player.signatureAbility)}</p><p><b>Strength:</b> ${escapeFranchiseHtml(strength.label)} (${strength.value})</p><p><b>Potential weakness:</b> ${escapeFranchiseHtml(weakness.label)} (${weakness.value})</p><p><b>Recent form:</b> ${escapeFranchiseHtml(recentText)}</p><div class="franchiseScoutingRating"><span>Overall rating</span><strong>${Number(player.overall) || 0}</strong></div></div>`;
   };
   teamReport.innerHTML = [
     playerCard(opponentQB, "QUARTERBACK / PASSING THREAT"),
@@ -9890,7 +10025,7 @@ function renderFranchiseScouting(save = activeFranchise) {
     }).join("") : '<div class="franchiseScoutingEmpty">No head-to-head results against this player yet. Your first matchup will be recorded after the game.</div>';
     playerReport.innerHTML = `
       <div class="franchiseScoutingCareerGrid">
-        <div class="franchiseScoutingCareerCard"><span>PROJECTED MATCHUP • ${careerPosition === "CB" ? "RECEIVER" : "CORNERBACK"}</span><h4>${escapeFranchiseHtml(target?.name || "Matchup not available")}</h4><p>${target ? `${target.position} • ${Number(target.overall) || 0} OVR • ${opponentName}` : "The opponent roster does not have a projected matchup player."}</p><p><b>Biggest strength:</b> ${escapeFranchiseHtml(strength.label)} (${strength.value})</p><p><b>Potential weakness:</b> ${escapeFranchiseHtml(weakness.label)} (${weakness.value})</p><p><b>Recent performance:</b> ${escapeFranchiseHtml(recentTargetText)}</p><div class="franchiseScoutingRating"><span>Scouting grade</span><span class="scoutGrade">${target ? Number(target.overall) || 0 : "—"}</span></div></div>
+        <div class="franchiseScoutingCareerCard"><span>PROJECTED MATCHUP • ${careerPosition === "CB" ? "RECEIVER" : "CORNERBACK"}</span><h4>${escapeFranchiseHtml(target?.name || "Matchup not available")}</h4><p>${target ? `${target.position} • ${Number(target.overall) || 0} OVR • ${opponentName}` : "The opponent roster does not have a projected matchup player."}</p>${target ? `<p><b>Playing style:</b> ${escapeFranchiseHtml(franchiseArchetypeDisplay(target))}</p><p>${escapeFranchiseHtml(target.signatureAbilityDescription || "")}</p>` : ""}<p><b>Biggest strength:</b> ${escapeFranchiseHtml(strength.label)} (${strength.value})</p><p><b>Potential weakness:</b> ${escapeFranchiseHtml(weakness.label)} (${weakness.value})</p><p><b>Recent performance:</b> ${escapeFranchiseHtml(recentTargetText)}</p><div class="franchiseScoutingRating"><span>Scouting grade</span><span class="scoutGrade">${target ? Number(target.overall) || 0 : "—"}</span></div></div>
         <div class="franchiseScoutingCareerCard"><span>YOUR WEEKLY OBJECTIVE</span><h4>${escapeFranchiseHtml(assignment?.objectiveTitle || "MATCHUP OBJECTIVE")}</h4><div class="franchiseScoutingObjective"><strong>GAME DAY CHALLENGE</strong><p>${escapeFranchiseHtml(assignment?.objective || "Prepare for your matchup and play your game.")}</p></div><p style="margin-top:9px">This objective is tracked automatically from the official player stats after the game.</p></div>
       </div>
       <div class="franchiseScoutingHistory"><h4>HEAD-TO-HEAD HISTORY VS. ${escapeFranchiseHtml(target?.name || "THIS MATCHUP")}</h4>${historyRows}</div>`;
@@ -10756,7 +10891,15 @@ function buildFranchiseRoomPlayerRatings(userTeamId, opponentTeamId, gameId = nu
     const lineupPlayers = teamId === userTeamId
       ? getFranchiseLineupPlayers(activeFranchise, teamId, gameId)
       : getFranchiseLineupPlayers({ ...activeFranchise, startingLineups: { ...activeFranchise.startingLineups, [teamId]: getFranchiseBestLineup(activeFranchise.rosters?.[teamId] || []) } }, teamId);
-    for (const player of lineupPlayers) ratingsByName[player.name] = { position: player.position, ...(player.ratings || {}) };
+    for (const player of lineupPlayers) {
+      applyFranchisePlayerStyle(player);
+      ratingsByName[player.name] = {
+        position: player.position,
+        ...(player.ratings || {}),
+        archetypeId: player.archetypeId,
+        signatureAbilityId: player.signatureAbilityId
+      };
+    }
   }
   return ratingsByName;
 }
@@ -11443,8 +11586,10 @@ function simulateCurrentFranchiseWeekNow(gameId = null) {
   const opponentId = userIsHome ? game.awayTeamId : game.homeTeamId;
   const userLineupOverall = getFranchiseLineupOverall(activeFranchise, userTeam.id, game.id, false);
   const opponentLineupOverall = getFranchiseLineupOverall(activeFranchise, opponentId, null, true);
-  const rawHomeAdjusted = franchiseScoreWithLineup(rawHomeScore, userIsHome ? userLineupOverall : opponentLineupOverall);
-  const rawAwayAdjusted = franchiseScoreWithLineup(rawAwayScore, userIsHome ? opponentLineupOverall : userLineupOverall);
+  const userStyleBonus = franchiseLineupStyleBonus(activeFranchise, userTeam.id, game.id, false);
+  const opponentStyleBonus = franchiseLineupStyleBonus(activeFranchise, opponentId, null, true);
+  const rawHomeAdjusted = franchiseScoreWithLineup(rawHomeScore, userIsHome ? userLineupOverall : opponentLineupOverall, userIsHome ? userStyleBonus : opponentStyleBonus);
+  const rawAwayAdjusted = franchiseScoreWithLineup(rawAwayScore, userIsHome ? opponentLineupOverall : userLineupOverall, userIsHome ? opponentStyleBonus : userStyleBonus);
   const scoutingEdge = franchiseScoutingScoreAdjustment(activeFranchise, game, opponentId);
   const userBaseScore = userIsHome ? rawHomeAdjusted : rawAwayAdjusted;
   const opponentBaseScore = userIsHome ? rawAwayAdjusted : rawHomeAdjusted;
@@ -15513,8 +15658,14 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
         draftYear: 1,
         draftPick: Number(player.draftPick) || 16,
         appearance: player.appearance,
-        isCareerPlayer: true
+        isCareerPlayer: true,
+        archetypeId: player.archetypeId,
+        archetype: player.archetype,
+        signatureAbilityId: player.signatureAbilityId,
+        signatureAbility: player.signatureAbility,
+        signatureAbilityDescription: player.signatureAbilityDescription
       };
+      applyFranchisePlayerStyle(careerRosterPlayer, player.archetypeId);
       const samePosition = roster.map((item,index)=>({item,index})).filter(entry=>entry.item.position===player.position).sort((a,b)=>(Number(a.item.overall)||0)-(Number(b.item.overall)||0));
       if (!samePosition.length) return false;
       roster[samePosition[0].index] = careerRosterPlayer;
@@ -15596,6 +15747,7 @@ window.__wrvscbActivateCareerFranchise = (careerSave) => {
         if (replacement) roster[replacement.index] = careerRosterPlayer;
         else roster.push(careerRosterPlayer);
       }
+      applyFranchisePlayerStyle(careerRosterPlayer, player.archetypeId);
     }
 
     careerFranchise.playerCareerMode = true;
@@ -15677,6 +15829,11 @@ window.__wrvscbCareerBridge = Object.freeze({
   drawAvatar: (...args) => drawAvatar(...args),
   defaultAppearance: () => ({ ...DEFAULT_APPEARANCE }),
   teams: () => FRANCHISE_TEAMS.map(team => ({ ...team })),
+  archetypeOptions: position => (FRANCHISE_ARCHETYPE_OPTIONS[String(position || "").toUpperCase()] || []).map(item => ({ ...item })),
+  archetypeStyle: (position, archetypeId) => {
+    const config = getFranchiseArchetypeConfig(position, archetypeId) || (FRANCHISE_ARCHETYPE_OPTIONS[String(position || "").toUpperCase()] || [])[0];
+    return config ? { archetypeId: config.id, archetype: config.name, signatureAbilityId: config.abilityId, signatureAbility: config.abilityName, signatureAbilityDescription: config.abilityDescription } : null;
+  },
   isSeasonComplete: franchiseSave => Boolean(isFranchiseSeasonComplete(franchiseSave)),
   setAppearance: appearance => {
     currentAppearance = { ...DEFAULT_APPEARANCE, ...(appearance || {}) };
@@ -16307,7 +16464,7 @@ function coachModeResolveRun(offenseSide, playId, userCall = false) {
   const qbSpeed = coachModeRating(qb, "speed", 75);
   const qbAwareness = coachModeRating(qb, "awareness", 78);
   const receiverBlocks = (offense.wrs || []).map(player =>
-    (coachModeRating(player, "release", 76) * 0.58 + coachModeRating(player, "routeRunning", 76) * 0.42)
+    (coachModeRating(player, "release", 76) * 0.58 + coachModeRating(player, "routeRunning", 76) * 0.42) + (player.signatureAbilityId === "box-out" ? 3.5 : 0)
   );
   const perimeterBlocking = receiverBlocks.length
     ? receiverBlocks.reduce((sum, value) => sum + value, 0) / receiverBlocks.length
@@ -16388,12 +16545,25 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
   const protectionRating = receiverProtection * 0.55 + coachModeRating(qb, "awareness", 78) * 0.45;
   let completionChance = .585 + (qbAccuracy - 78) * .0032 + (catchRating - 78) * .0018 + (routeRating - 78) * .0016 - (coverage - 78) * .0022;
   completionChance += COACH_ROUTE_BONUS[route] || 0;
+  const qbAbility = qb?.signatureAbilityId || "";
+  const receiverAbility = receiver?.signatureAbilityId || "";
+  const cornerAbility = corner?.signatureAbilityId || "";
+  if (qbAbility === "pinpoint") completionChance += .022;
+  if (qbAbility === "field-vision") completionChance += .014;
+  if (qbAbility === "cannon-arm" && (route === "go" || route === "post" || playId === "deep")) completionChance += .02;
+  if (receiverAbility === "takeoff" && (route === "go" || route === "post" || route === "corner")) completionChance += .022;
+  if (receiverAbility === "quick-cuts" && !["go", "post"].includes(route)) completionChance += .02;
+  if (receiverAbility === "sure-hands") completionChance += .026;
+  if (receiverAbility === "box-out") completionChance += .016;
+  if (cornerAbility === "mirror-match" && (cover === "man" || cover === "cover3")) completionChance -= .02;
+  if (cornerAbility === "press-jam" && playId === "quick") completionChance -= .018;
+  if (cornerAbility === "zone-eyes" && ["cover2", "cover3"].includes(cover)) completionChance -= .018;
   if (playId === "quick") completionChance += .055;
   if (playId === "playaction") completionChance += .025;
   if (playId === "deep") completionChance -= .085;
   if (playId === "screen") completionChance += .08;
   const pressureChance = coachModeClamp(
-    0.095 + (cover === "blitz" ? 0.105 : 0) + (playId === "deep" ? 0.045 : 0) + (playId === "playaction" ? 0.025 : 0) - (protectionRating - 78) * 0.0022,
+    0.095 + (cover === "blitz" ? 0.105 : 0) + (playId === "deep" ? 0.045 : 0) + (playId === "playaction" ? 0.025 : 0) - (protectionRating - 78) * 0.0022 - (qbAbility === "pocket-poise" ? 0.025 : 0),
     0.045,
     0.29
   );
@@ -16445,6 +16615,8 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
   }
   completionChance = coachModeClamp(completionChance, .31, .84);
   let intChance = .018 + (ballSkills - 78) * .00048 + (reaction - 78) * .00028 + (cover === "blitz" ? .012 : 0) + (route === "go" || route === "post" ? .01 : 0);
+  if (cornerAbility === "ball-hawk") intChance += .018;
+  if (cornerAbility === "zone-eyes") intChance += .008;
   if (pressured) intChance += .006;
   if (offenseSide === "B" && scoutingDefense === "pressure-qb") intChance += .012;
   if (offenseSide === "B" && scoutingDefense === "bracket-wr1") intChance += .006;
@@ -16471,9 +16643,9 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
     0.31
   );
   const receiverCatchWin = coachModeClamp(
-    0.52 + (catchRating - ballSkills) * 0.004 + (routeRating - coverage) * 0.0016,
+    0.52 + (catchRating - ballSkills) * 0.004 + (routeRating - coverage) * 0.0016 + (receiverAbility === "sure-hands" ? .035 : 0) + (receiverAbility === "box-out" ? .025 : 0) - (cornerAbility === "mirror-match" ? .018 : 0),
     0.34,
-    0.70
+    0.73
   );
   if (corner && Math.random() < contestChance && Math.random() > receiverCatchWin) {
     coachModeLog(`${corner.name} gets a hand on the ball. PASS BROKEN UP${pressured ? " after the rush affected the timing" : ""}.`);
@@ -16709,6 +16881,11 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       if (player) {
         save.player.overall = Number(player.overall) || save.player.overall;
         save.player.ratings = { ...(player.ratings || {}) };
+        save.player.archetypeId = player.archetypeId || save.player.archetypeId;
+        save.player.archetype = player.archetype || save.player.archetype;
+        save.player.signatureAbilityId = player.signatureAbilityId || save.player.signatureAbilityId;
+        save.player.signatureAbility = player.signatureAbility || save.player.signatureAbility;
+        save.player.signatureAbilityDescription = player.signatureAbilityDescription || save.player.signatureAbilityDescription;
         save.player.potential = Number(player.potential) || save.player.potential || 0;
         save.player.age = Number(player.age) || save.player.age;
         save.player.appearance = { ...(window.__wrvscbCareerBridge?.defaultAppearance?.() || {}), ...(player.appearance || save.player.appearance || {}) };
@@ -16825,6 +17002,8 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
         parsed.stage = "combine";
         try { localStorage.setItem(STORE_KEY, JSON.stringify(parsed)); } catch {}
       }
+      const savedStyle = window.__wrvscbCareerBridge?.archetypeStyle?.(parsed.player.position, parsed.player.archetypeId);
+      if (savedStyle) Object.assign(parsed.player, savedStyle);
       // V1's combine scores were randomized. Any prospect who has not reached draft night
       // must complete the new playable events instead.
       if (["combine","draft"].includes(parsed.stage) && !parsed.player.combine?.results) {
@@ -16864,6 +17043,26 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
     if (id === "playerCareerCreateScreen") requestAnimationFrame(renderCareerCreatePreview);
     if (id === "playerCareerDraftScreen") requestAnimationFrame(renderDraftPlayerPreview);
   }
+  function refreshCareerArchetypeOptions(preserve = true) {
+    const select = $("playerCareerArchetypeSelect");
+    if (!select) return;
+    const position = $("playerCareerPositionSelect")?.value || "QB";
+    const previous = preserve ? select.value : "";
+    const options = window.__wrvscbCareerBridge?.archetypeOptions?.(position) || [];
+    select.innerHTML = options.map(item => `<option value="${escapeHTML(item.id)}">${escapeHTML(item.name)}</option>`).join("");
+    if (options.some(item => item.id === previous)) select.value = previous;
+    else if (options.length) select.value = options[0].id;
+    updateCareerArchetypeInfo();
+  }
+  function updateCareerArchetypeInfo() {
+    const position = $("playerCareerPositionSelect")?.value || "QB";
+    const styleId = $("playerCareerArchetypeSelect")?.value || "";
+    const style = window.__wrvscbCareerBridge?.archetypeStyle?.(position, styleId);
+    const options = window.__wrvscbCareerBridge?.archetypeOptions?.(position) || [];
+    const details = options.find(item => item.id === styleId);
+    const info = $("playerCareerStyleInfo");
+    if (info) info.innerHTML = style ? `<strong>${escapeHTML(style.signatureAbility)}</strong> — ${escapeHTML(details?.description || "Specialized player style.")}<br>${escapeHTML(style.signatureAbilityDescription || "")}` : "Choose an archetype to preview its signature ability.";
+  }
   function refreshMenu() {
     save = readSave();
     const button=$("continuePlayerCareerButton");
@@ -16873,7 +17072,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
   }
   function buildPlayerCard(player, projectionText="") {
     const teamStyle = player.teamColor ? ` style="--career-jersey-color:${escapeHTML(player.teamColor)}"` : "";
-    return `<div class="playerCareerJersey"${teamStyle} data-team-mark="${escapeHTML(player.teamMark || "")}">${escapeHTML(String(player.number).padStart(2,"0"))}</div><div class="playerCareerProspectInfo"><h3>${escapeHTML(player.name)}</h3><p>${escapeHTML(posInfo[player.position].label)} • ${escapeHTML(player.college)} • AGE ${player.age}</p><p>PLAYER BUILD: ${escapeHTML(player.archetype || "Prospect")}</p>${projectionText ? `<p class="careerProjection">${escapeHTML(projectionText)}</p>` : ""}</div>`;
+    return `<div class="playerCareerJersey"${teamStyle} data-team-mark="${escapeHTML(player.teamMark || "")}">${escapeHTML(String(player.number).padStart(2,"0"))}</div><div class="playerCareerProspectInfo"><h3>${escapeHTML(player.name)}</h3><p>${escapeHTML(posInfo[player.position].label)} • ${escapeHTML(player.college)} • AGE ${player.age}</p><p>ARCHETYPE: <strong>${escapeHTML(player.archetype || "Prospect")}</strong></p><p>SIGNATURE ABILITY: <strong>${escapeHTML(player.signatureAbility || "Pending")}</strong></p><p>${escapeHTML(player.signatureAbilityDescription || "Choose a player style to unlock a signature ability.")}</p>${projectionText ? `<p class="careerProjection">${escapeHTML(projectionText)}</p>` : ""}</div>`;
   }
   function getCareerAppearanceFromForm() {
     const hairStyle = $("playerCareerHairStyleSelect")?.value || "short";
@@ -16927,6 +17126,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
     const position=$("playerCareerPositionSelect").value;
     const college=$("playerCareerCollegeSelect").value;
     const appearance = getCareerAppearanceFromForm();
+    const selectedStyle = window.__wrvscbCareerBridge?.archetypeStyle?.(position, $("playerCareerArchetypeSelect")?.value);
     if (!name) { $("playerCareerCreateMessage").textContent="Enter a player name to continue."; return; }
     if (!Number.isInteger(number)||number<0||number>99) { $("playerCareerCreateMessage").textContent="Choose a jersey number from 0 to 99."; return; }
     const careerBridge = window.__wrvscbCareerBridge;
@@ -16935,7 +17135,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       return;
     }
     careerBridge.setAppearance(appearance);
-    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,appearance,archetype:pick(["Field General","Playmaker","Precision Athlete","Explosive Prospect","Versatile Defender"]),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
+    prospect={id:`pc_${Date.now()}_${randomInt(100,999)}`,name,number,position,college,age:21,appearance,...(selectedStyle || {}),combine:{results:{},dash:null,skill:null,reaction:null,rulesVersion:position==="WR"||position==="CB"?4:3},combineComplete:false};
     let friendName=`${pick(first)} ${pick(last)}`;
     for(let tries=0;tries<8&&friendName.toLowerCase()===name.toLowerCase();tries++)friendName=`${pick(first)} ${pick(last)}`;
     const friendPosition=position==="QB"?"WR":position==="WR"?"QB":"CB";
@@ -17600,7 +17800,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       announcement.classList.toggle("userPick",!!lastPick.isUser);
       if(lastPick.isUser){
         announcement.textContent=`THE PICK IS IN! ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} SELECT ${save.player.name.toUpperCase()}!`;
-        reveal.innerHTML=`<div class="draftRevealEyebrow">THE WAIT IS OVER • PICK #${lastPick.pick}</div><div class="careerDraftJersey" style="--career-jersey-color:${escapeHTML(save.player.teamColor || "#c69b3c")}"><span>${escapeHTML(save.player.teamMark || lastPick.team[2])}</span><strong>#${String(save.player.number).padStart(2,"0")}</strong></div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">WELCOME TO THE ${escapeHTML(lastPick.team[1].toUpperCase())}!</div><div class="draftRevealPlayerName">${escapeHTML(save.player.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} make you their first-round selection. Put on your new colors and get ready for your first pro season.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(save.player.position)} • ${escapeHTML(save.player.college)}</span><span class="gold">${save.player.overall} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span><span>DRAFT GRADE ${draftLetterGrade(save.player.draftGrade)}</span></div>`;
+        reveal.innerHTML=`<div class="draftRevealEyebrow">THE WAIT IS OVER • PICK #${lastPick.pick}</div><div class="careerDraftJersey" style="--career-jersey-color:${escapeHTML(save.player.teamColor || "#c69b3c")}"><span>${escapeHTML(save.player.teamMark || lastPick.team[2])}</span><strong>#${String(save.player.number).padStart(2,"0")}</strong></div><div class="draftRevealTeamMark">${escapeHTML(lastPick.team[2])}</div><div class="draftRevealTitle">WELCOME TO THE ${escapeHTML(lastPick.team[1].toUpperCase())}!</div><div class="draftRevealPlayerName">${escapeHTML(save.player.name)}</div><p>${escapeHTML(lastPick.team[0])} ${escapeHTML(lastPick.team[1])} make you their first-round selection. Put on your new colors and get ready for your first pro season.</p><div class="draftRevealMeta"><span class="gold">${escapeHTML(save.player.position)} • ${escapeHTML(save.player.college)}</span><span>${escapeHTML(save.player.archetype || "Prospect")} • ${escapeHTML(save.player.signatureAbility || "Signature pending")}</span><span class="gold">${save.player.overall} OVERALL</span><span>ROUND 1 • PICK #${lastPick.pick}</span><span>DRAFT GRADE ${draftLetterGrade(save.player.draftGrade)}</span></div>`;
       } else if(lastPick.isFriend){
         announcement.textContent=`YOUR BEST FRIEND IS GOING PRO! ${lastPick.team[0].toUpperCase()} ${lastPick.team[1].toUpperCase()} SELECT ${lastPick.name.toUpperCase()}!`;
         const friend=save.bestFriend||{};
@@ -17779,7 +17979,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       playerCareerMode:true,
       careerPlayerPosition:save.player.position,
       careerPlayerName:save.player.name,
-      careerPlayerRatings: { ...(save.player.ratings || {}) },
+      careerPlayerRatings: { ...(save.player.ratings || {}), archetypeId: save.player.archetypeId, signatureAbilityId: save.player.signatureAbilityId },
       careerTeamName:save.player.teamName,
       careerOpponentName:game.opponent,
       careerHome:Boolean(game.home),
@@ -17912,6 +18112,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       $("playerCareerNameInput").value = "";
       $("playerCareerNumberInput").value = "7";
       $("playerCareerPositionSelect").value = "QB";
+      refreshCareerArchetypeOptions(false);
       $("playerCareerCollegeSelect").value = "Wisconsin";
       $("playerCareerFaceShapeSelect").value = "oval";
       $("playerCareerHairStyleSelect").value = "short";
@@ -17944,6 +18145,9 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
     newPlayerCareerButton.addEventListener("click", beginNewPlayerCareer);
   }
   ["playerCareerNameInput","playerCareerNumberInput","playerCareerPositionSelect","playerCareerFaceShapeSelect","playerCareerHairStyleSelect","playerCareerHairColorSelect","playerCareerSkinToneSelect"].forEach(id=>{const control=$(id);if(control){control.addEventListener("input",()=>requestAnimationFrame(renderCareerCreatePreview));control.addEventListener("change",()=>requestAnimationFrame(renderCareerCreatePreview));}});
+  $("playerCareerPositionSelect")?.addEventListener("change", () => refreshCareerArchetypeOptions(false));
+  $("playerCareerArchetypeSelect")?.addEventListener("change", updateCareerArchetypeInfo);
+  refreshCareerArchetypeOptions(false);
   $("continuePlayerCareerButton").addEventListener("click",continueCareer);
   $("playerCareerCreateBackButton").addEventListener("click",()=>showCareerScreen("playerCareerMenuScreen"));
   $("createPlayerCareerConfirmButton").addEventListener("click",makeNewPlayer);
