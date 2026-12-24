@@ -1195,7 +1195,7 @@ function assignNextAIRoute(room) {
   receivers.forEach((receiver, index) => {
     const slot = Number(receiver.aiSlot || index + 1);
     const savedAudible = pendingRoutes[slot] || (slot === 1 ? room.pendingAIRoute : null);
-    const route = savedAudible || chooseAIRoute(receiver.route?.name);
+    const route = savedAudible || chooseAdaptiveAIRoute(room, receiver);
     setAIRoute(receiver, route);
   });
 
@@ -2520,6 +2520,128 @@ function endPlay(room, reason) {
   updateRoom(room);
 }
 
+function sanitizeCareerAdaptation(raw, position) {
+  const safePosition = ["QB", "WR", "CB"].includes(String(position || "").toUpperCase())
+    ? String(position).toUpperCase()
+    : "WR";
+  const source = raw && typeof raw === "object" ? raw : {};
+  const clampNumber = (value, low, high) => Math.max(low, Math.min(high, Number(value) || 0));
+  return {
+    position: safePosition,
+    level: Math.max(0, Math.min(3, Math.floor(clampNumber(source.level, 0, 3)))),
+    sampleGames: Math.max(0, Math.min(30, Math.floor(clampNumber(source.sampleGames, 0, 30)))),
+    avgPassingYards: clampNumber(source.avgPassingYards, 0, 600),
+    avgPassingTD: clampNumber(source.avgPassingTD, 0, 8),
+    avgCatches: clampNumber(source.avgCatches, 0, 20),
+    avgReceivingYards: clampNumber(source.avgReceivingYards, 0, 350),
+    avgTackles: clampNumber(source.avgTackles, 0, 30),
+    avgDefensiveInterceptions: clampNumber(source.avgDefensiveInterceptions, 0, 5)
+  };
+}
+
+function sanitizeFranchiseAdaptiveProfile(raw) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const allowedOffense = new Set(["run", "quick", "deep", "screen", "playaction"]);
+  const allowedDefense = new Set(["cover2", "cover3", "man", "blitz", "runstop"]);
+  const offense = String(source.offenseTendency || "");
+  const defense = String(source.defenseTendency || "");
+  const route = String(source.routeTendency || "").toLowerCase();
+  return {
+    offenseTendency: allowedOffense.has(offense) ? offense : "",
+    offenseRate: Math.max(0, Math.min(1, Number(source.offenseRate) || 0)),
+    defenseTendency: allowedDefense.has(defense) ? defense : "",
+    defenseRate: Math.max(0, Math.min(1, Number(source.defenseRate) || 0)),
+    routeTendency: route.slice(0, 32),
+    routeRate: Math.max(0, Math.min(1, Number(source.routeRate) || 0)),
+    gamesScouted: Math.max(0, Math.min(12, Math.floor(Number(source.gamesScouted) || 0)))
+  };
+}
+
+function ensureAdaptiveAIState(room) {
+  if (!room.adaptiveAI || typeof room.adaptiveAI !== "object") {
+    room.adaptiveAI = { recentTargets: [], recentRoutes: [], recentPassDepth: [], targetCounts: {} };
+  }
+  if (!Array.isArray(room.adaptiveAI.recentTargets)) room.adaptiveAI.recentTargets = [];
+  if (!Array.isArray(room.adaptiveAI.recentRoutes)) room.adaptiveAI.recentRoutes = [];
+  if (!Array.isArray(room.adaptiveAI.recentPassDepth)) room.adaptiveAI.recentPassDepth = [];
+  if (!room.adaptiveAI.targetCounts || typeof room.adaptiveAI.targetCounts !== "object") room.adaptiveAI.targetCounts = {};
+  return room.adaptiveAI;
+}
+
+function recordAdaptivePass(room, receiverId, startX, targetX) {
+  const adaptive = ensureAdaptiveAIState(room);
+  const receiver = receiverId ? getPlayer(room, receiverId) : null;
+  if (!receiver) return;
+  const route = String(receiver.route?.name || "UNKNOWN ROUTE").toUpperCase();
+  adaptive.recentTargets.push({ receiverId: receiver.id, at: Date.now() });
+  adaptive.recentTargets = adaptive.recentTargets.slice(-10);
+  adaptive.targetCounts[receiver.id] = (Number(adaptive.targetCounts[receiver.id]) || 0) + 1;
+  adaptive.recentRoutes.push({ receiverId: receiver.id, route, at: Date.now() });
+  adaptive.recentRoutes = adaptive.recentRoutes.slice(-12);
+  adaptive.recentPassDepth.push(Math.abs(Number(targetX) - Number(startX)) >= 270 ? "deep" : "short");
+  adaptive.recentPassDepth = adaptive.recentPassDepth.slice(-8);
+}
+
+function adaptiveReceiverRecentTargets(room, receiverId, limit = 6) {
+  const adaptive = ensureAdaptiveAIState(room);
+  return adaptive.recentTargets.slice(-limit).filter(item => item.receiverId === receiverId).length;
+}
+
+function adaptiveReceiverRecentRouteCount(room, receiverId, routeName, limit = 8) {
+  const adaptive = ensureAdaptiveAIState(room);
+  const route = String(routeName || "").toUpperCase();
+  return adaptive.recentRoutes.slice(-limit).filter(item => item.receiverId === receiverId && item.route === route).length;
+}
+
+function chooseAdaptiveAIRoute(room, receiver) {
+  const adaptive = ensureAdaptiveAIState(room);
+  let pool = AI_ROUTES;
+  const profile = room.franchiseAdaptiveProfile || {};
+  const defensiveRead = room.careerMode && room.careerAdaptation?.position === "CB" ? Number(room.careerAdaptation.level) || 0 : 0;
+  if (profile.defenseTendency === "blitz" && profile.defenseRate >= 0.38) {
+    pool = AI_ROUTES.filter(route => Math.max(...route.points.map(point => point[0])) < 300);
+  } else if (profile.defenseTendency === "cover2" && profile.defenseRate >= 0.38) {
+    pool = AI_ROUTES.filter(route => Math.max(...route.points.map(point => point[0])) >= 300);
+  } else if (profile.defenseTendency === "cover3" && profile.defenseRate >= 0.38) {
+    pool = AI_ROUTES.filter(route => /QUICK|SLANT|CROSS/i.test(route.name));
+  } else if (profile.defenseTendency === "man" && profile.defenseRate >= 0.38) {
+    pool = AI_ROUTES.filter(route => /CROSS|COMEBACK|SLANT/i.test(route.name));
+  }
+  if (defensiveRead >= 2) {
+    // When a Player Career corner has been making plays, the opponent mixes
+    // route depths and crossing concepts rather than repeatedly testing them.
+    const counterPool = AI_ROUTES.filter(route => /CROSS|COMEBACK|QUICK|SLANT/i.test(route.name));
+    if (counterPool.length) pool = counterPool;
+  }
+  if (!pool.length) pool = AI_ROUTES;
+  const lastRoutes = adaptive.recentRoutes.slice(-3).map(item => item.route);
+  const varied = pool.filter(route => !lastRoutes.includes(String(route.name).toUpperCase()));
+  const choices = varied.length ? varied : pool;
+  const chosen = choices[Math.floor(Math.random() * choices.length)];
+  return chosen || chooseAIRoute(receiver?.route?.name);
+}
+
+function getAdaptiveCoverageTarget(room, candidates, assignedReceivers, cornerbackIndex) {
+  const adaptive = ensureAdaptiveAIState(room);
+  const careerWR = room.careerMode && room.careerAdaptation?.position === "WR"
+    ? candidates.find(receiver => receiver.isCareerPlayer)
+    : null;
+  if (cornerbackIndex === 0 && careerWR && !assignedReceivers.has(careerWR.id) && Number(room.careerAdaptation?.level) >= 1) {
+    return careerWR;
+  }
+  const recentTargetIds = adaptive.recentTargets.slice(-6).map(item => item.receiverId);
+  const counts = recentTargetIds.reduce((map, id) => {
+    map[id] = (map[id] || 0) + 1;
+    return map;
+  }, {});
+  const favorite = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  if (favorite && favorite[1] >= 2 && !assignedReceivers.has(favorite[0])) {
+    const targeted = candidates.find(receiver => receiver.id === favorite[0]);
+    if (targeted) return targeted;
+  }
+  return null;
+}
+
 function chooseAIQBTargetReceiver(room, qb, receivers) {
   const eligible = (receivers || []).filter(Boolean);
   if (!eligible.length) return null;
@@ -2548,11 +2670,19 @@ function chooseAIQBTargetReceiver(room, qb, receivers) {
       ? Math.max(0.88, Math.min(1.12, 1 + ((Number(qbRatings.awareness) || 80) - 80) * 0.003))
       : 1;
     const careerTargetBonus = room.careerMode && receiver.isCareerPlayer && room.careerPlayerPosition === "WR" ? 18 : 0;
+    const careerCB = room.careerMode && room.careerPlayerPosition === "CB"
+      ? defenders.find(defender => defender.isCareerPlayer)
+      : null;
+    const careerCBDistance = careerCB ? Math.hypot(careerCB.x - receiver.x, careerCB.y - receiver.y) : 999;
+    const careerCBLevel = Number(room.careerAdaptation?.level) || 0;
+    const careerCBRead = careerCB ? Math.max(0, (125 - careerCBDistance) / 125) * (4 + careerCBLevel * 2.2) : 0;
+    const repeatedTargetCount = adaptiveReceiverRecentTargets(room, receiver.id, 5);
+    const repeatedTargetPenalty = Math.max(0, repeatedTargetCount - 1) * 2.4;
     const score =
       Math.min(140, nearestDefender) * awarenessMultiplier +
       routeProgress * 12 -
       qbDistance * 0.035 +
-      careerTargetBonus +
+      careerTargetBonus - careerCBRead - repeatedTargetPenalty +
       Math.random() * 10;
 
     return { receiver, score, nearestDefender };
@@ -2681,6 +2811,7 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
     }
   }
   room.passTargetReceiverId = intendedReceiverId;
+  recordAdaptivePass(room, intendedReceiverId, ballStartX, passTarget.x);
   room.interceptionSpot = null;
   room.currentPass = {
     // Capture the passer identity at release. Never infer it later from the
@@ -3119,6 +3250,9 @@ function updateAI(room) {
         speed = passIsTargetedAtAIReceiver
           ? AI_CB_AI_WR_PASS_SPEED
           : AI_CB_PASS_SPEED;
+        if (room.careerMode && room.careerPlayerPosition === "QB") {
+          speed *= 1 + Math.min(0.045, (Number(room.careerAdaptation?.level) || 0) * 0.015);
+        }
       } else if (carrier) {
         targetX = carrier.x;
         targetY = carrier.y;
@@ -3126,7 +3260,8 @@ function updateAI(room) {
       } else if (receivers.length) {
         const available = receivers.filter(receiver => !assignedReceivers.has(receiver.id));
         const candidates = available.length ? available : receivers;
-        const receiver = candidates.reduce((closest, current) => {
+        const learnedTarget = getAdaptiveCoverageTarget(room, candidates, assignedReceivers, index);
+        const receiver = learnedTarget || candidates.reduce((closest, current) => {
           const a = Math.hypot(closest.x - cornerback.x, closest.y - cornerback.y);
           const b = Math.hypot(current.x - cornerback.x, current.y - cornerback.y);
           return b < a ? current : closest;
@@ -3148,10 +3283,29 @@ function updateAI(room) {
           targetY = receiver.y + (receiver.y < 250 ? 10 : -10);
           speed = AI_CB_AI_WR_COVER_SPEED;
         } else {
-          // Keep the standard, softer coverage speed against human WRs.
+          // Keep human coverage responsive, but let the opponent shade a
+          // receiver who has repeatedly been targeted or has a strong track record.
           targetY = receiver.y + (receiver.y < 250 ? 18 : -18);
           speed = AI_CB_COVER_SPEED;
         }
+        const repeatTargets = adaptiveReceiverRecentTargets(room, receiver.id, 6);
+        const routeName = String(receiver.route?.name || "").toUpperCase();
+        const repeatRouteCount = adaptiveReceiverRecentRouteCount(room, receiver.id, routeName, 8);
+        const careerWRLevel = room.careerMode && receiver.isCareerPlayer && room.careerPlayerPosition === "WR"
+          ? Number(room.careerAdaptation?.level) || 0
+          : 0;
+        const careerQBLevel = room.careerMode && room.careerPlayerPosition === "QB"
+          ? Number(room.careerAdaptation?.level) || 0
+          : 0;
+        const profile = room.franchiseAdaptiveProfile || {};
+        const historicRoute = String(profile.routeTendency || "").toUpperCase();
+        const routeWasScouted = historicRoute && Number(profile.routeRate) >= 0.3 && routeName.includes(historicRoute);
+        const deepStyleWasScouted = profile.offenseTendency === "deep" && Number(profile.offenseRate) >= 0.38 && Math.max(0, ...(receiver.route?.points || [[0, 0]]).map(point => point[0])) >= 300;
+        const learnedCoverageBoost = Math.min(0.065,
+          Math.max(0, repeatTargets - 1) * 0.012 + Math.max(0, repeatRouteCount - 2) * 0.008 + careerWRLevel * 0.012 + careerQBLevel * 0.009 + (routeWasScouted ? 0.012 : 0) + (deepStyleWasScouted ? 0.01 : 0)
+        );
+        speed *= 1 + learnedCoverageBoost;
+        if (learnedCoverageBoost > 0.025) targetX += direction * Math.min(10, Math.round(learnedCoverageBoost * 120));
       } else {
         targetX = room.lineOfScrimmage + direction * 40;
         targetY = index === 0 ? 180 : 320;
@@ -3553,6 +3707,9 @@ io.on("connection", socket => {
       careerPlayerName: careerMode ? careerPlayerName : null,
       careerTeamName: careerMode ? cleanChatName(settings.careerTeamName || "Career Team") : null,
       careerOpponentName: careerMode ? cleanChatName(settings.careerOpponentName || "Opponent") : null,
+      careerAdaptation: careerMode ? sanitizeCareerAdaptation(settings.careerAdaptation, careerPlayerPosition) : null,
+      franchiseAdaptiveProfile: franchiseMode ? sanitizeFranchiseAdaptiveProfile(settings.franchiseAdaptiveProfile) : null,
+      adaptiveAI: { recentTargets: [], recentRoutes: [], recentPassDepth: [], targetCounts: {} },
       careerFirstPossession: careerMode ? (Math.random() < 0.5 ? "A" : "B") : null,
       careerFlipField: Boolean(careerMode && settings.careerFlipField),
       franchiseFlipField: Boolean(franchiseMode && settings.franchiseFlipField),
