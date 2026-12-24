@@ -6605,44 +6605,59 @@ function queueFranchisePostgameEvent(save, event) {
 function makeFranchiseReporterQuestion(save, game) {
   const roster = save.rosters?.[save.teamId] || [];
   const gameLines = Array.isArray(game?.recap?.playerStats) ? game.recap.playerStats : [];
+  const normalizeName = value => String(value || "").trim().toLocaleLowerCase();
   const teamLines = roster.map(player => ({
     player,
     // Match the permanent roster ID first. Name matching is only a fallback,
     // because two generated players can share a name.
     line: gameLines.find(line => line.playerId === player.id) ||
-      gameLines.find(line => line.position === player.position &&
-        String(line.name || "").trim().toLocaleLowerCase() === String(player.name || "").trim().toLocaleLowerCase()) ||
-      gameLines.find(line =>
-        String(line.name || "").trim().toLocaleLowerCase() === String(player.name || "").trim().toLocaleLowerCase()) || {}
+      gameLines.find(line => line.position === player.position && normalizeName(line.name) === normalizeName(player.name)) ||
+      gameLines.find(line => normalizeName(line.name) === normalizeName(player.name)) || {}
   }));
   const receivers = teamLines.filter(entry => entry.player.position === "WR");
   const corners = teamLines.filter(entry => entry.player.position === "CB");
   const quarterback = teamLines.find(entry => entry.player.position === "QB");
   const possible = [];
+
   if (receivers.length) {
-    const ranked = [...receivers].sort((a, b) => (Number(b.line.catches) || 0) - (Number(a.line.catches) || 0) || (Number(b.line.receivingYards) || 0) - (Number(a.line.receivingYards) || 0));
+    const ranked = [...receivers].sort((a, b) =>
+      (Number(b.line.catches) || 0) - (Number(a.line.catches) || 0) ||
+      (Number(b.line.receivingYards) || 0) - (Number(a.line.receivingYards) || 0)
+    );
     const topCatches = Number(ranked[0]?.line.catches) || 0;
     const catchLeaders = ranked.filter(entry => (Number(entry.line.catches) || 0) === topCatches);
-    if (catchLeaders.length === 1) {
+    // Do not ask a meaningless leader question when nobody recorded a catch,
+    // or when multiple receivers share the lead.
+    if (topCatches > 0 && catchLeaders.length === 1) {
       possible.push({
         body: `Reporter: "Who led your team in catches today?"`,
         correct: ranked[0],
+        statKey: "catches",
+        statLabel: "catches",
+        leaderContext: "led the team",
         alternatives: [...ranked.slice(1), ...(quarterback ? [quarterback] : []), ...corners]
       });
     }
   }
+
   if (corners.length) {
     const ranked = [...corners].sort((a, b) => (Number(b.line.tackles) || 0) - (Number(a.line.tackles) || 0));
     const topTackles = Number(ranked[0]?.line.tackles) || 0;
     const tackleLeaders = ranked.filter(entry => (Number(entry.line.tackles) || 0) === topTackles);
-    if (tackleLeaders.length === 1) {
+    // Tackles belong to the defensive stat category. Keep the stat key with
+    // the question so the feedback can never accidentally report catches.
+    if (topTackles > 0 && tackleLeaders.length === 1) {
       possible.push({
         body: `Reporter: "Which player led your defense in tackles today?"`,
         correct: ranked[0],
+        statKey: "tackles",
+        statLabel: "tackles",
+        leaderContext: "led your defense",
         alternatives: [...ranked.slice(1), ...(quarterback ? [quarterback] : []), ...receivers]
       });
     }
   }
+
   if (quarterback) {
     const yards = Number(quarterback.line.passingYards) || 0;
     const values = [Math.max(0, yards - 30), yards, yards + 25].sort(() => Math.random() - 0.5);
@@ -6652,6 +6667,7 @@ function makeFranchiseReporterQuestion(save, game) {
       valueOptions: [...new Set(values)].length === 3 ? values : [yards, yards + 20, yards + 40]
     });
   }
+
   if (!possible.length) {
     const userScore = game.homeTeamId === save.teamId ? Number(game.homeScore) : Number(game.awayScore);
     possible.push({
@@ -6660,6 +6676,7 @@ function makeFranchiseReporterQuestion(save, game) {
       valueOptions: [Number.isFinite(userScore) ? userScore : 0, (Number.isFinite(userScore) ? userScore : 0) + 3, Math.max(0, (Number.isFinite(userScore) ? userScore : 0) - 7)]
     });
   }
+
   const chosen = possible[Math.floor(Math.random() * possible.length)];
   let choices;
   let correctId;
@@ -6674,7 +6691,8 @@ function makeFranchiseReporterQuestion(save, game) {
     }
     choices = candidates.map((entry, index) => ({ id: `answer_${index}`, text: entry.player.name }));
     correctId = choices[candidates.findIndex(entry => entry.player.id === correct.id)]?.id || choices[0]?.id;
-    explanation = `${correct.name} led the team with ${Number(chosen.correct.line.catches) || 0} catches.`;
+    const statValue = Number(chosen.correct.line[chosen.statKey]) || 0;
+    explanation = `${correct.name} ${chosen.leaderContext} with ${statValue} ${chosen.statLabel}.`;
   } else {
     const values = [...new Set(chosen.valueOptions)].slice(0, 3);
     while (values.length < 3) values.push((values[values.length - 1] || 0) + 10);
