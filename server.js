@@ -1595,8 +1595,16 @@ function checkForInterception(room, target) {
   return null;
 }
 
+function chooseCatchStyle(target, receiverDistance, contested = false) {
+  if (contested) return Math.random() < 0.56 ? "high-point" : "body-catch";
+  if (receiverDistance >= 21 && Math.random() < 0.58) return "dive";
+  if (target.y <= 58 || target.y >= 442) return "sideline";
+  return "secure";
+}
+
 // Resolve a pass where a receiver and defender arrive near the same spot.
-// Open catches stay unchanged; this only adds a catch-vs-pick contest.
+// Catch animations vary with leverage and field position; the outcome still
+// uses the existing rating-based contest rather than an automatic catch.
 function resolvePassAtTarget(room, target, passerId = null) {
   const passer = passerId ? getPlayer(room, passerId) : null;
   const passerRatings = passer ? (getFranchisePlayerRatings(room, passer) || {}) : {};
@@ -1660,7 +1668,8 @@ function resolvePassAtTarget(room, target, passerId = null) {
         caughtBy: closestReceiver.player,
         interceptor: null,
         deflected: false,
-        contested: true
+        contested: true,
+        catchStyle: chooseCatchStyle(target, closestReceiver.distance, true)
       };
     }
 
@@ -1679,6 +1688,7 @@ function resolvePassAtTarget(room, target, passerId = null) {
       interceptor: null,
       deflected: true,
       deflector: closestDefender.player,
+      deflectionType: Math.random() < 0.62 ? "swat" : "tip",
       contested: true
     };
   }
@@ -1688,7 +1698,8 @@ function resolvePassAtTarget(room, target, passerId = null) {
       caughtBy: closestReceiver.player,
       interceptor: null,
       deflected: false,
-      contested: false
+      contested: false,
+      catchStyle: chooseCatchStyle(target, closestReceiver.distance, false)
     };
   }
 
@@ -1786,6 +1797,7 @@ function checkForTackle(room) {
       : TACKLE_DISTANCE;
     if (distance <= tackleRadius) {
       getPlayerStats(room, defender.id).tackles++;
+      room.lastTacklerId = defender.id;
       recordGameHighlight(room, {
         type: "tackle",
         team: defender.team || otherTeam(room.possessionTeam),
@@ -2613,6 +2625,7 @@ function endPlay(room, reason) {
   io.to(room.code).emit("playEnded", {
     reason: resultReason,
     scorerId: resultReason === "touchdown" ? scorerId : null,
+    tacklerId: reason === "tackled" ? (room.lastTacklerId || null) : null,
     playHighlights: Array.isArray(room.currentPlayHighlights)
       ? room.currentPlayHighlights.slice()
       : Array.isArray(room.gameHighlights)
@@ -2628,6 +2641,7 @@ function endPlay(room, reason) {
   });
 
   // Keep the original reason for the scoring and down logic below.
+  room.lastTacklerId = null;
   finishDown(room, reason);
   updateRoom(room);
 }
@@ -2958,12 +2972,19 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
     lineOfScrimmage: room.lineOfScrimmage
   };
 
+  const passDistance = Math.hypot(passTarget.x - ballStartX, passTarget.y - ballStartY);
+  const flightTime = Math.max(BALL_UPDATE_RATE, (passDistance / Math.max(1, passSpeed)) * BALL_UPDATE_RATE);
+  const arcHeight = bullet
+    ? 4 + Math.min(3, passDistance * 0.003)
+    : 11 + Math.min(14, passDistance * 0.018);
+
   io.to(room.code).emit("passThrown", {
     startX: ballX,
     startY: ballY,
     targetX: passTarget.x,
     targetY: passTarget.y,
-    flightTime: MAX_FLIGHT_TIME,
+    flightTime,
+    arcHeight,
     bullet
   });
 
@@ -3076,7 +3097,12 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
         });
         room.currentPass = null;
         room.lastCompletion = null;
-        io.to(room.code).emit("passBrokenUp", { defenderId: deflector.id });
+        io.to(room.code).emit("passBrokenUp", {
+          defenderId: deflector.id,
+          x: passTarget.x,
+          y: passTarget.y,
+          deflectionType: passResult.deflectionType || "swat"
+        });
         endPlay(room, "incomplete");
         return;
       }
@@ -3122,7 +3148,8 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
 
         io.to(room.code).emit("ballCaught", {
           receiverId: caughtBy.id,
-          contested: passResult.contested
+          contested: passResult.contested,
+          catchStyle: passResult.catchStyle || "secure"
         });
 
         checkForTackle(room);
@@ -3170,17 +3197,46 @@ function moveToward(
   const dy = targetY - player.y;
   const distance = Math.hypot(dx, dy);
 
-  if (distance < 1) return false;
+  if (distance < 1) {
+    player.vx = 0;
+    player.vy = 0;
+    return false;
+  }
 
-  const step = Math.min(maxStep, distance);
+  // AI players accelerate and redirect instead of snapping to a new heading
+  // every tick. updateAI runs on a 50 ms cadence, so velocity is stored in px/s.
+  const tickSeconds = 0.05;
+  const desiredStep = Math.min(maxStep, distance);
+  const desiredSpeed = desiredStep / tickSeconds;
+  const targetVX = (dx / distance) * desiredSpeed;
+  const targetVY = (dy / distance) * desiredSpeed;
+  const blend = 1 - Math.exp(-tickSeconds / 0.095);
+  let velocityX = (Number(player.vx) || 0) + (targetVX - (Number(player.vx) || 0)) * blend;
+  let velocityY = (Number(player.vy) || 0) + (targetVY - (Number(player.vy) || 0)) * blend;
 
-  player.x += (dx / distance) * step;
-  player.y += (dy / distance) * step;
+  const stepX = velocityX * tickSeconds;
+  const stepY = velocityY * tickSeconds;
+  const stepDistance = Math.hypot(stepX, stepY);
+  const oldX = player.x;
+  const oldY = player.y;
+
+  if (stepDistance >= distance) {
+    player.x = targetX;
+    player.y = targetY;
+    velocityX = 0;
+    velocityY = 0;
+  } else {
+    player.x += stepX;
+    player.y += stepY;
+  }
 
   player.x = Math.max(minX, Math.min(maxX, player.x));
   player.y = Math.max(20, Math.min(480, player.y));
+  player.vx = (player.x - oldX) / tickSeconds;
+  player.vy = (player.y - oldY) / tickSeconds;
+  player.lastMoveAt = Date.now();
 
-  return true;
+  return Math.hypot(player.x - oldX, player.y - oldY) > 0.05;
 }
 
 function updateAIReceiverOne(room, now, receiver) {
@@ -4579,8 +4635,19 @@ io.on("connection", socket => {
 
     const elapsed = Math.max(
       0.016,
-      (now - player.lastMoveAt) / 1000
+      Math.min(0.14, (now - (player.lastMoveAt || now - 40)) / 1000)
     );
+
+    // Movement is server-bounded with a small packet-jitter allowance.
+    // This keeps the new acceleration feel fair without allowing teleports.
+    const movementRatingMultiplier = Math.max(0.90, Math.min(1.12, Number(player.speedMultiplier) || 1));
+    const maximumStep = 184 * movementRatingMultiplier * elapsed + 2.4;
+    const requestedDistance = Math.hypot(x - player.x, y - player.y);
+    if (requestedDistance > maximumStep && requestedDistance > 0) {
+      const ratio = maximumStep / requestedDistance;
+      x = player.x + (x - player.x) * ratio;
+      y = player.y + (y - player.y) * ratio;
+    }
 
     let vx = (x - player.x) / elapsed;
     let vy = (y - player.y) / elapsed;
