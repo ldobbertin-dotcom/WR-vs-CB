@@ -2869,6 +2869,66 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 @media(max-width:760px){.franchiseScoutingSummary{grid-template-columns:repeat(2,minmax(0,1fr))}.franchiseScoutingTeamReport{grid-template-columns:1fr}.franchiseScoutingTendencies{grid-template-columns:1fr}.franchiseScoutingCareerGrid{grid-template-columns:1fr}}
 @media(max-width:520px){.franchiseScoutingHeader{display:block}.franchiseScoutingWeekTag{display:inline-flex;margin-top:8px}.franchiseScoutingPlanGrid{grid-template-columns:1fr}}
 </style>
+
+<style>
+/* Cross-mode saved highlight Film Room. */
+.filmRoomModeButton { border-color:#d8b55e !important; background:linear-gradient(135deg,#263c50,#172838) !important; }
+.filmRoomScreen { display:none; position:fixed; inset:0; z-index:12000; overflow-y:auto; padding:20px; box-sizing:border-box; color:#edf5fb; background:radial-gradient(ellipse at 50% 0%,#24445c 0,#0b1925 48%,#050b12 100%); }
+.filmRoomScreen[hidden] { display:none !important; }
+.filmRoomShell { max-width:1280px; margin:0 auto; }
+.filmRoomHeader { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:8px 2px 16px; border-bottom:1px solid #40586c; }
+.filmRoomEyebrow { color:#e8c56c; font-size:10px; font-weight:1000; letter-spacing:2.4px; }
+.filmRoomHeader h2 { margin:5px 0 4px; font-size:clamp(27px,4vw,40px); letter-spacing:1.5px; }
+.filmRoomHeader p { margin:0; color:#a9becd; font-size:12px; }
+.filmRoomHeader button,.filmRoomPlayerActions button { border:1px solid #71889a; border-radius:7px; padding:10px 15px; background:#172c3d; color:#edf5fb; font-size:11px; font-weight:1000; letter-spacing:.7px; cursor:pointer; }
+.filmRoomHeader button:hover,.filmRoomPlayerActions button:hover { background:#29445a; }
+.filmRoomPlayerPanel { margin:16px 0; padding:13px; border:1px solid #8c7442; border-radius:10px; background:linear-gradient(180deg,#152b3a,#0b1823); box-shadow:0 12px 30px #0005; }
+.filmRoomPlayerPanel[hidden] { display:none !important; }
+.filmRoomPlayerHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.filmRoomPlayerHeading > div:first-child { display:grid; gap:3px; }
+.filmRoomPlayerHeading span { color:#e8c56c; font-size:9px; font-weight:1000; letter-spacing:1.7px; }
+.filmRoomPlayerHeading strong { color:#fff; font-size:15px; }
+.filmRoomPlayerActions { display:flex; flex-wrap:wrap; gap:7px; }
+#filmRoomPauseButton { display:none; }
+#filmRoomPlayerCanvas { display:block; width:100%; height:auto; aspect-ratio:9/5; border:1px solid #405c6e; border-radius:6px; background:#216c3a; }
+.filmRoomCoachTextPanel { min-height:190px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:25px; border:1px solid #866d3c; border-radius:8px; background:radial-gradient(circle at 50% 10%,#304357,#0a1722 72%); text-align:center; }
+.filmRoomCoachTextPanel[hidden] { display:none !important; }
+.filmRoomCoachTextPanel strong { color:#f2d37d; font-size:clamp(20px,3vw,31px); letter-spacing:1px; }
+.filmRoomCoachTextPanel p { max-width:720px; margin:0; color:#e0eaf0; font-size:14px; line-height:1.6; }
+.filmRoomPlayerStatus { margin-top:8px; color:#9bb1c0; font-size:9px; font-weight:1000; letter-spacing:1.4px; }
+.filmRoomToolbar { display:flex; align-items:end; justify-content:space-between; gap:15px; margin:18px 0 14px; padding:12px 14px; border:1px solid #344e61; border-radius:8px; background:#101f2d; }
+.filmRoomToolbar > div { display:grid; gap:4px; }
+.filmRoomToolbar strong { color:#f1d27c; font-size:12px; letter-spacing:1.1px; }
+.filmRoomToolbar span { color:#9bb0bf; font-size:10px; }
+.filmRoomToolbar label { display:flex; align-items:center; gap:8px; color:#9bb0bf; font-size:9px; font-weight:1000; letter-spacing:.8px; }
+.filmRoomToolbar select { min-width:145px; padding:9px 10px; border:1px solid #486174; border-radius:6px; background:#07131e; color:#edf5fb; font-weight:900; }
+.filmRoomClipGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; }
+.filmRoomClipCard { min-width:0; overflow:hidden; border:1px solid #365266; border-radius:9px; background:linear-gradient(180deg,#142a3a,#0b1823); box-shadow:0 7px 20px #0003; }
+.filmRoomClipThumb { display:block; width:100%; height:auto; aspect-ratio:9/5; background:#216c3a; border-bottom:1px solid #395569; }
+.filmRoomClipContent { padding:12px; }
+.filmRoomModeTag { display:inline-flex; padding:5px 7px; border:1px solid #536f83; border-radius:4px; color:#a9d8e8; font-size:8px; font-weight:1000; letter-spacing:1px; text-transform:uppercase; }
+.filmRoomClipContent h3 { margin:8px 0 5px; color:#fff; font-size:14px; line-height:1.25; }
+.filmRoomClipContent p { margin:4px 0; color:#b6c7d2; font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
+.filmRoomClipMeta { margin-top:8px; color:#829aaa; font-size:9px; font-weight:800; line-height:1.4; }
+.filmRoomClipActions { display:flex; gap:7px; margin-top:11px; }
+.filmRoomClipActions button { flex:1; border:1px solid #6b9b91; border-radius:5px; padding:9px 8px; background:#23564f; color:#fff; font-size:9px; font-weight:1000; letter-spacing:.6px; cursor:pointer; }
+.filmRoomClipActions button:last-child { flex:0 0 auto; border-color:#6c5360; background:#352632; color:#f0cbd2; }
+.filmRoomClipActions button:hover { filter:brightness(1.15); }
+.filmRoomEmptyState { padding:45px 20px; border:1px dashed #476174; border-radius:10px; background:#0c1a26aa; text-align:center; }
+.filmRoomEmptyState[hidden] { display:none !important; }
+.filmRoomEmptyIcon { display:grid; place-items:center; width:48px; height:48px; margin:0 auto 12px; border:1px solid #b18b45; border-radius:50%; color:#f1d27c; font-size:19px; }
+.filmRoomEmptyState h3 { margin:0 0 8px; color:#f2d27a; font-size:14px; letter-spacing:1.5px; }
+.filmRoomEmptyState p { max-width:600px; margin:0 auto; color:#aebfca; font-size:11px; line-height:1.6; }
+.filmRoomFooterNote { margin:18px 0 6px; color:#718999; font-size:9px; text-align:center; }
+#saveTouchdownHighlightButton { position:absolute; left:12px; bottom:12px; padding:10px 15px; border:2px solid #f0d27b; border-radius:6px; background:rgba(36,76,68,.96); color:#fff; font-weight:1000; letter-spacing:.6px; cursor:pointer; pointer-events:auto; box-shadow:0 4px 14px #0009; }
+#saveTouchdownHighlightButton:hover { background:#3f8c70; }
+#saveTouchdownHighlightButton:disabled { opacity:.8; cursor:default; }
+.coachModeSaveHighlightButton { width:100%; margin-top:9px; border:1px solid #d0b36a; border-radius:6px; padding:10px 12px; background:linear-gradient(135deg,#65522d,#3e3424); color:#ffdf8c; font-size:10px; font-weight:1000; letter-spacing:.7px; cursor:pointer; }
+.coachModeSaveHighlightButton[hidden] { display:none !important; }
+@media(max-width:900px) { .filmRoomClipGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .filmRoomScreen { padding:10px; } .filmRoomHeader { align-items:flex-start; } .filmRoomHeader p { max-width:250px; line-height:1.45; } .filmRoomToolbar { align-items:stretch; flex-direction:column; } .filmRoomToolbar label { justify-content:space-between; } .filmRoomToolbar select { flex:1; } .filmRoomClipGrid { grid-template-columns:1fr; } .filmRoomPlayerHeading { align-items:flex-start; flex-direction:column; } .filmRoomClipActions button { padding:10px 6px; } #saveTouchdownHighlightButton { left:6px; bottom:6px; padding:8px 9px; font-size:10px; } #skipTouchdownReplayButton { right:6px; bottom:6px; padding:8px 9px; font-size:10px; } }
+</style>
+
 </head>
 
 <body>
@@ -2925,6 +2985,55 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <strong>PLAYER CAREER</strong>
       <span>Create a prospect, attend the combine, and get drafted into the league.</span>
     </button>
+    <button id="filmRoomModeButton" class="modeSelectButton filmRoomModeButton" type="button">
+      <strong>FILM ROOM</strong>
+      <span>Watch and organize your saved touchdowns from every game mode.</span>
+    </button>
+  </div>
+</div>
+
+<div id="filmRoomScreen" class="filmRoomScreen" aria-label="Saved highlight Film Room" aria-modal="true" role="dialog">
+  <div class="filmRoomShell">
+    <header class="filmRoomHeader">
+      <div>
+        <div class="filmRoomEyebrow">WR vs CB • YOUR CAREER MOMENTS</div>
+        <h2>FILM ROOM</h2>
+        <p>Every saved touchdown in one place, across all your game modes.</p>
+      </div>
+      <button id="filmRoomBackButton" type="button">BACK</button>
+    </header>
+    <section id="filmRoomPlayerPanel" class="filmRoomPlayerPanel" hidden>
+      <div class="filmRoomPlayerHeading">
+        <div><span>NOW PLAYING</span><strong id="filmRoomPlayerTitle">TOUCHDOWN HIGHLIGHT</strong></div>
+        <div class="filmRoomPlayerActions">
+          <button id="filmRoomPauseButton" type="button">PAUSE</button>
+          <button id="filmRoomStopButton" type="button">CLOSE CLIP</button>
+        </div>
+      </div>
+      <canvas id="filmRoomPlayerCanvas" width="900" height="500" aria-label="Saved touchdown replay"></canvas>
+      <div id="filmRoomCoachTextPanel" class="filmRoomCoachTextPanel" hidden></div>
+      <div id="filmRoomPlayerStatus" class="filmRoomPlayerStatus" aria-live="polite">HIGHLIGHT READY</div>
+    </section>
+    <div class="filmRoomToolbar">
+      <div><strong id="filmRoomClipCount">0 SAVED HIGHLIGHTS</strong><span>Saved on this browser</span></div>
+      <label for="filmRoomModeFilter">FILTER BY MODE
+        <select id="filmRoomModeFilter">
+          <option value="all">ALL MODES</option>
+          <option value="Full Game">FULL GAME</option>
+          <option value="1 Drive">1 DRIVE</option>
+          <option value="Franchise">FRANCHISE</option>
+          <option value="Player Career">PLAYER CAREER</option>
+          <option value="Coach Mode">COACH MODE</option>
+        </select>
+      </label>
+    </div>
+    <div id="filmRoomEmptyState" class="filmRoomEmptyState">
+      <div class="filmRoomEmptyIcon">▶</div>
+      <h3>YOUR HIGHLIGHTS WILL LIVE HERE</h3>
+      <p>When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. Your clips from Full Game, 1 Drive, Franchise, Player Career, and Coach Mode will be collected here.</p>
+    </div>
+    <div id="filmRoomClipGrid" class="filmRoomClipGrid"></div>
+    <div class="filmRoomFooterNote">Highlights are saved locally in this browser. They remain available between game modes and visits on this device.</div>
   </div>
 </div>
 
@@ -3099,7 +3208,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <button id="continuePlayerCareerButton" class="franchiseActionCard" type="button" disabled><strong>CONTINUE CAREER</strong><span id="continuePlayerCareerDescription">No saved Player Career on this browser yet.</span></button>
   </div>
   <div class="franchiseFormatBar"><span>QB • WR • CB</span><span>PRE-DRAFT ROOM</span><span>COMBINE EVALUATION</span><span>DRAFT NIGHT</span></div>
-  <button id="playerCareerMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO MAIN MENU</button>
+  <div class="careerModeActions"><button id="playerCareerMenuFilmRoomButton" class="franchiseSecondaryButton" type="button">OPEN FILM ROOM</button><button id="playerCareerMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO MAIN MENU</button></div>
 </div>
 
 <div id="playerCareerCreateScreen" class="franchiseScreen careerModeScreen">
@@ -3166,7 +3275,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <h3 style="margin-top:18px">RECENT GAME LOG</h3>
     <div id="playerCareerGameLog" class="playerCareerGameLog"></div>
   </div>
-  <div class="careerModeActions"><button id="playerCareerContinueToSeasonButton" class="franchisePrimaryButton" type="button">PLAY NEXT GAME</button><button id="playerCareerNextSeasonButton" class="franchisePrimaryButton" type="button" style="display:none">START NEXT SEASON</button><button id="playerCareerHubBackButton" class="franchiseSecondaryButton" type="button">BACK TO PLAYER CAREER MENU</button></div>
+  <div class="careerModeActions"><button id="playerCareerContinueToSeasonButton" class="franchisePrimaryButton" type="button">PLAY NEXT GAME</button><button id="playerCareerNextSeasonButton" class="franchisePrimaryButton" type="button" style="display:none">START NEXT SEASON</button><button id="playerCareerHubFilmRoomButton" class="franchiseSecondaryButton" type="button">FILM ROOM</button><button id="playerCareerHubBackButton" class="franchiseSecondaryButton" type="button">BACK TO PLAYER CAREER MENU</button></div>
   <p id="playerCareerHubMessage" class="playerCareerMessage">Your first professional season is ready.</p>
 </div>
 
@@ -3196,7 +3305,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <span>5 STARTERS + BENCH</span>
   </div>
 
-  <button id="franchiseMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO MAIN MENU</button>
+  <div class="careerModeActions"><button id="franchiseMenuFilmRoomButton" class="franchiseSecondaryButton" type="button">OPEN FILM ROOM</button><button id="franchiseMenuBackButton" class="franchiseSecondaryButton" type="button">BACK TO MAIN MENU</button></div>
 </div>
 
 <div id="franchiseTeamScreen" class="franchiseScreen">
@@ -3646,6 +3755,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
   <div class="franchiseHubButtons">
     <button id="franchiseHubMenuButton" class="franchiseSecondaryButton" type="button">FRANCHISE MENU</button>
+    <button id="franchiseHubFilmRoomButton" class="franchiseSecondaryButton" type="button">FILM ROOM</button>
     <button id="franchiseHubLobbyButton" class="franchisePrimaryButton" type="button">RETURN TO MAIN MENU</button>
   </div>
 
@@ -3869,6 +3979,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div class="weatherOverlay" aria-hidden="true"></div>
     <div id="touchdownReplayOverlay" aria-live="polite">
       <div id="touchdownReplayBanner">TOUCHDOWN REPLAY</div>
+      <button id="saveTouchdownHighlightButton" type="button">SAVE TO FILM ROOM</button>
       <button id="skipTouchdownReplayButton" type="button">SKIP REPLAY »</button>
     </div>
   </div>
@@ -4143,6 +4254,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         <section class="coachModePanel coachModeGameFlowPanel">
           <div class="coachModePanelHeading"><span>GAME FLOW</span><small>Play-by-play</small></div>
           <div id="coachModePlayLog" class="coachModePlayLog"><div class="coachModeLogItem">Coin toss is coming up.</div></div>
+          <button id="coachModeSaveHighlightButton" class="coachModeSaveHighlightButton" type="button" hidden>SAVE TOUCHDOWN TO FILM ROOM</button>
         </section>
         <section class="coachModePanel coachModeDecisionPanel">
           <div class="coachModePanelHeading"><span>COACH'S DECISIONS</span></div>
@@ -4155,7 +4267,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   </div>
 </section>
 
-<script src="/socket.io/socket.io.js"></script>
+<script src="/socket.io/socket.io.js">
+</script>
 
 <script type="module">
 import { authClient } from "/auth-client.bundle.js";
@@ -4319,6 +4432,7 @@ const stadiumShell = document.getElementById("stadiumShell");
 const stadiumWeatherSelect = document.getElementById("stadiumWeatherSelect");
 const touchdownReplayOverlay = document.getElementById("touchdownReplayOverlay");
 const skipTouchdownReplayButton = document.getElementById("skipTouchdownReplayButton");
+const saveTouchdownHighlightButton = document.getElementById("saveTouchdownHighlightButton");
 
 stadiumWeatherSelect.addEventListener("change", () => {
   if (pendingFranchiseMatch) return;
@@ -4581,7 +4695,9 @@ let lastTouchdownReplayCaptureAt = 0;
 let touchdownReplay = {
   active: false,
   frames: [],
-  startedAt: 0
+  startedAt: 0,
+  metadata: null,
+  saved: false
 };
 let postgameReplay = {
   active: false,
@@ -14267,7 +14383,7 @@ socket.on("ballIntercepted", data => {
 socket.on("playEnded", data => {
   savePostgameReplayForPlay(data);
   if (data?.reason === "touchdown") {
-    startTouchdownReplay();
+    startTouchdownReplay(data);
   } else {
     touchdownReplayBuffer = [];
     lastTouchdownReplayCaptureAt = 0;
@@ -15211,7 +15327,7 @@ function captureTouchdownReplayFrame() {
   }
 }
 
-function startTouchdownReplay() {
+function startTouchdownReplay(playData = {}) {
   const frames = touchdownReplayBuffer.slice();
   touchdownReplayBuffer = [];
   lastTouchdownReplayCaptureAt = 0;
@@ -15221,9 +15337,14 @@ function startTouchdownReplay() {
   touchdownReplay = {
     active: true,
     frames,
-    startedAt: performance.now()
+    startedAt: performance.now(),
+    metadata: buildFilmRoomTouchdownMetadata(playData),
+    saved: false
   };
 
+  saveTouchdownHighlightButton.disabled = false;
+  saveTouchdownHighlightButton.textContent = "SAVE TO FILM ROOM";
+  saveTouchdownHighlightButton.style.display = "block";
   touchdownReplayOverlay.style.display = "block";
 }
 
@@ -15234,6 +15355,7 @@ function finishTouchdownReplay() {
   touchdownReplay.frames = [];
   touchdownReplay.startedAt = 0;
   touchdownReplayOverlay.style.display = "none";
+  saveTouchdownHighlightButton.style.display = "none";
 }
 
 skipTouchdownReplayButton.addEventListener("click", finishTouchdownReplay);
@@ -16602,7 +16724,7 @@ function coachModeStart() {
     userScore: 0, opponentScore: 0, quarter: 1, timeLeft: 120,
     possession: match.firstPossession || (Math.random() < .5 ? "A" : "B"),
     ballOn: 25, down: 1, toGo: 10, timeouts: 3, timeoutProtectsClock: false,
-    gameOver: false, statLines: {}, log: [], plays: 0,
+    gameOver: false, statLines: {}, log: [], plays: 0, lastTouchdownHighlight: null,
     lineups: { A: userLineup, B: opponentLineup }
   };
   document.getElementById("coachModeMatchup").textContent = `${eventInfo.badge ? `${eventInfo.badge} • ` : ""}${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name} • ${match.competition === "playoff" ? getFranchiseRoundDisplayName(match.roundId, match.roundName) : `WEEK ${match.week}`}`;
@@ -16641,6 +16763,13 @@ function coachModeRender() {
   document.getElementById("coachModeTimeouts").textContent = `TIMEOUTS: ${state.timeouts}`;
   const userOnOffense = state.possession === "A";
   document.getElementById("coachModeCallPlayButton").textContent = userOnOffense ? "CALL PLAY" : "CALL DEFENSE";
+  const saveHighlightButton = document.getElementById("coachModeSaveHighlightButton");
+  if (saveHighlightButton) {
+    const highlight = state.lastTouchdownHighlight;
+    saveHighlightButton.hidden = !highlight;
+    saveHighlightButton.disabled = Boolean(highlight?.saved);
+    saveHighlightButton.textContent = highlight?.saved ? "SAVED TO FILM ROOM ✓" : "SAVE TOUCHDOWN TO FILM ROOM";
+  }
   document.getElementById("coachModeOffensePanel").hidden = !userOnOffense || state.gameOver;
   document.getElementById("coachModeDefensePanel").hidden = userOnOffense || state.gameOver;
   document.getElementById("coachModeCallPlayButton").hidden = state.gameOver || (userOnOffense && state.down === 4);
@@ -16665,10 +16794,25 @@ function coachModeSwitchPossession(reason, spot = null) {
   coachModeLog(reason);
 }
 
-function coachModeAfterTouchdown(side, description) {
+function coachModeAfterTouchdown(side, description, scorer = null) {
   const state = franchiseCoachState;
   if (side === "A") state.userScore += 7;
   else state.opponentScore += 7;
+  const userTeam = coachModeTeam("A");
+  const opponentTeam = coachModeTeam("B");
+  const scoringTeam = side === "A" ? userTeam : opponentTeam;
+  state.lastTouchdownHighlight = {
+    id: `coach-td-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    type: "coach",
+    mode: "Coach Mode",
+    title: `${scorer?.name || scoringTeam?.name || "TEAM"} • TOUCHDOWN`,
+    scorerName: scorer?.name || "Team Touchdown",
+    matchup: `${userTeam?.city || "Your Team"} ${userTeam?.name || ""} vs. ${opponentTeam?.city || "Opponent"} ${opponentTeam?.name || ""}`.trim(),
+    score: `${state.userScore}-${state.opponentScore}`,
+    savedAt: new Date().toISOString(),
+    detail: `${pendingFranchiseMatch?.competition === "playoff" ? (pendingFranchiseMatch.roundName || "Playoffs") : `Season ${pendingFranchiseMatch?.season || activeFranchise?.season || 1} • Week ${pendingFranchiseMatch?.week || "?"}`} • ${coachModeOrdinal(state.quarter)} quarter`,
+    summary: String(description || "A touchdown drive in Coach Mode.")
+  };
   coachModeLog(`${side === "A" ? "YOUR TEAM" : "OPPONENT"} TOUCHDOWN! ${description}`);
   if (state.quarter >= 5 && pendingFranchiseMatch?.competition === "playoff") state.gameOver = true;
   state.possession = side === "A" ? "B" : "A";
@@ -16749,7 +16893,8 @@ function coachModeCompleteSnap(yards, details, statSide = null, receiver = null,
     if (isPass && receiver) coachModeAddStat(offenseSide, receiver, "receivingTouchdowns", 1);
     if (isPass) coachModeAddStat(offenseSide, coachModeRoster(offenseSide).qb, "passingTouchdowns", 1);
     else coachModeAddStat(offenseSide, coachModeRoster(offenseSide).qb, "rushingTouchdowns", 1);
-    coachModeAfterTouchdown(offenseSide, details);
+    const scorer = isPass && receiver ? receiver : coachModeRoster(offenseSide).qb;
+    coachModeAfterTouchdown(offenseSide, details, scorer);
   } else if (state.ballOn <= 0) {
     if (offenseSide === "A") state.opponentScore += 2;
     else state.userScore += 2;
@@ -17283,6 +17428,370 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
   document.getElementById(id)?.addEventListener("change", coachModeSaveGamePlan);
 });
 
+// --------------------------------------------------
+// CROSS-MODE FILM ROOM — saved touchdown highlights
+// --------------------------------------------------
+const FILM_ROOM_STORAGE_KEY = "wrVsCbFilmRoomHighlightsV1";
+const FILM_ROOM_MAX_CLIPS = 30;
+let filmRoomReturnTarget = "modeSelectScreen";
+let filmRoomPlayback = { active:false, paused:false, frames:[], startedAt:0, pausedAt:0, pausedFrame:null, clipId:null };
+let filmRoomPlaybackToken = 0;
+const filmRoomPlayerCanvas = document.getElementById("filmRoomPlayerCanvas");
+const filmRoomPlayerCtx = filmRoomPlayerCanvas.getContext("2d");
+
+function filmRoomReadClips() {
+  try {
+    const raw = localStorage.getItem(FILM_ROOM_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(item => item && item.id && item.mode && item.title) : [];
+  } catch (error) {
+    console.warn("[film room] Could not read saved highlights:", error);
+    return [];
+  }
+}
+
+function filmRoomWriteClips(clips) {
+  let kept = (Array.isArray(clips) ? clips : []).slice(-FILM_ROOM_MAX_CLIPS);
+  // Keep the localStorage payload comfortably below common browser quotas.
+  while (kept.length && JSON.stringify(kept).length > 2600000) kept.shift();
+  if (!kept.length) {
+    try { localStorage.setItem(FILM_ROOM_STORAGE_KEY, "[]"); return true; }
+    catch (error) { return false; }
+  }
+  while (kept.length) {
+    try {
+      localStorage.setItem(FILM_ROOM_STORAGE_KEY, JSON.stringify(kept));
+      return true;
+    } catch (error) {
+      kept.shift();
+    }
+  }
+  try { localStorage.setItem(FILM_ROOM_STORAGE_KEY, "[]"); } catch {}
+  return false;
+}
+
+function filmRoomMakeId(prefix = "highlight") {
+  const unique = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}-${unique}`;
+}
+
+function filmRoomSaveEntry(entry) {
+  if (!entry || !entry.mode || !entry.title) return false;
+  const clips = filmRoomReadClips();
+  const normalized = { ...entry, id: entry.id || filmRoomMakeId(), savedAt: entry.savedAt || new Date().toISOString() };
+  const next = clips.filter(item => item.id !== normalized.id);
+  next.push(normalized);
+  return filmRoomWriteClips(next);
+}
+
+function filmRoomSafeTeamVisual(teamVisual, player) {
+  const source = teamVisual || (pendingFranchiseMatch && typeof getFranchiseTeamForSide === "function" ? getFranchiseTeamForSide(player?.team) : null);
+  if (!source || typeof source !== "object") return null;
+  const keys = ["id", "name", "city", "mark", "color", "secondaryColor", "tertiaryColor", "jerseyStyle", "isCustom"];
+  const result = {};
+  keys.forEach(key => { if (source[key] !== undefined && ["string", "number", "boolean"].includes(typeof source[key])) result[key] = source[key]; });
+  return result;
+}
+
+function filmRoomCompactFrames(sourceFrames) {
+  const playerKeys = ["id", "name", "chatName", "team", "role", "position", "offensiveRole", "isAutomatic", "aiSlot", "jerseyNumber", "appearance", "visualMoving", "visualPhase", "visualReaction", "visualReactionUntil", "visualReactionStartedAt", "visualReactionDuration", "visualCutUntil", "visualCutSide", "visualMoveSpeed", "visualMoveAngle"];
+  return (Array.isArray(sourceFrames) ? sourceFrames : []).map(frame => ({
+    timestamp: Number(frame.timestamp) || Date.now(),
+    players: (Array.isArray(frame.players) ? frame.players : []).map(player => {
+      const saved = {};
+      playerKeys.forEach(key => {
+        const value = player[key];
+        if (value !== undefined) saved[key] = key === "appearance" && value ? { ...value } : value;
+      });
+      saved.careerTeamVisual = filmRoomSafeTeamVisual(player.careerTeamVisual, player);
+      saved.x = Number(player.x) || 0;
+      saved.y = Number(player.y) || 0;
+      return saved;
+    }),
+    ball: frame.ball ? {
+      x: Number(frame.ball.x) || 0,
+      y: Number(frame.ball.y) || 0,
+      startedAt: Number(frame.ball.startedAt) || 0,
+      duration: Number(frame.ball.duration) || 0,
+      arcHeight: Number(frame.ball.arcHeight) || 0,
+      bullet: Boolean(frame.ball.bullet),
+      rotation: Number(frame.ball.rotation) || 0,
+      trail: Array.isArray(frame.ball.trail) ? frame.ball.trail.slice(-6).map(point => ({ x:Number(point.x)||0, y:Number(point.y)||0 })) : []
+    } : null,
+    ballCarrier: frame.ballCarrier || null,
+    lineOfScrimmage: Number(frame.lineOfScrimmage) || 0,
+    midfieldReached: Boolean(frame.midfieldReached),
+    offenseDirection: Number(frame.offenseDirection) === -1 ? -1 : 1,
+    interceptionReturnActive: Boolean(frame.interceptionReturnActive)
+  }));
+}
+
+function buildFilmRoomTouchdownMetadata(playData = {}) {
+  const scorerId = playData.scorerId || playData.playerId || playData.carrierId || playData.spotlight?.id || null;
+  const scorer = players.find(player => String(player.id) === String(scorerId));
+  const scorerName = playData.spotlight?.name || playData.spotlight?.playerName || scorer?.name || scorer?.chatName || "Touchdown Scorer";
+  const scorerTeam = playData.spotlight?.team || scorer?.team || possessionTeam || "A";
+  const isCareer = Boolean(activeFranchise?.playerCareerMode);
+  const mode = isCareer ? "Player Career" : pendingFranchiseMatch ? "Franchise" : (selectedEntryMode === "classic" ? "1 Drive" : "Full Game");
+  const teamA = document.getElementById("teamALabel")?.textContent?.trim() || "TEAM A";
+  const teamB = document.getElementById("teamBLabel")?.textContent?.trim() || "TEAM B";
+  const scoreA = document.getElementById("teamAScore")?.textContent?.trim() || "0";
+  const scoreB = document.getElementById("teamBScore")?.textContent?.trim() || "0";
+  let detail = mode;
+  if (pendingFranchiseMatch) {
+    detail = isCareer
+      ? `Player Career • Season ${pendingFranchiseMatch.season || activeFranchise?.season || 1} • Week ${pendingFranchiseMatch.week || "?"}`
+      : pendingFranchiseMatch.competition === "playoff"
+        ? `Franchise • ${pendingFranchiseMatch.roundName || "Playoffs"}`
+        : `Franchise • Season ${pendingFranchiseMatch.season || activeFranchise?.season || 1} • Week ${pendingFranchiseMatch.week || "?"}`;
+    if (pendingFranchiseMatch.holidayType) detail += ` • ${String(pendingFranchiseMatch.holidayType).toUpperCase()}`;
+  }
+  return {
+    id: filmRoomMakeId("td"), type: "gameplay", mode,
+    title: `${scorerName} • TOUCHDOWN`, scorerName, scorerTeam,
+    matchup: `${teamA} vs. ${teamB}`,
+    score: `${teamA} ${scoreA} – ${teamB} ${scoreB}`,
+    detail, savedAt: new Date().toISOString()
+  };
+}
+
+function filmRoomFormatDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "DATE UNKNOWN";
+  return date.toLocaleString([], { month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit" });
+}
+
+function filmRoomDrawCoachThumbnail(canvasElement, clip) {
+  const context = canvasElement.getContext("2d");
+  context.clearRect(0, 0, canvasElement.width, canvasElement.height);
+  const gradient = context.createLinearGradient(0, 0, canvasElement.width, canvasElement.height);
+  gradient.addColorStop(0, "#26445b"); gradient.addColorStop(1, "#0a1722");
+  context.fillStyle = gradient; context.fillRect(0, 0, canvasElement.width, canvasElement.height);
+  context.strokeStyle = "#b58d47"; context.lineWidth = 4; context.strokeRect(18, 18, canvasElement.width - 36, canvasElement.height - 36);
+  context.fillStyle = "#f0d27d"; context.textAlign = "center"; context.font = "1000 25px Arial";
+  context.fillText("COACH MODE", canvasElement.width / 2, 175);
+  context.fillStyle = "#ffffff"; context.font = "1000 36px Arial";
+  context.fillText("TOUCHDOWN", canvasElement.width / 2, 235);
+  context.fillStyle = "#b9cedb"; context.font = "900 18px Arial";
+  context.fillText(String(clip.matchup || "FRANCHISE GAME").slice(0, 52), canvasElement.width / 2, 285);
+}
+
+function filmRoomRender() {
+  const clips = filmRoomReadClips().sort((a, b) => new Date(b.savedAt || 0) - new Date(a.savedAt || 0));
+  const filter = document.getElementById("filmRoomModeFilter")?.value || "all";
+  const visible = filter === "all" ? clips : clips.filter(clip => clip.mode === filter);
+  const count = document.getElementById("filmRoomClipCount");
+  const grid = document.getElementById("filmRoomClipGrid");
+  const empty = document.getElementById("filmRoomEmptyState");
+  if (count) count.textContent = `${clips.length} SAVED ${clips.length === 1 ? "HIGHLIGHT" : "HIGHLIGHTS"}`;
+  if (empty) {
+    empty.hidden = visible.length > 0;
+    if (filter !== "all" && clips.length && !visible.length) {
+      empty.querySelector("h3").textContent = "NO HIGHLIGHTS FOR THIS MODE YET";
+      empty.querySelector("p").textContent = "Save a touchdown replay in this mode and it will appear here.";
+    } else {
+      empty.querySelector("h3").textContent = "YOUR HIGHLIGHTS WILL LIVE HERE";
+      empty.querySelector("p").innerHTML = 'When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. Your clips from Full Game, 1 Drive, Franchise, Player Career, and Coach Mode will be collected here.';
+    }
+  }
+  if (!grid) return;
+  grid.innerHTML = visible.map(clip => `
+    <article class="filmRoomClipCard" data-film-clip-card="${escapeFranchiseHtml(clip.id)}">
+      <canvas class="filmRoomClipThumb" width="900" height="500" data-film-clip-thumb="${escapeFranchiseHtml(clip.id)}" aria-label="Preview of ${escapeFranchiseHtml(clip.title)}"></canvas>
+      <div class="filmRoomClipContent">
+        <span class="filmRoomModeTag">${escapeFranchiseHtml(clip.mode)}</span>
+        <h3>${escapeFranchiseHtml(clip.title)}</h3>
+        <p>${escapeFranchiseHtml(clip.matchup || "GAME HIGHLIGHT")}</p>
+        ${clip.score ? `<p>${escapeFranchiseHtml(clip.score)}</p>` : ""}
+        ${clip.summary ? `<p>${escapeFranchiseHtml(clip.summary)}</p>` : ""}
+        <div class="filmRoomClipMeta">${escapeFranchiseHtml(clip.detail || "TOUCHDOWN HIGHLIGHT")}<br>SAVED ${escapeFranchiseHtml(filmRoomFormatDate(clip.savedAt))}</div>
+        <div class="filmRoomClipActions"><button type="button" data-film-watch="${escapeFranchiseHtml(clip.id)}">WATCH HIGHLIGHT</button><button type="button" data-film-delete="${escapeFranchiseHtml(clip.id)}" aria-label="Delete ${escapeFranchiseHtml(clip.title)}">DELETE</button></div>
+      </div>
+    </article>`).join("");
+  visible.forEach(clip => {
+    const thumb = grid.querySelector(`[data-film-clip-thumb="${clip.id}"]`);
+    if (!thumb) return;
+    try {
+      if (clip.type === "coach" || !Array.isArray(clip.frames) || clip.frames.length < 2) filmRoomDrawCoachThumbnail(thumb, clip);
+      else drawField(clip.frames[0], thumb.getContext("2d"));
+    } catch (error) {
+      console.warn("[film room] Could not draw clip preview:", error);
+      filmRoomDrawCoachThumbnail(thumb, clip);
+    }
+  });
+}
+
+function filmRoomStopPlayback() {
+  filmRoomPlaybackToken++;
+  filmRoomPlayback = { active:false, paused:false, frames:[], startedAt:0, pausedAt:0, pausedFrame:null, clipId:null };
+  const pause = document.getElementById("filmRoomPauseButton");
+  if (pause) pause.style.display = "none";
+}
+
+function filmRoomPlaybackTick(token) {
+  if (token !== filmRoomPlaybackToken || !filmRoomPlayback.active) return;
+  if (filmRoomPlayback.paused) {
+    if (filmRoomPlayback.pausedFrame) drawField(filmRoomPlayback.pausedFrame, filmRoomPlayerCtx);
+    requestAnimationFrame(() => filmRoomPlaybackTick(token));
+    return;
+  }
+  const frame = getReplayFrame(filmRoomPlayback, performance.now());
+  if (frame) {
+    drawField(frame, filmRoomPlayerCtx);
+    requestAnimationFrame(() => filmRoomPlaybackTick(token));
+    return;
+  }
+  const last = filmRoomPlayback.frames[filmRoomPlayback.frames.length - 1];
+  if (last) drawField(last, filmRoomPlayerCtx);
+  filmRoomPlayback.active = false;
+  const status = document.getElementById("filmRoomPlayerStatus");
+  if (status) status.textContent = "REPLAY COMPLETE • SELECT WATCH HIGHLIGHT TO PLAY AGAIN";
+  const pause = document.getElementById("filmRoomPauseButton");
+  if (pause) pause.style.display = "none";
+}
+
+function filmRoomWatchClip(clipId) {
+  const clip = filmRoomReadClips().find(item => item.id === clipId);
+  if (!clip) return;
+  const panel = document.getElementById("filmRoomPlayerPanel");
+  const title = document.getElementById("filmRoomPlayerTitle");
+  const canvasElement = document.getElementById("filmRoomPlayerCanvas");
+  const coachText = document.getElementById("filmRoomCoachTextPanel");
+  const status = document.getElementById("filmRoomPlayerStatus");
+  const pause = document.getElementById("filmRoomPauseButton");
+  filmRoomStopPlayback();
+  if (panel) panel.hidden = false;
+  if (title) title.textContent = clip.title || "TOUCHDOWN HIGHLIGHT";
+  if (clip.type === "coach" || !Array.isArray(clip.frames) || clip.frames.length < 2) {
+    canvasElement.hidden = true;
+    coachText.hidden = false;
+    coachText.innerHTML = `<strong>${escapeFranchiseHtml(clip.title || "COACH MODE TOUCHDOWN")}</strong><p>${escapeFranchiseHtml(clip.summary || "Touchdown recorded in Coach Mode.")}</p><p>${escapeFranchiseHtml(clip.matchup || "")}<br>${escapeFranchiseHtml(clip.score || "")} • ${escapeFranchiseHtml(clip.detail || "")}</p><small>Coach Mode uses a play-by-play simulator, so this saved item is a written highlight rather than an animated field replay.</small>`;
+    if (status) status.textContent = "COACH MODE PLAY-BY-PLAY HIGHLIGHT";
+    pause.style.display = "none";
+  } else {
+    canvasElement.hidden = false;
+    coachText.hidden = true;
+    filmRoomPlayback = { active:true, paused:false, frames:clip.frames, startedAt:performance.now(), pausedAt:0, pausedFrame:null, clipId:clip.id };
+    const token = ++filmRoomPlaybackToken;
+    if (status) status.textContent = `${clip.mode.toUpperCase()} • ${clip.matchup || "TOUCHDOWN REPLAY"}`;
+    pause.style.display = "inline-block";
+    pause.textContent = "PAUSE";
+    filmRoomPlaybackTick(token);
+  }
+  panel?.scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+function filmRoomOpen(returnTarget = "modeSelectScreen") {
+  filmRoomReturnTarget = returnTarget || "modeSelectScreen";
+  modeSelectScreen.style.display = "none";
+  lobby.style.display = "none";
+  gameScreen.style.display = "none";
+  customizeScreen.style.display = "none";
+  endScreen.style.display = "none";
+  hideFranchiseScreens();
+  document.getElementById("franchiseCoachModeScreen").hidden = true;
+  document.body.classList.remove("franchiseCoachModeActive");
+  if (typeof window.__playerCareerDeactivateOverlay === "function") window.__playerCareerDeactivateOverlay();
+  document.getElementById("filmRoomScreen").style.display = "block";
+  document.body.classList.add("filmRoomActive");
+  filmRoomStopPlayback();
+  document.getElementById("filmRoomPlayerPanel").hidden = true;
+  filmRoomRender();
+  window.scrollTo({ top:0, behavior:"instant" });
+}
+
+function filmRoomClose() {
+  filmRoomStopPlayback();
+  document.getElementById("filmRoomScreen").style.display = "none";
+  document.body.classList.remove("filmRoomActive");
+  const target = filmRoomReturnTarget;
+  if (target === "modeSelectScreen") {
+    showModeSelectScreen();
+  } else if (target.startsWith("playerCareer")) {
+    if (typeof window.__playerCareerShowScreen === "function") window.__playerCareerShowScreen(target);
+    else showModeSelectScreen();
+  } else if (target === "franchiseHubScreen") {
+    franchiseHubScreen.style.display = "block";
+  } else if (target === "franchiseMenuScreen") {
+    showFranchiseMenu();
+  } else {
+    showModeSelectScreen();
+  }
+}
+
+function filmRoomSaveCurrentTouchdown() {
+  if (!touchdownReplay.active || touchdownReplay.saved || !Array.isArray(touchdownReplay.frames) || touchdownReplay.frames.length < 2) return;
+  const metadata = touchdownReplay.metadata || buildFilmRoomTouchdownMetadata({});
+  const clip = { ...metadata, frames:filmRoomCompactFrames(touchdownReplay.frames) };
+  const saved = filmRoomSaveEntry(clip);
+  if (!saved) {
+    saveTouchdownHighlightButton.textContent = "STORAGE FULL";
+    return;
+  }
+  touchdownReplay.saved = true;
+  saveTouchdownHighlightButton.disabled = true;
+  saveTouchdownHighlightButton.textContent = "SAVED TO FILM ROOM ✓";
+}
+
+function filmRoomSaveCoachModeHighlight() {
+  const highlight = franchiseCoachState?.lastTouchdownHighlight;
+  if (!highlight || highlight.saved) return;
+  const saved = filmRoomSaveEntry({ ...highlight, savedAt:new Date().toISOString() });
+  if (saved) {
+    highlight.saved = true;
+    coachModeRender();
+    coachModeSetMessage("Touchdown highlight saved to your Film Room.");
+  } else {
+    coachModeSetMessage("The Film Room could not save this highlight because browser storage is full.");
+  }
+}
+
+saveTouchdownHighlightButton.addEventListener("click", filmRoomSaveCurrentTouchdown);
+document.getElementById("filmRoomModeButton").addEventListener("click", () => filmRoomOpen("modeSelectScreen"));
+document.getElementById("filmRoomBackButton").addEventListener("click", filmRoomClose);
+document.getElementById("filmRoomModeFilter").addEventListener("change", filmRoomRender);
+document.getElementById("filmRoomClipGrid").addEventListener("click", event => {
+  const watch = event.target.closest("[data-film-watch]");
+  if (watch) { filmRoomWatchClip(watch.dataset.filmWatch); return; }
+  const remove = event.target.closest("[data-film-delete]");
+  if (remove) {
+    const id = remove.dataset.filmDelete;
+    filmRoomWriteClips(filmRoomReadClips().filter(item => item.id !== id));
+    if (filmRoomPlayback.clipId === id) {
+      filmRoomStopPlayback();
+      document.getElementById("filmRoomPlayerPanel").hidden = true;
+    }
+    filmRoomRender();
+  }
+});
+document.getElementById("filmRoomPauseButton").addEventListener("click", () => {
+  if (!filmRoomPlayback.active) return;
+  if (!filmRoomPlayback.paused) {
+    filmRoomPlayback.paused = true;
+    filmRoomPlayback.pausedAt = performance.now();
+    filmRoomPlayback.pausedFrame = getReplayFrame(filmRoomPlayback, filmRoomPlayback.pausedAt);
+    if (filmRoomPlayback.pausedFrame) drawField(filmRoomPlayback.pausedFrame, filmRoomPlayerCtx);
+    document.getElementById("filmRoomPauseButton").textContent = "RESUME";
+  } else {
+    filmRoomPlayback.startedAt += performance.now() - filmRoomPlayback.pausedAt;
+    filmRoomPlayback.paused = false;
+    filmRoomPlayback.pausedAt = 0;
+    filmRoomPlayback.pausedFrame = null;
+    document.getElementById("filmRoomPauseButton").textContent = "PAUSE";
+  }
+});
+document.getElementById("filmRoomStopButton").addEventListener("click", () => {
+  filmRoomStopPlayback();
+  document.getElementById("filmRoomPlayerPanel").hidden = true;
+});
+document.getElementById("playerCareerMenuFilmRoomButton").addEventListener("click", () => filmRoomOpen("playerCareerMenuScreen"));
+document.getElementById("playerCareerHubFilmRoomButton").addEventListener("click", () => filmRoomOpen("playerCareerHubScreen"));
+document.getElementById("franchiseMenuFilmRoomButton").addEventListener("click", () => filmRoomOpen("franchiseMenuScreen"));
+document.getElementById("franchiseHubFilmRoomButton").addEventListener("click", () => filmRoomOpen("franchiseHubScreen"));
+document.getElementById("coachModeSaveHighlightButton").addEventListener("click", filmRoomSaveCoachModeHighlight);
+window.__wrvscbOpenFilmRoom = filmRoomOpen;
+
+
 </script>
 
 <script>
@@ -17478,6 +17987,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
     document.documentElement.classList.remove("playerCareerOverlayActive");
   }
   window.__playerCareerDeactivateOverlay = () => hideCareerScreens();
+  window.__playerCareerShowScreen = showCareerScreen;
   window.__playerCareerResetActiveFranchise = () => {
     return Boolean(window.__wrvscbCareerBridge?.resetActiveFranchise?.());
   };
