@@ -4588,7 +4588,9 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
       ? Math.abs(Math.sin(animationPhase * 2.2)) * 3.2 * s
       : reaction === "tackle"
         ? 2.0 * s
-        : reaction === "catch" || reaction === "intercept"
+        : reaction === "block"
+          ? Math.abs(Math.sin(reactionProgress * Math.PI)) * 1.1 * s
+          : reaction === "catch" || reaction === "intercept"
           ? Math.sin(reactionProgress * Math.PI) * 1.3 * s
           : Math.sin(animationPhase) * 0.35 * s;
 
@@ -4682,7 +4684,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
   const legSwing = isMoving
     ? Math.sin(animationPhase) * (lateralShuffle ? 0.22 : strideAmount)
     : 0;
-  const tackleLegAngle = reaction === "tackle" ? 0.22 : 0;
+  const tackleLegAngle = reaction === "tackle" ? 0.22 : reaction === "block" ? 0.34 : 0;
   const releaseDip = reaction === "release" ? Math.sin(reactionProgress * Math.PI) * 0.16 : 0;
   const cutPlant = cutActive ? cutSide * 0.24 : 0;
   const celebrateLegSwing = reaction === "celebrate"
@@ -4730,6 +4732,10 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
     const easedWhip = whip * whip * (3 - 2 * whip);
     rightArmAngle = -2.25 + easedWhip * 3.05;
     leftArmAngle = -0.8 + easedWhip * 0.42;
+  } else if (reaction === "block") {
+    const brace = Math.sin(reactionProgress * Math.PI);
+    leftArmAngle = -1.15 - brace * 0.32;
+    rightArmAngle = 1.15 + brace * 0.32;
   } else if (reaction === "catch" || reaction === "intercept") {
     // Reach for the ball, bring both hands together, then tuck it in.
     const reach = Math.min(1, reactionProgress / 0.46);
@@ -13750,6 +13756,18 @@ socket.on("ballCaught", data => {
     : "CATCH!";
 });
 
+socket.on("passBrokenUp", data => {
+  ball = null;
+  landingMarker = null;
+  aimMarker = null;
+  if (data?.defenderId) triggerPlayerReaction(data.defenderId, "catch", 700);
+  gameStatus.textContent = "PASS BROKEN UP!";
+});
+
+socket.on("blockEngaged", data => {
+  if (data?.blockerId) triggerPlayerReaction(data.blockerId, "block", 620);
+});
+
 socket.on("ballIntercepted", data => {
   ball = null;
   landingMarker = null;
@@ -16282,13 +16300,25 @@ function coachModeOpponentOffenseRead(state) {
 function coachModeResolveRun(offenseSide, playId, userCall = false) {
   const state = franchiseCoachState;
   const offense = coachModeRoster(offenseSide);
+  const defense = coachModeRoster(offenseSide === "A" ? "B" : "A");
   const defenseCall = userCall ? "balanced" : (document.getElementById("coachModeDefenseCall")?.value || "cover2");
   const plan = activeFranchise.coachGamePlan || {};
   const qb = offense.qb;
   const qbSpeed = coachModeRating(qb, "speed", 75);
   const qbAwareness = coachModeRating(qb, "awareness", 78);
+  const receiverBlocks = (offense.wrs || []).map(player =>
+    (coachModeRating(player, "release", 76) * 0.58 + coachModeRating(player, "routeRunning", 76) * 0.42)
+  );
+  const perimeterBlocking = receiverBlocks.length
+    ? receiverBlocks.reduce((sum, value) => sum + value, 0) / receiverBlocks.length
+    : 72;
+  const defensiveRunFit = defense.cbs.length
+    ? defense.cbs.reduce((sum, player) => sum + (coachModeRating(player, "coverage", 76) * 0.45 + coachModeRating(player, "reaction", 76) * 0.55), 0) / defense.cbs.length
+    : 76;
+  const blockingEdge = coachModeClamp((perimeterBlocking - defensiveRunFit) * 0.045, -1.3, 1.4);
   let yards = playId === "outside" ? coachModeRandomInt(0, 11) : playId === "draw" ? coachModeRandomInt(2, 9) : coachModeRandomInt(1, 9);
   yards += Math.round((qbSpeed - 78) * .055 + (qbAwareness - 78) * .025);
+  yards += blockingEdge * (playId === "outside" ? 1.15 : 0.82);
   if (offenseSide === "A" && plan.offense === "run") yards += 1;
   if (offenseSide === "A" && plan.offense === "pass") yards -= 1;
   if (offenseSide === "A" && plan.offense === "aggressive") yards += 1;
@@ -16317,7 +16347,12 @@ function coachModeResolveRun(offenseSide, playId, userCall = false) {
     return;
   }
   coachModeAddStat(offenseSide, qb, "rushingYards", yards);
-  coachModeCompleteSnap(yards, `${playId === "outside" ? "Outside Run" : playId === "draw" ? "QB Draw" : "Inside Zone"}`, offenseSide, null, false, state.ballOn + yards >= 100);
+  const blockingNote = blockingEdge >= 0.8
+    ? " The receivers create a clean lane with their blocks."
+    : blockingEdge <= -0.8
+      ? " The defense sheds the perimeter blocks quickly."
+      : " The blocking is fairly even at the point of attack.";
+  coachModeCompleteSnap(yards, `${playId === "outside" ? "Outside Run" : playId === "draw" ? "QB Draw" : "Inside Zone"}.${blockingNote}`, offenseSide, null, false, state.ballOn + yards >= 100);
 }
 
 function coachModeResolvePass(offenseSide, playId, userCall = false) {
@@ -16345,12 +16380,25 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
   const catchRating = coachModeRating(receiver, "catching", 78);
   const routeRating = coachModeRating(receiver, "routeRunning", 78);
   const coverage = coachModeRating(corner, "coverage", 78);
+  const ballSkills = coachModeRating(corner, "ballSkills", coverage);
+  const reaction = coachModeRating(corner, "reaction", coverage);
+  const receiverProtection = offense.wrs.length
+    ? offense.wrs.reduce((sum, player) => sum + coachModeRating(player, "release", 76), 0) / offense.wrs.length
+    : 72;
+  const protectionRating = receiverProtection * 0.55 + coachModeRating(qb, "awareness", 78) * 0.45;
   let completionChance = .585 + (qbAccuracy - 78) * .0032 + (catchRating - 78) * .0018 + (routeRating - 78) * .0016 - (coverage - 78) * .0022;
   completionChance += COACH_ROUTE_BONUS[route] || 0;
   if (playId === "quick") completionChance += .055;
   if (playId === "playaction") completionChance += .025;
   if (playId === "deep") completionChance -= .085;
   if (playId === "screen") completionChance += .08;
+  const pressureChance = coachModeClamp(
+    0.095 + (cover === "blitz" ? 0.105 : 0) + (playId === "deep" ? 0.045 : 0) + (playId === "playaction" ? 0.025 : 0) - (protectionRating - 78) * 0.0022,
+    0.045,
+    0.29
+  );
+  const pressured = Math.random() < pressureChance;
+  if (pressured) completionChance -= 0.065;
   const scoutingOffense = coachModeScoutingFocus(state, "offense");
   const scoutingDefense = coachModeScoutingFocus(state, "defense");
   if (offenseSide === "A") {
@@ -16396,7 +16444,8 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
     }
   }
   completionChance = coachModeClamp(completionChance, .31, .84);
-  let intChance = .022 + (coverage - 78) * .00055 + (cover === "blitz" ? .012 : 0) + (route === "go" || route === "post" ? .01 : 0);
+  let intChance = .018 + (ballSkills - 78) * .00048 + (reaction - 78) * .00028 + (cover === "blitz" ? .012 : 0) + (route === "go" || route === "post" ? .01 : 0);
+  if (pressured) intChance += .006;
   if (offenseSide === "B" && scoutingDefense === "pressure-qb") intChance += .012;
   if (offenseSide === "B" && scoutingDefense === "bracket-wr1") intChance += .006;
   intChance = coachModeClamp(intChance, .012, .095);
@@ -16406,7 +16455,7 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
     return;
   }
   if (Math.random() > completionChance || !receiver) {
-    coachModeLog(`${playId === "deep" ? "Deep Shot" : playId === "screen" ? "Screen Pass" : playId === "playaction" ? "Play Action" : "Quick Pass"} • INCOMPLETE. ${state.down}${state.down === 1 ? "ST" : state.down === 2 ? "ND" : state.down === 3 ? "RD" : "TH"} DOWN.`);
+    coachModeLog(`${playId === "deep" ? "Deep Shot" : playId === "screen" ? "Screen Pass" : playId === "playaction" ? "Play Action" : "Quick Pass"} • ${pressured ? "PRESSURE DISRUPTS THE THROW. " : ""}INCOMPLETE. ${state.down}${state.down === 1 ? "ST" : state.down === 2 ? "ND" : state.down === 3 ? "RD" : "TH"} DOWN.`);
     state.down++;
     if (state.down > 4) coachModeSwitchPossession("TURNOVER ON DOWNS • THE DEFENSE TAKES OVER.");
     state.plays++;
@@ -16415,13 +16464,35 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
     if (state.gameOver) coachModeFinishReady();
     return;
   }
+
+  const contestChance = coachModeClamp(
+    0.07 + (coverage - 75) * 0.0032 + (cover === "man" ? 0.07 : 0) + (cover === "blitz" ? 0.035 : 0) + (route === "go" || route === "post" ? 0.035 : 0),
+    0.04,
+    0.31
+  );
+  const receiverCatchWin = coachModeClamp(
+    0.52 + (catchRating - ballSkills) * 0.004 + (routeRating - coverage) * 0.0016,
+    0.34,
+    0.70
+  );
+  if (corner && Math.random() < contestChance && Math.random() > receiverCatchWin) {
+    coachModeLog(`${corner.name} gets a hand on the ball. PASS BROKEN UP${pressured ? " after the rush affected the timing" : ""}.`);
+    state.down++;
+    if (state.down > 4) coachModeSwitchPossession("TURNOVER ON DOWNS • THE DEFENSE TAKES OVER.");
+    state.plays++;
+    coachModeClockAfterPlay();
+    coachModeRender();
+    if (state.gameOver) coachModeFinishReady();
+    return;
+  }
+
   const range = COACH_ROUTE_YARDS[route] || [6,14];
   let yards = coachModeRandomInt(range[0], range[1]);
   yards += Math.round((coachModeRating(receiver, "speed", 78) - 78) * .045);
   if (playId === "deep") yards += 3;
   if (playId === "screen") yards = Math.min(12, yards);
   if (playId === "playaction") yards += 2;
-  const detail = `${receiver.name} catches the ${COACH_ROUTE_LABELS[route] || "route"}`;
+  const detail = `${receiver.name} catches the ${COACH_ROUTE_LABELS[route] || "route"}${pressured ? " with pressure closing in" : ""}`;
   coachModeAddStat(offenseSide, qb, "passingYards", yards);
   coachModeCompleteSnap(yards, detail, offenseSide, receiver, true, state.ballOn + yards >= 100);
 }
@@ -17708,6 +17779,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       playerCareerMode:true,
       careerPlayerPosition:save.player.position,
       careerPlayerName:save.player.name,
+      careerPlayerRatings: { ...(save.player.ratings || {}) },
       careerTeamName:save.player.teamName,
       careerOpponentName:game.opponent,
       careerHome:Boolean(game.home),
