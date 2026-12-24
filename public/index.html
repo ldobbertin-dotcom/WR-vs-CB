@@ -11127,6 +11127,33 @@ franchisePregamePreviousButton.addEventListener("click", () => moveFranchisePreg
 franchisePregameNextButton.addEventListener("click", () => moveFranchisePregameTalkingPoint(1));
 skipFranchisePregameButton.addEventListener("click", finishFranchisePregameBroadcast);
 
+function buildFranchiseAdaptiveProfile(save = activeFranchise) {
+  const history = Array.isArray(save?.coachTendencyHistory) ? save.coachTendencyHistory.slice(-3) : [];
+  const flatten = key => history.flatMap(item => Array.isArray(item?.[key]) ? item[key] : []);
+  const summarize = values => {
+    if (!values.length) return { tendency: "", rate: 0, total: 0 };
+    const counts = values.reduce((map, value) => {
+      const key = String(value || "");
+      if (key) map[key] = (map[key] || 0) + 1;
+      return map;
+    }, {});
+    const [tendency, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || ["", 0];
+    return { tendency, rate: Number((count / values.length).toFixed(3)), total: values.length };
+  };
+  const offense = summarize(flatten("offense"));
+  const defense = summarize(flatten("defense"));
+  const routes = summarize(flatten("routes"));
+  return {
+    offenseTendency: offense.tendency,
+    offenseRate: offense.rate,
+    defenseTendency: defense.tendency,
+    defenseRate: defense.rate,
+    routeTendency: routes.tendency,
+    routeRate: routes.rate,
+    gamesScouted: history.length
+  };
+}
+
 function launchPendingFranchiseGameRoom() {
   if (!activeFranchise || !pendingFranchiseMatch) return;
   const match = pendingFranchiseMatch;
@@ -11188,7 +11215,8 @@ function launchPendingFranchiseGameRoom() {
     franchiseWeather: match.weather,
     franchiseWeek: match.week,
     franchiseFlipField: Boolean(match.fieldFlip),
-    franchiseFirstPossession: match.firstPossession || "A"
+    franchiseFirstPossession: match.firstPossession || "A",
+    franchiseAdaptiveProfile: buildFranchiseAdaptiveProfile(activeFranchise)
   };
 
   socket.emit("createRoom", settings, response => {
@@ -15953,6 +15981,10 @@ function coachModeStart() {
   franchiseCoachState = {
     userTeamId: userTeam.id, opponentId: opponent.id, isHome: Boolean(match.isHome),
     scoutingPlan: getFranchiseScoutingPlanForGame(activeFranchise, match.season, match.week, match.opponentId),
+    adaptationProfile: buildFranchiseAdaptiveProfile(activeFranchise),
+    callHistory: { offense: [], defense: [], routes: [] },
+    gameCallHistory: { offense: [], defense: [], routes: [] },
+    adaptationNotices: {},
     halftimeApplied: false,
     userScore: 0, opponentScore: 0, quarter: 1, timeLeft: 120,
     possession: match.firstPossession || (Math.random() < .5 ? "A" : "B"),
@@ -16162,6 +16194,91 @@ function coachModeScoutingFocus(state, side) {
   return state?.halftimeApplied && halftime && halftime !== "same" ? halftime : (plan[baseKey] || "balanced");
 }
 
+function coachModePlayFamily(playId) {
+  if (["inside", "outside", "draw"].includes(playId)) return "run";
+  if (playId === "deep") return "deep";
+  if (playId === "screen") return "screen";
+  if (playId === "playaction") return "playaction";
+  return "quick";
+}
+
+function coachModeRememberTendency(side, value) {
+  const state = franchiseCoachState;
+  if (!state) return 0;
+  if (!state.callHistory) state.callHistory = { offense: [], defense: [], routes: [] };
+  const list = state.callHistory[side] || (state.callHistory[side] = []);
+  const normalized = String(value || "balanced");
+  list.push(normalized);
+  if (list.length > 8) list.splice(0, list.length - 8);
+  if (!state.gameCallHistory) state.gameCallHistory = { offense: [], defense: [], routes: [] };
+  if (!Array.isArray(state.gameCallHistory[side])) state.gameCallHistory[side] = [];
+  state.gameCallHistory[side].push(normalized);
+  const count = coachModeRecentCount(list, String(value || "balanced"));
+  const noticeKey = `${side}:${value}`;
+  if (count === 3 && !state.adaptationNotices?.[noticeKey]) {
+    if (!state.adaptationNotices) state.adaptationNotices = {};
+    state.adaptationNotices[noticeKey] = true;
+    if (side === "offense") coachModeLog(`THE OPPOSING DEFENSE IS STARTING TO KEY ON YOUR ${String(value).toUpperCase()} CALLS. MIX IN A DIFFERENT LOOK.`);
+    else if (side === "routes") coachModeLog(`THE OPPOSING DEFENSE IS STARTING TO ANTICIPATE YOUR ${String(value).toUpperCase()} ROUTE. MIX IN A DIFFERENT CONCEPT.`);
+    else coachModeLog(`THE OPPOSING OFFENSE HAS NOTICED YOUR ${String(value).toUpperCase()} TENDENCY AND MAY COUNTER IT.`);
+  }
+  return count;
+}
+
+function coachModeRecentCount(list, value, limit = 5) {
+  return (Array.isArray(list) ? list.slice(-limit) : []).filter(item => item === value).length;
+}
+
+function coachModeMostRepeated(list, limit = 5) {
+  const recent = Array.isArray(list) ? list.slice(-limit) : [];
+  if (!recent.length) return { value: "", count: 0, rate: 0 };
+  const counts = recent.reduce((map, value) => {
+    map[value] = (map[value] || 0) + 1;
+    return map;
+  }, {});
+  const [value, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || ["", 0];
+  return { value, count, rate: count / recent.length };
+}
+
+function coachModeVarietyCount(list, limit = 4) {
+  return new Set(Array.isArray(list) ? list.slice(-limit) : []).size;
+}
+
+function coachModeSaveTendencyHistory() {
+  const state = franchiseCoachState;
+  if (!state || !activeFranchise) return;
+  if (!Array.isArray(activeFranchise.coachTendencyHistory)) activeFranchise.coachTendencyHistory = [];
+  activeFranchise.coachTendencyHistory.push({
+    season: Number(pendingFranchiseMatch?.season || activeFranchise.season) || 1,
+    week: Number(pendingFranchiseMatch?.week) || getFranchiseCurrentWeek(activeFranchise),
+    offense: (state.gameCallHistory?.offense || state.callHistory?.offense || []).slice(-30),
+    defense: (state.gameCallHistory?.defense || state.callHistory?.defense || []).slice(-30),
+    routes: (state.gameCallHistory?.routes || state.callHistory?.routes || []).slice(-24),
+    recordedAt: new Date().toISOString()
+  });
+  activeFranchise.coachTendencyHistory = activeFranchise.coachTendencyHistory.slice(-12);
+}
+
+function coachModeOpponentDefenseRead(state) {
+  const current = coachModeMostRepeated(state?.callHistory?.offense, 5);
+  const pregame = state?.adaptationProfile || {};
+  if (current.count >= 3) return current;
+  if (pregame.offenseTendency && Number(pregame.offenseRate) >= 0.38) {
+    return { value: pregame.offenseTendency, count: 3, rate: Number(pregame.offenseRate) || 0.4, pregame: true };
+  }
+  return current;
+}
+
+function coachModeOpponentOffenseRead(state) {
+  const current = coachModeMostRepeated(state?.callHistory?.defense, 5);
+  const pregame = state?.adaptationProfile || {};
+  if (current.count >= 3) return current;
+  if (pregame.defenseTendency && Number(pregame.defenseRate) >= 0.38) {
+    return { value: pregame.defenseTendency, count: 3, rate: Number(pregame.defenseRate) || 0.4, pregame: true };
+  }
+  return current;
+}
+
 function coachModeResolveRun(offenseSide, playId, userCall = false) {
   const state = franchiseCoachState;
   const offense = coachModeRoster(offenseSide);
@@ -16183,6 +16300,16 @@ function coachModeResolveRun(offenseSide, playId, userCall = false) {
   if (offenseSide === "A" && scoutingOffense === "attack-deep") yards -= .5;
   if (offenseSide === "B" && scoutingDefense === "stop-run") yards -= 1.5;
   if (offenseSide === "B" && scoutingDefense === "contain-qb" && playId === "draw") yards -= 1;
+  if (offenseSide === "A") {
+    const repeatedRun = coachModeRecentCount(state.callHistory?.offense, "run");
+    if (repeatedRun >= 3) yards -= Math.min(2, (repeatedRun - 2) * 0.8);
+    const read = coachModeOpponentDefenseRead(state);
+    if (read.value === "run" && Number(read.rate) >= 0.38) yards -= 0.7;
+  } else {
+    const defensiveRead = coachModeOpponentOffenseRead(state);
+    if (defensiveRead.value === "runstop" && defensiveRead.count >= 3) yards += 1.2;
+    if (defensiveRead.value === "blitz" && defensiveRead.count >= 3) yards += 0.5;
+  }
   yards = coachModeClamp(Math.round(yards), -4, 18);
   const fumbleChance = .012 + (defenseCall === "blitz" ? .006 : 0);
   if (Math.random() < fumbleChance) {
@@ -16205,7 +16332,14 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
     ? (receiver && offense.wrs[0]?.id === receiver.id ? document.getElementById("coachModeRouteOne").value : document.getElementById("coachModeRouteTwo").value)
     : ["slant","go","curl","out","post","cross"][Math.floor(Math.random() * 6)];
   const route = playId === "deep" ? "go" : playId === "screen" ? "drag" : selectedRoute;
-  const cover = offenseSide === "B" ? document.getElementById("coachModeDefenseCall").value : ["cover2","cover3","man","blitz","runstop"][Math.floor(Math.random() * 5)];
+  let cover = offenseSide === "B" ? document.getElementById("coachModeDefenseCall").value : ["cover2","cover3","man","blitz","runstop"][Math.floor(Math.random() * 5)];
+  if (offenseSide === "A") {
+    const read = coachModeOpponentDefenseRead(state);
+    if (read.count >= 3 || Number(read.rate) >= 0.42) {
+      if (read.value === "deep" || read.value === "playaction") cover = "cover3";
+      else if (read.value === "quick" || read.value === "screen") cover = "man";
+    }
+  }
   const corner = defense.cbs.length ? defense.cbs[Math.floor(Math.random() * defense.cbs.length)] : null;
   const qbAccuracy = coachModeRating(qb, "accuracy", 78);
   const catchRating = coachModeRating(receiver, "catching", 78);
@@ -16241,6 +16375,25 @@ function coachModeResolvePass(offenseSide, playId, userCall = false) {
     if (scoutingDefense === "bracket-wr1") completionChance -= .04;
     if (scoutingDefense === "contain-qb") completionChance -= .025;
     if (scoutingDefense === "pressure-qb") completionChance -= .03;
+  }
+  if (offenseSide === "A") {
+    const family = coachModePlayFamily(playId);
+    const repeatedPlay = coachModeRecentCount(state.callHistory?.offense, family);
+    const repeatedRoute = coachModeRecentCount(state.callHistory?.routes, route);
+    if (repeatedPlay >= 3) completionChance -= Math.min(.075, (repeatedPlay - 2) * .025);
+    if (repeatedRoute >= 3) completionChance -= Math.min(.045, (repeatedRoute - 2) * .018);
+    if (coachModeVarietyCount(state.callHistory?.offense, 4) >= 3) completionChance += .012;
+    const read = coachModeOpponentDefenseRead(state);
+    if (read.value === family && (read.count >= 3 || Number(read.rate) >= .42)) completionChance -= .018;
+  } else {
+    const read = coachModeOpponentOffenseRead(state);
+    if (read.count >= 3) {
+      if (read.value === "blitz" && ["quick", "screen", "playaction"].includes(playId)) completionChance += .055;
+      if (read.value === "cover2" && ["deep", "playaction"].includes(playId)) completionChance += .045;
+      if (read.value === "cover3" && ["quick", "screen"].includes(playId)) completionChance += .045;
+      if (read.value === "man" && ["quick", "playaction"].includes(playId)) completionChance += .025;
+      if (read.value === "runstop" && ["deep", "playaction"].includes(playId)) completionChance += .04;
+    }
   }
   completionChance = coachModeClamp(completionChance, .31, .84);
   let intChance = .022 + (coverage - 78) * .00055 + (cover === "blitz" ? .012 : 0) + (route === "go" || route === "post" ? .01 : 0);
@@ -16324,15 +16477,32 @@ function coachModeCallPlay(forceGo = false) {
   }
   if (state.possession === "A") {
     const playId = document.getElementById("coachModeOffensePlay").value;
-    if (["inside","outside","draw"].includes(playId)) coachModeResolveRun("A", playId, true);
+    coachModeRememberTendency("offense", coachModePlayFamily(playId));
+    if (!["inside", "outside", "draw"].includes(playId)) {
+      const selectedReceiver = coachModeRoster("A").wrs.find(player => player.id === document.getElementById("coachModeTarget").value) || coachModeRoster("A").wrs[0];
+      const routeValue = selectedReceiver && coachModeRoster("A").wrs[0]?.id === selectedReceiver.id
+        ? document.getElementById("coachModeRouteOne").value
+        : document.getElementById("coachModeRouteTwo").value;
+      if (routeValue) coachModeRememberTendency("routes", routeValue);
+    }
+    if (["inside", "outside", "draw"].includes(playId)) coachModeResolveRun("A", playId, true);
     else coachModeResolvePass("A", playId, true);
   } else {
     const defenseCall = document.getElementById("coachModeDefenseCall").value;
-    const plan = activeFranchise.coachGamePlan || {};
-    const runRate = .37;
+    coachModeRememberTendency("defense", defenseCall);
+    const read = coachModeOpponentOffenseRead(state);
+    let runRate = .37;
+    let passType = Math.random() < .28 ? "deep" : "quick";
+    if (read.count >= 3) {
+      if (read.value === "blitz") { runRate = .22; passType = Math.random() < .72 ? "screen" : "quick"; }
+      else if (read.value === "cover2") { runRate = .28; passType = Math.random() < .58 ? "deep" : "playaction"; }
+      else if (read.value === "cover3") { runRate = .30; passType = Math.random() < .72 ? "quick" : "screen"; }
+      else if (read.value === "man") { runRate = .31; passType = Math.random() < .58 ? "playaction" : "quick"; }
+      else if (read.value === "runstop") { runRate = .18; passType = Math.random() < .6 ? "deep" : "playaction"; }
+    }
     const chooseRun = Math.random() < runRate;
     if (chooseRun) coachModeResolveRun("B", defenseCall === "runstop" ? "inside" : (Math.random() < .5 ? "inside" : "outside"), false);
-    else coachModeResolvePass("B", Math.random() < .28 ? "deep" : "quick", false);
+    else coachModeResolvePass("B", passType, false);
   }
 }
 
@@ -16361,6 +16531,7 @@ function coachModeFinishReady() {
 function coachModeFinalizeGame() {
   if (!franchiseCoachState?.gameOver || !pendingFranchiseMatch || !activeFranchise) return;
   const state = franchiseCoachState;
+  coachModeSaveTendencyHistory();
   const statLines = Object.values(state.statLines);
   const saved = recordFranchiseMatchResult({
     teamAScore: state.userScore,
@@ -17478,6 +17649,42 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       : nextGame?`You were drafted by the ${p.teamName}. Your next game is ${nextGame.home?"at home":"on the road"} against the ${nextGame.opponent}. Play the game to record your stats and result.`:`Welcome to the ${p.teamName}.`;
     writeSave();
   }
+  function buildCareerDynamicAdaptationProfile() {
+    const player = save?.player;
+    const career = ensureCareerData();
+    const recent = (career.history || []).filter(item => item && item.playerStats && !item.type).slice(-3);
+    const average = key => recent.length
+      ? recent.reduce((sum, item) => sum + (Number(item.playerStats?.[key]) || 0), 0) / recent.length
+      : 0;
+    const position = String(player?.position || "WR").toUpperCase();
+    const passYards = average("passingYards");
+    const passTD = average("passingTouchdowns");
+    const catches = average("catches");
+    const receivingYards = average("receivingYards");
+    const tackles = average("tackles");
+    const interceptions = average("defensiveInterceptions");
+    let level = 0;
+    if (position === "QB") {
+      if (passYards >= 220 || passTD >= 2) level = 1;
+      if (passYards >= 270 || passTD >= 2.5) level = 2;
+      if (passYards >= 315 || passTD >= 3) level = 3;
+    } else if (position === "WR") {
+      if (receivingYards >= 65 || catches >= 5) level = 1;
+      if (receivingYards >= 90 || catches >= 7) level = 2;
+      if (receivingYards >= 120 || catches >= 9) level = 3;
+    } else {
+      if (tackles >= 4 || interceptions >= .4) level = 1;
+      if (tackles >= 6 || interceptions >= .7) level = 2;
+      if (tackles >= 8 || interceptions >= 1) level = 3;
+    }
+    return {
+      position, level, sampleGames: recent.length,
+      avgPassingYards: Math.round(passYards), avgPassingTD: Number(passTD.toFixed(1)),
+      avgCatches: Number(catches.toFixed(1)), avgReceivingYards: Math.round(receivingYards),
+      avgTackles: Number(tackles.toFixed(1)), avgDefensiveInterceptions: Number(interceptions.toFixed(1))
+    };
+  }
+
   function startCareerWeekGame() {
     if(!save)return;
     const season=ensureCareerData().currentSeason,game=currentCareerGame();
@@ -17507,6 +17714,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       careerWeek:game.week,
       careerSeason:season.number,
       careerFlipField:Math.random()<0.5,
+      careerAdaptation:buildCareerDynamicAdaptationProfile(),
       careerAppearance:typeof window.__wrvscbCareerAppearance==="function"?window.__wrvscbCareerAppearance():{}
     };
     window.__wrvscbCareerCreateRoom(settings,result=>{
