@@ -4420,6 +4420,7 @@ let humanOffenseCount = 0;
 
 let ball = null;
 let ballCarrier = null;
+let deflectionVisual = null;
 let interceptionPopupTimer = null;
 let touchdownCelebrationTimer = null;
 let interceptionPopupActive = false;
@@ -4585,6 +4586,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
     : 0;
   const cutActive = visualNow < (player.visualCutUntil || 0);
   const cutSide = Number(player.visualCutSide) || 1;
+  const runIntensity = Math.max(0.35, Math.min(1.35, Number(player.visualMoveSpeed) || 0.8));
   const roleName = String(player.position || player.role || player.offensiveRole || "").toLowerCase();
   const isReceiver = roleName === "wr" || roleName.includes("receiver");
   const isCornerback = roleName === "cb" || roleName.includes("corner");
@@ -4607,8 +4609,15 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
 
   // Keep the character upright at all times. Only the arms and legs
   // rotate at their joints, so running never turns the whole body sideways.
+  let bodyTilt = cutActive ? cutSide * 0.10 : 0;
+  if (reaction === "tackle") bodyTilt += Math.sin(reactionProgress * Math.PI) * 0.48;
+  if (reaction === "dive-tackle") bodyTilt += 0.18 + reactionProgress * 0.78;
+  if (reaction === "dive-catch") bodyTilt -= Math.sin(reactionProgress * Math.PI) * 0.82;
+  if (reaction === "stumble") bodyTilt += Math.sin(reactionProgress * Math.PI * 4) * 0.22;
+
   drawCtx.save();
   drawCtx.translate(x, y);
+  drawCtx.rotate(bodyTilt);
   x = 0;
   y = bob;
 
@@ -4690,8 +4699,10 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
   const lateralShuffle = isCornerback &&
     Math.abs(Number(player.visualMoveY) || 0) > Math.abs(Number(player.visualMoveX) || 0) * 0.72;
   const legSwing = isMoving
-    ? Math.sin(animationPhase) * (lateralShuffle ? 0.22 : strideAmount)
-    : 0;
+    ? Math.sin(animationPhase) * (lateralShuffle ? 0.22 : strideAmount) * runIntensity
+    : reaction === "dive-tackle" || reaction === "dive-catch"
+      ? Math.sin(reactionProgress * Math.PI * 2) * 0.20
+      : 0;
   const tackleLegAngle = reaction === "tackle" ? 0.22 : reaction === "block" ? 0.34 : 0;
   const releaseDip = reaction === "release" ? Math.sin(reactionProgress * Math.PI) * 0.16 : 0;
   const cutPlant = cutActive ? cutSide * 0.24 : 0;
@@ -4721,7 +4732,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
   // Arms now have distinct football actions instead of one generic run loop.
   const armPower = isReceiver ? 0.57 : isCornerback ? 0.38 : 0.46;
   const armSwing = isMoving
-    ? Math.sin(animationPhase + Math.PI) * (lateralShuffle ? 0.22 : armPower)
+    ? Math.sin(animationPhase + Math.PI) * (lateralShuffle ? 0.22 : armPower) * runIntensity
     : Math.sin(animationPhase * 0.65) * 0.035;
 
   let leftArmAngle = armSwing;
@@ -4744,12 +4755,34 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
     const brace = Math.sin(reactionProgress * Math.PI);
     leftArmAngle = -1.15 - brace * 0.32;
     rightArmAngle = 1.15 + brace * 0.32;
-  } else if (reaction === "catch" || reaction === "intercept") {
+  } else if (reaction === "catch" || reaction === "intercept" || reaction === "body-catch") {
     // Reach for the ball, bring both hands together, then tuck it in.
     const reach = Math.min(1, reactionProgress / 0.46);
     const tuck = Math.max(0, (reactionProgress - 0.46) / 0.54);
     leftArmAngle = -1.95 + reach * 0.82 + tuck * 0.60;
     rightArmAngle = 1.95 - reach * 0.82 - tuck * 0.60;
+  } else if (reaction === "high-point") {
+    const lift = Math.sin(Math.min(1, reactionProgress / 0.68) * Math.PI / 2);
+    leftArmAngle = -2.65 + lift * 0.30;
+    rightArmAngle = 2.65 - lift * 0.30;
+  } else if (reaction === "dive-catch") {
+    leftArmAngle = -2.35;
+    rightArmAngle = 2.35;
+  } else if (reaction === "sideline-catch") {
+    const reach = Math.sin(reactionProgress * Math.PI);
+    leftArmAngle = -1.8 - reach * 0.38;
+    rightArmAngle = 1.35 + reach * 0.28;
+  } else if (reaction === "swat" || reaction === "tip") {
+    const reach = Math.sin(reactionProgress * Math.PI);
+    leftArmAngle = -2.55 - reach * 0.25;
+    rightArmAngle = reaction === "tip" ? 1.55 : 2.15;
+  } else if (reaction === "dive-tackle") {
+    leftArmAngle = -1.8;
+    rightArmAngle = 1.8;
+  } else if (reaction === "stumble") {
+    const wobble = Math.sin(reactionProgress * Math.PI * 4) * 0.38;
+    leftArmAngle = -0.9 + wobble;
+    rightArmAngle = 0.9 - wobble;
   } else if (reaction === "celebrate") {
     const cheerSwing = Math.sin(animationPhase * 2.4) * 0.42;
     leftArmAngle = -2.55 + cheerSwing;
@@ -12334,6 +12367,11 @@ function resetMovementTracking() {
   lastSentX = null;
   lastSentY = null;
   lastMoveSent = 0;
+  const me = getMyPlayer();
+  if (me) {
+    me._inputVelocityX = 0;
+    me._inputVelocityY = 0;
+  }
 }
 
 function showResultPopup(message, duration = 1600, freezeMovement = false) {
@@ -13787,6 +13825,7 @@ socket.on("playStarted", data => {
   touchdownReplayBuffer = [];
   lastTouchdownReplayCaptureAt = 0;
   routePreview = null;
+  deflectionVisual = null;
   interceptionReturnActive = false;
 
   hideFieldGoalUI();
@@ -13829,7 +13868,11 @@ socket.on("playerMoved", data => {
   }
 
   if (player.id === socket.id) {
-    if (!hasMovementInput()) {
+    const hasMomentum = Math.hypot(
+      Number(player._inputVelocityX) || 0,
+      Number(player._inputVelocityY) || 0
+    ) > 1.2;
+    if (!hasMovementInput() && !hasMomentum) {
       player.x = data.x;
       player.y = data.y;
       player.targetX = data.x;
@@ -13863,12 +13906,18 @@ socket.on("passThrown", data => {
   ball = {
     x: data.startX,
     y: data.startY,
+    startX: data.startX,
+    startY: data.startY,
     targetX: data.targetX,
     targetY: data.targetY,
     startedAt: Date.now(),
-    duration: data.flightTime,
-    bullet: Boolean(data.bullet)
+    duration: Math.max(240, Number(data.flightTime) || 1200),
+    arcHeight: Math.max(3, Number(data.arcHeight) || (data.bullet ? 5 : 15)),
+    bullet: Boolean(data.bullet),
+    trail: [],
+    rotation: 0
   };
+  deflectionVisual = null;
 
   landingMarker = {
     x: data.targetX,
@@ -13884,6 +13933,11 @@ socket.on("passThrown", data => {
 
 socket.on("ballPosition", data => {
   if (ball && playStarted && !playEnded) {
+    if (Number.isFinite(ball.x) && Number.isFinite(ball.y)) {
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 6) ball.trail.shift();
+      ball.rotation = Math.atan2(Number(data.y) - ball.y, Number(data.x) - ball.x);
+    }
     ball.x = data.x;
     ball.y = data.y;
   }
@@ -13894,23 +13948,49 @@ socket.on("ballCaught", data => {
   landingMarker = null;
   ballCarrier = data.receiverId;
 
-  triggerPlayerReaction(data.receiverId, "catch", 850);
+  const catchReaction = data.catchStyle === "dive"
+    ? "dive-catch"
+    : data.catchStyle === "high-point"
+      ? "high-point"
+      : data.catchStyle === "body-catch"
+        ? "body-catch"
+        : data.catchStyle === "sideline"
+          ? "sideline-catch"
+          : "catch";
+  triggerPlayerReaction(data.receiverId, catchReaction, catchReaction === "dive-catch" ? 1050 : 850);
 
   gameStatus.textContent = data.contested
     ? "CONTESTED CATCH!"
-    : "CATCH!";
+    : data.catchStyle === "dive"
+      ? "DIVING CATCH!"
+      : data.catchStyle === "high-point"
+        ? "HIGH-POINT CATCH!"
+        : "CATCH!";
 });
 
 socket.on("passBrokenUp", data => {
   ball = null;
   landingMarker = null;
   aimMarker = null;
-  if (data?.defenderId) triggerPlayerReaction(data.defenderId, "catch", 700);
+  if (data?.defenderId) {
+    triggerPlayerReaction(data.defenderId, data.deflectionType === "tip" ? "tip" : "swat", 760);
+  }
+  if (Number.isFinite(Number(data?.x)) && Number.isFinite(Number(data?.y))) {
+    deflectionVisual = {
+      x: Number(data.x),
+      y: Number(data.y),
+      startedAt: Date.now(),
+      duration: 520,
+      driftX: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 16),
+      driftY: (Math.random() < 0.5 ? -1 : 1) * (8 + Math.random() * 10)
+    };
+  }
   gameStatus.textContent = "PASS BROKEN UP!";
 });
 
 socket.on("blockEngaged", data => {
   if (data?.blockerId) triggerPlayerReaction(data.blockerId, "block", 620);
+  if (data?.defenderId) triggerPlayerReaction(data.defenderId, "stumble", 460);
 });
 
 socket.on("ballIntercepted", data => {
@@ -13945,7 +14025,7 @@ socket.on("playEnded", data => {
       endedCarrierId;
 
     if (tackledPlayerId) {
-      triggerPlayerReaction(tackledPlayerId, "tackle", 700);
+      triggerPlayerReaction(tackledPlayerId, "tackle", 760);
     } else if (data.reason === "sack") {
       const quarterback = players.find(p =>
         p.team === possessionTeam && p.role === "qb"
@@ -13954,6 +14034,10 @@ socket.on("playEnded", data => {
         triggerPlayerReaction(quarterback.id, "tackle", 700);
       }
     }
+  }
+
+  if ((data.reason === "tackled" || data.reason === "touchdown") && data.tacklerId) {
+    triggerPlayerReaction(data.tacklerId, "dive-tackle", 820);
   }
 
   playStarted = false;
@@ -14583,84 +14667,88 @@ function moveMyPlayer(deltaMs) {
 
   const isInterceptionReturner =
     interceptionReturnActive && me.id === ballCarrier;
-
   const isNormalPostCatchCornerback =
     !interceptionReturnActive && myRole === "cb" && Boolean(ballCarrier);
 
-  // During an interception return, the returner gets the speed bonus,
-  // while the former offense's CBs chase at normal speed.
   const currentSpeed =
     isInterceptionReturner || isNormalPostCatchCornerback
       ? cornerbackAfterCatchSpeed
       : speed;
 
-  let dx = 0;
-  let dy = 0;
+  let inputX = 0;
+  let inputY = 0;
+  if (keys["arrowup"] || keys["w"]) inputY -= 1;
+  if (keys["arrowdown"] || keys["s"]) inputY += 1;
+  if (keys["arrowleft"] || keys["a"]) inputX -= 1;
+  if (keys["arrowright"] || keys["d"]) inputX += 1;
 
-  if (keys["arrowup"] || keys["w"]) dy -= 1;
-  if (keys["arrowdown"] || keys["s"]) dy += 1;
-  if (keys["arrowleft"] || keys["a"]) dx -= 1;
-  if (keys["arrowright"] || keys["d"]) dx += 1;
+  const hasInput = inputX !== 0 || inputY !== 0;
+  if (hasInput) {
+    const inputLength = Math.hypot(inputX, inputY) || 1;
+    inputX /= inputLength;
+    inputY /= inputLength;
+  }
 
-  if (!dx && !dy) return;
-
-  const length = Math.hypot(dx, dy);
-
-  const elapsed = Math.min(
-    Math.max(deltaMs || 0, 0),
-    100
+  const elapsedMs = Math.min(Math.max(Number(deltaMs) || 0, 0), 50);
+  if (elapsedMs <= 0) return;
+  const elapsedSeconds = elapsedMs / 1000;
+  const playerSpeedMultiplier = Math.max(
+    0.88,
+    Math.min(1.08, Number(me.speedMultiplier) || 1)
   );
+  // The original top speed is preserved; acceleration and braking now take
+  // a short, readable moment instead of making every direction change instant.
+  const topSpeed = currentSpeed * 20 * playerSpeedMultiplier;
+  const targetVX = hasInput ? inputX * topSpeed : 0;
+  const targetVY = hasInput ? inputY * topSpeed : 0;
+  let velocityX = Number(me._inputVelocityX) || 0;
+  let velocityY = Number(me._inputVelocityY) || 0;
 
-  const playerSpeedMultiplier = Math.max(0.88, Math.min(1.04, Number(me.speedMultiplier) || 1));
-  const frameSpeed =
-    currentSpeed * playerSpeedMultiplier * (elapsed / 50);
+  const responseSeconds = hasInput ? 0.105 : 0.082;
+  const blend = 1 - Math.exp(-elapsedSeconds / responseSeconds);
+  velocityX += (targetVX - velocityX) * blend;
+  velocityY += (targetVY - velocityY) * blend;
 
-  dx = (dx / length) * frameSpeed;
-  dy = (dy / length) * frameSpeed;
+  if (!hasInput && Math.hypot(velocityX, velocityY) < 2.2) {
+    velocityX = 0;
+    velocityY = 0;
+  }
 
-  let newX = me.x + dx;
-
-  const newY = Math.max(
-    20,
-    Math.min(480, me.y + dy)
-  );
+  let newX = me.x + velocityX * elapsedSeconds;
+  let newY = me.y + velocityY * elapsedSeconds;
 
   if (myRole === "qb") {
     if (offenseDirection === 1) {
-      newX = Math.min(
-        newX,
-        lineOfScrimmage - QB_LINE_GAP
-      );
+      const maxQBX = lineOfScrimmage - QB_LINE_GAP;
+      if (newX > maxQBX) velocityX = 0;
+      newX = Math.min(newX, maxQBX);
     } else {
-      newX = Math.max(
-        newX,
-        lineOfScrimmage + QB_LINE_GAP
-      );
+      const minQBX = lineOfScrimmage + QB_LINE_GAP;
+      if (newX < minQBX) velocityX = 0;
+      newX = Math.max(newX, minQBX);
     }
   }
 
-  me.x = Math.max(
-    FIELD_MIN_X,
-    Math.min(FIELD_MAX_X, newX)
-  );
+  if (newX <= FIELD_MIN_X || newX >= FIELD_MAX_X) velocityX = 0;
+  if (newY <= 20 || newY >= 480) velocityY = 0;
 
-  me.y = newY;
+  me.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, newX));
+  me.y = Math.max(20, Math.min(480, newY));
+  me._inputVelocityX = velocityX;
+  me._inputVelocityY = velocityY;
 
   const now = Date.now();
-
-  if (now - lastMoveSent >= 40) {
+  const moved = Math.hypot(velocityX, velocityY) > 1.2 || hasInput;
+  if (moved && now - lastMoveSent >= 40) {
     lastMoveSent = now;
-
     lastSentX = me.x;
     lastSentY = me.y;
-
     socket.volatile.emit("playerMove", {
       x: me.x,
       y: me.y
     });
   }
 }
-
 function updatePlayerAnimations(deltaMs) {
   const elapsed = Math.min(Math.max(deltaMs || 0, 0), 50);
   const now = Date.now();
@@ -14676,6 +14764,7 @@ function updatePlayerAnimations(deltaMs) {
       player.visualMoving = false;
       player.visualMoveX = 0;
       player.visualMoveY = 0;
+      player.visualMoveSpeed = 0;
       player.visualMoveAngle = null;
       continue;
     }
@@ -14709,14 +14798,17 @@ function updatePlayerAnimations(deltaMs) {
       player.visualMoveAngle = nextAngle;
       player.visualMoveX = moveX;
       player.visualMoveY = moveY;
+      const measuredSpeed = distance / Math.max(0.001, elapsed / 1000);
+      player.visualMoveSpeed = Math.max(0.35, Math.min(1.35, measuredSpeed / 145));
       const roleName = String(player.position || player.role || player.offensiveRole || "").toLowerCase();
       const phaseRate = roleName === "wr" || roleName.includes("receiver") ? 0.014 :
         roleName === "cb" || roleName.includes("corner") ? 0.011 : 0.012;
-      player.visualPhase = ((Number(player.visualPhase) || 0) + elapsed * phaseRate) % (Math.PI * 2);
+      player.visualPhase = ((Number(player.visualPhase) || 0) + elapsed * phaseRate * (0.62 + player.visualMoveSpeed * 0.48)) % (Math.PI * 2);
     } else {
       // Keep a very small idle loop so players do not look like frozen cutouts.
       player.visualMoveX = 0;
       player.visualMoveY = 0;
+      player.visualMoveSpeed = 0;
       const activeReaction = now < (player.visualReactionUntil || 0);
       const idleRate = activeReaction ? 0.017 : 0.0028;
       player.visualPhase = ((Number(player.visualPhase) || 0) + elapsed * idleRate) % (Math.PI * 2);
@@ -14893,6 +14985,52 @@ function isPlayerCareerCameraEnabled() {
     (typeof activeFranchise !== "undefined" && activeFranchise?.playerCareerMode) ||
     window.__playerCareerMatch
   );
+}
+
+function drawFootballGlyph(drawCtx, x, y, options = {}) {
+  const scale = Math.max(0.55, Math.min(1.6, Number(options.scale) || 1));
+  const rotation = Number(options.rotation) || 0;
+  const alpha = Math.max(0, Math.min(1, Number(options.alpha ?? 1)));
+  const shadowAlpha = Math.max(0, Math.min(0.5, Number(options.shadowAlpha ?? 0.28)));
+
+  drawCtx.save();
+  drawCtx.globalAlpha *= alpha;
+  if (options.shadow !== false) {
+    drawCtx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+    drawCtx.beginPath();
+    drawCtx.ellipse(x + 3 * scale, y + 5 * scale, 10 * scale, 5.2 * scale, 0, 0, Math.PI * 2);
+    drawCtx.fill();
+  }
+
+  drawCtx.translate(x, y);
+  drawCtx.rotate(rotation);
+  drawCtx.fillStyle = "#8b4513";
+  drawCtx.strokeStyle = "#48230e";
+  drawCtx.lineWidth = 1.2 * scale;
+  drawCtx.beginPath();
+  drawCtx.ellipse(0, 0, 10.5 * scale, 6.6 * scale, 0, 0, Math.PI * 2);
+  drawCtx.fill();
+  drawCtx.stroke();
+
+  drawCtx.strokeStyle = "rgba(255,245,224,.92)";
+  drawCtx.lineWidth = 1.15 * scale;
+  drawCtx.beginPath();
+  drawCtx.moveTo(-7.1 * scale, -3.7 * scale);
+  drawCtx.lineTo(-7.1 * scale, 3.7 * scale);
+  drawCtx.moveTo(7.1 * scale, -3.7 * scale);
+  drawCtx.lineTo(7.1 * scale, 3.7 * scale);
+  drawCtx.stroke();
+
+  drawCtx.lineWidth = 0.95 * scale;
+  drawCtx.beginPath();
+  drawCtx.moveTo(-2.7 * scale, 0);
+  drawCtx.lineTo(2.7 * scale, 0);
+  for (let lace = -2; lace <= 2; lace++) {
+    drawCtx.moveTo(lace * 1.05 * scale, -1.65 * scale);
+    drawCtx.lineTo(lace * 1.05 * scale, 1.65 * scale);
+  }
+  drawCtx.stroke();
+  drawCtx.restore();
 }
 
 function drawField(replayFrame = null, drawingContext = ctx) {
@@ -15168,21 +15306,54 @@ function drawField(replayFrame = null, drawingContext = ctx) {
   }
 
   if (renderBall && (replayFrame || (playStarted && !playEnded))) {
-    ctx.fillStyle = "#8b4513";
+    const flightProgress = renderBall.startedAt && renderBall.duration
+      ? Math.max(0, Math.min(1, (renderTime - renderBall.startedAt) / renderBall.duration))
+      : 0.5;
+    const airtime = Math.sin(Math.PI * flightProgress) * (Number(renderBall.arcHeight) || 0);
+    const flightAge = renderBall.startedAt ? Math.max(0, renderTime - renderBall.startedAt) : 0;
+    const spinRate = renderBall.bullet ? 0.017 : 0.012;
+    const footballRotation = (Number(renderBall.rotation) || 0) + flightAge * spinRate;
+    const trail = Array.isArray(renderBall.trail) ? renderBall.trail : [];
 
-    ctx.beginPath();
+    trail.forEach((point, index) => {
+      const strength = (index + 1) / Math.max(1, trail.length);
+      drawFootballGlyph(ctx, point.x, point.y, {
+        scale: 0.62 + strength * 0.20,
+        rotation: footballRotation,
+        alpha: 0.05 + strength * 0.15,
+        shadow: false
+      });
+    });
 
-    ctx.ellipse(
+    drawFootballGlyph(
+      ctx,
       renderBall.x,
-      renderBall.y,
-      10,
-      6,
-      0,
-      0,
-      Math.PI * 2
+      renderBall.y - airtime * 0.035,
+      {
+        scale: (renderBall.bullet ? 0.96 : 1.02) + airtime * 0.012,
+        rotation: footballRotation,
+        alpha: 1,
+        shadowAlpha: Math.max(0.10, 0.30 - airtime * 0.009)
+      }
     );
+  }
 
-    ctx.fill();
+  if (!replayFrame && deflectionVisual) {
+    const deflectionProgress = Math.max(0, Math.min(1,
+      (renderTime - deflectionVisual.startedAt) / deflectionVisual.duration
+    ));
+    if (deflectionProgress < 1) {
+      const bounce = Math.abs(Math.sin(deflectionProgress * Math.PI * 2.2));
+      const deflectX = deflectionVisual.x + deflectionVisual.driftX * deflectionProgress;
+      const deflectY = deflectionVisual.y + deflectionVisual.driftY * deflectionProgress - bounce * 15;
+      drawFootballGlyph(ctx, deflectX, deflectY, {
+        scale: 1 - deflectionProgress * 0.22,
+        rotation: deflectionProgress * 8,
+        alpha: 1 - deflectionProgress * 0.72
+      });
+    } else {
+      deflectionVisual = null;
+    }
   }
 
   if (renderBallCarrier && (replayFrame || (playStarted && !playEnded))) {
