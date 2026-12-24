@@ -11415,10 +11415,10 @@ function simulateCurrentFranchiseWeekNow(gameId = null) {
   const userBaseScore = userIsHome ? rawHomeAdjusted : rawAwayAdjusted;
   const opponentBaseScore = userIsHome ? rawAwayAdjusted : rawHomeAdjusted;
   const scoutingScoreBoost = Math.round(scoutingEdge);
-  const userScore = Math.max(0, Math.min(45, userBaseScore + scoutingScoreBoost));
-  const opponentScore = Math.max(0, Math.min(45, opponentBaseScore - Math.round(scoutingScoreBoost * .45)));
-  const homeScore = userIsHome ? userScore : opponentScore;
-  const awayScore = userIsHome ? opponentScore : userScore;
+  const adjustedUserScore = Math.max(0, Math.min(45, userBaseScore + scoutingScoreBoost));
+  const adjustedOpponentScore = Math.max(0, Math.min(45, opponentBaseScore - Math.round(scoutingScoreBoost * .45)));
+  const homeScore = userIsHome ? adjustedUserScore : adjustedOpponentScore;
+  const awayScore = userIsHome ? adjustedOpponentScore : adjustedUserScore;
   // Regular-season ties are allowed, matching the standings rules.
   game.homeScore = homeScore;
   game.awayScore = awayScore;
