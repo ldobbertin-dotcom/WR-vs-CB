@@ -1068,6 +1068,93 @@ button:disabled {
 #gameScreen.franchise-afternoon #franchiseGameRibbon { color:#402b30; background:linear-gradient(90deg,#f6d8af,#e6a06f,#f8d9a8); border-color:#d99c69; }
 #gameScreen.franchise-night #franchiseGameRibbon { color:#d8edff; background:linear-gradient(90deg,#030a13,#17375b,#030a13); border-color:#5ea9e8; box-shadow:0 0 15px #4d9ddd33; }
 
+
+/* Special game-day presentation: postseason, championship, and holiday slates. */
+#franchiseGameRibbon[data-event-label]::before {
+  content: attr(data-event-label);
+  display: block;
+  margin: 0 0 5px;
+  font-size: 10px;
+  font-weight: 1000;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+}
+#gameScreen.event-playoff #franchiseGameRibbon { color:#fff2c9; border-color:#c59a43; background:linear-gradient(90deg,#07182c,#18395c,#07182c); box-shadow:0 0 20px rgba(210,171,84,.18); }
+#gameScreen.event-superbowl #franchiseGameRibbon { color:#fff4c9; border:2px solid #e2bd63; background:linear-gradient(90deg,#080b13,#65501f 48%,#080b13); box-shadow:0 0 28px rgba(242,203,111,.35); }
+#gameScreen.event-thanksgiving #franchiseGameRibbon { color:#fff0d9; border-color:#bd7942; background:linear-gradient(90deg,#3b2015,#8d4b24,#3b2015); }
+#gameScreen.event-christmas #franchiseGameRibbon { color:#fff5d9; border-color:#c49a4a; background:linear-gradient(90deg,#123b2d,#8d2635,#123b2d); box-shadow:0 0 18px rgba(193,66,75,.23); }
+#gameScreen.event-playoff .scoreTeam { border-color:#c8a45b; box-shadow:0 0 10px rgba(230,190,99,.12); }
+#gameScreen.event-superbowl .scoreTeam { border:2px solid #e5c46c; box-shadow:0 0 15px rgba(238,204,111,.24); }
+#gameScreen.event-superbowl #quarterInfo { color:#ffe29a; text-shadow:0 0 12px rgba(255,216,125,.55); }
+#gameScreen.event-thanksgiving .scoreTeam { border-color:#bd7942; }
+#gameScreen.event-christmas .scoreTeam { border-color:#c45b62; }
+#gameScreen.event-thanksgiving #quarterInfo { color:#ffc681; }
+#gameScreen.event-christmas #quarterInfo { color:#f4d987; }
+#pregameIntroOverlay .introEventBadge {
+  position:absolute; z-index:9; top:12%; left:50%; transform:translateX(-50%);
+  display:none; width:max-content; max-width:90vw; padding:8px 15px;
+  border:1px solid rgba(255,220,145,.65); border-radius:999px;
+  color:#fff0bd; background:rgba(5,12,22,.72); box-shadow:0 0 22px rgba(239,191,87,.24);
+  font-size:clamp(9px,1.4vw,12px); font-weight:1000; letter-spacing:2.5px; text-align:center;
+}
+#pregameIntroOverlay.event-playoff .introEventBadge,
+#pregameIntroOverlay.event-superbowl .introEventBadge,
+#pregameIntroOverlay.event-thanksgiving .introEventBadge,
+#pregameIntroOverlay.event-christmas .introEventBadge { display:block; }
+#pregameIntroOverlay.event-playoff .introBackdrop { background:radial-gradient(ellipse at 50% 35%,#31516c 0%,#0c2038 45%,#020711 82%); }
+#pregameIntroOverlay.event-playoff .introBackdrop::before { background:repeating-linear-gradient(112deg,transparent 0 12%,rgba(238,199,113,.16) 13%,transparent 16% 28%); animation:introStadiumSweep 3.8s linear infinite; }
+#pregameIntroOverlay.event-playoff .introEventBadge { border-color:#d2ad5e; background:linear-gradient(90deg,#101e30,#725526,#101e30); }
+#pregameIntroOverlay.event-superbowl .introBackdrop { background:radial-gradient(ellipse at 50% 34%,#74602e 0%,#182640 38%,#030711 78%); }
+#pregameIntroOverlay.event-superbowl .introBackdrop::before { background:repeating-linear-gradient(108deg,transparent 0 9%,rgba(255,226,145,.24) 10%,transparent 13% 23%); animation:introStadiumSweep 2.8s linear infinite; }
+#pregameIntroOverlay.event-superbowl .introBackdrop::after { background:radial-gradient(ellipse at 50% 40%,transparent 0%,rgba(0,0,0,.24) 55%,rgba(0,0,0,.76) 100%); }
+#pregameIntroOverlay.event-superbowl .introEventBadge { border:1px solid #f3d98b; color:#fff4cb; background:linear-gradient(90deg,#14131a,#9b762c,#14131a); box-shadow:0 0 30px rgba(248,208,105,.46); }
+#pregameIntroOverlay.event-thanksgiving .introBackdrop { background:radial-gradient(ellipse at 50% 34%,#b86c3a 0%,#542d25 42%,#090d16 82%); }
+#pregameIntroOverlay.event-thanksgiving .introBackdrop::before { background:repeating-linear-gradient(112deg,transparent 0 13%,rgba(255,191,111,.2) 14%,transparent 17% 28%); }
+#pregameIntroOverlay.event-thanksgiving .introEventBadge { border-color:#e2a76b; color:#ffe8c9; background:linear-gradient(90deg,#582b1b,#9b562b,#582b1b); }
+#pregameIntroOverlay.event-thanksgiving .introWeatherOverlay::before { content:"🍂     🍁       🍂       🍁      🍂"; position:absolute; inset:-20px 0 auto; color:#f4ae6a; font-size:clamp(24px,4vw,42px); letter-spacing:3vw; opacity:.72; white-space:nowrap; animation:holidayLeavesFall 9s linear infinite; }
+#pregameIntroOverlay.event-christmas .introBackdrop { background:radial-gradient(ellipse at 50% 34%,#25644b 0%,#123426 42%,#061018 82%); }
+#pregameIntroOverlay.event-christmas .introBackdrop::before { background:repeating-linear-gradient(112deg,transparent 0 12%,rgba(241,208,123,.14) 13%,transparent 16% 27%); animation:introStadiumSweep 4s linear infinite; }
+#pregameIntroOverlay.event-christmas .introEventBadge { border-color:#dfc16d; color:#fff2cb; background:linear-gradient(90deg,#792b37,#174a34,#792b37); }
+#pregameIntroOverlay.event-christmas .introWeatherOverlay::before { content:"✦     ❄      ✧      ❄      ✦      ❄"; position:absolute; inset:-8px 0 auto; color:#fff4d1; font-size:clamp(22px,3.5vw,38px); letter-spacing:2.5vw; opacity:.72; white-space:nowrap; animation:holidayTwinkle 3.5s ease-in-out infinite alternate; }
+#pregameIntroOverlay.event-thanksgiving #introTeamTitle,
+#pregameIntroOverlay.event-christmas #introTeamTitle,
+#pregameIntroOverlay.event-playoff #introTeamTitle,
+#pregameIntroOverlay.event-superbowl #introTeamTitle { top:20%; }
+#stadiumShell.event-playoff { border-color:#b99550; box-shadow:0 0 28px rgba(206,172,99,.22),inset 0 0 0 5px #17202a; }
+#stadiumShell.event-superbowl { border:3px solid #e4c26d; box-shadow:0 0 36px rgba(242,204,105,.34),inset 0 0 0 5px #17202a; }
+#stadiumShell.event-thanksgiving { border-color:#b36b3d; box-shadow:0 0 25px rgba(198,116,58,.22),inset 0 0 0 5px #17202a; }
+#stadiumShell.event-christmas { border-color:#b65b61; box-shadow:0 0 26px rgba(183,63,75,.25),inset 0 0 0 5px #17202a; }
+#stadiumShell.event-thanksgiving::before,
+#stadiumShell.event-thanksgiving::after { background:radial-gradient(circle,#ffd49a 0 2px,transparent 3px) 0 0/18px 13px,linear-gradient(90deg,#61351f,#a85e2d,#61351f); border-color:#d18a4e; }
+#stadiumShell.event-christmas::before,
+#stadiumShell.event-christmas::after { background:radial-gradient(circle,#ffe7a4 0 2px,transparent 3px) 0 0/17px 13px,radial-gradient(circle,#ef6871 0 2px,transparent 3px) 8px 6px/19px 13px,linear-gradient(90deg,#174733,#8c2634,#174733); border-color:#d5b75f; }
+#stadiumShell.event-thanksgiving:not(.rain):not(.snow) .weatherOverlay::before {
+  content:"🍂       🍁          🍂       🍁         🍂"; position:absolute; top:-24px; left:0; width:100%;
+  color:#f0ad70; font-size:clamp(22px,3vw,34px); letter-spacing:2vw; white-space:nowrap; opacity:.78;
+  animation:stadiumHolidayLeaves 8s linear infinite;
+}
+#stadiumShell.event-christmas:not(.rain):not(.snow) .weatherOverlay {
+  background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 1.5px,transparent 2.6px),radial-gradient(circle,rgba(255,232,174,.8) 0 1.5px,transparent 2.5px);
+  background-size:61px 73px,97px 89px; animation:stadiumSnow 6s linear infinite; opacity:.65;
+}
+#stadiumShell.event-playoff::before, #stadiumShell.event-playoff::after { border-color:#c6a45f; box-shadow:0 0 12px rgba(230,194,114,.35); }
+#stadiumShell.event-superbowl::before, #stadiumShell.event-superbowl::after { border-color:#f3d789; box-shadow:0 0 18px rgba(255,218,128,.58); }
+@keyframes stadiumHolidayLeaves { from { transform:translateY(-10px) translateX(-4%); } to { transform:translateY(55px) translateX(4%); } }
+#endScreen.event-playoff { background:radial-gradient(ellipse at 50% 12%,rgba(32,73,111,.96),rgba(0,0,0,.94) 65%); }
+#endScreen.event-superbowl { background:radial-gradient(ellipse at 50% 10%,rgba(126,94,37,.88),rgba(15,17,24,.96) 42%,rgba(0,0,0,.98) 78%); }
+#endScreen.event-thanksgiving { background:radial-gradient(ellipse at 50% 10%,rgba(112,58,30,.8),rgba(0,0,0,.95) 66%); }
+#endScreen.event-christmas { background:radial-gradient(ellipse at 50% 10%,rgba(29,92,63,.82),rgba(0,0,0,.96) 66%); }
+#endScreen.event-playoff::before,
+#endScreen.event-superbowl::before,
+#endScreen.event-thanksgiving::before,
+#endScreen.event-christmas::before { position:relative; display:block; margin:4px auto 0; color:#ffe4a1; font-size:clamp(18px,3vw,30px); font-weight:1000; letter-spacing:3px; text-align:center; text-shadow:0 0 20px rgba(255,220,145,.55); pointer-events:none; }
+#endScreen.event-playoff::before { content:"POSTSEASON • WIN OR GO HOME"; }
+#endScreen.event-superbowl::before { content:"🏆  SUPER BOWL  🏆"; color:#ffe7a1; text-shadow:0 0 28px rgba(255,213,104,.75); }
+#endScreen.event-thanksgiving::before { content:"THANKSGIVING SHOWDOWN"; color:#ffd1a0; }
+#endScreen.event-christmas::before { content:"✦  CHRISTMAS CLASSIC  ✦"; color:#ffe9ba; }
+@keyframes holidayLeavesFall { from { transform:translateY(-12vh) translateX(-2vw) rotate(-5deg); } to { transform:translateY(110vh) translateX(5vw) rotate(18deg); } }
+@keyframes holidayTwinkle { from { opacity:.3; transform:translateY(-3px); } to { opacity:.9; transform:translateY(8px); } }
+
 .scoreTeam {
   min-width: 0;
   display: flex;
@@ -1894,6 +1981,12 @@ button:disabled {
   border-radius: 8px;
   background: #102130;
 }
+.franchiseWeekCard.holiday-thanksgiving { border-color:#a9683d; background:linear-gradient(145deg,rgba(91,49,27,.68),rgba(12,28,42,.96)); }
+.franchiseWeekCard.holiday-christmas { border-color:#a73f4a; background:linear-gradient(145deg,rgba(24,76,54,.72),rgba(12,28,42,.96)); }
+.franchiseWeekHolidayTag { display:inline-flex; align-items:center; width:max-content; margin:4px 0 0; padding:3px 6px; border-radius:4px; color:#fff1d7; background:#87512f; font-size:8px; font-weight:1000; letter-spacing:.8px; }
+.franchiseWeekCard.holiday-christmas .franchiseWeekHolidayTag { color:#fff1d7; background:#8a2e3a; }
+.franchiseWeekOpponent .franchiseWeekHolidayTag { color:#fff1d7; background:#87512f; font-size:8px; font-weight:1000; letter-spacing:.8px; }
+.franchiseWeekCard.holiday-christmas .franchiseWeekOpponent .franchiseWeekHolidayTag { color:#fff1d7; background:#8a2e3a; }
 .franchiseWeekCard.current {
   border-color: #eac765;
   box-shadow: inset 0 0 0 1px #eac76555;
@@ -2432,6 +2525,11 @@ button:disabled {
 .playerCareerSeasonSummary { margin-bottom:12px; color:#c7d6e1; font-size:12px; line-height:1.5; }
 .playerCareerSchedule { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
 .playerCareerWeek { min-width:0; padding:9px; border:1px solid #435d70; border-radius:7px; background:#0c1d2b; color:#e8f0f6; }
+.playerCareerWeek.holiday-thanksgiving { border-color:#b97843; background:linear-gradient(145deg,#3b2518,#0c1d2b 72%); }
+.playerCareerWeek.holiday-christmas { border-color:#b94d4d; background:linear-gradient(145deg,#183b30,#0c1d2b 72%); }
+.careerHolidayTag { display:inline-block; margin:5px 0 0; padding:3px 6px; border-radius:4px; font-size:8px; font-weight:1000; letter-spacing:.7px; }
+.holiday-thanksgiving .careerHolidayTag { color:#ffe0b0; background:#8b4d26; }
+.holiday-christmas .careerHolidayTag { color:#fff0c6; background:#8e2935; }
 .playerCareerWeek.current { border:2px solid #f2d06b; background:linear-gradient(135deg,#443719,#172a3b); }
 .playerCareerWeek.played { border-color:#386a55; background:#10291f; }
 .playerCareerWeek strong { display:block; color:#f2d06b; font-size:10px; letter-spacing:.5px; }
@@ -2663,6 +2761,17 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .franchiseCoachModeScreen { position:fixed; inset:0; z-index:10050; overflow-y:auto; padding:18px; background:radial-gradient(circle at 50% 0%,#24445c 0,#0a1722 54%,#061019 100%); color:#edf5fb; }
 .franchiseCoachModeScreen[hidden] { display:none !important; }
 .coachModeShell { max-width:1380px; margin:0 auto; }
+
+.franchiseCoachModeScreen.event-playoff { background:radial-gradient(ellipse at 50% 0%,#31516c 0,#0c2038 48%,#061019 100%); }
+.franchiseCoachModeScreen.event-superbowl { background:radial-gradient(ellipse at 50% 0%,#79602e 0,#182640 40%,#061019 100%); }
+.franchiseCoachModeScreen.event-thanksgiving { background:radial-gradient(ellipse at 50% 0%,#8e4c27 0,#542d25 42%,#061019 100%); }
+.franchiseCoachModeScreen.event-christmas { background:radial-gradient(ellipse at 50% 0%,#286447 0,#123426 42%,#061019 100%); }
+.franchiseCoachModeScreen.event-playoff .coachModeHeader { border-color:#c39c54; }
+.franchiseCoachModeScreen.event-superbowl .coachModeHeader { border-color:#e5c66e; box-shadow:0 12px 25px rgba(233,194,101,.12); }
+.franchiseCoachModeScreen.event-thanksgiving .coachModeHeader { border-color:#ba7642; }
+.franchiseCoachModeScreen.event-christmas .coachModeHeader { border-color:#b9525d; }
+.franchiseCoachModeScreen.event-superbowl .coachModeScoreboard { border-color:#e0bd67; box-shadow:0 0 28px rgba(239,198,104,.24); }
+.franchiseCoachModeScreen.event-superbowl .coachModeScoreCenter strong { color:#ffe09a; }
 .coachModeHeader { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:10px 4px 16px; border-bottom:1px solid #385264; }
 .coachModeEyebrow { color:#85d7c4; font-size:10px; font-weight:1000; letter-spacing:2.2px; }
 .coachModeHeader h2 { margin:4px 0; font-size:clamp(23px,4vw,34px); letter-spacing:1.5px; }
@@ -3675,6 +3784,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       </div>
       <div id="introTeamTitle">TEAM A</div>
       <div id="introGameInfo"></div>
+      <div id="introEventBadge" class="introEventBadge" aria-live="polite"></div>
       <div class="introRunnerStage">
         <canvas id="introPlayerCanvas" width="520" height="600"></canvas>
       </div>
@@ -6048,6 +6158,73 @@ function franchiseWeatherLabel(value) {
   return ({ clear: "CLEAR", rain: "RAIN", snow: "SNOW" })[value] || "CLEAR";
 }
 
+function franchiseHolidayForWeek(week) {
+  const value = Number(week);
+  if (value === 11) return "thanksgiving";
+  if (value === 15) return "christmas";
+  return null;
+}
+
+function franchiseHolidayLabel(type) {
+  return type === "thanksgiving" ? "THANKSGIVING" : type === "christmas" ? "CHRISTMAS" : "";
+}
+
+function getFranchiseRoundDisplayName(roundId, fallbackName = "PLAYOFFS") {
+  if (roundId === "championship") return "SUPER BOWL";
+  return String(fallbackName || "PLAYOFFS").toUpperCase();
+}
+
+function getSpecialGameEvent(match) {
+  if (!match) return { type: "", label: "", badge: "", subtitle: "", fieldMark: "" };
+  if (match.competition === "playoff") {
+    const isSuperBowl = match.roundId === "championship" || /super bowl|championship/i.test(String(match.roundName || ""));
+    return isSuperBowl
+      ? { type: "superbowl", label: "SUPER BOWL", badge: "SUPER BOWL • THE CHAMPIONSHIP", subtitle: "ONE GAME. ONE CHAMPION.", fieldMark: "SUPER BOWL" }
+      : { type: "playoff", label: "PLAYOFF FOOTBALL", badge: "POSTSEASON • WIN OR GO HOME", subtitle: "EVERY SNAP MATTERS.", fieldMark: "PLAYOFFS" };
+  }
+  const holiday = match.holidayType || franchiseHolidayForWeek(match.week);
+  if (holiday === "thanksgiving") {
+    return { type: "thanksgiving", label: "THANKSGIVING FOOTBALL", badge: "THANKSGIVING SHOWDOWN", subtitle: "HOLIDAY FOOTBALL TRADITION", fieldMark: "THANKSGIVING" };
+  }
+  if (holiday === "christmas") {
+    return { type: "christmas", label: "CHRISTMAS FOOTBALL", badge: "CHRISTMAS CLASSIC", subtitle: "HOLIDAY LIGHTS. BIG-TIME FOOTBALL.", fieldMark: "CHRISTMAS" };
+  }
+  return { type: "", label: "", badge: "", subtitle: "", fieldMark: "" };
+}
+
+const SPECIAL_EVENT_CLASSES = ["event-playoff", "event-superbowl", "event-thanksgiving", "event-christmas"];
+
+function clearSpecialEventPresentation() {
+  for (const element of [gameScreen, pregameIntroOverlay, stadiumShell, endScreen]) {
+    if (element) element.classList.remove(...SPECIAL_EVENT_CLASSES);
+  }
+  const ribbon = document.getElementById("franchiseGameRibbon");
+  if (ribbon) {
+    ribbon.removeAttribute("data-event");
+    ribbon.removeAttribute("data-event-label");
+  }
+  const badge = document.getElementById("introEventBadge");
+  if (badge) badge.textContent = "";
+}
+
+function applySpecialEventPresentation(match) {
+  clearSpecialEventPresentation();
+  const info = getSpecialGameEvent(match);
+  if (!info.type) return info;
+  const className = `event-${info.type}`;
+  for (const element of [gameScreen, pregameIntroOverlay, stadiumShell]) {
+    if (element) element.classList.add(className);
+  }
+  const ribbon = document.getElementById("franchiseGameRibbon");
+  if (ribbon) {
+    ribbon.dataset.event = info.type;
+    ribbon.dataset.eventLabel = info.badge;
+  }
+  const badge = document.getElementById("introEventBadge");
+  if (badge) badge.textContent = `${info.badge}  •  ${info.subtitle}`;
+  return info;
+}
+
 function addMissingFranchiseGameConditions(schedule) {
   for (const week of schedule || []) {
     for (const game of week.games || []) {
@@ -6056,6 +6233,9 @@ function addMissingFranchiseGameConditions(schedule) {
       }
       if (!["clear", "rain", "snow"].includes(game.weather)) {
         game.weather = randomFranchiseWeather();
+      }
+      if (!game.holidayType && franchiseHolidayForWeek(week.week)) {
+        game.holidayType = franchiseHolidayForWeek(week.week);
       }
     }
   }
@@ -6088,7 +6268,8 @@ function generateRoundRobinSchedule(seasonNumber = 1) {
         homeScore: null,
         awayScore: null,
         kickoffTime: randomFranchiseKickoffTime(),
-        weather: randomFranchiseWeather()
+        weather: randomFranchiseWeather(),
+        holidayType: franchiseHolidayForWeek(week)
       });
     }
     weeks.push({ week, games });
@@ -6890,7 +7071,7 @@ function createNextFranchisePlayoffRound(save, completedRound) {
     ]);
   }
   if (completedRound.id === "semifinals") {
-    return createFranchisePlayoffRound("championship", "CHAMPIONSHIP", [
+    return createFranchisePlayoffRound("championship", "SUPER BOWL", [
       { homeTeamId: previousMatches[0].winnerId, awayTeamId: previousMatches[1].winnerId,
         homeSeed: save.playoffs.seedByTeam[previousMatches[0].winnerId], awaySeed: save.playoffs.seedByTeam[previousMatches[1].winnerId] }
     ]);
@@ -6994,7 +7175,7 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
   processFranchisePlayoffProgress(activeFranchise);
   activeFranchise.lastResult = {
     competition: "PLAYOFF",
-    round: round.name,
+    round: getFranchiseRoundDisplayName(round.id, round.name),
     opponentId: matchInfo.opponentId,
     result: game.winnerId === activeFranchise.teamId ? "WIN" : "LOSS",
     userScore: teamAScore,
@@ -7003,7 +7184,7 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
   };
   const playoffTeam = FRANCHISE_TEAMS.find(item => item.id === activeFranchise.teamId);
   const playoffOpponent = FRANCHISE_TEAMS.find(item => item.id === matchInfo.opponentId);
-  addFranchiseHeadline(activeFranchise, "PLAYOFFS", `${activeFranchise.lastResult.result}: ${playoffTeam ? `${playoffTeam.city} ${playoffTeam.name}` : "Your team"} in the ${round.name}`, `${teamAScore}-${teamBScore}${playoffOpponent ? ` against ${playoffOpponent.city} ${playoffOpponent.name}` : ""}. ${game.winnerId === activeFranchise.teamId ? "The win keeps the championship dream alive." : "The result ends the team's postseason run."}`, { week: matchInfo.week });
+  addFranchiseHeadline(activeFranchise, "PLAYOFFS", `${activeFranchise.lastResult.result}: ${playoffTeam ? `${playoffTeam.city} ${playoffTeam.name}` : "Your team"} in the ${getFranchiseRoundDisplayName(round.id, round.name)}`, `${teamAScore}-${teamBScore}${playoffOpponent ? ` against ${playoffOpponent.city} ${playoffOpponent.name}` : ""}. ${game.winnerId === activeFranchise.teamId ? "The win keeps the championship dream alive." : "The result ends the team's postseason run."}`, { week: matchInfo.week });
 
   const saved = saveFranchiseSave(activeFranchise);
   matchInfo.completed = true;
@@ -7614,7 +7795,7 @@ function renderFranchiseRecaps(team) {
   }
   for (const round of (activeFranchise.playoffs?.rounds || [])) {
     const game = round.matches.find(item => item.homeTeamId === team.id || item.awayTeamId === team.id);
-    if (game?.played && game.recap) recaps.push({ title: round.name, game, recap: game.recap });
+    if (game?.played && game.recap) recaps.push({ title: getFranchiseRoundDisplayName(round.id, round.name), game, recap: game.recap });
   }
   recapContainer.innerHTML = recaps.length ? recaps.slice().reverse().map(({title, game, recap}) => {
     const home = FRANCHISE_TEAMS.find(item => item.id === game.homeTeamId);
@@ -8226,7 +8407,7 @@ function getFranchiseTrainingContext(save = activeFranchise) {
     type = "playoff";
     gameWeek = nextPlayoff.round.id === "quarterfinals" ? 16
       : nextPlayoff.round.id === "semifinals" ? 17 : 18;
-    contextLabel = nextPlayoff.round.name.toUpperCase();
+    contextLabel = getFranchiseRoundDisplayName(nextPlayoff.round.id, nextPlayoff.round.name);
   }
   const block = Math.floor((gameWeek - 1) / 2);
   const firstWeek = block * 2 + 1;
@@ -10109,6 +10290,9 @@ function renderFranchiseSchedule(team) {
       ? `FINAL ${isHome ? game.homeScore : game.awayScore}-${isHome ? game.awayScore : game.homeScore}`
       : "UPCOMING";
     const statusClass = game.played ? "final" : "upcoming";
+    const holidayType = game.holidayType || franchiseHolidayForWeek(week.week);
+    const holidayLabel = franchiseHolidayLabel(holidayType);
+    const holidayTag = holidayLabel ? `<span class="franchiseWeekHolidayTag">${holidayLabel} GAME</span>` : "";
     const gameActions = !game.played && week.week === currentWeek
       ? `<div class="franchiseWeekActions">
           <button class="franchiseWeekPlayButton" type="button" data-franchise-game-id="${game.id}">PLAY WEEK ${week.week}</button>
@@ -10116,11 +10300,12 @@ function renderFranchiseSchedule(team) {
         </div>`
       : "";
     return `
-      <div class="franchiseWeekCard ${week.week === currentWeek ? "current" : ""}">
+      <div class="franchiseWeekCard ${week.week === currentWeek ? "current" : ""} ${holidayType ? `holiday-${holidayType}` : ""}">
         <div class="franchiseWeekNumber">WEEK ${week.week}</div>
         <div class="franchiseWeekOpponent">
           <strong>${isHome ? "vs." : "@"} ${opponent.city} ${opponent.name}</strong>
           <span>${side}</span>
+          ${holidayTag}
         </div>
         <div class="franchiseWeekStatus ${statusClass}">${status}</div>
         <div class="franchiseWeekMeta">${franchiseKickoffLabel(game.kickoffTime)} KICKOFF &nbsp; • &nbsp; ${franchiseWeatherLabel(game.weather)}</div>
@@ -10185,13 +10370,13 @@ function renderFranchisePlayoffs(team) {
   } else if (playoffs.status === "complete") {
     statusElement.textContent = teamSeed ? `You qualified as the No. ${teamSeed} seed. The postseason is complete.` : "The postseason is complete.";
   } else {
-    statusElement.textContent = `You qualified as the No. ${teamSeed} seed. Win each round to reach the championship.`;
+    statusElement.textContent = `You qualified as the No. ${teamSeed} seed. Win each round to reach the Super Bowl.`;
   }
 
   const roundConfig = [
     { id: "quarterfinals", title: "QUARTERFINALS", placeholders: 4 },
     { id: "semifinals", title: "SEMIFINALS", placeholders: 2 },
-    { id: "championship", title: "CHAMPIONSHIP", placeholders: 1 }
+    { id: "championship", title: "SUPER BOWL", placeholders: 1 }
   ];
   bracketElement.innerHTML = roundConfig.map(config => {
     const round = playoffs.rounds.find(item => item.id === config.id);
@@ -10209,7 +10394,7 @@ function renderFranchisePlayoffs(team) {
         const winnerAway = match.played && match.winnerId === match.awayTeamId;
         const status = match.played ? (match.simulated ? "SIMULATED FINAL" : "FINAL") : (userMatch ? "YOUR MATCHUP" : "UPCOMING");
         const playButton = userMatch && !match.played && playoffs.status !== "complete"
-          ? `<button type="button" data-franchise-playoff-game-id="${match.id}">PLAY ${round.name}</button>`
+          ? `<button type="button" data-franchise-playoff-game-id="${match.id}">PLAY ${getFranchiseRoundDisplayName(round.id, round.name)}</button>`
           : "";
         return `<div class="franchisePlayoffMatch">
           <div class="franchisePlayoffTeam ${winnerHome ? "winner" : ""}">
@@ -10232,7 +10417,7 @@ function renderFranchisePlayoffs(team) {
 
   if (playoffs.status === "complete" && playoffs.championId) {
     const champion = FRANCHISE_TEAMS.find(item => item.id === playoffs.championId);
-    championElement.textContent = `🏆 ${champion ? `${champion.city} ${champion.name}` : "FRANCHISE CHAMPIONS"} — SEASON ${activeFranchise.season} CHAMPIONS`;
+    championElement.textContent = `🏆 ${champion ? `${champion.city} ${champion.name}` : "FRANCHISE CHAMPIONS"} — SUPER BOWL CHAMPIONS • SEASON ${activeFranchise.season}`;
     championElement.hidden = false;
   }
 }
@@ -10769,7 +10954,7 @@ function showFranchiseHub() {
   } else if (nextPlayoff) {
     const opponentId = nextPlayoff.match.homeTeamId === team.id ? nextPlayoff.match.awayTeamId : nextPlayoff.match.homeTeamId;
     const opponent = FRANCHISE_TEAMS.find(item => item.id === opponentId);
-    notice.textContent = `Regular season complete! You earned the No. ${playoffSeed} seed. Your next game is the ${nextPlayoff.round.name.toLowerCase()}${opponent ? ` against ${opponent.city} ${opponent.name}` : ""}. Win to advance.${previousResultText}`;
+    notice.textContent = `Regular season complete! You earned the No. ${playoffSeed} seed. Your next game is the ${getFranchiseRoundDisplayName(nextPlayoff.round.id, nextPlayoff.round.name).toLowerCase()}${opponent ? ` against ${opponent.city} ${opponent.name}` : ""}. Win to advance.${previousResultText}`;
   } else {
     notice.textContent = "The regular season is complete. Check the Playoffs tab for the bracket.";
   }
@@ -10779,12 +10964,12 @@ function showFranchiseHub() {
   const coachModeButton = document.getElementById("franchiseCoachModeButton");
   if (coachModeButton) {
     coachModeButton.disabled = Boolean(activeFranchise.fired || (pendingFranchiseMatch && !pendingFranchiseMatch.completed) || (week > 15 && !nextPlayoff));
-    coachModeButton.textContent = week > 15 && nextPlayoff ? `COACH ${nextPlayoff.round.name.toUpperCase()}` : week <= 15 ? `COACH WEEK ${week}` : "COACH MODE";
+    coachModeButton.textContent = week > 15 && nextPlayoff ? `COACH ${getFranchiseRoundDisplayName(nextPlayoff.round.id, nextPlayoff.round.name)}` : week <= 15 ? `COACH WEEK ${week}` : "COACH MODE";
   }
   playNextButton.disabled = Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed) || (week > 15 && !nextPlayoff);
   playNextButton.textContent = week <= 15
     ? `PLAY WEEK ${week}`
-    : nextPlayoff ? `PLAY ${nextPlayoff.round.name}` : "SEASON COMPLETE";
+    : nextPlayoff ? `PLAY ${getFranchiseRoundDisplayName(nextPlayoff.round.id, nextPlayoff.round.name)}` : "SEASON COMPLETE";
   simNextButton.disabled = week > 15 || Boolean(pendingFranchiseMatch && !pendingFranchiseMatch.completed);
   simNextButton.style.display = week <= 15 ? "inline-block" : "none";
   simNextButton.textContent = "SIM NEXT GAME";
@@ -10905,6 +11090,26 @@ function drawFranchiseFieldBranding(drawCtx) {
   drawCtx.fillText(homeTeam.name.toUpperCase(), 450, 285, 125);
   drawCtx.restore();
 
+  const eventInfo = getSpecialGameEvent(pendingFranchiseMatch);
+  if (eventInfo.type) {
+    const eventColor = eventInfo.type === "superbowl" || eventInfo.type === "playoff"
+      ? "rgba(255,218,132,.92)"
+      : eventInfo.type === "thanksgiving" ? "rgba(255,206,153,.9)" : "rgba(255,235,184,.92)";
+    drawCtx.save();
+    drawCtx.textAlign = "center";
+    drawCtx.textBaseline = "middle";
+    drawCtx.fillStyle = "rgba(4,15,24,.58)";
+    drawCtx.fillRect(327, 12, 246, 26);
+    drawCtx.strokeStyle = eventColor;
+    drawCtx.lineWidth = 1.5;
+    drawCtx.strokeRect(327, 12, 246, 26);
+    drawCtx.fillStyle = eventColor;
+    drawCtx.font = "1000 13px Arial";
+    drawCtx.letterSpacing = "2px";
+    drawCtx.fillText(eventInfo.fieldMark, 450, 25, 230);
+    drawCtx.restore();
+  }
+
   drawCtx.restore();
 }
 
@@ -10967,6 +11172,7 @@ function applyFranchisePresentation(match) {
   const gameScreenElement = document.getElementById("gameScreen");
   const introElement = document.getElementById("pregameIntroOverlay");
   const stadiumControls = document.getElementById("stadiumControls");
+  const eventInfo = applySpecialEventPresentation(match);
 
   gameScreenElement.classList.remove("franchise-noon", "franchise-afternoon", "franchise-night");
   gameScreenElement.classList.add(daypartClass);
@@ -10985,9 +11191,14 @@ function applyFranchisePresentation(match) {
   const matchupText = userTeam && opponent
     ? `${userTeam.city.toUpperCase()} ${userTeam.name.toUpperCase()} VS. ${opponent.city.toUpperCase()} ${opponent.name.toUpperCase()}`
     : "FRANCHISE GAME DAY";
+  const seasonLabel = `SEASON ${match.season || activeFranchise?.season || 1}`;
   const competitionLabel = match.competition === "playoff"
-    ? `SEASON ${match.season || activeFranchise?.season || 1} • ${match.roundName}`
-    : `SEASON ${match.season || activeFranchise?.season || 1} • WEEK ${match.week}`;
+    ? `${seasonLabel} • ${getFranchiseRoundDisplayName(match.roundId, match.roundName)}`
+    : eventInfo.type === "thanksgiving"
+      ? `${seasonLabel} • THANKSGIVING GAME • WEEK ${match.week}`
+      : eventInfo.type === "christmas"
+        ? `${seasonLabel} • CHRISTMAS GAME • WEEK ${match.week}`
+        : `${seasonLabel} • WEEK ${match.week}`;
   const ribbonText = `${competitionLabel}  •  ${kickoffText}  •  ${weatherText}  •  ${match.isHome ? "HOME" : "AWAY"}`;
   document.getElementById("franchiseGameRibbon").textContent = `${matchupText}  |  ${ribbonText}`;
   document.getElementById("franchiseGameRibbon").style.display = "block";
@@ -11004,6 +11215,7 @@ function applyFranchisePresentation(match) {
 }
 
 function clearFranchisePresentation() {
+  clearSpecialEventPresentation();
   const gameScreenElement = document.getElementById("gameScreen");
   const introElement = document.getElementById("pregameIntroOverlay");
   gameScreenElement.classList.remove("franchise-noon", "franchise-afternoon", "franchise-night");
@@ -11052,7 +11264,7 @@ function buildFranchisePregameScript(match) {
   const cbB = best(opponent.id, "CB", "defensiveInterceptions");
   const recordA = franchisePregameRecordText(userStanding);
   const recordB = franchisePregameRecordText(opponentStanding);
-  const phase = match.competition === "playoff" ? match.roundName.toUpperCase() : `WEEK ${match.week}`;
+  const phase = match.competition === "playoff" ? getFranchiseRoundDisplayName(match.roundId, match.roundName) : `WEEK ${match.week}`;
   const kickoff = franchiseKickoffLabel(match.kickoffTime);
   const weather = franchiseWeatherLabel(match.weather);
   const homeName = match.isHome ? `${userTeam.city} ${userTeam.name}` : `${opponent.city} ${opponent.name}`;
@@ -11130,10 +11342,31 @@ function buildFranchisePregameScript(match) {
     });
   }
 
-  if (match.competition === "playoff") {
+  const eventInfo = getSpecialGameEvent(match);
+  if (eventInfo.type === "thanksgiving") {
     lines.push({
       speaker: 1,
-      text: `And now the stakes are simple: this is the ${match.roundName.toLowerCase()}. Win and move on. Lose and the season is over. Both teams know there is no tomorrow for the team that comes up short.`,
+      text: `It's Thanksgiving football, with a full holiday crowd and a featured late-season matchup. The ${userTeam.name} and ${opponent.name} get the holiday spotlight, and both teams want to give their fans something to celebrate.`,
+      highlight: "THANKSGIVING SHOWDOWN"
+    });
+  } else if (eventInfo.type === "christmas") {
+    lines.push({
+      speaker: 1,
+      text: `It's the Christmas Classic. The stadium is dressed for the holiday, the lights are bright, and the ${userTeam.name} and ${opponent.name} are ready to make this a game to remember.`,
+      highlight: "CHRISTMAS CLASSIC"
+    });
+  }
+
+  if (match.competition === "playoff" && eventInfo.type === "superbowl") {
+    lines.push({
+      speaker: 1,
+      text: `This is the Super Bowl. One game decides the champion. Every player, every call, and every possession has brought these teams to this moment.`,
+      highlight: "THE SUPER BOWL"
+    });
+  } else if (match.competition === "playoff") {
+    lines.push({
+      speaker: 1,
+      text: `And now the stakes are simple: this is the ${getFranchiseRoundDisplayName(match.roundId, match.roundName).toLowerCase()}. Win and move on. Lose and the season is over. Both teams know there is no tomorrow for the team that comes up short.`,
       highlight: "WIN OR GO HOME"
     });
   } else if (match.week >= 15) {
@@ -11560,6 +11793,7 @@ function startFranchiseWeekAfterLineup(gameId = null) {
     scoutingPlan: getFranchiseScoutingPlanForGame(activeFranchise, activeFranchise.season, currentWeek, opponentId),
     kickoffTime: game.kickoffTime || "noon",
     weather: game.weather || "clear",
+    holidayType: game.holidayType || franchiseHolidayForWeek(currentWeek),
     isHome: game.homeTeamId === userTeam.id,
     fieldFlip: Math.random() < 0.5,
     firstPossession: Math.random() < 0.5 ? "A" : "B",
@@ -11706,7 +11940,7 @@ function startFranchisePlayoffGameAfterLineup(round, game) {
     competition: "playoff",
     season: activeFranchise.season,
     roundId: round.id,
-    roundName: round.name,
+    roundName: getFranchiseRoundDisplayName(round.id, round.name),
     gameId: game.id,
     week: playoffWeek,
     opponentId,
@@ -13529,9 +13763,15 @@ socket.on("pregameIntroductionsStart", data => {
   if (pendingFranchiseMatch) applyFranchisePresentation(pendingFranchiseMatch);
   if (window.__playerCareerMatch) {
     const match=window.__playerCareerMatch;
+    const eventInfo=applySpecialEventPresentation(match);
     document.getElementById("introGameInfo").textContent=`PLAYER CAREER • SEASON ${match.season} • WEEK ${match.week} • ${match.teamName} VS. ${match.opponent}`;
     document.getElementById("teamALabel").textContent=String(match.teamName).toUpperCase();
     document.getElementById("teamBLabel").textContent=String(match.opponent).toUpperCase();
+    const ribbon=document.getElementById("franchiseGameRibbon");
+    if(eventInfo.type){
+      ribbon.textContent=`${String(match.teamName).toUpperCase()} VS. ${String(match.opponent).toUpperCase()} • PLAYER CAREER • WEEK ${match.week}`;
+      ribbon.style.display="block";
+    } else ribbon.style.display="none";
   }
   // Load everyone into the game screen before showing the introductions.
   // The overlay then plays on top of the field instead of holding players
@@ -14168,6 +14408,9 @@ socket.on("possessionChange", data => {
 });
 
 socket.on("gameOver", data => {
+  const finalEventInfo = getSpecialGameEvent(pendingFranchiseMatch || window.__playerCareerMatch);
+  endScreen.classList.remove(...SPECIAL_EVENT_CLASSES);
+  if (finalEventInfo.type) endScreen.classList.add(`event-${finalEventInfo.type}`);
   finishTouchdownReplay();
   gameOver = true;
   playStarted = false;
@@ -14190,7 +14433,7 @@ socket.on("gameOver", data => {
   if (window.__playerCareerMatch) {
     const result = typeof window.__playerCareerFinishGame === "function" ? window.__playerCareerFinishGame(data) : null;
     const outcome = result?.outcome || "FINAL";
-    endTitle.textContent = `WEEK ${window.__playerCareerMatch.week} • ${outcome}`;
+    endTitle.textContent = finalEventInfo.type === "thanksgiving" ? `THANKSGIVING GAME • ${outcome}` : finalEventInfo.type === "christmas" ? `CHRISTMAS CLASSIC • ${outcome}` : `WEEK ${window.__playerCareerMatch.week} • ${outcome}`;
     document.getElementById("finalScore").textContent = `${window.__playerCareerMatch.teamName.toUpperCase()} ${data.teamAScore} — ${data.teamBScore} ${window.__playerCareerMatch.opponent.toUpperCase()}`;
     backButton.textContent = "RETURN TO CAREER";
     restartButton.style.display = "none";
@@ -14199,13 +14442,15 @@ socket.on("gameOver", data => {
     const userTeamWon = Number(data.teamAScore) > Number(data.teamBScore);
     const tied = Number(data.teamAScore) === Number(data.teamBScore);
     const resultStage = pendingFranchiseMatch.competition === "playoff"
-      ? pendingFranchiseMatch.roundName
-      : `WEEK ${pendingFranchiseMatch.week}`;
-    endTitle.textContent = tied
-      ? `${resultStage} • TIE GAME`
-      : userTeamWon
-        ? `${resultStage} • WIN!`
-        : `${resultStage} • LOSS`;
+      ? getFranchiseRoundDisplayName(pendingFranchiseMatch.roundId, pendingFranchiseMatch.roundName)
+      : finalEventInfo.type === "thanksgiving" ? "THANKSGIVING GAME" : finalEventInfo.type === "christmas" ? "CHRISTMAS CLASSIC" : `WEEK ${pendingFranchiseMatch.week}`;
+    endTitle.textContent = pendingFranchiseMatch.competition === "playoff" && pendingFranchiseMatch.roundId === "championship"
+      ? (userTeamWon ? "🏆 SUPER BOWL CHAMPIONS!" : "SUPER BOWL • FINAL")
+      : tied
+        ? `${resultStage} • TIE GAME`
+        : userTeamWon
+          ? `${resultStage} • WIN!`
+          : `${resultStage} • LOSS`;
     document.getElementById("finalScore").textContent =
       `YOUR TEAM ${data.teamAScore} — ${data.teamBScore} OPPONENT` +
       (saved
@@ -16280,7 +16525,7 @@ function coachModeSetupMatch() {
     pendingFranchiseMatch = {
       competition: "regular", gameId: game.id, season: activeFranchise.season, week: weekNumber,
       opponentId, userTeamId: userTeam.id, kickoffTime: game.kickoffTime || "noon",
-      weather: game.weather || "clear", isHome: game.homeTeamId === userTeam.id,
+      weather: game.weather || "clear", holidayType: game.holidayType || franchiseHolidayForWeek(weekNumber), isHome: game.homeTeamId === userTeam.id,
       fieldFlip: Math.random() < .5, firstPossession: Math.random() < .5 ? "A" : "B",
       completed: false, saved: false
     };
@@ -16293,7 +16538,7 @@ function coachModeSetupMatch() {
   const playoffWeek = next.round.id === "quarterfinals" ? 16 : next.round.id === "semifinals" ? 17 : 18;
   pendingFranchiseMatch = {
     competition: "playoff", season: activeFranchise.season, roundId: next.round.id,
-    roundName: next.round.name, gameId: game.id, week: playoffWeek, opponentId,
+    roundName: getFranchiseRoundDisplayName(next.round.id, next.round.name), gameId: game.id, week: playoffWeek, opponentId,
     userTeamId: userTeam.id, kickoffTime: "night", weather: "clear",
     isHome: game.homeTeamId === userTeam.id, fieldFlip: Math.random() < .5,
     firstPossession: Math.random() < .5 ? "A" : "B", completed: false, saved: false
@@ -16324,6 +16569,10 @@ function coachModeStart() {
   coachModeRenderTargetOptions();
   coachModeRefreshSavedPlays();
   const match = pendingFranchiseMatch;
+  const eventInfo = getSpecialGameEvent(match);
+  const coachScreenElement = document.getElementById("franchiseCoachModeScreen");
+  coachScreenElement.classList.remove(...SPECIAL_EVENT_CLASSES);
+  if (eventInfo.type) coachScreenElement.classList.add(`event-${eventInfo.type}`);
   franchiseCoachState = {
     userTeamId: userTeam.id, opponentId: opponent.id, isHome: Boolean(match.isHome),
     scoutingPlan: getFranchiseScoutingPlanForGame(activeFranchise, match.season, match.week, match.opponentId),
@@ -16338,7 +16587,7 @@ function coachModeStart() {
     gameOver: false, statLines: {}, log: [], plays: 0,
     lineups: { A: userLineup, B: opponentLineup }
   };
-  document.getElementById("coachModeMatchup").textContent = `${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name} • ${match.competition === "playoff" ? match.roundName : `WEEK ${match.week}`}`;
+  document.getElementById("coachModeMatchup").textContent = `${eventInfo.badge ? `${eventInfo.badge} • ` : ""}${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name} • ${match.competition === "playoff" ? getFranchiseRoundDisplayName(match.roundId, match.roundName) : `WEEK ${match.week}`}`;
   document.getElementById("coachModeLastPlay").textContent = "The captains are at midfield. Your first call is coming up.";
   document.getElementById("coachModePlayLog").innerHTML = "";
   document.getElementById("coachModeFinishButton").hidden = true;
@@ -16938,8 +17187,19 @@ function coachModeFinishReady() {
   document.getElementById("coachModeFourthDownControls").hidden = true;
   document.getElementById("coachModeTimeoutButton").disabled = true;
   document.getElementById("coachModeFinishButton").hidden = false;
-  document.getElementById("coachModeGameStatus").textContent = `FINAL: ${state.userScore}-${state.opponentScore}. Finalize the result to update your standings, player stats, and league schedule.`;
-  document.getElementById("coachModeLastPlay").textContent = `FINAL SCORE • ${state.userScore}-${state.opponentScore}. Your team finished ${state.userScore > state.opponentScore ? "with a win" : state.userScore < state.opponentScore ? "with a loss" : "in a tie"}.`;
+  const specialInfo = getSpecialGameEvent(pendingFranchiseMatch);
+  const userWon = state.userScore > state.opponentScore;
+  const tied = state.userScore === state.opponentScore;
+  const isSuperBowl = pendingFranchiseMatch?.competition === "playoff" && pendingFranchiseMatch?.roundId === "championship";
+  const finalHeadline = isSuperBowl
+    ? (userWon ? "🏆 SUPER BOWL CHAMPIONS!" : tied ? "SUPER BOWL • TIE GAME" : "SUPER BOWL • FINAL")
+    : specialInfo.type === "playoff" ? (tied ? "POSTSEASON • TIE GAME" : userWon ? "POSTSEASON • WIN!" : "POSTSEASON • LOSS")
+    : specialInfo.type === "thanksgiving" ? "THANKSGIVING GAME • FINAL"
+    : specialInfo.type === "christmas" ? "CHRISTMAS CLASSIC • FINAL"
+    : "FINAL";
+  const resultText = tied ? "in a tie" : userWon ? "with a win" : "with a loss";
+  document.getElementById("coachModeGameStatus").textContent = `${finalHeadline} • ${state.userScore}-${state.opponentScore}. Finalize the result to update your standings, player stats, and league schedule.`;
+  document.getElementById("coachModeLastPlay").textContent = `${finalHeadline} • FINAL SCORE ${state.userScore}-${state.opponentScore}. Your team finished ${resultText}.`;
 }
 
 function coachModeFinalizeGame() {
@@ -16953,21 +17213,28 @@ function coachModeFinalizeGame() {
     stats: statLines
   });
   const wasPlayoff = pendingFranchiseMatch.competition === "playoff";
+  const completedEvent = getSpecialGameEvent(pendingFranchiseMatch);
+  const wasSuperBowl = wasPlayoff && pendingFranchiseMatch.roundId === "championship";
+  const completedSeason = pendingFranchiseMatch.season || activeFranchise.season;
+  const completedWeek = pendingFranchiseMatch.week;
   franchiseCoachState = null;
   pendingFranchiseMatch = null;
   document.getElementById("franchiseCoachModeScreen").hidden = true;
+  document.getElementById("franchiseCoachModeScreen").classList.remove(...SPECIAL_EVENT_CLASSES);
   document.body.classList.remove("franchiseCoachModeActive");
   showFranchiseHub();
   const notice = document.getElementById("franchiseHubNotice");
+  const eventResultLabel = wasSuperBowl ? "SUPER BOWL" : completedEvent.label || (wasPlayoff ? "PLAYOFF GAME" : `WEEK ${completedWeek || "GAME"}`);
   if (notice) notice.textContent = saved
-    ? `Coach Mode complete: ${state.userScore}-${state.opponentScore}. Your play calls, team statistics, standings, and ${wasPlayoff ? "playoff bracket" : "weekly league results"} have been updated.`
-    : `Coach Mode ended ${state.userScore}-${state.opponentScore}. The result was processed, but the browser could not confirm that the save persisted. Check your save before continuing.`;
+    ? `${eventResultLabel} complete: ${state.userScore}-${state.opponentScore} • SEASON ${completedSeason}. Your play calls, team statistics, standings, and ${wasPlayoff ? "playoff bracket" : "weekly league results"} have been updated.`
+    : `${eventResultLabel} ended ${state.userScore}-${state.opponentScore}. The result was processed, but the browser could not confirm that the save persisted. Check your save before continuing.`;
   if (saved) startNextManagementEventIfAny();
 }
 
 function coachModeExit() {
   if (!franchiseCoachState) {
     document.getElementById("franchiseCoachModeScreen").hidden = true;
+    document.getElementById("franchiseCoachModeScreen").classList.remove(...SPECIAL_EVENT_CLASSES);
     showFranchiseHub();
     return;
   }
@@ -16976,6 +17243,7 @@ function coachModeExit() {
   franchiseCoachState = null;
   pendingFranchiseMatch = null;
   document.getElementById("franchiseCoachModeScreen").hidden = true;
+  document.getElementById("franchiseCoachModeScreen").classList.remove(...SPECIAL_EVENT_CLASSES);
   document.body.classList.remove("franchiseCoachModeActive");
   showFranchiseHub();
 }
@@ -18004,6 +18272,13 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
     for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
     return copy;
   }
+  function careerHolidayForWeek(week) {
+    const value=Number(week);
+    return value===11?"thanksgiving":value===15?"christmas":null;
+  }
+  function careerHolidayLabel(type) {
+    return type==="thanksgiving"?"THANKSGIVING GAME":type==="christmas"?"CHRISTMAS CLASSIC":"";
+  }
   function createCareerSeason(number) {
     const p=save.player;
     const ownIndex=teams.findIndex(team=>`${team[0]} ${team[1]}`===p.teamName);
@@ -18021,6 +18296,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
         opponentName:team[1],
         opponentMark:team[2],
         home:homeFlags[index],
+        holidayType:careerHolidayForWeek(index+1),
         played:false,
         outcome:null,
         scoreFor:null,
@@ -18072,11 +18348,13 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
     if(season) {
       $("playerCareerSchedule").innerHTML=season.schedule.map(game=>{
         const isCurrent=!game.played&&game.week===(nextGame?.week);
-        const cls=["playerCareerWeek",game.played?"played":isCurrent?"current":"upcoming"].join(" ");
+        const holidayType=game.holidayType||careerHolidayForWeek(game.week);
+        const holidayTag=careerHolidayLabel(holidayType);
+        const cls=["playerCareerWeek",game.played?"played":isCurrent?"current":"upcoming",holidayType?`holiday-${holidayType}`:""].filter(Boolean).join(" ");
         const location=game.home?"HOME":"AWAY";
         const result=game.played?`${game.outcome} • ${game.scoreFor}-${game.scoreAgainst}`:isCurrent?"NEXT GAME":"UPCOMING";
         const resultClass=game.played?(game.outcome||"").toLowerCase():"";
-        return `<div class="${cls}"><strong>WEEK ${game.week} • ${location}</strong><span>${game.home?"vs.":"@"} ${escapeHTML(game.opponent)}</span><small class="weekResult ${resultClass}">${escapeHTML(result)}</small></div>`;
+        return `<div class="${cls}"><strong>WEEK ${game.week} • ${location}</strong>${holidayTag?`<em class="careerHolidayTag">${holidayTag}</em>`:""}<span>${game.home?"vs.":"@"} ${escapeHTML(game.opponent)}</span><small class="weekResult ${resultClass}">${escapeHTML(result)}</small></div>`;
       }).join("");
     } else $("playerCareerSchedule").innerHTML=`<div class="playerCareerScheduleEmpty">Your 15-game schedule will appear here.</div>`;
     const logs=(season?.gameLog||[]).slice(-5).reverse();
@@ -18136,7 +18414,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       return;
     }
     const match={
-      season:season.number,week:game.week,position:save.player.position,playerName:save.player.name,
+      season:season.number,week:game.week,holidayType:game.holidayType||careerHolidayForWeek(game.week),position:save.player.position,playerName:save.player.name,
       teamName:save.player.teamName,opponent:game.opponent,home:Boolean(game.home),
       scheduleId:`${season.number}-${game.week}`,processed:false
     };
@@ -18156,6 +18434,7 @@ document.getElementById("coachModeLoadPlayButton")?.addEventListener("click", co
       careerHome:Boolean(game.home),
       careerWeek:game.week,
       careerSeason:season.number,
+      careerHolidayType:game.holidayType||careerHolidayForWeek(game.week),
       careerFlipField:Math.random()<0.5,
       careerAdaptation:buildCareerDynamicAdaptationProfile(),
       careerAppearance:typeof window.__wrvscbCareerAppearance==="function"?window.__wrvscbCareerAppearance():{}
