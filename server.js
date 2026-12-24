@@ -672,6 +672,35 @@ function sanitizeFranchiseRosterNames(raw) {
   return result;
 }
 
+const FRANCHISE_STYLE_IDS = {
+  QB: {
+    archetypes: new Set(["pocket-passer", "gunslinger", "field-general", "precision-passer"]),
+    abilityByArchetype: { "pocket-passer": "pocket-poise", gunslinger: "cannon-arm", "field-general": "field-vision", "precision-passer": "pinpoint" }
+  },
+  WR: {
+    archetypes: new Set(["deep-threat", "route-technician", "possession-receiver", "physical-receiver"]),
+    abilityByArchetype: { "deep-threat": "takeoff", "route-technician": "quick-cuts", "possession-receiver": "sure-hands", "physical-receiver": "box-out" }
+  },
+  CB: {
+    archetypes: new Set(["shutdown-corner", "ball-hawk", "press-specialist", "zone-specialist"]),
+    abilityByArchetype: { "shutdown-corner": "mirror-match", "ball-hawk": "ball-hawk", "press-specialist": "press-jam", "zone-specialist": "zone-eyes" }
+  }
+};
+
+function sanitizePlayerStyleFields(source, position) {
+  const allowed = FRANCHISE_STYLE_IDS[position];
+  if (!allowed) return {};
+  let archetypeId = allowed.archetypes.has(String(source?.archetypeId || "")) ? String(source.archetypeId) : "";
+  // Ability IDs are never accepted independently: the chosen archetype defines
+  // its one matching ability, preventing mismatched client payloads.
+  if (!archetypeId) {
+    const requestedAbility = String(source?.signatureAbilityId || "");
+    archetypeId = Object.keys(allowed.abilityByArchetype).find(id => allowed.abilityByArchetype[id] === requestedAbility) || "";
+  }
+  if (!archetypeId) return {};
+  return { archetypeId, signatureAbilityId: allowed.abilityByArchetype[archetypeId] };
+}
+
 function sanitizeFranchisePlayerRatings(raw, rosterNames) {
   if (!raw || typeof raw !== "object" || !rosterNames) return {};
   // Roster names are normalized to 16 characters by cleanChatName(). Normalize
@@ -705,7 +734,7 @@ function sanitizeFranchisePlayerRatings(raw, rosterNames) {
       const value = Number(source[key]);
       ratings[key] = Number.isFinite(value) ? Math.max(40, Math.min(99, value)) : 80;
     }
-    result[name] = { position, ...ratings };
+    result[name] = { position, ...ratings, ...sanitizePlayerStyleFields(source, position) };
   }
   return result;
 }
@@ -726,7 +755,8 @@ function getRatedSpeedMultiplier(room, player) {
   const ratings = getFranchisePlayerRatings(room, player);
   if (!ratings) return 1;
   const speed = Number(ratings.speed) || 80;
-  return clampGameplay(1 + (speed - 80) * 0.00145, 0.94, 1.045);
+  const abilityBonus = ratings.signatureAbilityId === "takeoff" ? 0.014 : ratings.signatureAbilityId === "quick-cuts" ? 0.006 : 0;
+  return clampGameplay(1 + (speed - 80) * 0.00145 + abilityBonus, 0.94, 1.06);
 }
 
 function getCoverageSpeedMultiplier(room, player, phase = "coverage") {
@@ -736,7 +766,12 @@ function getCoverageSpeedMultiplier(room, player, phase = "coverage") {
   const skill = phase === "pass"
     ? reaction * 0.62 + (Number(ratings.ballSkills) || 80) * 0.38
     : reaction * 0.48 + (Number(ratings.coverage) || 80) * 0.52;
-  return clampGameplay(1 + (skill - 80) * 0.00135, 0.93, 1.05);
+  const nearLine = Number.isFinite(Number(player.x)) && Number.isFinite(Number(room.lineOfScrimmage))
+    && Math.abs(Number(player.x) - Number(room.lineOfScrimmage)) <= 58;
+  const abilityBonus = ratings?.signatureAbilityId === "mirror-match" ? 0.012
+    : ratings?.signatureAbilityId === "press-jam" && phase === "coverage" && nearLine ? 0.016
+    : ratings?.signatureAbilityId === "zone-eyes" ? 0.01 : 0;
+  return clampGameplay(1 + (skill - 80) * 0.00135 + abilityBonus, 0.93, 1.065);
 }
 
 function getAIReactionDelay(room) {
@@ -1562,7 +1597,10 @@ function checkForInterception(room, target) {
 
 // Resolve a pass where a receiver and defender arrive near the same spot.
 // Open catches stay unchanged; this only adds a catch-vs-pick contest.
-function resolvePassAtTarget(room, target) {
+function resolvePassAtTarget(room, target, passerId = null) {
+  const passer = passerId ? getPlayer(room, passerId) : null;
+  const passerRatings = passer ? (getFranchisePlayerRatings(room, passer) || {}) : {};
+  const fieldVisionMultiplier = passerRatings.signatureAbilityId === "field-vision" ? 0.90 : 1;
   const receivers = getReceivers(room);
   const defenders = getDefenders(room);
 
@@ -1588,11 +1626,13 @@ function resolvePassAtTarget(room, target) {
     const receiverSkill =
       (Number(receiverRatings.catching) || 80) * 0.58 +
       (Number(receiverRatings.routeRunning) || 80) * 0.22 +
-      (Number(receiverRatings.release) || 80) * 0.20;
+      (Number(receiverRatings.release) || 80) * 0.20 +
+      (receiverRatings.signatureAbilityId === "sure-hands" ? 3.6 : receiverRatings.signatureAbilityId === "box-out" ? 2.8 : receiverRatings.signatureAbilityId === "quick-cuts" ? 1.8 : 0);
     const defenderSkill =
       (Number(defenderRatings.coverage) || 80) * 0.38 +
       (Number(defenderRatings.reaction) || 80) * 0.27 +
-      (Number(defenderRatings.ballSkills) || 80) * 0.35;
+      (Number(defenderRatings.ballSkills) || 80) * 0.35 +
+      (defenderRatings.signatureAbilityId === "mirror-match" ? 2.8 : defenderRatings.signatureAbilityId === "zone-eyes" ? 2.1 : 0);
 
     // The receiver's leverage at the catch point matters, but ratings can
     // shift the result without making any one player automatic.
@@ -1607,10 +1647,11 @@ function resolvePassAtTarget(room, target) {
       1 - catchChance - 0.06,
       clampGameplay(
         0.13 + (defenderSkill - receiverSkill) * 0.0018 - positioningDifference * 0.0013 +
-          (closestDefender.distance <= 18 ? 0.045 : 0),
+          (closestDefender.distance <= 18 ? 0.045 : 0) +
+          (defenderRatings.signatureAbilityId === "ball-hawk" ? 0.018 : 0),
         0.07,
         0.27
-      )
+      ) * fieldVisionMultiplier
     );
     const roll = Math.random();
 
@@ -1686,7 +1727,8 @@ function findDownfieldBlocker(room, carrier, defender) {
     const blockSkill =
       (Number(ratings.release) || 78) * 0.55 +
       (Number(ratings.routeRunning) || 78) * 0.45;
-    const leverage = clampGameplay(0.28 + (blockSkill - 75) * 0.007, 0.12, 0.52);
+    const abilityBlockBonus = ratings.signatureAbilityId === "box-out" ? 3.5 : 0;
+    const leverage = clampGameplay(0.28 + (blockSkill + abilityBlockBonus - 75) * 0.007, 0.12, 0.55);
     return { player: blocker, leverage };
   }
   return null;
@@ -2603,7 +2645,7 @@ function sanitizeCareerPlayerRatings(raw, position) {
     const value = Number(raw[key]);
     if (Number.isFinite(value)) result[key] = Math.max(40, Math.min(99, value));
   }
-  return Object.keys(result).length ? { position: safePosition, ...result } : null;
+  return Object.keys(result).length ? { position: safePosition, ...result, ...sanitizePlayerStyleFields(raw, safePosition) } : null;
 }
 
 function sanitizeCareerAdaptation(raw, position) {
@@ -2804,10 +2846,17 @@ function applyAIQBAccuracy(room, qb, target) {
     target.y - qb.y
   );
 
-  const accuracy = Number(ratings?.accuracy) || 80;
-  const accuracyFactor = ratings
+  const accuracy = (Number(ratings?.accuracy) || 80) + (ratings?.signatureAbilityId === "pinpoint" ? 2.8 : ratings?.signatureAbilityId === "field-vision" ? 1.6 : 0);
+  let accuracyFactor = ratings
     ? Math.max(0.92, Math.min(1.18, 1.12 - (accuracy - 70) * 0.004))
     : 1;
+  if (ratings?.position === "QB") {
+    const nearestRusher = getDefenders(room).reduce((nearest, defender) =>
+      Math.min(nearest, Math.hypot(defender.x - qb.x, defender.y - qb.y)), Infinity);
+    const pressure = clampGameplay((68 - nearestRusher) / 48, 0, 1);
+    const poiseResistance = ratings.signatureAbilityId === "pocket-poise" ? 0.48 : 1;
+    accuracyFactor *= 1 + pressure * 0.04 * poiseResistance;
+  }
   const errorRatio = qb.isAutomatic ? 0.06 : 0.025;
   const errorLimit = qb.isAutomatic ? 48 : 14;
   const maxError = Math.min(errorLimit, distance * errorRatio * accuracyFactor);
@@ -2868,7 +2917,7 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
   const qbRatings = getFranchisePlayerRatings(room, qb);
   const throwPower = Number(qbRatings?.throwPower) || 80;
   const throwPowerMultiplier = qbRatings
-    ? Math.max(0.97, Math.min(1.03, 1 + (throwPower - 80) * 0.0012))
+    ? Math.max(0.97, Math.min(1.045, 1 + (throwPower - 80) * 0.0012 + (qbRatings.signatureAbilityId === "cannon-arm" ? 0.012 : 0)))
     : 1;
   const passSpeed = basePassSpeed * throwPowerMultiplier;
   const startedAt = Date.now();
@@ -2942,7 +2991,8 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
 
       const passResult = resolvePassAtTarget(
         room,
-        passTarget
+        passTarget,
+        room.currentPass?.passerId || null
       );
       const interceptor = passResult.interceptor;
 
