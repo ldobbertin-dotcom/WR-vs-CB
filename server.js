@@ -1499,6 +1499,10 @@ function startPlay(room) {
   room.playEnded = false;
   room.playStarted = true;
   room.blockEngagements = {};
+  // Assign each AI cornerback to a receiver once per play. Keeping this map
+  // for the full play prevents CBs from re-evaluating the nearest receiver on
+  // every AI tick and briefly abandoning their original matchup.
+  room.aiCBAssignments = Object.create(null);
   room.playHighlightStartIndex = Array.isArray(room.gameHighlights)
     ? room.gameHighlights.length
     : 0;
@@ -3438,6 +3442,12 @@ function updateAI(room) {
     const carrier = room.hasCaughtBall ? getPlayer(room, room.ballCarrier) : null;
     const receivers = getReceivers(room);
     const assignedReceivers = new Set();
+    // Persist one-to-one coverage assignments for this play. The map is
+    // reset in startPlay(), not on every updateAI() tick.
+    if (!room.aiCBAssignments || typeof room.aiCBAssignments !== "object") {
+      room.aiCBAssignments = Object.create(null);
+    }
+    const coverageAssignments = room.aiCBAssignments;
 
     aiCornerbacks.forEach((cornerback, index) => {
       let targetX;
@@ -3467,14 +3477,27 @@ function updateAI(room) {
         targetY = carrier.y;
         speed = AI_CB_CARRY_CHASE_SPEED;
       } else if (receivers.length) {
-        const available = receivers.filter(receiver => !assignedReceivers.has(receiver.id));
-        const candidates = available.length ? available : receivers;
-        const learnedTarget = getAdaptiveCoverageTarget(room, candidates, assignedReceivers, index);
-        const receiver = learnedTarget || candidates.reduce((closest, current) => {
-          const a = Math.hypot(closest.x - cornerback.x, closest.y - cornerback.y);
-          const b = Math.hypot(current.x - cornerback.x, current.y - cornerback.y);
-          return b < a ? current : closest;
-        });
+        // First reuse this cornerback's existing matchup. Previously this
+        // selection ran from scratch on every tick, so two CBs could swap
+        // receivers as routes crossed and leave a brief window of separation.
+        let receiver = receivers.find(candidate =>
+          candidate.id === coverageAssignments[cornerback.id]
+        );
+
+        // If a receiver or defender is no longer part of this play, assign
+        // the CB once to the best remaining matchup and keep it until the
+        // next snap.
+        if (!receiver || assignedReceivers.has(receiver.id)) {
+          const available = receivers.filter(candidate => !assignedReceivers.has(candidate.id));
+          const candidates = available.length ? available : receivers;
+          const learnedTarget = getAdaptiveCoverageTarget(room, candidates, assignedReceivers, index);
+          receiver = learnedTarget || candidates.reduce((closest, current) => {
+            const a = Math.hypot(closest.x - cornerback.x, closest.y - cornerback.y);
+            const b = Math.hypot(current.x - cornerback.x, current.y - cornerback.y);
+            return b < a ? current : closest;
+          });
+          coverageAssignments[cornerback.id] = receiver.id;
+        }
         assignedReceivers.add(receiver.id);
         // Keep the defender at his starting leverage until the receiver
         // actually releases downfield. Without this floor, the CB chases the
@@ -3921,6 +3944,7 @@ io.on("connection", socket => {
       careerAdaptation: careerMode ? sanitizeCareerAdaptation(settings.careerAdaptation, careerPlayerPosition) : null,
       franchiseAdaptiveProfile: franchiseMode ? sanitizeFranchiseAdaptiveProfile(settings.franchiseAdaptiveProfile) : null,
       adaptiveAI: { recentTargets: [], recentRoutes: [], recentPassDepth: [], targetCounts: {} },
+      aiCBAssignments: Object.create(null),
       careerFirstPossession: careerMode ? (Math.random() < 0.5 ? "A" : "B") : null,
       careerFlipField: Boolean(careerMode && settings.careerFlipField),
       franchiseFlipField: Boolean(franchiseMode && settings.franchiseFlipField),
