@@ -1499,10 +1499,16 @@ function startPlay(room) {
   room.playEnded = false;
   room.playStarted = true;
   room.blockEngagements = {};
-  // Assign each AI cornerback to a receiver once per play. Keeping this map
-  // for the full play prevents CBs from re-evaluating the nearest receiver on
-  // every AI tick and briefly abandoning their original matchup.
+  // Lock every AI cornerback to one receiver at the snap. Assignments are
+  // based on the stable receiver/CB ordering, not distance or route position,
+  // so crossing routes cannot trigger a mid-play matchup swap.
   room.aiCBAssignments = Object.create(null);
+  const receiversAtSnap = getReceivers(room);
+  const cornerbacksAtSnap = getAICornerbacks(room, otherTeam(room.possessionTeam));
+  cornerbacksAtSnap.forEach((cornerback, index) => {
+    const receiver = receiversAtSnap[index] || null;
+    if (receiver) room.aiCBAssignments[cornerback.id] = receiver.id;
+  });
   room.playHighlightStartIndex = Array.isArray(room.gameHighlights)
     ? room.gameHighlights.length
     : 0;
@@ -3435,15 +3441,12 @@ function updateAI(room) {
 
   for (const receiver of aiReceivers) updateAIReceiverOne(room, now, receiver);
 
-  // Each cornerback tracks a different receiver where possible, so two
-  // receivers and two defensive backs stay active instead of collapsing
-  // into one pair of avatars.
+  // AI cornerbacks keep their pre-snap matchups for the entire play.
+  // Crossing routes, separation changes, and adaptive scouting never cause
+  // a CB to abandon one receiver and pick up another mid-play.
   if (aiCornerbacks.length && now >= (room.aiCBReactUntil || 0)) {
     const carrier = room.hasCaughtBall ? getPlayer(room, room.ballCarrier) : null;
     const receivers = getReceivers(room);
-    const assignedReceivers = new Set();
-    // Persist one-to-one coverage assignments for this play. The map is
-    // reset in startPlay(), not on every updateAI() tick.
     if (!room.aiCBAssignments || typeof room.aiCBAssignments !== "object") {
       room.aiCBAssignments = Object.create(null);
     }
@@ -3453,18 +3456,31 @@ function updateAI(room) {
       let targetX;
       let targetY;
       let speed;
+      const hasSnapAssignment = Object.prototype.hasOwnProperty.call(coverageAssignments, cornerback.id);
+      let receiver = receivers.find(candidate => candidate.id === coverageAssignments[cornerback.id]) || null;
 
-      if (room.ballInFlight && room.passTarget) {
-        // Once the ball is thrown, both cornerbacks attack the landing area.
-        // AI-vs-AI deep throws get a stronger closing speed so the receiver
-        // cannot simply run through the catch point untouched.
+      // Safety fallback only for an AI defender that appeared after the snap.
+      // Never replace an existing (even stale) assignment with another WR.
+      if (!hasSnapAssignment && receivers.length) {
+        receiver = receivers[Math.min(index, receivers.length - 1)] || null;
+        if (receiver) coverageAssignments[cornerback.id] = receiver.id;
+      }
+
+      const isAssignedPassDefender = Boolean(
+        room.ballInFlight &&
+        room.passTarget &&
+        room.passTargetReceiverId &&
+        coverageAssignments[cornerback.id] === room.passTargetReceiverId
+      );
+
+      if (isAssignedPassDefender) {
+        // Only the CB assigned to the targeted receiver breaks on the ball.
+        // Other defenders stay with their own WR instead of all collapsing
+        // toward the same landing spot and leaving routes uncovered.
         targetX = room.passTarget.x;
-        targetY = Math.max(
-          20,
-          Math.min(480, room.passTarget.y + (index === 0 ? -10 : 10))
-        );
+        targetY = Math.max(20, Math.min(480, room.passTarget.y));
         const passIsTargetedAtAIReceiver = aiReceivers.some(
-          receiver => receiver.id === room.passTargetReceiverId
+          candidate => candidate.id === room.passTargetReceiverId
         );
         speed = passIsTargetedAtAIReceiver
           ? AI_CB_AI_WR_PASS_SPEED
@@ -3473,36 +3489,14 @@ function updateAI(room) {
           speed *= 1 + Math.min(0.045, (Number(room.careerAdaptation?.level) || 0) * 0.015);
         }
       } else if (carrier) {
+        // Once the catch is completed, all nearby defenders can rally to the
+        // ball carrier. This is a pursuit/tackle reaction, not a coverage swap.
         targetX = carrier.x;
         targetY = carrier.y;
         speed = AI_CB_CARRY_CHASE_SPEED;
-      } else if (receivers.length) {
-        // First reuse this cornerback's existing matchup. Previously this
-        // selection ran from scratch on every tick, so two CBs could swap
-        // receivers as routes crossed and leave a brief window of separation.
-        let receiver = receivers.find(candidate =>
-          candidate.id === coverageAssignments[cornerback.id]
-        );
-
-        // If a receiver or defender is no longer part of this play, assign
-        // the CB once to the best remaining matchup and keep it until the
-        // next snap.
-        if (!receiver || assignedReceivers.has(receiver.id)) {
-          const available = receivers.filter(candidate => !assignedReceivers.has(candidate.id));
-          const candidates = available.length ? available : receivers;
-          const learnedTarget = getAdaptiveCoverageTarget(room, candidates, assignedReceivers, index);
-          receiver = learnedTarget || candidates.reduce((closest, current) => {
-            const a = Math.hypot(closest.x - cornerback.x, closest.y - cornerback.y);
-            const b = Math.hypot(current.x - cornerback.x, current.y - cornerback.y);
-            return b < a ? current : closest;
-          });
-          coverageAssignments[cornerback.id] = receiver.id;
-        }
-        assignedReceivers.add(receiver.id);
-        // Keep the defender at his starting leverage until the receiver
-        // actually releases downfield. Without this floor, the CB chases the
-        // WR's pre-snap spot behind the line, then has to recover once the
-        // route begins and gets left trailing the play.
+      } else if (receiver) {
+        // Stay attached to the receiver assigned at the snap, even when routes
+        // cross or another receiver becomes temporarily closer.
         const startingLeverageX = room.lineOfScrimmage + direction * 40;
         const coverageLead = receiver.isAI ? AI_CB_AI_WR_LEAD : 16;
         const receiverLeadX = receiver.x + direction * coverageLead;
@@ -3511,15 +3505,15 @@ function updateAI(room) {
           : Math.min(startingLeverageX, receiverLeadX);
 
         if (receiver.isAI) {
-          // AI-vs-AI coverage stays slightly stronger over the top.
           targetY = receiver.y + (receiver.y < 250 ? 10 : -10);
           speed = AI_CB_AI_WR_COVER_SPEED;
         } else {
-          // Keep human coverage responsive, but let the opponent shade a
-          // receiver who has repeatedly been targeted or has a strong track record.
           targetY = receiver.y + (receiver.y < 250 ? 18 : -18);
           speed = AI_CB_COVER_SPEED;
         }
+
+        // Opponents can learn a player's habits by improving leverage/speed,
+        // but adaptation is deliberately not allowed to change assignments.
         const repeatTargets = adaptiveReceiverRecentTargets(room, receiver.id, 6);
         const routeName = String(receiver.route?.name || "").toUpperCase();
         const repeatRouteCount = adaptiveReceiverRecentRouteCount(room, receiver.id, routeName, 8);
@@ -3539,6 +3533,8 @@ function updateAI(room) {
         speed *= 1 + learnedCoverageBoost;
         if (learnedCoverageBoost > 0.025) targetX += direction * Math.min(10, Math.round(learnedCoverageBoost * 120));
       } else {
+        // If the original receiver is unavailable, hold the CB in his zone.
+        // Do not silently attach him to a different receiver mid-play.
         targetX = room.lineOfScrimmage + direction * 40;
         targetY = index === 0 ? 180 : 320;
         speed = AI_CB_COVER_SPEED;
