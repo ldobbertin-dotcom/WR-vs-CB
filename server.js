@@ -711,9 +711,40 @@ function sanitizeFranchisePlayerRatings(raw, rosterNames) {
 }
 
 function getFranchisePlayerRatings(room, player) {
-  if (!room?.franchiseMode || !player) return null;
+  if (!room || !player) return null;
   const name = getPlayerStatName(room, player.id);
-  return room.franchisePlayerRatings?.[name] || player.franchiseRatings || null;
+  return room.franchisePlayerRatings?.[name] ||
+    player.franchiseRatings ||
+    (room.careerMode && player.isCareerPlayer ? room.careerPlayerRatings || null : null);
+}
+
+function clampGameplay(value, low, high) {
+  return Math.max(low, Math.min(high, Number(value) || 0));
+}
+
+function getRatedSpeedMultiplier(room, player) {
+  const ratings = getFranchisePlayerRatings(room, player);
+  if (!ratings) return 1;
+  const speed = Number(ratings.speed) || 80;
+  return clampGameplay(1 + (speed - 80) * 0.00145, 0.94, 1.045);
+}
+
+function getCoverageSpeedMultiplier(room, player, phase = "coverage") {
+  const ratings = getFranchisePlayerRatings(room, player);
+  if (!ratings) return 1;
+  const reaction = Number(ratings.reaction) || 80;
+  const skill = phase === "pass"
+    ? reaction * 0.62 + (Number(ratings.ballSkills) || 80) * 0.38
+    : reaction * 0.48 + (Number(ratings.coverage) || 80) * 0.52;
+  return clampGameplay(1 + (skill - 80) * 0.00135, 0.93, 1.05);
+}
+
+function getAIReactionDelay(room) {
+  const corners = getAICornerbacks(room);
+  const rated = corners.map(player => getFranchisePlayerRatings(room, player)?.reaction).filter(Number.isFinite);
+  if (!rated.length) return AI_CB_REACTION_DELAY_MS;
+  const average = rated.reduce((sum, value) => sum + value, 0) / rated.length;
+  return clampGameplay(150 - (average - 80) * 2.2, 105, 205);
 }
 
 function assignChatName(room, socket, requestedName) {
@@ -1432,6 +1463,7 @@ function startPlay(room) {
   room.hasStartedGame = true;
   room.playEnded = false;
   room.playStarted = true;
+  room.blockEngagements = {};
   room.playHighlightStartIndex = Array.isArray(room.gameHighlights)
     ? room.gameHighlights.length
     : 0;
@@ -1448,7 +1480,7 @@ function startPlay(room) {
 
   // Give the AI receiver time to run its route before the automatic QB throws.
   room.aiPassAt = Date.now() + AI_QB_THROW_DELAY_MS;
-  room.aiCBReactUntil = Date.now() + AI_CB_REACTION_DELAY_MS;
+  room.aiCBReactUntil = Date.now() + getAIReactionDelay(room);
 
   syncRoles(room);
 
@@ -1537,10 +1569,7 @@ function resolvePassAtTarget(room, target) {
   const closestReceiver = receivers
     .map(player => ({
       player,
-      distance: Math.hypot(
-        player.x - target.x,
-        player.y - target.y
-      )
+      distance: Math.hypot(player.x - target.x, player.y - target.y)
     }))
     .filter(entry => entry.distance <= CATCH_DISTANCE)
     .sort((a, b) => a.distance - b.distance)[0];
@@ -1548,75 +1577,67 @@ function resolvePassAtTarget(room, target) {
   const closestDefender = defenders
     .map(player => ({
       player,
-      distance: Math.hypot(
-        player.x - target.x,
-        player.y - target.y
-      )
+      distance: Math.hypot(player.x - target.x, player.y - target.y)
     }))
     .filter(entry => entry.distance <= 42)
     .sort((a, b) => a.distance - b.distance)[0];
 
   if (closestReceiver && closestDefender) {
-    // When an AI receiver is in catch range and an AI cornerback is
-    // within the defensive contest radius, give the cornerback a 2-in-3
-    // chance to make the interception. The cornerback radius is 42 pixels
-    // (the same limit used to identify a nearby defender below), so close
-    // coverage is not accidentally treated as an uncontested receiver catch.
-    // Human-player contests keep the existing positioning-based odds.
-    const trueAIVsAIContest =
-      closestReceiver.player.isAI === true &&
-      closestDefender.player.isAI === true &&
-      closestReceiver.distance <= CATCH_DISTANCE &&
-      closestDefender.distance <= 42;
+    const receiverRatings = getFranchisePlayerRatings(room, closestReceiver.player) || {};
+    const defenderRatings = getFranchisePlayerRatings(room, closestDefender.player) || {};
+    const receiverSkill =
+      (Number(receiverRatings.catching) || 80) * 0.58 +
+      (Number(receiverRatings.routeRunning) || 80) * 0.22 +
+      (Number(receiverRatings.release) || 80) * 0.20;
+    const defenderSkill =
+      (Number(defenderRatings.coverage) || 80) * 0.38 +
+      (Number(defenderRatings.reaction) || 80) * 0.27 +
+      (Number(defenderRatings.ballSkills) || 80) * 0.35;
 
-    const receiverRatings = getFranchisePlayerRatings(room, closestReceiver.player);
-    const defenderRatings = getFranchisePlayerRatings(room, closestDefender.player);
-    const receiverSkill = receiverRatings
-      ? (Number(receiverRatings.catching || 80) * 0.60 + Number(receiverRatings.routeRunning || 80) * 0.40)
-      : 80;
-    const defenderSkill = defenderRatings
-      ? (Number(defenderRatings.coverage || 80) * 0.45 + Number(defenderRatings.reaction || 80) * 0.30 + Number(defenderRatings.ballSkills || 80) * 0.25)
-      : 80;
-    const skillEdge = (receiverSkill - defenderSkill) * 0.0022;
-
-    if (trueAIVsAIContest) {
-      // Keep contests uncertain; ratings shift the odds slightly rather than deciding the play.
-      const defenderChance = Math.max(0.55, Math.min(0.78, (2 / 3) - skillEdge));
-      if (Math.random() < defenderChance) {
-        return {
-          caughtBy: null,
-          interceptor: closestDefender.player,
-          contested: true
-        };
-      }
-
-      return {
-        caughtBy: closestReceiver.player,
-        interceptor: null,
-        contested: true
-      };
-    }
-
-    // Positioning remains most important; player skills provide a small edge.
-    const positioningDifference =
-      closestDefender.distance - closestReceiver.distance;
-
-    const receiverChance = Math.max(
-      0.40,
-      Math.min(0.70, 0.56 + positioningDifference * 0.012 + skillEdge)
+    // The receiver's leverage at the catch point matters, but ratings can
+    // shift the result without making any one player automatic.
+    const positioningDifference = closestDefender.distance - closestReceiver.distance;
+    const skillDifference = receiverSkill - defenderSkill;
+    const catchChance = clampGameplay(
+      0.51 + positioningDifference * 0.0065 + skillDifference * 0.0022,
+      0.34,
+      0.73
     );
+    const interceptionChance = Math.min(
+      1 - catchChance - 0.06,
+      clampGameplay(
+        0.13 + (defenderSkill - receiverSkill) * 0.0018 - positioningDifference * 0.0013 +
+          (closestDefender.distance <= 18 ? 0.045 : 0),
+        0.07,
+        0.27
+      )
+    );
+    const roll = Math.random();
 
-    if (Math.random() < receiverChance) {
+    if (roll < catchChance) {
       return {
         caughtBy: closestReceiver.player,
         interceptor: null,
+        deflected: false,
         contested: true
       };
     }
 
+    if (roll < catchChance + interceptionChance) {
+      return {
+        caughtBy: null,
+        interceptor: closestDefender.player,
+        deflected: false,
+        contested: true
+      };
+    }
+
+    // A defender can play through the receiver's hands without securing a pick.
     return {
       caughtBy: null,
-      interceptor: closestDefender.player,
+      interceptor: null,
+      deflected: true,
+      deflector: closestDefender.player,
       contested: true
     };
   }
@@ -1625,6 +1646,7 @@ function resolvePassAtTarget(room, target) {
     return {
       caughtBy: closestReceiver.player,
       interceptor: null,
+      deflected: false,
       contested: false
     };
   }
@@ -1632,9 +1654,44 @@ function resolvePassAtTarget(room, target) {
   return {
     caughtBy: null,
     interceptor: checkForInterception(room, target),
+    deflected: false,
     contested: false
   };
 }
+
+function findDownfieldBlocker(room, carrier, defender) {
+  if (!carrier || !defender || room.interceptionReturn) return null;
+  const blockers = getReceivers(room).filter(player =>
+    player.id !== carrier.id && player.team === carrier.team
+  );
+  if (!blockers.length) return null;
+
+  const dx = carrier.x - defender.x;
+  const dy = carrier.y - defender.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared < 1) return null;
+
+  for (const blocker of blockers) {
+    const bx = blocker.x - defender.x;
+    const by = blocker.y - defender.y;
+    const projection = (bx * dx + by * dy) / lengthSquared;
+    if (projection < 0.16 || projection > 0.88) continue;
+    const closestX = defender.x + projection * dx;
+    const closestY = defender.y + projection * dy;
+    const laneGap = Math.hypot(blocker.x - closestX, blocker.y - closestY);
+    const defenderGap = Math.hypot(blocker.x - defender.x, blocker.y - defender.y);
+    if (laneGap > 21 || defenderGap > 58) continue;
+
+    const ratings = getFranchisePlayerRatings(room, blocker) || {};
+    const blockSkill =
+      (Number(ratings.release) || 78) * 0.55 +
+      (Number(ratings.routeRunning) || 78) * 0.45;
+    const leverage = clampGameplay(0.28 + (blockSkill - 75) * 0.007, 0.12, 0.52);
+    return { player: blocker, leverage };
+  }
+  return null;
+}
+
 
 function checkForTackle(room) {
   if (
@@ -1667,19 +1724,32 @@ function checkForTackle(room) {
   }
 
   for (const defender of getDefenders(room)) {
-    if (
-      Math.hypot(
-        defender.x - carrier.x,
-        defender.y - carrier.y
-      ) <= TACKLE_DISTANCE
-    ) {
+    const distance = Math.hypot(defender.x - carrier.x, defender.y - carrier.y);
+    const blocker = findDownfieldBlocker(room, carrier, defender);
+    if (blocker) {
+      if (!room.blockEngagements) room.blockEngagements = {};
+      const blockKey = `${carrier.id}:${defender.id}:${blocker.player.id}`;
+      if (!room.blockEngagements[blockKey]) {
+        room.blockEngagements[blockKey] = true;
+        io.to(room.code).emit("blockEngaged", {
+          blockerId: blocker.player.id,
+          defenderId: defender.id
+        });
+      }
+    }
+    // A teammate in the defender's pursuit lane can shield the carrier and
+    // force the tackler to get closer before the tackle is completed.
+    const tackleRadius = blocker
+      ? TACKLE_DISTANCE * (0.88 - blocker.leverage * 0.42)
+      : TACKLE_DISTANCE;
+    if (distance <= tackleRadius) {
       getPlayerStats(room, defender.id).tackles++;
       recordGameHighlight(room, {
         type: "tackle",
         team: defender.team || otherTeam(room.possessionTeam),
         playerName: getPlayerStatName(room, defender.id),
         playerId: defender.id,
-        detail: `${getPlayerStatName(room, defender.id)} brought down ${getPlayerStatName(room, carrier.id)}.`,
+        detail: `${getPlayerStatName(room, defender.id)} brought down ${getPlayerStatName(room, carrier.id)}${blocker ? ` after working around ${getPlayerStatName(room, blocker.player.id)}'s block` : ""}.`,
         priority: 18
       });
       endPlay(room, "tackled");
@@ -2520,6 +2590,22 @@ function endPlay(room, reason) {
   updateRoom(room);
 }
 
+function sanitizeCareerPlayerRatings(raw, position) {
+  if (!raw || typeof raw !== "object") return null;
+  const safePosition = String(position || "").toUpperCase();
+  const allowed = {
+    QB: ["throwPower", "accuracy", "awareness"],
+    WR: ["speed", "catching", "routeRunning", "release"],
+    CB: ["speed", "coverage", "reaction", "ballSkills"]
+  }[safePosition] || [];
+  const result = {};
+  for (const key of allowed) {
+    const value = Number(raw[key]);
+    if (Number.isFinite(value)) result[key] = Math.max(40, Math.min(99, value));
+  }
+  return Object.keys(result).length ? { position: safePosition, ...result } : null;
+}
+
 function sanitizeCareerAdaptation(raw, position) {
   const safePosition = ["QB", "WR", "CB"].includes(String(position || "").toUpperCase())
     ? String(position).toUpperCase()
@@ -2710,8 +2796,8 @@ function applyAIQBAccuracy(room, qb, target) {
   // receives only a tiny rating-based accuracy variation so aiming still matters.
   if (!qb) return target;
   const ratings = getFranchisePlayerRatings(room, qb);
-  const humanFranchiseQB = Boolean(room?.franchiseMode && !qb.isAutomatic && ratings?.position === "QB");
-  if (!qb.isAutomatic && !humanFranchiseQB) return target;
+  const humanRatedQB = Boolean((room?.franchiseMode || room?.careerMode) && !qb.isAutomatic && ratings?.position === "QB");
+  if (!qb.isAutomatic && !humanRatedQB) return target;
 
   const distance = Math.hypot(
     target.x - qb.x,
@@ -2928,6 +3014,23 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
 
       const caughtBy = passResult.caughtBy;
 
+      if (passResult.deflected && passResult.deflector) {
+        const deflector = passResult.deflector;
+        recordGameHighlight(room, {
+          type: "pass-breakup",
+          team: deflector.team || otherTeam(room.possessionTeam),
+          playerName: getPlayerStatName(room, deflector.id),
+          playerId: deflector.id,
+          detail: `${getPlayerStatName(room, deflector.id)} got a hand on the pass and knocked it away.`,
+          priority: 24
+        });
+        room.currentPass = null;
+        room.lastCompletion = null;
+        io.to(room.code).emit("passBrokenUp", { defenderId: deflector.id });
+        endPlay(room, "incomplete");
+        return;
+      }
+
       if (caughtBy) {
         room.hasCaughtBall = true;
         room.ballCarrier = caughtBy.id;
@@ -3047,7 +3150,7 @@ function updateAIReceiverOne(room, now, receiver) {
         receiver,
         room.passTarget.x,
         room.passTarget.y,
-        AI_WR_PASS_TARGET_SPEED * (receiver.speedMultiplier || 1)
+        AI_WR_PASS_TARGET_SPEED * (receiver.speedMultiplier || 1) * getRatedSpeedMultiplier(room, receiver)
       )
     ) {
       broadcastPlayerMove(room, receiver);
@@ -3063,7 +3166,7 @@ function updateAIReceiverOne(room, now, receiver) {
       receiver,
       carryTarget,
       250,
-      AI_WR_CARRY_SPEED * (receiver.speedMultiplier || 1)
+      AI_WR_CARRY_SPEED * (receiver.speedMultiplier || 1) * getRatedSpeedMultiplier(room, receiver)
     );
 
     broadcastPlayerMove(room, receiver);
@@ -3159,7 +3262,7 @@ function updateAIReceiverOne(room, now, receiver) {
       receiver,
       targetX,
       targetY,
-      AI_WR_SPEED * (receiver.speedMultiplier || 1)
+      AI_WR_SPEED * (receiver.speedMultiplier || 1) * getRatedSpeedMultiplier(room, receiver)
     )
   ) {
     receiver.vx = (receiver.x - oldX) * 20;
@@ -3313,6 +3416,7 @@ function updateAI(room) {
       }
 
       speed *= cornerback.speedMultiplier || 1;
+      speed *= getCoverageSpeedMultiplier(room, cornerback, room.ballInFlight ? "pass" : "coverage");
       if (moveToward(cornerback, targetX, targetY, speed)) {
         broadcastPlayerMove(room, cornerback);
         checkForTackle(room);
@@ -3705,6 +3809,7 @@ io.on("connection", socket => {
       careerMode,
       careerPlayerPosition: careerMode ? careerPlayerPosition : null,
       careerPlayerName: careerMode ? careerPlayerName : null,
+      careerPlayerRatings: careerMode ? sanitizeCareerPlayerRatings(settings.careerPlayerRatings, careerPlayerPosition) : null,
       careerTeamName: careerMode ? cleanChatName(settings.careerTeamName || "Career Team") : null,
       careerOpponentName: careerMode ? cleanChatName(settings.careerOpponentName || "Opponent") : null,
       careerAdaptation: careerMode ? sanitizeCareerAdaptation(settings.careerAdaptation, careerPlayerPosition) : null,
