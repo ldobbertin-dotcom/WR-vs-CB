@@ -2968,6 +2968,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 #stadiumShell.crowd-building::before,#stadiumShell.crowd-building::after{filter:brightness(1.08)}
 #franchiseHubScreen.franchisePlayerCareerMode #franchiseGameplayStylePanel{display:none}
 @media(max-width:600px){.franchiseGameplayStylePanel{padding:12px}#franchiseGameHud{width:96vw;gap:6px}.franchiseHudCard{min-width:100%;max-width:none}#franchiseFullTeamControls{align-items:center}}
+
+.franchiseHudCard .coverageShiftHint{display:block;margin-top:5px;color:#f1d98a;font-size:10px;font-weight:800;letter-spacing:.06em}
 </style>
 
 </head>
@@ -4013,7 +4015,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
-      <div class="franchiseCoveragePicker"><label for="franchiseCoverageSelect">DEFENSIVE COVERAGE</label><select id="franchiseCoverageSelect"><option value="cover2">COVER 2</option><option value="cover3">COVER 3</option><option value="man">MAN COVERAGE</option><option value="blitz">BLITZ</option></select></div>
+      <div class="franchiseCoveragePicker"><label for="franchiseCoverageSelect">DEFENSIVE COVERAGE</label><select id="franchiseCoverageSelect"><option value="cover0">COVER 0 • MAN BLITZ</option><option value="cover1">COVER 1 • MAN FREE</option><option value="cover2">COVER 2 • TWO-DEEP</option><option value="cover3">COVER 3 • THREE-DEEP</option><option value="cover4">COVER 4 • QUARTERS</option></select><small class="coverageShiftHint">ON DEFENSE: PRESS SHIFT TO CYCLE COVERAGES</small></div>
       <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
     </div>
   </div>
@@ -14547,6 +14549,7 @@ function updateFranchiseGameHud(crowd) {
           : "The home crowd is behind the opposing offense.";
   }
   if (franchiseFullTeamControls) franchiseFullTeamControls.hidden = !franchiseFullTeamMode;
+  if (franchiseCoverageSelect) franchiseCoverageSelect.disabled = possessionTeam === "A" || playEnded || gameOver || interceptionReturnActive;
   const selected = franchiseControlOptions.find(option => option.id === franchiseControlledPlayerId);
   if (franchiseControlledPlayerName) franchiseControlledPlayerName.textContent = selected
     ? `${String(selected.role || "PLAYER").toUpperCase()} • ${selected.name}`
@@ -14566,7 +14569,7 @@ if (franchiseSwitchPlayerButton) {
 }
 if (franchiseCoverageSelect) {
   franchiseCoverageSelect.addEventListener("change", () => {
-    if (franchiseFullTeamMode && roomCode && !playStarted && !countdownStarted) {
+    if (franchiseFullTeamMode && possessionTeam !== "A" && roomCode && !playEnded && !gameOver && !interceptionReturnActive) {
       socket.emit("franchiseSetCoverage", franchiseCoverageSelect.value);
     }
   });
@@ -14578,7 +14581,7 @@ socket.on("franchiseCoverageChanged", data => {
     if (franchiseCoverageSelect && data.scheme) franchiseCoverageSelect.value = data.scheme;
   } else if (data?.scheme && franchiseCoverageSelect) {
     franchiseCoverageSelect.value = data.scheme;
-    gameStatus.textContent = `DEFENSE SET: ${String(data.scheme).toUpperCase()}`;
+    gameStatus.textContent = data.message || `DEFENSE SET: ${String(data.scheme).toUpperCase()}`;
   }
 });
 
@@ -15552,8 +15555,16 @@ document.addEventListener("keydown", event => {
   }
 
   if (key === "shift" && !event.repeat) {
-    // Wait until Shift is released so Shift+1 / Shift+2 can select a
-    // specific receiver without first changing Receiver 1 by accident.
+    // In Full Team Franchise, Shift cycles the five defensive coverages only
+    // while Team A is defending. On offense, Shift+1 / Shift+2 still audibles.
+    if (
+      franchiseFullTeamMode && possessionTeam !== "A" && !typingInField &&
+      roomCode && !playEnded && !gameOver && !interceptionReturnActive
+    ) {
+      event.preventDefault();
+      socket.emit("franchiseCycleCoverage");
+      return;
+    }
     shiftAudibleNumberPressed = false;
     return;
   }
