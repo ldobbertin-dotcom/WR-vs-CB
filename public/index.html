@@ -20629,54 +20629,103 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const team = gridironTeam(teamId);
     return team ? `${team.city} ${team.name}` : "Unknown Team";
   }
+  function gridironWeeklySave() {
+    // Always resolve the current Franchise object at click time. This avoids
+    // holding a stale/null reference when the Franchise screen was opened later.
+    if (typeof activeFranchise !== "undefined" && activeFranchise && typeof activeFranchise === "object") return activeFranchise;
+    try {
+      return typeof loadFranchiseSave === "function" ? loadFranchiseSave() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function gridironIsCompletedGame(game) {
+    if (!game || typeof game !== "object") return false;
+    if (game.played === true || game.completed === true || game.simulated === true || game.resultSaved === true || game.recap) return true;
+    const status = String(game.status || game.state || "").toLowerCase();
+    if (["complete", "completed", "final", "played", "simulated"].includes(status)) return true;
+    // Some earlier save builds persisted final scores/winner without the
+    // boolean `played` marker. Only accept scores when another final marker exists.
+    const scoresPresent = game.homeScore !== null && game.homeScore !== undefined &&
+      game.awayScore !== null && game.awayScore !== undefined &&
+      Number.isFinite(Number(game.homeScore)) && Number.isFinite(Number(game.awayScore));
+    return Boolean(scoresPresent && (game.winnerId || game.final === true || game.isFinal === true));
+  }
+  function gridironCompletedWeeks(save) {
+    return (save?.schedule || []).filter(week =>
+      Array.isArray(week.games) && week.games.some(gridironIsCompletedGame)
+    ).sort((a,b) => Number(b.week)-Number(a.week));
+  }
   function gridironLatestCompletedWeek(save) {
-    // Older saves can contain valid final scores without a per-game recap blob.
-    // A week becomes available as soon as at least one real result is saved;
-    // the show includes every completed matchup available for that week.
-    const weeks = (save?.schedule || []).filter(week =>
-      Array.isArray(week.games) && week.games.some(game => Boolean(game?.played))
-    );
-    return weeks.length ? Math.max(...weeks.map(week => Number(week.week) || 0)) : 0;
+    const weeks = gridironCompletedWeeks(save);
+    const savedLastWeek = Number(save?.lastResult?.week) || 0;
+    return Math.max(savedLastWeek, weeks.length ? Math.max(...weeks.map(week => Number(week.week) || 0)) : 0);
   }
   function gridironRefreshWeeklyShow() {
     const select = gridironEl("gridironWeeklyWeekSelect");
     const empty = gridironEl("gridironWeeklyEmpty");
     const watch = gridironEl("gridironWeeklyWatchButton");
-    if (!select || !activeFranchise) return;
-    const completeWeeks = (activeFranchise.schedule || []).filter(week =>
-      Array.isArray(week.games) && week.games.some(game => Boolean(game?.played))
-    ).sort((a,b) => Number(b.week)-Number(a.week));
-    const previous = Number(select.value) || gridironLatestCompletedWeek(activeFranchise);
-    select.innerHTML = completeWeeks.length
-      ? completeWeeks.map(week => `<option value="${Number(week.week)}">WEEK ${Number(week.week)}</option>`).join("")
-      : '<option value="">No completed weeks</option>';
+    const save = gridironWeeklySave();
+    if (!select) return;
+    const completeWeeks = gridironCompletedWeeks(save);
+    const previous = Number(select.value) || gridironLatestCompletedWeek(save);
+    // Keep a selectable week available even for older saves whose final result
+    // is recorded only in lastResult. This keeps the recap control usable.
+    const fallbackWeek = Number(save?.lastResult?.week) || Number(save?.currentWeek) || 1;
+    const options = completeWeeks.length
+      ? completeWeeks.map(week => `<option value="${Number(week.week)}">WEEK ${Number(week.week)}${week.games.every(gridironIsCompletedGame) ? " • FINAL" : " • RESULTS AVAILABLE"}</option>`).join("")
+      : `<option value="${fallbackWeek}">WEEK ${fallbackWeek} • RECAP PREVIEW</option>`;
+    select.innerHTML = options;
     if (completeWeeks.some(week => Number(week.week) === previous)) select.value = String(previous);
     else if (completeWeeks.length) select.value = String(completeWeeks[0].week);
+    else select.value = String(fallbackWeek);
     if (empty) {
       empty.hidden = false;
       empty.textContent = completeWeeks.length
-        ? "Select a week with saved results and choose WATCH RECAP. The two announcers will cover every completed matchup, the available player stats, and the latest standings."
-        : "Your first weekly show will be available after your first game result has been saved.";
+        ? "Choose a completed week and press WATCH RECAP to play the league broadcast."
+        : "No final scores have been detected yet. You can still open the recap preview; completed results will appear here automatically after a game is saved.";
     }
-    if (watch) watch.disabled = completeWeeks.length === 0;
+    // Do not disable the only way into the show. If there are no completed
+    // results yet, the show opens a clearly-labelled preview instead.
+    if (watch) watch.disabled = false;
     const video = gridironEl("gridironWeeklyVideo");
     if (video) video.hidden = true;
   }
 
   function gridironGetWeekData(weekNumber) {
-    const week = activeFranchise?.schedule?.find(item => Number(item.week) === Number(weekNumber));
-    if (!week) return null;
-    const games = (week.games || []).filter(game => Boolean(game?.played)).map(game => ({
+    const save = gridironWeeklySave();
+    const week = save?.schedule?.find(item => Number(item.week) === Number(weekNumber));
+    const games = (week?.games || []).filter(gridironIsCompletedGame).map(game => ({
       game,
       home: gridironTeam(game.homeTeamId),
       away: gridironTeam(game.awayTeamId)
     }));
-    if (!games.length) return null;
+    // Older saves may only have a lastResult record. Rebuild the user's matchup
+    // from that saved result rather than making the watch button silently do nothing.
+    if (!games.length && save?.lastResult && Number(save.lastResult.week) === Number(weekNumber)) {
+      const result = save.lastResult;
+      const opponentId = result.opponentId;
+      const userIsHome = (save.schedule?.find(item => Number(item.week) === Number(weekNumber))?.games || [])
+        .some(game => game.homeTeamId === save.teamId && game.awayTeamId === opponentId);
+      const homeTeamId = userIsHome ? save.teamId : opponentId;
+      const awayTeamId = userIsHome ? opponentId : save.teamId;
+      const userScore = Number(result.userScore);
+      const opponentScore = Number(result.opponentScore);
+      if (opponentId && Number.isFinite(userScore) && Number.isFinite(opponentScore)) {
+        const syntheticGame = {
+          homeTeamId, awayTeamId,
+          homeScore: userIsHome ? userScore : opponentScore,
+          awayScore: userIsHome ? opponentScore : userScore,
+          played:true, simulated:Boolean(result.simulated), recap:result.recap || null
+        };
+        games.push({game:syntheticGame,home:gridironTeam(homeTeamId),away:gridironTeam(awayTeamId)});
+      }
+    }
     const players = [];
     for (const {game} of games) {
       const recapLines = Array.isArray(game.recap?.playerStats) ? game.recap.playerStats : [];
-      const homeIds = new Set((activeFranchise.rosters?.[game.homeTeamId] || []).map(player => player.id));
-      const awayIds = new Set((activeFranchise.rosters?.[game.awayTeamId] || []).map(player => player.id));
+      const homeIds = new Set((save?.rosters?.[game.homeTeamId] || []).map(player => player.id));
+      const awayIds = new Set((save?.rosters?.[game.awayTeamId] || []).map(player => player.id));
       for (const line of recapLines) {
         const teamId = homeIds.has(line.playerId) ? game.homeTeamId : awayIds.has(line.playerId) ? game.awayTeamId : null;
         if (!teamId) continue;
@@ -20688,8 +20737,8 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
           impact: yards + touchdowns*35 + tackles*4 + interceptions*24 });
       }
     }
-    const standings = typeof getFranchiseStandings === "function" ? getFranchiseStandings(activeFranchise) : [];
-    return { week:Number(weekNumber), games, players, standings };
+    const standings = typeof getFranchiseStandings === "function" && save ? getFranchiseStandings(save) : [];
+    return { week:Number(weekNumber) || 1, games, players, standings, hasFinalResults:games.length>0 };
   }
 
   function gridironWeeklySlides(data) {
@@ -20797,18 +20846,29 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   }
   function gridironStartWeeklyShow() {
-    const week = Number(gridironEl("gridironWeeklyWeekSelect")?.value);
-    const data = gridironGetWeekData(week);
-    if (!data) return;
+    const save = gridironWeeklySave();
+    gridironRefreshWeeklyShow();
+    const selectedWeek = Number(gridironEl("gridironWeeklyWeekSelect")?.value);
+    const week = selectedWeek || gridironLatestCompletedWeek(save) || Number(save?.lastResult?.week) || 1;
+    const data = gridironGetWeekData(week) || { week, games:[], players:[], standings:[], hasFinalResults:false };
     gridironStopWeeklyShow();
     gridironWeeklyState = { slides:gridironWeeklySlides(data), index:0, playing:true, paused:false, replying:false, timer:null, token:gridironWeeklyState.token+1 };
-    gridironEl("gridironWeeklyEmpty").hidden = true;
-    gridironEl("gridironWeeklyVideo").hidden = false;
-    gridironEl("gridironWeeklyWeekLabel").textContent = `SEASON ${activeFranchise.season} • WEEK ${week}`;
-    gridironEl("gridironWeeklyPauseButton").textContent = "PAUSE";
+    const empty = gridironEl("gridironWeeklyEmpty");
+    const video = gridironEl("gridironWeeklyVideo");
+    if (empty) empty.hidden = true;
+    if (video) video.hidden = false;
+    const label = gridironEl("gridironWeeklyWeekLabel");
+    if (label) label.textContent = `SEASON ${save?.season || 1} • WEEK ${week}${data.hasFinalResults ? "" : " • PREVIEW"}`;
+    const pause = gridironEl("gridironWeeklyPauseButton");
+    if (pause) pause.textContent = "PAUSE";
+    const progress = gridironEl("gridironWeeklyProgress");
+    if (progress && !data.hasFinalResults) progress.textContent = "RECAP PREVIEW • NO FINAL SCORES SAVED YET";
     gridironWeeklyRenderSlide();
   }
   gridironEl("gridironWeeklyWatchButton")?.addEventListener("click", gridironStartWeeklyShow);
+  document.querySelectorAll('.franchiseHubTab[data-franchise-view="weekly"]').forEach(button => {
+    button.addEventListener("click", () => window.setTimeout(gridironRefreshWeeklyShow, 0));
+  });
   gridironEl("gridironWeeklyPauseButton")?.addEventListener("click", () => {
     if (!gridironWeeklyState.slides.length) return;
     if (!gridironWeeklyState.playing) { gridironStartWeeklyShow(); return; }
@@ -20829,9 +20889,9 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     gridironEl("gridironWeeklyVideo").hidden = true;
     const empty = gridironEl("gridironWeeklyEmpty");
     empty.hidden = false;
-    empty.textContent = gridironLatestCompletedWeek(activeFranchise) > 0
+    empty.textContent = gridironLatestCompletedWeek(gridironWeeklySave()) > 0
       ? "Show closed. Select a week and choose WATCH RECAP to play it again."
-      : "Your first weekly show will be available after the league's games for a week have been completed.";
+      : "Show closed. You can open the recap preview now, and completed results will appear after a game is saved.";
   });
 
   // ---------- Play designer ----------
