@@ -4861,8 +4861,9 @@ let kickAnimation = null;
 let kickLastTime = 0;
 let kickCharging = false;
 let kickChargeStart = 0;
-let kickChargeDuration = 1800;
+let kickChargeDuration = 1550;
 let fieldGoalMode = false;
+let fieldGoalTiming = null;
 
 const FIELD_START = 100;
 const FIELD_END = 800;
@@ -14795,6 +14796,7 @@ socket.on("roomUpdate", data => {
   updateFranchiseGameHud(data.crowd || null);
 
   if (data.fieldGoalDecisionPending) {
+    fieldGoalTiming = { idealPower: Number(data.fieldGoalIdealPower), tolerance: Number(data.fieldGoalTolerance) };
     lobby.style.display = "none";
     gameScreen.style.display = "block";
 
@@ -14809,6 +14811,7 @@ socket.on("roomUpdate", data => {
       (data.fieldGoalDistance || "?") +
       " yards. Choose an option.";
   } else if (data.fieldGoalMode) {
+    fieldGoalTiming = { idealPower: Number(data.fieldGoalIdealPower), tolerance: Number(data.fieldGoalTolerance) };
     lobby.style.display = "none";
     gameScreen.style.display = "block";
 
@@ -14859,6 +14862,7 @@ socket.on("qbClock", seconds => {
 });
 
 socket.on("fieldGoalDecision", data => {
+  fieldGoalTiming = { idealPower: Number(data.idealPower), tolerance: Number(data.tolerance) };
   lobby.style.display = "none";
   gameScreen.style.display = "block";
 
@@ -14884,6 +14888,7 @@ goForItButton.onclick = () => {
 };
 
 socket.on("fieldGoalMode", data => {
+  fieldGoalTiming = { idealPower: Number(data.idealPower), tolerance: Number(data.tolerance) };
   fieldGoalDecisionPanel.style.display = "none";
   fieldGoalPanel.style.display = "block";
 
@@ -16723,8 +16728,12 @@ function startFieldGoal() {
     Math.abs(targetEnd - lineOfScrimmage) / PIXELS_PER_YARD
   ));
   const totalDistance = yards + 17;
-  const idealPower = Math.max(0.25, Math.min(0.92, totalDistance / 65));
-  const tolerance = Math.max(0.09, 0.22 - totalDistance * 0.0015);
+  const idealPower = Number.isFinite(fieldGoalTiming?.idealPower)
+    ? fieldGoalTiming.idealPower
+    : Math.max(0.25, Math.min(0.96, totalDistance / 65));
+  const tolerance = Number.isFinite(fieldGoalTiming?.tolerance)
+    ? fieldGoalTiming.tolerance
+    : Math.max(0.025, 0.075 - totalDistance * 0.00055);
 
   kickDistance.textContent =
     "Kick distance: " + totalDistance + " yards. Hold KICK, then release near the green zone.";
