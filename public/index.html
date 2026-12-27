@@ -2755,36 +2755,15 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .playerCareerDraftPick.friendPick { border:2px solid #88b5d0; background:linear-gradient(120deg,#173b50,#152b3c); box-shadow:0 0 12px #6ca8cf24; }
 
 
-/* GRIDIRON overhead team walkout */
-#pregameIntroOverlay { background:#030a12; }
-#pregameIntroOverlay .introBackdrop { z-index:0; background:radial-gradient(ellipse at 50% 40%,#17364c 0%,#071522 58%,#02060c 100%); }
+/* GRIDIRON sequential tunnel walkout: restore the original one-player-at-a-time entrance. */
+#introFieldCanvas { display:none !important; }
 #pregameIntroOverlay .introTunnel,
 #pregameIntroOverlay .introRunnerStage,
-#pregameIntroOverlay .introSmoke { display:none !important; }
-#introFieldCanvas { position:absolute; z-index:1; inset:0; display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
-#pregameIntroOverlay .introPanel { z-index:2; }
-#introTeamTitle { top:10.5%; font-size:clamp(21px,3.7vw,38px); letter-spacing:3px; text-shadow:0 3px 18px #000,0 0 22px rgba(100,190,255,.34); }
-#introGameInfo { top:5.8%; font-size:clamp(8px,1vw,11px); }
-#introPlayerInfo { display:none; bottom:5.5%; width:min(610px,88vw); padding:12px 20px; background:linear-gradient(90deg,transparent,rgba(2,8,14,.94) 11%,rgba(2,8,14,.94) 89%,transparent); border-top:2px solid #e9c45e; border-bottom:1px solid rgba(255,255,255,.35); box-shadow:0 0 28px rgba(0,0,0,.4); }
-#introPlayerInfo.active { display:block; animation:introPlayerReveal .35s ease-out both; }
-#introPlayerStarTag { margin-bottom:7px; }
-#introPlayerName { font-size:clamp(22px,3.5vw,36px); }
-#introPlayerPosition { color:#f2d77f; }
-#introProgress { bottom:1.4%; font-size:clamp(8px,.9vw,10px); letter-spacing:2px; }
-#skipIntroductionsButton { top:14px; bottom:auto; }
-#pregameIntroOverlay.franchise-noon #introPlayerInfo { background:linear-gradient(90deg,transparent,rgba(239,248,253,.96) 11%,rgba(239,248,253,.96) 89%,transparent); border-color:#9f7b31; }
-#pregameIntroOverlay.franchise-noon #introPlayerName { color:#102a3b; text-shadow:none; }
-#pregameIntroOverlay.franchise-noon #introPlayerPosition { color:#76551b; }
-@media(max-width:700px) {
-  #introFieldCanvas { width:100%; height:100%; }
-  #introTeamTitle { top:12%; font-size:clamp(17px,5vw,27px); letter-spacing:1.4px; }
-  #introGameInfo { top:7%; left:8px; right:8px; font-size:7px; letter-spacing:.8px; }
-  #introPlayerInfo { bottom:5%; width:94vw; padding:8px 9px; }
-  #introPlayerName { font-size:clamp(19px,6vw,27px); }
-  #introPlayerPosition { font-size:9px; }
-  #introProgress { bottom:1.3%; font-size:7px; letter-spacing:1px; }
-  #skipIntroductionsButton { top:auto; bottom:11%; right:9px; padding:7px 9px; font-size:8px; }
-}
+#pregameIntroOverlay .introSmoke { display:block; }
+#pregameIntroOverlay .introPanel { z-index:1; }
+#introPlayerInfo { display:block; }
+#introPlayerStarTag { display:none; }
+#introPlayerStarTag.active { display:block; }
 
 </style>
 
@@ -2983,6 +2962,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 #franchiseFullTeamControls{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #franchiseSwitchPlayerButton{margin:0;padding:8px 12px;border:1px solid #f2d06b;border-radius:6px;background:linear-gradient(135deg,#f0ce69,#bb872d);color:#17222a;font-size:10px;font-weight:1000;letter-spacing:.6px;cursor:pointer}
 #franchiseSwitchPlayerButton:disabled{opacity:.45;cursor:not-allowed}
+.franchiseCoveragePicker{display:flex;align-items:center;gap:8px;min-width:0;color:#c9d8e3;font-size:9px;font-weight:1000;letter-spacing:.7px}
+.franchiseCoveragePicker select{min-width:115px;padding:7px 8px;border:1px solid #63798b;border-radius:5px;background:#122636;color:#fff;font-size:10px;font-weight:900}
 #stadiumShell.crowd-hot::before,#stadiumShell.crowd-hot::after{filter:brightness(1.16);box-shadow:0 0 20px rgba(244,202,104,.3),inset 0 0 18px rgba(255,255,255,.12)}
 #stadiumShell.crowd-building::before,#stadiumShell.crowd-building::after{filter:brightness(1.08)}
 #franchiseHubScreen.franchisePlayerCareerMode #franchiseGameplayStylePanel{display:none}
@@ -4032,6 +4013,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
+      <div class="franchiseCoveragePicker"><label for="franchiseCoverageSelect">DEFENSIVE COVERAGE</label><select id="franchiseCoverageSelect"><option value="cover2">COVER 2</option><option value="cover3">COVER 3</option><option value="man">MAN COVERAGE</option><option value="blitz">BLITZ</option></select></div>
       <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
     </div>
   </div>
@@ -4419,6 +4401,7 @@ const franchiseCrowdMessage = document.getElementById("franchiseCrowdMessage");
 const franchiseFullTeamControls = document.getElementById("franchiseFullTeamControls");
 const franchiseControlledPlayerName = document.getElementById("franchiseControlledPlayerName");
 const franchiseSwitchPlayerButton = document.getElementById("franchiseSwitchPlayerButton");
+const franchiseCoverageSelect = document.getElementById("franchiseCoverageSelect");
 const interceptionPopup = document.getElementById("interceptionPopup");
 const connectionInfo = document.getElementById("connectionInfo");
 const downInfo = document.getElementById("downInfo");
@@ -14356,89 +14339,100 @@ function drawIntroField(ctx, timestamp, activeStar) {
   }
 }
 
-function setIntroStarCard(player, index) {
-  const info = document.getElementById("introPlayerInfo");
-  const panel = pregameIntroOverlay.querySelector(".introPanel");
-  panel.dataset.team = player.team === "B" ? "B" : "A";
-  panel.style.setProperty("--intro-accent", introTeamColor(player.team));
-  introTeamTitle.textContent = `${introTeamName(player.team).toUpperCase()} • STAR INTRODUCTION`;
-  introPlayerName.textContent = player.name || "PLAYER";
-  const details = [player.position || "PLAYER"];
-  if (player.jerseyNumber !== null && player.jerseyNumber !== undefined) details.push("#" + player.jerseyNumber);
-  if (Number.isFinite(Number(player.overall))) details.push(Math.round(Number(player.overall)) + " OVR");
-  introPlayerPosition.textContent = details.join("  •  ");
-  introPlayerStarTag.textContent = "★  " + String(player.starLabel || "TEAM STAR");
-  introPlayerStarTag.classList.add("active");
-  info.classList.remove("active", "introPlayerReveal");
-  void info.offsetWidth;
-  info.classList.add("active", "introPlayerReveal");
-  introProgress.textContent = `STAR PLAYER INTRODUCTIONS  •  ${index + 1} / ${introStarQueue.length}`;
+function animateIntroductionAvatar(player, timestamp) {
+  const introCtx = introPlayerCanvas.getContext("2d");
+  const elapsed = timestamp - introPlayerStartedAt;
+  const walkDuration = 920;
+  const rawProgress = Math.max(0, Math.min(1, elapsed / walkDuration));
+  const progress = rawProgress * rawProgress * (3 - 2 * rawProgress);
+  const walkPhase = timestamp / 92;
+  const walkActive = elapsed < walkDuration;
+  const scale = 2.15 + progress * 6.1;
+  const y = 385 + progress * 5;
+  introCtx.clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
+  introCtx.save();
+  introCtx.globalAlpha = 0.72 + progress * 0.28;
+  drawAvatar(introCtx, 260, y, {
+    ...player,
+    visualMoving: walkActive,
+    visualPhase: walkPhase,
+    visualReaction: null,
+    visualReactionUntil: 0
+  }, scale, timestamp, false);
+  introCtx.restore();
+
+  if (walkActive) {
+    introAnimationFrame = requestAnimationFrame(nextTimestamp => animateIntroductionAvatar(player, nextTimestamp));
+  } else {
+    introAnimationFrame = null;
+  }
 }
 
-function animateOverheadWalkout(timestamp) {
-  if (pregameIntroOverlay.style.display === "none") {
-    introAnimationFrame = null;
+function showIntroductionPlayer() {
+  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
+  introAdvanceTimer = null;
+  stopIntroductionAnimation();
+
+  const introPanel = pregameIntroOverlay.querySelector(".introPanel");
+  const introSmoke = document.getElementById("introSmoke");
+
+  if (!introRoster.length || introIndex >= introRoster.length) {
+    introPanel.dataset.team = "A";
+    introTeamTitle.textContent = "BOTH TEAMS ARE READY";
+    introPlayerName.textContent = "READY FOR KICKOFF";
+    introPlayerPosition.textContent = "";
+    introPlayerStarTag.textContent = "";
+    introPlayerStarTag.classList.remove("active");
+    introProgress.textContent = "STARTING LINEUPS COMPLETE";
+    introProgressFill.style.width = "100%";
+    introPlayerCanvas.getContext("2d").clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
+    introSmoke.classList.remove("introSmokeBurst");
+    introPlayerInfo.classList.remove("introPlayerReveal");
+    void introPlayerInfo.offsetWidth;
+    introPlayerInfo.classList.add("introPlayerReveal");
     return;
   }
-  const elapsed = timestamp - introRunoutStartedAt;
-  let activeStar = null;
-  const info = document.getElementById("introPlayerInfo");
 
-  if (elapsed < INTRO_RUNOUT_DURATION_MS) {
-    introTeamTitle.textContent = "THE TEAMS TAKE THE FIELD";
-    introProgress.textContent = "GAME DAY WALKOUT  •  BOTH TEAMS RUNNING ONTO THE FIELD";
-    info.classList.remove("active");
-    introPlayerStarTag.classList.remove("active");
-    introProgressFill.style.width = Math.min(100, elapsed / INTRO_RUNOUT_DURATION_MS * 38) + "%";
-  } else if (introStarQueue.length) {
-    const starElapsed = elapsed - INTRO_RUNOUT_DURATION_MS;
-    const starIndex = Math.floor(starElapsed / INTRO_STAR_DURATION_MS);
-    if (starIndex < introStarQueue.length) {
-      activeStar = introStarQueue[starIndex];
-      const key = `${activeStar.team}:${activeStar.id}:${starIndex}`;
-      if (key !== introCurrentStarKey) {
-        introCurrentStarKey = key;
-        introCurrentStarIndex = starIndex;
-        setIntroStarCard(activeStar, starIndex);
-      }
-      const withinStar = (starElapsed % INTRO_STAR_DURATION_MS) / INTRO_STAR_DURATION_MS;
-      introProgressFill.style.width = (38 + ((starIndex + withinStar) / introStarQueue.length) * 62) + "%";
-    } else {
-      introTeamTitle.textContent = "BOTH TEAMS ARE READY";
-      info.classList.remove("active");
-      introPlayerStarTag.classList.remove("active");
-      introProgress.textContent = "STARTING LINEUPS COMPLETE  •  READY FOR KICKOFF";
-      introProgressFill.style.width = "100%";
-    }
+  const player = introRoster[introIndex];
+  const currentIndex = introIndex;
+  const teamName = introTeamName(player.team);
+  introPanel.dataset.team = player.team === "B" ? "B" : "A";
+  introPanel.style.setProperty("--intro-accent", introTeamColor(player.team));
+  introTeamTitle.textContent = `${teamName.toUpperCase()} WALKOUT`;
+  introPlayerName.textContent = player.name || "PLAYER";
+
+  const details = [String(player.position || "PLAYER").toUpperCase()];
+  if (player.jerseyNumber !== null && player.jerseyNumber !== undefined) details.push("#" + player.jerseyNumber);
+  if (player.starLabel && Number.isFinite(Number(player.overall))) details.push(Math.round(Number(player.overall)) + " OVR");
+  introPlayerPosition.textContent = details.join("  •  ");
+
+  // Everyone gets the sequential tunnel entrance. Only the selected team
+  // stars receive the gold star badge and the special star-introduction label.
+  if (player.starLabel) {
+    introPlayerStarTag.textContent = "★  " + String(player.starLabel).toUpperCase();
+    introPlayerStarTag.classList.add("active");
+    introTeamTitle.textContent = `${teamName.toUpperCase()} • STAR INTRODUCTION`;
   } else {
-    introTeamTitle.textContent = "BOTH TEAMS ARE READY";
-    info.classList.remove("active");
+    introPlayerStarTag.textContent = "";
     introPlayerStarTag.classList.remove("active");
-    introProgress.textContent = "STARTING LINEUPS COMPLETE  •  READY FOR KICKOFF";
-    introProgressFill.style.width = "100%";
   }
 
-  const ctx = introFieldCanvas.getContext("2d");
-  drawIntroField(ctx, timestamp, activeStar);
-  introAnimationFrame = requestAnimationFrame(animateOverheadWalkout);
-}
+  introProgress.textContent = "STARTING LINEUP  •  " + (currentIndex + 1) + " / " + introRoster.length;
+  introProgressFill.style.width = (((currentIndex + 1) / introRoster.length) * 100) + "%";
 
-function startOverheadWalkout() {
-  stopIntroductionAnimation();
-  const panel = pregameIntroOverlay.querySelector(".introPanel");
-  panel.dataset.team = "A";
-  panel.style.removeProperty("--intro-accent");
-  introPlayerInfo.classList.remove("active");
-  introPlayerStarTag.classList.remove("active");
-  introPlayerStarTag.textContent = "";
-  introStarQueue = introRoster.filter(player => Boolean(player.starLabel));
-  introCurrentStarIndex = -1;
-  introCurrentStarKey = "";
-  introRunoutStartedAt = performance.now();
-  introTeamTitle.textContent = "THE TEAMS TAKE THE FIELD";
-  introProgress.textContent = "GAME DAY WALKOUT  •  BOTH TEAMS RUNNING ONTO THE FIELD";
-  introProgressFill.style.width = "0%";
-  introAnimationFrame = requestAnimationFrame(animateOverheadWalkout);
+  introPlayerInfo.classList.remove("introPlayerReveal");
+  void introPlayerInfo.offsetWidth;
+  introPlayerInfo.classList.add("introPlayerReveal");
+  introSmoke.classList.remove("introSmokeBurst");
+  void introSmoke.offsetWidth;
+  introSmoke.classList.add("introSmokeBurst");
+
+  introPlayerCanvas.getContext("2d").clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
+  introPlayerStartedAt = performance.now();
+  introAnimationFrame = requestAnimationFrame(timestamp => animateIntroductionAvatar(player, timestamp));
+
+  introIndex++;
+  introAdvanceTimer = setTimeout(showIntroductionPlayer, 1250);
 }
 
 function endClientIntroductions() {
@@ -14523,8 +14517,13 @@ socket.on("pregameIntroductionsStart", data => {
   introRoster = Array.isArray(data?.roster) ? data.roster : [];
   introIndex = 0;
   if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
+  stopIntroductionAnimation();
+  introPlayerInfo.classList.remove("active", "introPlayerReveal");
+  introPlayerStarTag.classList.remove("active");
+  introPlayerStarTag.textContent = "";
+  introProgressFill.style.width = "0%";
   pregameIntroOverlay.style.display = "flex";
-  startOverheadWalkout();
+  showIntroductionPlayer();
 });
 
 socket.on("pregameIntroductionsEnd", () => {
@@ -14565,6 +14564,23 @@ if (franchiseSwitchPlayerButton) {
     if (franchiseFullTeamMode && roomCode && !playEnded && !gameOver) socket.emit("franchiseSwitchPlayer");
   });
 }
+if (franchiseCoverageSelect) {
+  franchiseCoverageSelect.addEventListener("change", () => {
+    if (franchiseFullTeamMode && roomCode && !playStarted && !countdownStarted) {
+      socket.emit("franchiseSetCoverage", franchiseCoverageSelect.value);
+    }
+  });
+}
+
+socket.on("franchiseCoverageChanged", data => {
+  if (data?.success === false) {
+    gameStatus.textContent = data.message || "Coverage could not be changed right now.";
+    if (franchiseCoverageSelect && data.scheme) franchiseCoverageSelect.value = data.scheme;
+  } else if (data?.scheme && franchiseCoverageSelect) {
+    franchiseCoverageSelect.value = data.scheme;
+    gameStatus.textContent = `DEFENSE SET: ${String(data.scheme).toUpperCase()}`;
+  }
+});
 
 socket.on("franchiseControlChanged", data => {
   if (data?.success === false) {
@@ -14622,6 +14638,7 @@ socket.on("roomUpdate", data => {
   franchiseFullTeamMode = Boolean(data.franchiseFullTeamMode);
   franchiseControlledPlayerId = data.franchiseControlledPlayerId || null;
   franchiseControlOptions = Array.isArray(data.franchiseControlOptions) ? data.franchiseControlOptions : [];
+  if (franchiseCoverageSelect && data.franchiseCoverageScheme) franchiseCoverageSelect.value = data.franchiseCoverageScheme;
   updateFranchiseGameHud(data.crowd || null);
 
   const returnIsActive = Boolean(data.interceptionReturn);
@@ -16230,14 +16247,38 @@ function drawField(replayFrame = null, drawingContext = ctx) {
       playerId.startsWith("AI_OL") || playerId.startsWith("AI_DL") ||
       playerId.startsWith("AI_LB") || playerId.startsWith("AI_S");
 
-    if (!isAIPlayer) {
-      // Human players get a compact nameplate showing both their name and team.
-      const playerName = String(
-        player.name || player.chatName || "PLAYER"
-      ).trim().slice(0, 16) || "PLAYER";
+    const isControlledFullTeamPlayer = Boolean(
+      franchiseFullTeamMode && player.id === franchiseControlledPlayerId
+    );
+
+    if (franchiseFullTeamMode) {
+      // Full Team view stays clean: only the player currently under user
+      // control gets a nameplate. Every teammate/opponent remains unlabeled.
+      if (isControlledFullTeamPlayer) {
+        const playerName = String(player.name || player.chatName || "PLAYER").trim().slice(0, 18) || "PLAYER";
+        ctx.save();
+        ctx.font = "1000 12px Arial";
+        const textWidth = ctx.measureText(playerName).width;
+        const plateWidth = Math.min(190, Math.max(74, textWidth + 20));
+        const plateHeight = 22;
+        const plateX = player.x - plateWidth / 2;
+        const plateY = player.y - 43;
+        ctx.fillStyle = "rgba(4,12,20,.94)";
+        ctx.fillRect(plateX, plateY, plateWidth, plateHeight);
+        ctx.strokeStyle = "#f4d36d";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(plateX + .75, plateY + .75, plateWidth - 1.5, plateHeight - 1.5);
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(playerName, player.x, plateY + plateHeight / 2, plateWidth - 12);
+        ctx.restore();
+      }
+    } else if (!isAIPlayer) {
+      // Human players in standard modes keep their familiar nameplate.
+      const playerName = String(player.name || player.chatName || "PLAYER").trim().slice(0, 16) || "PLAYER";
       const teamLabel = player.team === "B" ? "TEAM B" : "TEAM A";
       const nameplateText = playerName + "  •  " + teamLabel;
-
       ctx.save();
       ctx.font = "bold 10px Arial";
       const textWidth = ctx.measureText(nameplateText).width;
@@ -16245,51 +16286,28 @@ function drawField(replayFrame = null, drawingContext = ctx) {
       const plateHeight = 18;
       const plateX = player.x - plateWidth / 2;
       const plateY = player.y - 35;
-
-      ctx.fillStyle = player.team === "B"
-        ? "rgba(105, 39, 36, 0.94)"
-        : "rgba(24, 65, 103, 0.94)";
+      ctx.fillStyle = player.team === "B" ? "rgba(105, 39, 36, 0.94)" : "rgba(24, 65, 103, 0.94)";
       ctx.fillRect(plateX, plateY, plateWidth, plateHeight);
-
       ctx.strokeStyle = player.team === "B" ? "#ffaaa0" : "#9adfff";
       ctx.lineWidth = 1;
       ctx.strokeRect(plateX + 0.5, plateY + 0.5, plateWidth - 1, plateHeight - 1);
-
       ctx.fillStyle = "white";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(nameplateText, player.x, plateY + plateHeight / 2, plateWidth - 8);
       ctx.restore();
-    } else {
+    } else if (!replayFrame && player.id === renderBallCarrier && renderInterceptionReturnActive) {
       ctx.fillStyle = "white";
       ctx.font = "bold 11px Arial";
       ctx.textAlign = "center";
-
-      let label = (player.role || "PLAYER").toUpperCase();
-
-      if (player.isAutomatic) label = "AUTO QB";
-      if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
-      if (isAIPlayer && !player.isAutomatic) {
-        const positionLabel = String(player.position || player.role || "PLAYER").toUpperCase();
-        label = `${positionLabel} • ${player.name || player.chatName || "PLAYER"}`;
-      }
-      if (player.id === renderBallCarrier && renderInterceptionReturnActive) {
-        label = "RETURNER";
-      }
-
-      ctx.fillText(label, player.x, player.y - 23);
+      ctx.fillText("RETURNER", player.x, player.y - 23);
     }
 
-    if (!replayFrame && callingPlayers[player.id]) {
+    if (!franchiseFullTeamMode && !replayFrame && callingPlayers[player.id]) {
       ctx.fillStyle = "#ffeb3b";
       ctx.font = "bold 13px Arial";
       ctx.textBaseline = "alphabetic";
-
-      ctx.fillText(
-        "CALLING!",
-        player.x,
-        player.y - (isAIPlayer ? 36 : 43)
-      );
+      ctx.fillText("CALLING!", player.x, player.y - (isAIPlayer ? 36 : 43));
     }
   });
 
