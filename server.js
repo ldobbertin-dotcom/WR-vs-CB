@@ -835,16 +835,16 @@ function getRatedSpeedMultiplier(room, player) {
   const overall = Number.isFinite(Number(ratings.overall))
     ? Number(ratings.overall)
     : getRatingAverage(ratings, Object.keys(ratings).filter(key => key !== "position"), 80);
-  // Position speed remains the leading factor; overall supplies a smaller
-  // baseline impact so a player's full rating profile matters as well.
-  const effectiveSpeed = speed * 0.82 + overall * 0.18;
+  // Speed matters, but it must not overwhelm route running, catching,
+  // pursuit angles, tackling, blocking, or the other player's ratings.
+  const effectiveSpeed = speed * 0.70 + overall * 0.30;
   const routeBonus = position === "RB"
-    ? (getPlayerRating(room, player, "vision", 80) - 80) * 0.00010
+    ? (getPlayerRating(room, player, "vision", 80) - 80) * 0.00006
     : ["WR", "TE"].includes(position)
-      ? (getPlayerRating(room, player, "routeRunning", 80) - 80) * 0.00012
+      ? (getPlayerRating(room, player, "routeRunning", 80) - 80) * 0.00007
       : 0;
-  const abilityBonus = ratings.signatureAbilityId === "takeoff" ? 0.014 : ratings.signatureAbilityId === "quick-cuts" ? 0.006 : 0;
-  return clampGameplay(1 + (effectiveSpeed - 80) * 0.00165 + routeBonus + abilityBonus, 0.91, 1.09);
+  const abilityBonus = ratings.signatureAbilityId === "takeoff" ? 0.006 : ratings.signatureAbilityId === "quick-cuts" ? 0.003 : 0;
+  return clampGameplay(1 + (effectiveSpeed - 80) * 0.00082 + routeBonus + abilityBonus, 0.965, 1.035);
 }
 
 function getCoverageSpeedMultiplier(room, player, phase = "coverage") {
@@ -2768,6 +2768,8 @@ const EMPTY_PLAYER_STATS = {
   catches: 0,
   receivingYards: 0,
   passingYards: 0,
+  rushingYards: 0,
+  rushingTouchdowns: 0,
   defensiveInterceptions: 0,
   sacks: 0,
   qbInterceptions: 0,
@@ -2871,6 +2873,7 @@ function getPlayerStatPosition(room, playerId) {
     return String(getEffectiveRole(room, human) || "PLAYER").toUpperCase();
   }
   const ai = room.aiPlayers?.[playerId];
+  if (ai?.position) return String(ai.position).toUpperCase();
   if (ai?.aiType === "receiver") return "WR";
   if (ai?.aiType === "cornerback") return "CB";
   return "PLAYER";
@@ -2905,6 +2908,8 @@ function buildGameStats(room) {
         offenseStats.gamesPlayed = 1;
         if (offenseRole === "qb") {
           offenseStats.passingYards = stats.passingYards;
+          offenseStats.rushingYards = stats.rushingYards;
+          offenseStats.rushingTouchdowns = stats.rushingTouchdowns;
           offenseStats.qbInterceptions = stats.qbInterceptions;
           offenseStats.passingTouchdowns = stats.passingTouchdowns;
         } else {
@@ -3498,6 +3503,32 @@ function endPlay(room, reason) {
   const scorerId = room.ballCarrier || null;
   const carrier = scorerId ? getPlayer(room, scorerId) : null;
   const direction = getDirection(room.possessionTeam, room);
+
+  // The catch-time stat only records the pass depth. Add yards after catch
+  // using the receiver's actual end-of-play spot so a long run after a short
+  // completion is credited correctly to both passer and receiver.
+  const completion = room.lastCompletion;
+  if (completion && carrier && carrier.id === completion.receiverId && !room.interceptionReturn) {
+    const completionDirection = getDirection(completion.offenseTeam || room.possessionTeam, room);
+    const finalReceivingYards = Math.round(
+      (carrier.x - Number(completion.lineOfScrimmage)) * completionDirection / PIXELS_PER_YARD
+    );
+    const addedAfterCatch = finalReceivingYards - (Number(completion.yardsAtCatch) || 0);
+    if (addedAfterCatch) {
+      getPlayerStats(room, completion.passerId).passingYards += addedAfterCatch;
+      getPlayerStats(room, completion.receiverId).receivingYards += addedAfterCatch;
+    }
+    completion.finalYards = finalReceivingYards;
+    // Update the already-recorded completion highlight to show the full gain.
+    const highlight = [...(room.gameHighlights || [])].reverse().find(item =>
+      item.type === "completion" && item.playerId === completion.receiverId
+    );
+    if (highlight) {
+      highlight.yards = finalReceivingYards;
+      highlight.detail = `${completion.passerName || "The quarterback"} connected with ${completion.receiverName || "the receiver"} for ${finalReceivingYards} yards.`;
+    }
+  }
+
   const tackledAtEndZone =
     reason === "tackled" &&
     !room.interceptionReturn &&
@@ -3507,6 +3538,17 @@ function endPlay(room, reason) {
       : carrier.x <= FIELD_START);
 
   const resultReason = tackledAtEndZone ? "touchdown" : reason;
+
+  // Designed runs are credited from the original line of scrimmage, including
+  // negative gains, and rushing touchdowns belong to the actual ball carrier.
+  if (carrier && room.ballCarrierType === "run" && !room.interceptionReturn) {
+    const rushingYards = Math.round(
+      (carrier.x - room.lineOfScrimmage) * direction / PIXELS_PER_YARD
+    );
+    const rushingStats = getPlayerStats(room, carrier.id);
+    rushingStats.rushingYards += rushingYards;
+    if (resultReason === "touchdown") rushingStats.rushingTouchdowns++;
+  }
 
   if (resultReason === "touchdown" && scorerId) {
     const scoringTeam = carrier?.team || room.possessionTeam;
@@ -4025,7 +4067,13 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
 
           room.lastCompletion = {
             passerId: passInfo.passerId,
-            receiverId: caughtBy.id
+            receiverId: caughtBy.id,
+            offenseTeam: passInfo.offenseTeam,
+            lineOfScrimmage: passInfo.lineOfScrimmage,
+            catchX: caughtBy.x,
+            yardsAtCatch: yards,
+            passerName: getPlayerStatName(room, passInfo.passerId),
+            receiverName: getPlayerStatName(room, caughtBy.id)
           };
 
           if (yards >= 8) {
