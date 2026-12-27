@@ -2405,6 +2405,13 @@ button:disabled {
 .franchiseRosterLineupGrid label { display:block; margin-bottom:5px; color:#f2d06b; font-size:10px; font-weight:1000; }
 .franchiseRosterLineupGrid select { width:100%; min-width:0; padding:9px 7px; border-radius:7px; border:1px solid #71899a; background:#f5f7fa; color:#172a38; font-weight:800; }
 .franchiseRosterLineupActions { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px; }
+.franchiseDefensiveMatchupsEditor{margin:16px 0 4px;padding:12px;border:1px solid rgba(110,146,169,.48);border-radius:10px;background:rgba(8,23,34,.66)}
+.franchiseDefensiveMatchupsEditor>strong{display:block;color:#f2d06b;text-align:center;letter-spacing:.8px;font-size:12px}
+.franchiseDefensiveMatchupsEditor>p{margin:7px 0 10px;color:#bdced9;font-size:11px;line-height:1.45;text-align:center}
+.franchiseDefensiveMatchupGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:560px;margin:0 auto}
+.franchiseDefensiveMatchupGrid label{display:block;color:#f2d06b;font-size:10px;font-weight:1000;letter-spacing:.6px}
+.franchiseDefensiveMatchupGrid select{display:block;width:100%;margin-top:5px;padding:9px 8px;border-radius:7px;border:1px solid #71899a;background:#f5f7fa;color:#172a38;font-weight:900}
+@media(max-width:600px){.franchiseDefensiveMatchupGrid{grid-template-columns:1fr}}
 .franchiseRosterLineupActions span { color:#b9cbd8; font-size:11px; }
 .franchiseTrainingDrill.is-fullscreen { position:fixed; inset:0; z-index:12000; margin:0; padding:clamp(8px,1.5vh,18px) clamp(10px,2vw,24px); border:0; border-radius:0; background:radial-gradient(ellipse at 50% 0%,#23445b 0%,#0a1722 72%); display:flex; flex-direction:column; overflow:hidden; color:#fff; }
 .franchiseDrillScreenHeader { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:14px; flex-shrink:0; }
@@ -2962,6 +2969,10 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 #franchiseFullTeamControls{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #franchiseSwitchPlayerButton{margin:0;padding:8px 12px;border:1px solid #f2d06b;border-radius:6px;background:linear-gradient(135deg,#f0ce69,#bb872d);color:#17222a;font-size:10px;font-weight:1000;letter-spacing:.6px;cursor:pointer}
 #franchiseSwitchPlayerButton:disabled{opacity:.45;cursor:not-allowed}
+.franchisePlayCallControl{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.franchisePlayCallControl strong{color:#f5d477;font-size:10px;letter-spacing:.7px}
+#franchiseCyclePlayButton{margin:0;padding:7px 10px;border:1px solid #8ba2b4;border-radius:6px;background:#183447;color:#f4f8fb;font-size:9px;font-weight:1000;letter-spacing:.5px;cursor:pointer}
+#franchiseCyclePlayButton:disabled{opacity:.45;cursor:not-allowed}
 .franchiseCoveragePicker{display:flex;align-items:center;gap:8px;min-width:0;color:#c9d8e3;font-size:9px;font-weight:1000;letter-spacing:.7px}
 .franchiseCoveragePicker select{min-width:115px;padding:7px 8px;border:1px solid #63798b;border-radius:5px;background:#122636;color:#fff;font-size:10px;font-weight:900}
 #stadiumShell.crowd-hot::before,#stadiumShell.crowd-hot::after{filter:brightness(1.16);box-shadow:0 0 20px rgba(244,202,104,.3),inset 0 0 18px rgba(255,255,255,.12)}
@@ -3549,7 +3560,15 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         <div><label for="franchiseRosterCB1Select">CB 1</label><select id="franchiseRosterCB1Select"></select></div>
         <div><label for="franchiseRosterCB2Select">CB 2</label><select id="franchiseRosterCB2Select"></select></div>
       </div>
-      <div class="franchiseRosterLineupActions"><button id="franchiseSaveRosterLineupButton" class="franchisePrimaryButton" type="button">SAVE STARTING LINEUP</button><span id="franchiseRosterLineupStatus" role="status">Your best available lineup is selected.</span></div>
+      <div class="franchiseRosterLineupActions"><button id="franchiseSaveRosterLineupButton" class="franchisePrimaryButton" type="button">SAVE STARTING LINEUP & MATCHUPS</button><span id="franchiseRosterLineupStatus" role="status">Your best available lineup is selected.</span></div>
+      <div id="franchiseDefensiveMatchupsEditor" class="franchiseDefensiveMatchupsEditor">
+        <strong>DEFENSIVE MATCHUPS</strong>
+        <p>Choose which opposing wide receiver each starting cornerback covers. These assignments stay man-to-man throughout the game.</p>
+        <div class="franchiseDefensiveMatchupGrid">
+          <label for="franchiseRosterCB1MatchupSelect">CB 1 COVERS<select id="franchiseRosterCB1MatchupSelect"><option value="wr1">WR 1</option><option value="wr2">WR 2</option></select></label>
+          <label for="franchiseRosterCB2MatchupSelect">CB 2 COVERS<select id="franchiseRosterCB2MatchupSelect"><option value="wr1">WR 1</option><option value="wr2">WR 2</option></select></label>
+        </div>
+      </div>
     </div>
     <div id="franchiseRosterGrid" class="franchiseRosterGrid"></div>
     <p class="franchiseNoOverallNote">Overall ratings are calculated from each player's individual skills. Potential sets their long-term ceiling.</p>
@@ -4015,7 +4034,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
-      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • CHANGE ROUTE PACKAGE / DEFENSIVE ASSIGNMENTS</small></div>
+      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • CYCLE PASS / RUN / OPTION</small></div>
+      <div class="franchisePlayCallControl"><strong id="franchiseCurrentPlayCall">PASS • BALANCED</strong><button id="franchiseCyclePlayButton" type="button">CHANGE PLAY • SHIFT</button></div>
       <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
     </div>
   </div>
@@ -4414,6 +4434,8 @@ const franchiseCrowdMessage = document.getElementById("franchiseCrowdMessage");
 const franchiseFullTeamControls = document.getElementById("franchiseFullTeamControls");
 const franchiseControlledPlayerName = document.getElementById("franchiseControlledPlayerName");
 const franchiseSwitchPlayerButton = document.getElementById("franchiseSwitchPlayerButton");
+const franchiseCyclePlayButton = document.getElementById("franchiseCyclePlayButton");
+const franchiseCurrentPlayCall = document.getElementById("franchiseCurrentPlayCall");
 const franchiseCoverageSelect = document.getElementById("franchiseCoverageSelect");
 const interceptionPopup = document.getElementById("interceptionPopup");
 const connectionInfo = document.getElementById("connectionInfo");
@@ -6589,6 +6611,7 @@ function loadFranchiseSave() {
       ),
       selectedPlayerId: saved.selectedPlayerId || null,
       startingLineups: saved.startingLineups && typeof saved.startingLineups === "object" ? saved.startingLineups : {},
+      defensiveMatchups: saved.defensiveMatchups && typeof saved.defensiveMatchups === "object" ? saved.defensiveMatchups : {},
       gameLineups: saved.gameLineups && typeof saved.gameLineups === "object" ? saved.gameLineups : {},
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
       playerStats: loadedPlayerStats,
@@ -10106,7 +10129,14 @@ function renderFranchiseRosterLineupEditor(team) {
     }).join("");
     if (players.some(player => player.id === selected)) select.value = selected;
   }
+  const savedMatchups = activeFranchise.defensiveMatchups?.[team.id] || { cb1: "wr1", cb2: "wr2" };
+  const cb1Matchup = document.getElementById("franchiseRosterCB1MatchupSelect");
+  const cb2Matchup = document.getElementById("franchiseRosterCB2MatchupSelect");
+  cb1Matchup.value = savedMatchups.cb1 === "wr2" ? "wr2" : "wr1";
+  cb2Matchup.value = savedMatchups.cb2 === "wr1" ? "wr1" : "wr2";
+  if (cb1Matchup.value === cb2Matchup.value) cb2Matchup.value = cb1Matchup.value === "wr1" ? "wr2" : "wr1";
   updateFranchiseRosterLineupLocks();
+  updateFranchiseDefensiveMatchupLocks();
 }
 
 function updateFranchiseRosterLineupLocks() {
@@ -10120,6 +10150,16 @@ function updateFranchiseRosterLineupLocks() {
       });
     });
   });
+}
+
+function updateFranchiseDefensiveMatchupLocks(changedId = "") {
+  const cb1 = document.getElementById("franchiseRosterCB1MatchupSelect");
+  const cb2 = document.getElementById("franchiseRosterCB2MatchupSelect");
+  if (!cb1 || !cb2) return;
+  if (cb1.value === cb2.value) {
+    if (changedId === cb1.id) cb2.value = cb1.value === "wr1" ? "wr2" : "wr1";
+    else cb1.value = cb2.value === "wr1" ? "wr2" : "wr1";
+  }
 }
 
 function saveFranchiseRosterLineup() {
@@ -10140,7 +10180,15 @@ function saveFranchiseRosterLineup() {
     status.textContent = "Choose five different players: one QB, two WRs, and two CBs.";
     return false;
   }
+  const cb1Matchup = document.getElementById("franchiseRosterCB1MatchupSelect").value;
+  const cb2Matchup = document.getElementById("franchiseRosterCB2MatchupSelect").value;
+  if (cb1Matchup === cb2Matchup) {
+    status.textContent = "Assign each starting cornerback to a different wide receiver.";
+    return false;
+  }
   activeFranchise.startingLineups[activeFranchise.teamId] = cloneFranchiseData(lineup);
+  if (!activeFranchise.defensiveMatchups || typeof activeFranchise.defensiveMatchups !== "object") activeFranchise.defensiveMatchups = {};
+  activeFranchise.defensiveMatchups[activeFranchise.teamId] = { cb1: cb1Matchup, cb2: cb2Matchup };
   const starterIds = new Set(ids);
   for (const player of roster) {
     player.isStarter = starterIds.has(player.id);
@@ -10150,7 +10198,7 @@ function saveFranchiseRosterLineup() {
     status.textContent = "Could not save your lineup. Check storage and try again.";
     return false;
   }
-  status.textContent = "Starting lineup saved. This lineup will be used automatically for every game.";
+  status.textContent = "Starting lineup and CB matchups saved. Your corners will keep these assignments in every game.";
   renderFranchiseRoster(franchiseTeamForSave(activeFranchise));
   renderFranchisePlayerSelect(franchiseTeamForSave(activeFranchise));
   return true;
@@ -11927,6 +11975,7 @@ function launchPendingFranchiseGameRoom() {
       ].map(player => [player.name, { speedMultiplier: franchiseGameplaySpeedMultiplier(player) }])
     ),
     franchisePlayerRatings: buildFranchiseRoomPlayerRatings(userTeam.id, opponent.id, match.gameId),
+    franchiseDefensiveMatchups: cloneFranchiseData(activeFranchise.defensiveMatchups?.[userTeam.id] || { cb1: "wr1", cb2: "wr2" }),
     franchiseRouteChangeLocked: Number(activeFranchise.routeChangeLockGamesRemaining) > 0,
     franchiseKickoffTime: match.kickoffTime,
     franchiseWeather: match.weather,
@@ -12486,6 +12535,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     schedule: generateRoundRobinSchedule(1),
     selectedPlayerId: newTeamRoster.find(player => player.position === "QB")?.id || newTeamRoster[0]?.id || null,
     startingLineups: {},
+    defensiveMatchups: {},
     gameLineups: {},
     lastResult: null,
     playerStats: {},
@@ -12546,6 +12596,8 @@ document.getElementById("franchiseSaveRosterLineupButton").addEventListener("cli
 ["franchiseRosterQBSelect", "franchiseRosterWR1Select", "franchiseRosterWR2Select", "franchiseRosterCB1Select", "franchiseRosterCB2Select"].forEach(id => {
   document.getElementById(id).addEventListener("change", updateFranchiseRosterLineupLocks);
 });
+document.getElementById("franchiseRosterCB1MatchupSelect").addEventListener("change", () => updateFranchiseDefensiveMatchupLocks("franchiseRosterCB1MatchupSelect"));
+document.getElementById("franchiseRosterCB2MatchupSelect").addEventListener("change", () => updateFranchiseDefensiveMatchupLocks("franchiseRosterCB2MatchupSelect"));
 document.getElementById("franchiseTrainingPositionSelect").addEventListener("change", () => {
   stopFranchiseTrainingDrill();
   refreshFranchiseTrainingChoices();
@@ -14565,7 +14617,8 @@ function updateFranchiseGameHud(crowd) {
           : "The home crowd is behind the opposing offense.";
   }
   if (franchiseFullTeamControls) franchiseFullTeamControls.hidden = !franchiseFullTeamMode;
-  if (franchiseCoverageSelect) franchiseCoverageSelect.disabled = possessionTeam === "A" || playEnded || gameOver || interceptionReturnActive;
+  if (franchiseCoverageSelect) franchiseCoverageSelect.disabled = true;
+  if (franchiseCyclePlayButton) franchiseCyclePlayButton.disabled = possessionTeam !== "A" || playStarted || countdownStarted || playEnded || gameOver || interceptionReturnActive;
   const selected = franchiseControlOptions.find(option => option.id === franchiseControlledPlayerId);
   if (franchiseControlledPlayerName) franchiseControlledPlayerName.textContent = selected
     ? `${String(selected.role || "PLAYER").toUpperCase()} • ${selected.name}`
@@ -14585,8 +14638,13 @@ if (franchiseSwitchPlayerButton) {
 }
 if (franchiseCoverageSelect) {
   franchiseCoverageSelect.addEventListener("change", () => {
-    if (franchiseFullTeamMode && possessionTeam !== "A" && roomCode && !playEnded && !gameOver && !interceptionReturnActive) {
-      socket.emit("franchiseSetCoverage", franchiseCoverageSelect.value);
+    // Full Team coverage is always man-to-man; matchups are pregame roster settings.
+  });
+}
+if (franchiseCyclePlayButton) {
+  franchiseCyclePlayButton.addEventListener("click", () => {
+    if (franchiseFullTeamMode && possessionTeam === "A" && roomCode && !playStarted && !countdownStarted && !playEnded && !gameOver && !interceptionReturnActive) {
+      socket.emit("franchiseCyclePlayCall");
     }
   });
 }
@@ -14654,6 +14712,7 @@ socket.on("roomUpdate", data => {
   franchiseControlledPlayerId = data.franchiseControlledPlayerId || null;
   franchiseControlOptions = Array.isArray(data.franchiseControlOptions) ? data.franchiseControlOptions : [];
   franchiseCoverageVisuals = Array.isArray(data.franchiseCoverageVisuals) ? data.franchiseCoverageVisuals : [];
+  if (franchiseCurrentPlayCall && data.franchisePlayCall) franchiseCurrentPlayCall.textContent = data.franchisePlayCall;
   updateFranchiseGameHud(data.crowd || null);
 
   const returnIsActive = Boolean(data.interceptionReturn);
@@ -14662,6 +14721,8 @@ socket.on("roomUpdate", data => {
 
   if (returnIsActive) {
     ballCarrier = data.ballCarrier || ballCarrier;
+  } else if (data.hasCaughtBall && data.ballCarrier) {
+    ballCarrier = data.ballCarrier;
   } else if (!data.playStarted) {
     ballCarrier = null;
   }
@@ -14930,6 +14991,35 @@ socket.on("playStarted", data => {
 });
 
 socket.on("clearBall", clearBallVisuals);
+
+socket.on("positionsReset", data => {
+  const positions = new Map((Array.isArray(data?.positions) ? data.positions : []).map(item => [item.id, item]));
+  resetMovementTracking();
+  for (const player of players) {
+    const position = positions.get(player.id);
+    if (!position) continue;
+    player.x = Number(position.x) || 0;
+    player.y = Number(position.y) || 0;
+    player.targetX = player.x;
+    player.targetY = player.y;
+    player._visualLastX = player.x;
+    player._visualLastY = player.y;
+    player.visualMoving = false;
+    player.visualPhase = 0;
+    player.vx = 0;
+    player.vy = 0;
+  }
+  ballCarrier = null;
+  clearBallVisuals();
+  drawField();
+});
+
+socket.on("runStarted", data => {
+  ball = null;
+  landingMarker = null;
+  ballCarrier = data?.runnerId || null;
+  gameStatus.textContent = `${data?.playCall || "RUN PLAY"} • ${data?.runnerName || "BALL CARRIER"}`;
+});
 
 socket.on("playerMoved", data => {
   const player = players.find(p => p.id === data.id);
@@ -15566,6 +15656,12 @@ document.addEventListener("keydown", event => {
     return;
   }
 
+  if (key === "e" && franchiseFullTeamMode && possessionTeam === "A" && !typingInField && roomCode && !event.repeat && !playStarted && !countdownStarted && !playEnded && !gameOver) {
+    event.preventDefault();
+    socket.emit("franchiseCyclePlayCall");
+    return;
+  }
+
   if (key === "shift" && !event.repeat) {
     if (
       franchiseFullTeamMode && !typingInField && roomCode &&
@@ -15573,9 +15669,7 @@ document.addEventListener("keydown", event => {
     ) {
       event.preventDefault();
       if (possessionTeam === "A") {
-        if (!playStarted && !countdownStarted) socket.emit("franchiseCycleRoutePackage");
-      } else {
-        socket.emit("franchiseCycleCoverage");
+        if (!playStarted && !countdownStarted) socket.emit("franchiseCyclePlayCall");
       }
       return;
     }
@@ -16146,7 +16240,7 @@ function drawFootballGlyph(drawCtx, x, y, options = {}) {
 }
 
 function drawFullTeamCoverageOverlay(drawCtx, renderedPlayers) {
-  if (!franchiseFullTeamMode || !Array.isArray(franchiseCoverageVisuals) || !franchiseCoverageVisuals.length) return;
+  if (!franchiseFullTeamMode || possessionTeam === "A" || !Array.isArray(franchiseCoverageVisuals) || !franchiseCoverageVisuals.length) return;
   const byId = new Map((renderedPlayers || []).map(player => [player.id, player]));
   drawCtx.save();
   drawCtx.lineCap = "round";
