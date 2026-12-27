@@ -639,7 +639,72 @@ function getDistanceToTargetYards(team, spot, room = null) {
 }
 
 function getPlayer(room, id) {
-  return room.players[id] || room.aiPlayers[id] || null;
+  if (!room || !id) return null;
+  if (room.players[id]) return room.players[id];
+  if (room.aiPlayers[id]) return room.aiPlayers[id];
+  if (room.autoQB && room.autoQB.id === id) return room.autoQB;
+  return null;
+}
+
+function getFranchiseControlOptions(room) {
+  if (!room?.franchiseMode || !room.franchiseFullTeamMode) return [];
+  const options = [];
+  const add = (player, role) => {
+    if (!player || player.team !== "A" || !role || options.some(item => item.id === player.id)) return;
+    options.push({ id: player.id, name: getPlayerStatName(room, player.id), role, team: "A" });
+  };
+
+  syncRoles(room);
+  if (room.interceptionReturn) {
+    const returner = getPlayer(room, room.ballCarrier);
+    if (returner?.team === "A") add(returner, "wr");
+    return options;
+  }
+
+  if (room.possessionTeam === "A") {
+    if (!room.hasCaughtBall) {
+      const quarterback = getQB(room);
+      if (quarterback?.team === "A") add(quarterback, "qb");
+    }
+    for (const receiver of getReceivers(room)) {
+      if (receiver.team === "A") add(receiver, "wr");
+    }
+  } else {
+    for (const cornerback of getAICornerbacks(room, "A")) add(cornerback, "cb");
+  }
+  return options;
+}
+
+function ensureFranchiseControlledPlayer(room) {
+  if (!room?.franchiseFullTeamMode) return null;
+  const options = getFranchiseControlOptions(room);
+  if (!options.length) {
+    room.franchiseControlledPlayerId = null;
+    return null;
+  }
+  if (!options.some(item => item.id === room.franchiseControlledPlayerId)) {
+    room.franchiseControlledPlayerId = options[0].id;
+  }
+  return getPlayer(room, room.franchiseControlledPlayerId);
+}
+
+function getFranchiseCrowdState(room) {
+  if (!room?.franchiseMode) return null;
+  const presentation = room.franchisePresentation || {};
+  const homeTeam = presentation.homeTeam === "B" ? "B" : "A";
+  const fanbase = Math.max(25, Math.min(99, Number(presentation.fanbase) || 65));
+  const opponentFanbase = Math.max(55, Math.min(92, Number(presentation.opponentFanbase) || 74));
+  const base = homeTeam === "A" ? fanbase : opponentFanbase;
+  const closeLateGame = room.quarter >= 4 && Math.abs((room.teamAScore || 0) - (room.teamBScore || 0)) <= 8 ? 10 : 0;
+  const criticalDown = room.down === 4 ? 11 : room.down === 3 ? 7 : 0;
+  const redZone = Number.isFinite(Number(room.lineOfScrimmage)) &&
+    Math.abs(getTargetEnd(room.possessionTeam, room) - Number(room.lineOfScrimmage)) <= PIXELS_PER_YARD * 20 ? 3 : 0;
+  const specialEvent = ["thanksgiving", "christmas", "playoff", "superbowl"].includes(String(presentation.event || "")) ? 6 : 0;
+  const energy = Math.max(30, Math.min(99, Math.round(base * 0.78 + criticalDown + closeLateGame + redZone + specialEvent)));
+  const awayOffense = room.possessionTeam !== homeTeam;
+  const disruption = Boolean(awayOffense && !room.interceptionReturn && energy >= 88 && (room.down >= 3 || closeLateGame > 0));
+  const label = energy >= 88 ? "DEAFENING" : energy >= 76 ? "LOUD" : energy >= 60 ? "BUILDING" : "STEADY";
+  return { energy, label, homeTeam, awayOffense, disruption, event: presentation.event || "" };
 }
 
 function cleanChatName(value) {
@@ -1108,8 +1173,10 @@ function getVisiblePlayers(room, canSeeRoute) {
 
 function roomInfo(room, viewer = null) {
   syncRoles(room);
-
+  if (viewer && room.franchiseFullTeamMode) ensureFranchiseControlledPlayer(room);
   const canSeeRoute = canPlayerSeeRoute(room, viewer);
+  const crowd = getFranchiseCrowdState(room);
+  const controlOptions = viewer && room.franchiseFullTeamMode ? getFranchiseControlOptions(room) : [];
 
   return {
     code: room.code,
@@ -1124,6 +1191,10 @@ function roomInfo(room, viewer = null) {
     careerPlayerPosition: room.careerPlayerPosition || null,
     careerTeamName: room.careerTeamName || null,
     careerOpponentName: room.careerOpponentName || null,
+    franchiseFullTeamMode: Boolean(room.franchiseFullTeamMode),
+    franchiseControlledPlayerId: viewer && room.franchiseFullTeamMode ? (room.franchiseControlledPlayerId || null) : null,
+    franchiseControlOptions: controlOptions,
+    crowd,
     hasStartedGame: room.hasStartedGame,
     introActive: Boolean(room.introActive),
     introCompleted: Boolean(room.introCompleted),
@@ -1159,7 +1230,7 @@ function roomInfo(room, viewer = null) {
     gameWinner: room.gameWinner,
 
     qbTimeLeft: room.qbTimeLeft,
-    routePreview: canSeeRoute ? getRoutePreview(room) : [],
+    routePreview: canSeeRoute && !crowd?.disruption ? getRoutePreview(room) : [],
 
     fieldGoalDecisionPending: room.fieldGoalDecisionPending,
     fieldGoalMode: room.fieldGoalMode,
@@ -1175,7 +1246,7 @@ function updateRoom(room) {
 
   // Send route information only to the offense and All-Time QB.
   for (const player of Object.values(room.players)) {
-    if (canPlayerSeeRoute(room, player)) {
+    if (canPlayerSeeRoute(room, player) || (room.franchiseFullTeamMode && player.team === "A")) {
       io.to(player.id).emit(
         "roomUpdate",
         roomInfo(room, player)
@@ -3409,7 +3480,7 @@ function updateAI(room) {
     const direction = getDirection(room.returningTeam, room);
     const returnEnd = getTargetEnd(room.returningTeam, room);
 
-    if (returnCarrier && returnCarrier.isAI) {
+    if (returnCarrier && returnCarrier.isAI && !(room.franchiseFullTeamMode && returnCarrier.id === room.franchiseControlledPlayerId)) {
       if (
         moveToward(
           returnCarrier,
@@ -3439,7 +3510,10 @@ function updateAI(room) {
   const aiCornerbacks = getAICornerbacks(room);
   const direction = getDirection(room.possessionTeam, room);
 
-  for (const receiver of aiReceivers) updateAIReceiverOne(room, now, receiver);
+  for (const receiver of aiReceivers) {
+    if (room.franchiseFullTeamMode && receiver.id === room.franchiseControlledPlayerId) continue;
+    updateAIReceiverOne(room, now, receiver);
+  }
 
   // AI cornerbacks keep their pre-snap matchups for the entire play.
   // Crossing routes, separation changes, and adaptive scouting never cause
@@ -3453,6 +3527,7 @@ function updateAI(room) {
     const coverageAssignments = room.aiCBAssignments;
 
     aiCornerbacks.forEach((cornerback, index) => {
+      if (room.franchiseFullTeamMode && cornerback.id === room.franchiseControlledPlayerId) return;
       let targetX;
       let targetY;
       let speed;
@@ -3555,6 +3630,7 @@ function updateAI(room) {
   const availableReceivers = room.careerMode ? getReceivers(room) : aiReceivers;
   if (
     !hasHumanQB(room) &&
+    !(room.franchiseFullTeamMode && getQB(room)?.id === room.franchiseControlledPlayerId) &&
     availableReceivers.length > 0 &&
     (room.careerMode || !getReceivers(room).some(p => !p.isAI)) &&
     !room.ballInFlight &&
@@ -3597,7 +3673,7 @@ function createAIPlayers(room) {
         ? (room[`aiCornerback${team}Enabled`] ? Array.from({ length: room.careerPlayerPosition === "CB" && team === "A" ? 1 : 2 }, (_, index) => `Career Cornerback ${index + 1}`) : [])
         : (room[`aiCornerback${team}Enabled`] ? ["AI Cornerback"] : []);
 
-    if (room.franchiseMode && team === "A") {
+    if (room.franchiseMode && !room.franchiseFullTeamMode && team === "A") {
       if (room.franchiseOffensePlayerRole === "wr" && room.franchiseOffensePlayerName) {
         receiverNames = receiverNames.filter(name => name !== room.franchiseOffensePlayerName);
       }
@@ -3818,27 +3894,21 @@ function startPregameIntroductions(room) {
   room.introActive = true;
   room.hasStartedGame = true;
   const roster = buildIntroductionRoster(room);
-  // The overhead runout is a short collective entrance. Only roster stars
-  // receive individual lower-third introductions, so non-franchise games
-  // should not sit on a finished presentation for the old fixed 14 seconds.
-  const starCount = roster.filter(player => Boolean(player.starLabel)).length;
-  const introDuration = starCount
-    ? Math.min(14000, 3900 + starCount * 2050 + 1000)
-    : 5400;
   io.to(room.code).emit("pregameIntroductionsStart", {
     roster,
-    duration: introDuration,
+    duration: 14000,
     presentation: room.franchisePresentation || null
   });
   updateRoom(room);
   room.introTimer = setTimeout(() => {
     finishPregameIntroductions(room);
-  }, introDuration);
+  }, 14000);
   return true;
 }
 
 function startNewRoomGame(room) {
   clearTimeout(room.introTimer);
+  room.franchiseControlledPlayerId = null;
   room.gameId = randomUUID();
   room.careerResultsSaved = false;
   room.careerSavePromise = null;
@@ -3996,6 +4066,10 @@ io.on("connection", socket => {
 
       gameMode: franchiseMode || careerMode ? "full" : selectedMode,
       franchiseMode,
+      franchiseFullTeamMode: Boolean(franchiseMode && settings.franchiseControlMode === "full-team"),
+      franchiseUserSocketId: franchiseMode ? socket.id : null,
+      franchiseControlledPlayerId: null,
+      franchiseHomeTeam: settings.franchiseHomeGame === false ? "B" : "A",
       careerMode,
       careerPlayerPosition: careerMode ? careerPlayerPosition : null,
       careerPlayerName: careerMode ? careerPlayerName : null,
@@ -4016,9 +4090,9 @@ io.on("connection", socket => {
       franchisePlayerEffects: franchiseMode ? franchisePlayerEffects : {},
       franchisePlayerRatings: franchiseMode ? franchisePlayerRatings : {},
       franchiseRouteChangeLocked: Boolean(franchiseMode && settings.franchiseRouteChangeLocked),
-      franchiseOffensePlayerName: franchiseMode ? selectedFranchiseOffenseName : null,
-      franchiseOffensePlayerRole: franchiseMode ? selectedFranchiseOffenseRole : null,
-      franchiseDefensePlayerName: franchiseMode ? selectedFranchiseDefenseName : null,
+      franchiseOffensePlayerName: franchiseMode && settings.franchiseControlMode !== "full-team" ? selectedFranchiseOffenseName : null,
+      franchiseOffensePlayerRole: franchiseMode && settings.franchiseControlMode !== "full-team" ? selectedFranchiseOffenseRole : null,
+      franchiseDefensePlayerName: franchiseMode && settings.franchiseControlMode !== "full-team" ? selectedFranchiseDefenseName : null,
       franchiseOffensePlayerId: franchiseMode && settings.franchiseOffensePlayerId
         ? String(settings.franchiseOffensePlayerId).slice(0, 120)
         : null,
@@ -4031,7 +4105,11 @@ io.on("connection", socket => {
       franchisePresentation: franchiseMode ? {
         kickoffTime: ["noon", "afternoon", "night"].includes(settings.franchiseKickoffTime) ? settings.franchiseKickoffTime : "noon",
         weather: ["clear", "rain", "snow"].includes(settings.franchiseWeather) ? settings.franchiseWeather : "clear",
-        week: Math.max(1, Math.min(15, Number(settings.franchiseWeek) || 1))
+        week: Math.max(1, Math.min(18, Number(settings.franchiseWeek) || 1)),
+        homeTeam: settings.franchiseHomeGame === false ? "B" : "A",
+        fanbase: Math.max(25, Math.min(99, Number(settings.franchiseFanbase) || 65)),
+        opponentFanbase: Math.max(55, Math.min(92, Number(settings.franchiseOpponentFanbase) || 74)),
+        event: ["thanksgiving", "christmas", "playoff", "superbowl"].includes(String(settings.franchiseEvent || "")) ? String(settings.franchiseEvent) : ""
       } : null,
       hasStartedGame: false,
       introActive: false,
@@ -4127,8 +4205,8 @@ io.on("connection", socket => {
       room.players[socket.id] = {
         id: socket.id,
         team: "A",
-        offensiveRole: selectedFranchiseOffenseRole || "cb",
-        role: selectedFranchiseOffenseRole || "cb",
+        offensiveRole: room.franchiseFullTeamMode ? "none" : (selectedFranchiseOffenseRole || "cb"),
+        role: room.franchiseFullTeamMode ? "inactive" : (selectedFranchiseOffenseRole || "cb"),
         x: 65,
         y: 250,
         vx: 0,
@@ -4615,6 +4693,15 @@ io.on("connection", socket => {
       room.interceptionReturn
     ) return;
 
+    const crowd = getFranchiseCrowdState(room);
+    if (room.franchiseMode && crowd?.disruption && room.possessionTeam !== crowd.homeTeam) {
+      socket.emit("audibleResult", {
+        success: false,
+        message: "THE CROWD IS TOO LOUD! Your offense cannot change the route right now."
+      });
+      return;
+    }
+
     if (room.franchiseMode && room.franchiseRouteChangeLocked) {
       socket.emit("audibleResult", {
         success: false,
@@ -4623,16 +4710,12 @@ io.on("connection", socket => {
       return;
     }
 
-    const isHumanQB =
-      player.offensiveRole === "alltimeqb" ||
-      (
-        player.team === room.possessionTeam &&
-        player.offensiveRole === "qb"
-      );
-
+    const controlledPlayer = room.franchiseFullTeamMode ? ensureFranchiseControlledPlayer(room) : player;
+    const isHumanQB = getEffectiveRole(room, controlledPlayer) === "qb";
     const canCallForAIQB =
       !hasHumanQB(room) &&
-      player.team === room.possessionTeam;
+      controlledPlayer?.team === room.possessionTeam &&
+      getEffectiveRole(room, controlledPlayer) === "qb";
 
     if (!isHumanQB && !canCallForAIQB) {
       socket.emit("audibleResult", {
@@ -4671,6 +4754,28 @@ io.on("connection", socket => {
     updateRoom(room);
   });
 
+  socket.on("franchiseSwitchPlayer", () => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.franchiseMode || !room.franchiseFullTeamMode || !room.players[socket.id]) return;
+    if (room.interceptionReturn || room.playEnded || room.gameOver) return;
+    const options = getFranchiseControlOptions(room);
+    if (options.length < 2) {
+      socket.emit("franchiseControlChanged", { success: false, message: "There is no other player available to switch to on this side of the ball." });
+      return;
+    }
+    const currentIndex = options.findIndex(item => item.id === room.franchiseControlledPlayerId);
+    const next = options[(currentIndex + 1 + options.length) % options.length];
+    room.franchiseControlledPlayerId = next.id;
+    const controlled = getPlayer(room, next.id);
+    if (controlled) {
+      controlled.vx = 0;
+      controlled.vy = 0;
+      controlled.lastMoveAt = Date.now();
+    }
+    socket.emit("franchiseControlChanged", { success: true, id: next.id, name: next.name, role: next.role });
+    updateRoom(room);
+  });
+
   socket.on("playerMove", data => {
     const room = getRoom(socket.data.roomCode);
 
@@ -4682,7 +4787,9 @@ io.on("connection", socket => {
       Date.now() < (room.interceptionPauseUntil || 0)
     ) return;
 
-    const player = room.players[socket.id];
+    const player = room.franchiseFullTeamMode
+      ? ensureFranchiseControlledPlayer(room)
+      : room.players[socket.id];
     if (!player) return;
 
     syncRoles(room);
@@ -4770,7 +4877,9 @@ io.on("connection", socket => {
       Date.now() < (room.interceptionPauseUntil || 0)
     ) return;
 
-    const player = room.players[socket.id];
+    const player = room.franchiseFullTeamMode
+      ? ensureFranchiseControlledPlayer(room)
+      : room.players[socket.id];
 
     if (
       !player ||
@@ -4795,7 +4904,7 @@ io.on("connection", socket => {
       },
       Boolean(data.bullet),
       null,
-      socket.id
+      player.id
     );
   });
 
@@ -4811,7 +4920,9 @@ io.on("connection", socket => {
       hasHumanQB(room)
     ) return;
 
-    const caller = room.players[socket.id];
+    const caller = room.franchiseFullTeamMode
+      ? ensureFranchiseControlledPlayer(room)
+      : room.players[socket.id];
 
     if (
       !caller ||
