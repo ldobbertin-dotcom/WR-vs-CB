@@ -3064,11 +3064,14 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .franchiseHudLine strong{color:#f5d477}
 .franchiseCrowdTrack{margin:7px 0 5px;height:6px}
 .franchiseHudCard small{display:block;color:#c4d4df;font-size:10px;line-height:1.35}
-#franchiseFullTeamControls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#franchiseFullTeamControls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #franchiseSwitchPlayerButton{margin:0;padding:8px 12px;border:1px solid #f2d06b;border-radius:6px;background:linear-gradient(135deg,#f0ce69,#bb872d);color:#17222a;font-size:10px;font-weight:1000;letter-spacing:.6px;cursor:pointer}
 #franchiseSwitchPlayerButton:disabled{opacity:.45;cursor:not-allowed}
 .franchisePlayCallControl{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
 .franchisePlayCallControl strong{color:#f5d477;font-size:10px;letter-spacing:.7px}
+.franchiseInGamePlaybook{display:flex;align-items:center;gap:7px;min-width:210px;color:#c9d8e3;font-size:9px;font-weight:1000;letter-spacing:.7px}
+.franchiseInGamePlaybook select{min-width:160px;max-width:230px;padding:7px 8px;border:1px solid #63798b;border-radius:5px;background:#122636;color:#fff;font-size:10px;font-weight:900}
+.franchiseInGamePlaybook select:disabled{opacity:.5}
 #franchiseCyclePlayButton{margin:0;padding:7px 10px;border:1px solid #8ba2b4;border-radius:6px;background:#183447;color:#f4f8fb;font-size:9px;font-weight:1000;letter-spacing:.5px;cursor:pointer}
 #franchiseCyclePlayButton:disabled{opacity:.45;cursor:not-allowed}
 .franchiseCoveragePicker{display:flex;align-items:center;gap:8px;min-width:0;color:#c9d8e3;font-size:9px;font-weight:1000;letter-spacing:.7px}
@@ -4264,6 +4267,9 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
       <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • CYCLE PASS / RUN / OPTION</small></div>
       <div class="franchisePlayCallControl"><strong id="franchiseCurrentPlayCall">PASS • BALANCED</strong><button id="franchiseCyclePlayButton" type="button">CHANGE PLAY • SHIFT</button></div>
+      <label class="franchiseInGamePlaybook" for="franchiseInGamePlaybookSelect">MY PLAYBOOK
+        <select id="franchiseInGamePlaybookSelect"><option value="">STANDARD PLAY CALLS • SHIFT</option></select>
+      </label>
       <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
     </div>
   </div>
@@ -4667,6 +4673,7 @@ const franchiseControlledPlayerName = document.getElementById("franchiseControll
 const franchiseSwitchPlayerButton = document.getElementById("franchiseSwitchPlayerButton");
 const franchiseCyclePlayButton = document.getElementById("franchiseCyclePlayButton");
 const franchiseCurrentPlayCall = document.getElementById("franchiseCurrentPlayCall");
+const franchiseInGamePlaybookSelect = document.getElementById("franchiseInGamePlaybookSelect");
 const franchiseCoverageSelect = document.getElementById("franchiseCoverageSelect");
 const interceptionPopup = document.getElementById("interceptionPopup");
 const gameAnnouncementPopup = document.getElementById("gameAnnouncementPopup");
@@ -12189,6 +12196,14 @@ function launchPendingFranchiseGameRoom() {
   status.textContent = `${stageLabel}: ${userTeam.city} ${userTeam.name} vs. ${opponent.city} ${opponent.name}`;
   applyFranchisePresentation(match);
 
+  if (activeFranchise.gameplayMode === "full-team" && typeof window.__GRIDIRON_ENSURE_PLAYBOOK === "function") {
+    const importedPlaybook = window.__GRIDIRON_ENSURE_PLAYBOOK();
+    if (Array.isArray(importedPlaybook)) {
+      activeFranchise.coachPlaybook = importedPlaybook;
+      saveFranchiseSave(activeFranchise);
+    }
+  }
+
   const settings = {
     gameMode: "full",
     chatName: validOffensePlayer?.name || validDefensePlayer?.name || "Franchise Coach",
@@ -12218,6 +12233,9 @@ function launchPendingFranchiseGameRoom() {
     ),
     franchisePlayerRatings: buildFranchiseRoomPlayerRatings(userTeam.id, opponent.id, match.gameId),
     franchiseDefensiveMatchups: cloneFranchiseData(activeFranchise.defensiveMatchups?.[userTeam.id] || { cb1: "wr1", cb2: "wr2" }),
+    franchiseCustomPlaybook: activeFranchise.gameplayMode === "full-team"
+      ? cloneFranchiseData(Array.isArray(activeFranchise.coachPlaybook) ? activeFranchise.coachPlaybook.slice(-30) : [])
+      : [],
     franchiseRouteChangeLocked: Number(activeFranchise.routeChangeLockGamesRemaining) > 0,
     franchiseKickoffTime: match.kickoffTime,
     franchiseWeather: match.weather,
@@ -14852,6 +14870,25 @@ socket.on("pregameIntroductionsEnd", () => {
   endClientIntroductions();
 });
 
+let franchiseInGamePlaybookSignature = "";
+function updateFranchiseInGamePlaybook(data) {
+  if (!franchiseInGamePlaybookSelect) return;
+  const items = Array.isArray(data?.franchiseCustomPlaybook) ? data.franchiseCustomPlaybook : [];
+  const signature = items.map(item => `${item.id}:${item.name}`).join("|");
+  if (signature !== franchiseInGamePlaybookSignature) {
+    const oldValue = franchiseInGamePlaybookSelect.value;
+    franchiseInGamePlaybookSelect.innerHTML = '<option value="">STANDARD PLAY CALLS • SHIFT</option>' +
+      items.map(item => `<option value="${String(item.id).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}">${String(item.name).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}</option>`).join("");
+    franchiseInGamePlaybookSignature = signature;
+    if (items.some(item => item.id === oldValue)) franchiseInGamePlaybookSelect.value = oldValue;
+  }
+  const selectedId = String(data?.franchiseSelectedCustomPlayId || "");
+  if (franchiseInGamePlaybookSelect.value !== selectedId) franchiseInGamePlaybookSelect.value = selectedId;
+  franchiseInGamePlaybookSelect.title = items.length
+    ? `${items.length} saved custom play${items.length === 1 ? "" : "s"} available. Select one before the snap.`
+    : "No custom plays saved yet. Create plays in the Franchise Play Designer.";
+}
+
 function updateFranchiseGameHud(crowd) {
   if (!franchiseGameHud) return;
   const showHud = Boolean(crowd) || franchiseFullTeamMode;
@@ -14871,6 +14908,7 @@ function updateFranchiseGameHud(crowd) {
   if (franchiseFullTeamControls) franchiseFullTeamControls.hidden = !franchiseFullTeamMode;
   if (franchiseCoverageSelect) franchiseCoverageSelect.disabled = true;
   if (franchiseCyclePlayButton) franchiseCyclePlayButton.disabled = possessionTeam !== "A" || playStarted || countdownStarted || playEnded || gameOver || interceptionReturnActive;
+  if (franchiseInGamePlaybookSelect) franchiseInGamePlaybookSelect.disabled = possessionTeam !== "A" || playStarted || countdownStarted || playEnded || gameOver || interceptionReturnActive;
   const selected = franchiseControlOptions.find(option => option.id === franchiseControlledPlayerId);
   if (franchiseControlledPlayerName) franchiseControlledPlayerName.textContent = selected
     ? `${String(selected.role || "PLAYER").toUpperCase()} • ${selected.name}`
@@ -14897,6 +14935,13 @@ if (franchiseCyclePlayButton) {
   franchiseCyclePlayButton.addEventListener("click", () => {
     if (franchiseFullTeamMode && possessionTeam === "A" && roomCode && !playStarted && !countdownStarted && !playEnded && !gameOver && !interceptionReturnActive) {
       socket.emit("franchiseCyclePlayCall");
+    }
+  });
+}
+if (franchiseInGamePlaybookSelect) {
+  franchiseInGamePlaybookSelect.addEventListener("change", () => {
+    if (franchiseFullTeamMode && possessionTeam === "A" && roomCode && !playStarted && !countdownStarted && !playEnded && !gameOver && !interceptionReturnActive) {
+      socket.emit("franchiseSelectCustomPlay", franchiseInGamePlaybookSelect.value || "");
     }
   });
 }
@@ -14965,6 +15010,7 @@ socket.on("roomUpdate", data => {
   franchiseControlOptions = Array.isArray(data.franchiseControlOptions) ? data.franchiseControlOptions : [];
   franchiseCoverageVisuals = Array.isArray(data.franchiseCoverageVisuals) ? data.franchiseCoverageVisuals : [];
   if (franchiseCurrentPlayCall && data.franchisePlayCall) franchiseCurrentPlayCall.textContent = data.franchisePlayCall;
+  updateFranchiseInGamePlaybook(data);
   updateFranchiseGameHud(data.crowd || null);
 
   const returnIsActive = Boolean(data.interceptionReturn);
@@ -21074,7 +21120,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     gridironEl("gridironDesignerPlayName").value="";
     const franchise=gridironGetActiveFranchise();
     gridironEl("gridironDesignerStatus").textContent=franchise
-      ? `Saved "${name}" to this Franchise playbook. Open Coach Mode and load it from MY SAVED PLAYS.`
+      ? `Saved "${name}" to this Franchise playbook. In Full Team games, select it from MY PLAYBOOK before the snap; in Coach Mode, load it from MY SAVED PLAYS.`
       : `Saved "${name}" on this browser. It will be available to import when you open a Franchise.`;
     gridironRefreshDesignerPlaybook();
     gridironEl("gridironDesignerSavedSelect").value=play.id;
@@ -21176,6 +21222,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     window.__GRIDIRON_VIEW_WRAPPED=true;
   }
 
+  window.__GRIDIRON_ENSURE_PLAYBOOK = () => gridironEnsurePlaybook();
   gridironRefreshWeeklyShow();
   gridironRefreshDesignerPlaybook();
   gridironDrawDesigner();
