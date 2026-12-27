@@ -3818,15 +3818,22 @@ function startPregameIntroductions(room) {
   room.introActive = true;
   room.hasStartedGame = true;
   const roster = buildIntroductionRoster(room);
+  // The overhead runout is a short collective entrance. Only roster stars
+  // receive individual lower-third introductions, so non-franchise games
+  // should not sit on a finished presentation for the old fixed 14 seconds.
+  const starCount = roster.filter(player => Boolean(player.starLabel)).length;
+  const introDuration = starCount
+    ? Math.min(14000, 3900 + starCount * 2050 + 1000)
+    : 5400;
   io.to(room.code).emit("pregameIntroductionsStart", {
     roster,
-    duration: 14000,
+    duration: introDuration,
     presentation: room.franchisePresentation || null
   });
   updateRoom(room);
   room.introTimer = setTimeout(() => {
     finishPregameIntroductions(room);
-  }, 14000);
+  }, introDuration);
   return true;
 }
 
