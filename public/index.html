@@ -20584,7 +20584,12 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     return team ? `${team.city} ${team.name}` : "Unknown Team";
   }
   function gridironLatestCompletedWeek(save) {
-    const weeks = (save?.schedule || []).filter(week => Array.isArray(week.games) && week.games.length && week.games.every(game => game.played && game.recap));
+    // Older saves can contain valid final scores without a per-game recap blob.
+    // A week becomes available as soon as at least one real result is saved;
+    // the show includes every completed matchup available for that week.
+    const weeks = (save?.schedule || []).filter(week =>
+      Array.isArray(week.games) && week.games.some(game => Boolean(game?.played))
+    );
     return weeks.length ? Math.max(...weeks.map(week => Number(week.week) || 0)) : 0;
   }
   function gridironRefreshWeeklyShow() {
@@ -20592,7 +20597,9 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const empty = gridironEl("gridironWeeklyEmpty");
     const watch = gridironEl("gridironWeeklyWatchButton");
     if (!select || !activeFranchise) return;
-    const completeWeeks = (activeFranchise.schedule || []).filter(week => Array.isArray(week.games) && week.games.length && week.games.every(game => game.played && game.recap)).sort((a,b) => b.week-a.week);
+    const completeWeeks = (activeFranchise.schedule || []).filter(week =>
+      Array.isArray(week.games) && week.games.some(game => Boolean(game?.played))
+    ).sort((a,b) => Number(b.week)-Number(a.week));
     const previous = Number(select.value) || gridironLatestCompletedWeek(activeFranchise);
     select.innerHTML = completeWeeks.length
       ? completeWeeks.map(week => `<option value="${Number(week.week)}">WEEK ${Number(week.week)}</option>`).join("")
@@ -20602,8 +20609,8 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     if (empty) {
       empty.hidden = false;
       empty.textContent = completeWeeks.length
-        ? "Select a completed week and choose WATCH RECAP to start the broadcast. The two announcers will cover all eight matchups, the top performers, and the latest standings."
-        : "Your first weekly show will be available after the league's games for a week have been completed.";
+        ? "Select a week with saved results and choose WATCH RECAP. The two announcers will cover every completed matchup, the available player stats, and the latest standings."
+        : "Your first weekly show will be available after your first game result has been saved.";
     }
     if (watch) watch.disabled = completeWeeks.length === 0;
     const video = gridironEl("gridironWeeklyVideo");
@@ -20613,7 +20620,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   function gridironGetWeekData(weekNumber) {
     const week = activeFranchise?.schedule?.find(item => Number(item.week) === Number(weekNumber));
     if (!week) return null;
-    const games = (week.games || []).filter(game => game.played && game.recap).map(game => ({
+    const games = (week.games || []).filter(game => Boolean(game?.played)).map(game => ({
       game,
       home: gridironTeam(game.homeTeamId),
       away: gridironTeam(game.awayTeamId)
@@ -20669,8 +20676,8 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const userTop = userGame?.game?.recap ? `Your matchup: ${userGame.game.recap.summary} ${userGame.game.recap.homeTop}. ${userGame.game.recap.awayTop}.` : "Let's look at the rest of the league.";
     const weekSummary = `${wins} of ${data.games.length} games had a winner. ${data.games.length-wins} game${data.games.length-wins===1?"":"s"} ended in a tie.`;
     return [
-      {title:`WEEK ${data.week} • AROUND THE LEAGUE`,visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"JACK REYNOLDS",line:`Welcome to the Weekly Huddle. Week ${data.week} is in the books, and we've got all ${data.games.length} final scores. ${weekSummary}`,replySpeaker:"MIKE CARTER",reply:`That's right. Every team has played, the standings are updated, and there were plenty of performances worth talking about.`},
-      {title:"THE WEEK'S FINAL SCORES",visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"MIKE CARTER",line:`Let's get the scoreboard up. ${data.games.map(({game,home,away})=>`${away?.name||"Away"} ${game.awayScore}, ${home?.name||"Home"} ${game.homeScore}`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`Those results are going to have an impact on the playoff picture as this season moves along.`},
+      {title:`WEEK ${data.week} • AROUND THE LEAGUE`,visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"JACK REYNOLDS",line:`Welcome to the Weekly Huddle. We're looking back at Week ${data.week}, with ${data.games.length} completed matchup${data.games.length===1?"":"s"} and the results saved so far. ${weekSummary}`,replySpeaker:"MIKE CARTER",reply:`Let's break down the scores we have, the players who stood out, and what the updated standings mean.`},
+      {title:"THE WEEK'S FINAL SCORES",visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"MIKE CARTER",line:`Here are the completed results. ${data.games.map(({game,home,away})=>`${away?.name||"Away"} ${game.awayScore}, ${home?.name||"Home"} ${game.homeScore}`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`Those results are going to have an impact on the playoff picture as this season moves along.`},
       {title:"CLOSE GAMES & BIG FINISHES",visual:`<div class="weeklyScoreGrid">${closeTiles}</div>`,speaker:"JACK REYNOLDS",line:`Here are the tightest finishes from Week ${data.week}. ${close.map(({game,home,away})=>`${away?.name||"Away"} and ${home?.name||"Home"} finished ${game.awayScore} to ${game.homeScore}`).join(". ")}.`,replySpeaker:"MIKE CARTER",reply:`Games like those can swing on one possession. The teams that finish those moments are the ones to watch.`},
       {title:"TOP PERFORMANCES",visual:`<div class="weeklyLeaderGrid">${leaderTiles || '<div class="weeklyLeaderTile"><span>WEEKLY LEADERS</span><strong>STATS LOADING</strong><small>Check the game recap data</small></div>'}</div>`,speaker:"MIKE CARTER",line:`Now to the players. ${topPlayers.map(player=>`${player.name} of the ${player.teamName}, ${player.yards} total yards and ${player.touchdowns} touchdowns`).join(". ") || "We saw several players step up this week."}.`,replySpeaker:"JACK REYNOLDS",reply:`Big numbers, and those performances are reflected in the season statistics. Keep an eye on these names next week.`},
       {title:"YOUR TEAM • WEEK ${data.week}",visual:userCard, speaker:"JACK REYNOLDS",line:userTop,replySpeaker:"MIKE CARTER",reply:`That's the result your fans will be talking about. The focus now turns to the next opponent and the preparation ahead.`},
