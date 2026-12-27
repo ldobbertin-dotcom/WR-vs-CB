@@ -1489,10 +1489,9 @@ function resetPositions(room) {
     } else if (role === "blocker" && room.franchiseFullTeamMode) {
       const blockers = Object.values(room.aiPlayers || {}).filter(item => item.team === room.possessionTeam && item.aiType === "offensiveLine");
       const index = Math.max(0, blockers.findIndex(item => item.id === player.id));
-      // Five-man front aligned to the four defensive rush lanes. The center
-      // sets a little deeper between the guards so he can help either side.
+      // Compact two-man interior line; the tight end is attached just outside.
       player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 8));
-      player.y = [105, 190, 250, 310, 395][index] ?? 250;
+      player.y = [225, 275][index] ?? 250;
     } else if (role === "wr") {
       const index = receivers.findIndex(p => p.id === player.id);
       player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 35));
@@ -1501,11 +1500,10 @@ function resetPositions(room) {
         player.y = 270;
       } else if (player.position === "TE") {
         player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 8));
-        player.y = 445;
-      } else if (player.position === "WR" && player.aiSlot === 1) player.y = 90;
-      else if (player.position === "WR" && player.aiSlot === 2) player.y = 410;
-      else if (player.position === "WR" && player.aiSlot === 3) player.y = 175;
-      else player.y = index >= 0 ? [90, 410, 175, 315, 250][index] ?? 250 : 250;
+        player.y = 345;
+      } else if (player.position === "WR" && player.aiSlot === 1) player.y = 82;
+      else if (player.position === "WR" && player.aiSlot === 2) player.y = 418;
+      else player.y = index >= 0 ? [82, 418, 250, 345][index] ?? 250 : 250;
     } else {
       const index = defenders.findIndex(p => p.id === player.id);
       let depth = 40;
@@ -1513,16 +1511,16 @@ function resetPositions(room) {
       if (room.franchiseFullTeamMode) {
         if (player.aiType === "defensiveLine") {
           depth = 12;
-          lane = [105, 205, 295, 395][(player.aiSlot || 1) - 1] ?? 250;
+          lane = (player.aiSlot || 1) === 1 ? 225 : 275;
         } else if (player.aiType === "linebacker") {
-          depth = 48;
-          lane = [165, 250, 335][(player.aiSlot || 1) - 1] ?? 250;
+          depth = 50;
+          lane = (player.aiSlot || 1) === 1 ? 185 : 315;
         } else if (player.aiType === "safety") {
           depth = 112;
-          lane = [165, 335][(player.aiSlot || 1) - 1] ?? 250;
+          lane = 250;
         } else if (player.aiType === "cornerback") {
           depth = 36;
-          lane = (player.aiSlot || 1) === 1 ? 110 : 390;
+          lane = (player.aiSlot || 1) === 1 ? 88 : 412;
         }
       }
       player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage + direction * depth));
@@ -1562,6 +1560,7 @@ function resetPositions(room) {
   room.passTarget = null;
   room.interceptionSpot = null;
   room.qbTimeLeft = QB_CLOCK_SECONDS;
+  if (room.franchiseFullTeamMode) assignFullTeamMatchups(room);
 
   io.to(room.code).emit("clearBall");
   broadcastResetPositions(room);
@@ -1661,60 +1660,60 @@ function assignFullTeamCoverage(room) {
   const scheme = normalizeFullTeamCoverageScheme(room.franchiseCoverageScheme);
   room.franchiseCoverageScheme = scheme;
   const defense = getAIDefenders(room, otherTeam(room.possessionTeam));
-  const corners = defense.filter(p => p.aiType === "cornerback").sort((a,b) => (a.aiSlot || 1) - (b.aiSlot || 1));
-  const safeties = defense.filter(p => p.aiType === "safety").sort((a,b) => (a.aiSlot || 1) - (b.aiSlot || 1));
-  const linebackers = defense.filter(p => p.aiType === "linebacker").sort((a,b) => (a.aiSlot || 1) - (b.aiSlot || 1));
+  const corners = defense.filter(p => p.aiType === "cornerback").sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
+  const safeties = defense.filter(p => p.aiType === "safety").sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
+  const linebackers = defense.filter(p => p.aiType === "linebacker").sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
   const receivers = getFullTeamCoverageReceivers(room);
-  const wideouts = receivers.filter(p => p.position === "WR").sort((a,b) => (a.aiSlot || 1) - (b.aiSlot || 1));
+  const wideouts = receivers.filter(p => p.position === "WR").sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
   const rb = receivers.find(p => p.position === "RB") || null;
   const te = receivers.find(p => p.position === "TE") || null;
   const wr1 = wideouts[0] || null;
   const wr2 = wideouts[1] || null;
-  const wr3 = wideouts[2] || null;
   const assignments = Object.create(null);
   const man = (defender, receiver) => {
     if (defender && receiver) assignments[defender.id] = { type: "man", targetId: receiver.id };
   };
-  const zone = (defender, depth, lane, widthX = 190, widthY = 92, label = "zone") => {
-    if (defender) assignments[defender.id] = {
-      type: "zone", depth, lane, widthX, widthY, label
-    };
+  const zone = (defender, depth, lane, widthX = 240, widthY = 110, label = "zone") => {
+    if (defender) assignments[defender.id] = { type: "zone", depth, lane, widthX, widthY, label };
   };
-  const hookZones = () => {
-    zone(linebackers[0], 82, 150, 175, 92, "left hook");
-    zone(linebackers[1], 88, 250, 190, 100, "middle hook");
-    zone(linebackers[2], 82, 350, 175, 92, "right hook");
+  const blitz = defender => {
+    if (defender) assignments[defender.id] = { type: "blitz" };
+  };
+  const hookZones = (depth = 100) => {
+    zone(linebackers[0], depth, 178, 205, 112, "left hook");
+    zone(linebackers[1], depth, 322, 205, 112, "right hook");
   };
 
   if (scheme === "cover0") {
-    // Five underneath defenders match every eligible receiver; the safeties
-    // provide bracket help over the outside matchups.
-    man(corners[0], wr1); man(corners[1], wr2);
-    man(linebackers[0], rb); man(linebackers[1], te); man(linebackers[2], wr3);
-    man(safeties[0], wr1); man(safeties[1], wr2);
+    // Five-under man with a fifth defender (the safety) added as a fifth rusher.
+    man(corners[0], wr1);
+    man(corners[1], wr2);
+    man(linebackers[0], rb);
+    man(linebackers[1], te);
+    blitz(safeties[0]);
   } else if (scheme === "cover1") {
-    man(corners[0], wr1); man(corners[1], wr2);
-    man(linebackers[0], rb); man(linebackers[1], te); man(linebackers[2], wr3);
-    zone(safeties[0], 205, 250, 260, 185, "deep middle");
-    zone(safeties[1], 92, 250, 180, 105, "robber");
+    man(corners[0], wr1);
+    man(corners[1], wr2);
+    man(linebackers[0], rb);
+    man(linebackers[1], te);
+    zone(safeties[0], 270, 250, 350, 190, "deep middle");
   } else if (scheme === "cover2") {
-    zone(corners[0], 62, 105, 175, 78, "left flat");
-    zone(corners[1], 62, 395, 175, 78, "right flat");
-    zone(safeties[0], 205, 125, 255, 132, "left deep half");
-    zone(safeties[1], 205, 375, 255, 132, "right deep half");
-    hookZones();
+    // Corners play the flats, the single safety protects the deep middle,
+    // and both linebackers own long hook/curl windows.
+    zone(corners[0], 92, 82, 230, 125, "left flat");
+    zone(corners[1], 92, 418, 230, 125, "right flat");
+    zone(safeties[0], 285, 250, 375, 205, "deep middle");
+    hookZones(108);
   } else if (scheme === "cover3") {
-    zone(corners[0], 220, 72, 260, 102, "left deep third");
-    zone(corners[1], 220, 428, 260, 102, "right deep third");
-    zone(safeties[0], 230, 250, 275, 118, "middle deep third");
-    zone(safeties[1], 105, 390, 190, 96, "curl flat");
-    hookZones();
-  } else { // cover4 / quarters
-    zone(corners[0], 215, 70, 245, 75, "left outside quarter");
-    zone(corners[1], 215, 430, 245, 75, "right outside quarter");
-    zone(safeties[0], 225, 190, 255, 78, "left inside quarter");
-    zone(safeties[1], 225, 310, 255, 78, "right inside quarter");
-    hookZones();
+    zone(corners[0], 292, 58, 390, 115, "left deep third");
+    zone(corners[1], 292, 442, 390, 115, "right deep third");
+    zone(safeties[0], 318, 250, 405, 145, "middle deep third");
+    hookZones(108);
+  } else { // cover4 / quarters: deep outside quarters plus a deep post safety.
+    zone(corners[0], 305, 55, 400, 92, "left outside quarter");
+    zone(corners[1], 305, 445, 400, 92, "right outside quarter");
+    zone(safeties[0], 330, 250, 420, 130, "deep middle quarter");
+    hookZones(95);
   }
 
   room.aiFullTeamCoverageAssignments = assignments;
@@ -1725,21 +1724,29 @@ function getFranchiseCoverageVisuals(room) {
   if (!room?.franchiseFullTeamMode) return [];
   const direction = getDirection(room.possessionTeam, room);
   const assignments = room.aiFullTeamCoverageAssignments || {};
+  const qb = getQB(room);
   return getAIDefenders(room, otherTeam(room.possessionTeam)).flatMap(defender => {
     const assignment = assignments[defender.id];
     if (!assignment) return [];
     if (assignment.type === "man") {
       return [{ type: "man", defenderId: defender.id, targetId: assignment.targetId }];
     }
-    const near = Number(room.lineOfScrimmage || FIELD_START) + direction * 18;
-    const far = Number(room.lineOfScrimmage || FIELD_START) + direction * (
-      (Number(assignment.depth) || 120) + Math.max(62, (Number(assignment.widthX) || 150) * 0.46)
-    );
+    if (assignment.type === "blitz") {
+      return [{ type: "blitz", defenderId: defender.id, targetId: qb?.id || null }];
+    }
+    const near = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X,
+      Number(room.lineOfScrimmage || FIELD_START) + direction * 18));
+    const far = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X,
+      Number(room.lineOfScrimmage || FIELD_START) + direction * (
+        (Number(assignment.depth) || 120) + Math.max(62, (Number(assignment.widthX) || 150) * 0.58)
+      )));
     return [{
       type: "zone",
       defenderId: defender.id,
-      x1: Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, Math.min(near, far))),
-      x2: Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, Math.max(near, far))),
+      anchorX: Number(defender.x) || near,
+      anchorY: Number(defender.y) || Number(assignment.lane) || 250,
+      nearX: near,
+      farX: far,
       y1: Math.max(12, (Number(assignment.lane) || 250) - (Number(assignment.widthY) || 90)),
       y2: Math.min(488, (Number(assignment.lane) || 250) + (Number(assignment.widthY) || 90))
     }];
@@ -1771,11 +1778,10 @@ function assignFullTeamMatchups(room) {
   const assignmentCounts = new Map();
   blockers.forEach((blocker, index) => {
     if (!rushers.length) return;
-    // Balance the five blockers across four rush lanes. Lateral alignment is
-    // the main factor; the small load penalty prevents every lineman choosing
-    // the same interior rusher.
+    // Balance the two offensive linemen and any available back/TE help across
+    // the two-player defensive front.
     const targetLane = blocker.aiType === "offensiveLine"
-      ? ([105, 190, 250, 310, 395][Math.max(0, Number(blocker.aiSlot || 1) - 1)] ?? Number(blocker.y || 250))
+      ? ([225, 275][Math.max(0, Number(blocker.aiSlot || 1) - 1)] ?? Number(blocker.y || 250))
       : Number(blocker.y || 250);
     const rusher = [...rushers].sort((a, b) => {
       const scoreA = Math.abs(Number(a.y || 250) - targetLane) + (assignmentCounts.get(a.id) || 0) * 28;
@@ -1878,7 +1884,7 @@ function updateFullTeamBlocking(room, now, direction) {
     }
   }
 
-  // Aggregate engagements after all five blockers have been processed. This
+  // Aggregate engagements after all available blockers have been processed. This
   // prevents one losing double-team partner from clearing another lineman's
   // successful block on the same defender.
   for (const defender of defenders) {
@@ -4103,26 +4109,33 @@ function updateAI(room) {
       let targetX = defender.x;
       let targetY = defender.y;
       let speed = 2.8;
+      const defensiveAssignment = room.aiFullTeamCoverageAssignments?.[defender.id] || null;
 
       if (defender.aiType === "defensiveLine") {
         if (qb && !room.ballInFlight && !room.hasCaughtBall) {
           targetX = qb.x + direction * 14;
           targetY = qb.y + ((defender.aiSlot || 1) - 2.5) * 7;
-          speed = 2.75 * getRatedSpeedMultiplier(room, defender);
+          speed = 4.25 * getRatedSpeedMultiplier(room, defender);
         } else if (fullTeamCarrier) {
           targetX = fullTeamCarrier.x;
           targetY = fullTeamCarrier.y;
-          speed = 4.0 * getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
+          speed = 5.75 * getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
         } else {
           targetX = room.lineOfScrimmage + direction * 22;
         }
       } else if (fullTeamCarrier) {
         targetX = fullTeamCarrier.x;
         targetY = fullTeamCarrier.y;
-        speed = 4.1 * getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
+        speed = 5.95 * getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
       } else {
-        const assignment = room.aiFullTeamCoverageAssignments?.[defender.id] || null;
-        if (assignment?.type === "man") {
+        const assignment = defensiveAssignment;
+        if (assignment?.type === "blitz") {
+          if (qb && !room.ballInFlight && !room.hasCaughtBall) {
+            targetX = qb.x + direction * 12;
+            targetY = qb.y + (defender.y < qb.y ? -5 : 5);
+          }
+          speed = 5.8 * getRatedSpeedMultiplier(room, defender);
+        } else if (assignment?.type === "man") {
           const receiver = getManReceiver(assignment.targetId);
           if (receiver) {
             if (room.ballInFlight && room.passTarget && room.passTargetReceiverId === receiver.id) {
@@ -4134,7 +4147,7 @@ function updateAI(room) {
               targetY = receiver.y + (receiver.y < 250 ? 7 : -7);
             }
           }
-          speed = (defender.aiType === "cornerback" ? 3.75 : defender.aiType === "safety" ? 3.55 : 3.35) *
+          speed = (defender.aiType === "cornerback" ? 6.05 : defender.aiType === "safety" ? 5.85 : 5.65) *
             getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
             getRatedSpeedMultiplier(room, defender);
         } else {
@@ -4167,7 +4180,7 @@ function updateAI(room) {
             targetX = zoneX;
             targetY = zoneY;
           }
-          speed = (defender.aiType === "cornerback" ? 3.45 : defender.aiType === "safety" ? 3.5 : 3.2) *
+          speed = (defender.aiType === "cornerback" ? 5.75 : defender.aiType === "safety" ? 5.6 : 5.45) *
             getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
             getRatedSpeedMultiplier(room, defender);
         }
@@ -4178,7 +4191,7 @@ function updateAI(room) {
         if (room.hasCaughtBall) checkForTackle(room);
       }
       if (defender.aiType === "defensiveLine" ||
-          (defender.aiType === "linebacker" && scheme === "cover0" && !room.ballInFlight && !room.hasCaughtBall)) {
+          (defensiveAssignment?.type === "blitz" && !room.ballInFlight && !room.hasCaughtBall)) {
         if (checkForQuarterbackSack(room, defender)) return;
       }
     }
@@ -4247,6 +4260,30 @@ function createGeneratedPositionRatings(team, position, slot) {
   return result;
 }
 
+const FULL_TEAM_FIRST_NAMES = [
+  "Marcus", "Devin", "Jordan", "Troy", "Cameron", "Jalen", "Ethan", "Malik",
+  "Darius", "Logan", "Andre", "Tyler", "Noah", "Xavier", "Isaiah", "Caleb",
+  "Miles", "Grant", "Brandon", "Micah", "Rashad", "Aaron", "Dylan", "Kendrick",
+  "Cole", "Jayden", "Trevor", "Nolan", "Damien", "Quentin", "Eli", "Zay"
+];
+const FULL_TEAM_LAST_NAMES = [
+  "Bennett", "Carter", "Mitchell", "Brooks", "Hayes", "Parker", "Reed", "Foster",
+  "Turner", "Collins", "Morgan", "Peterson", "Price", "Cooper", "Morris", "Dawson",
+  "Jenkins", "Sanders", "Powell", "Ward", "Griffin", "Ross", "Hughes", "Bailey",
+  "Murphy", "Cook", "Bell", "Howard", "Bryant", "James", "Evans", "Coleman"
+];
+function generatedFullTeamPlayerName(team, position, slot) {
+  const nameKey = `${String(position || "P").toUpperCase()}_${Number(slot) || 1}`;
+  const stableSlot = {
+    RB_1: 0, TE_1: 1, OL_1: 2, OL_2: 3, DL_1: 4, DL_2: 5,
+    LB_1: 6, LB_2: 7, S_1: 8, QB_1: 9, WR_1: 10, WR_2: 11, CB_1: 12, CB_2: 13
+  }[nameKey] ?? 14;
+  const teamOffset = String(team || "A").toUpperCase() === "B" ? 16 : 0;
+  const firstIndex = (stableSlot * 3 + teamOffset) % FULL_TEAM_FIRST_NAMES.length;
+  const lastIndex = (stableSlot * 7 + teamOffset) % FULL_TEAM_LAST_NAMES.length;
+  return `${FULL_TEAM_FIRST_NAMES[firstIndex]} ${FULL_TEAM_LAST_NAMES[lastIndex]}`;
+}
+
 function createAIPlayers(room) {
   room.aiPlayers = {};
 
@@ -4257,14 +4294,14 @@ function createAIPlayers(room) {
     const id = `${idPrefix}_${team}_${slot}`;
     const safeName = cleanChatName(name) || `${position} ${slot}`;
     const jerseyByPosition = {
-      WR: [10, 11, 12],
-      RB: [28],
-      TE: [87],
-      OL: [60, 61, 62, 63, 64],
+      WR: [10, 11],
+      RB: [28, 29, 30, 31],
+      TE: [87, 88, 89, 90, 91],
+      OL: [60, 61],
       CB: [21, 24],
-      S: [31, 38],
-      LB: [50, 51, 52],
-      DL: [90, 91, 92, 93]
+      S: [31],
+      LB: [50, 51],
+      DL: [90, 91]
     };
     const jerseyNumber = jerseyByPosition[position]?.[Math.max(0, Number(slot) - 1)] ?? (Number(slot) || 0);
     room.aiPlayers[id] = {
@@ -4322,39 +4359,35 @@ function createAIPlayers(room) {
     }
 
     if (room.franchiseFullTeamMode) {
-      // 11-man offense: QB is the existing automatic QB, plus 3 WR, RB, TE,
-      // and five offensive linemen. The franchise's two saved WR names are
-      // retained; remaining positions receive stable generated names.
+      // GRIDIRON Full Team is 7v7. Offense: QB (server-managed), RB, 2 WR,
+      // TE, and 2 OL. Defense: 2 DL, 2 LB, 2 CB, and 1 S.
       const wrNames = [
-        receiverNames[0] || `Receiver One ${team}`,
-        receiverNames[1] || `Receiver Two ${team}`,
-        receiverNames[2] || `Receiver Three ${team}`
+        receiverNames[0] || generatedFullTeamPlayerName(team, "WR", 1),
+        receiverNames[1] || generatedFullTeamPlayerName(team, "WR", 2)
       ];
       wrNames.forEach((name, index) => makePlayer(
         team, "WR", index + 1, name, "receiver",
-        Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35), [90, 410, 175][index]
+        Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35), index === 0 ? 82 : 418
       ));
-      makePlayer(team, "RB", 4, `Running Back ${team}`, "runningBack", room.lineOfScrimmage - 30, 270);
-      makePlayer(team, "TE", 5, `Tight End ${team}`, "tightEnd", room.lineOfScrimmage - 8, 445);
-      for (let i = 1; i <= 5; i++) {
-        makePlayer(team, "OL", i, `Offensive Line ${i} ${team}`, "offensiveLine", room.lineOfScrimmage - 8, [105, 190, 250, 310, 395][i - 1]);
+      makePlayer(team, "RB", 4, generatedFullTeamPlayerName(team, "RB", 1), "runningBack", room.lineOfScrimmage - 30, 250);
+      makePlayer(team, "TE", 5, generatedFullTeamPlayerName(team, "TE", 1), "tightEnd", room.lineOfScrimmage - 8, 345);
+      for (let i = 1; i <= 2; i++) {
+        makePlayer(team, "OL", i, generatedFullTeamPlayerName(team, "OL", i), "offensiveLine", room.lineOfScrimmage - 8, i === 1 ? 225 : 275);
       }
 
-      // 11-man defense: 2 CB, 2 safeties, 3 linebackers, 4 defensive linemen.
-      const cbNames = [cornerbackNames[0] || `Cornerback One ${team}`, cornerbackNames[1] || `Cornerback Two ${team}`];
+      const cbNames = [
+        cornerbackNames[0] || generatedFullTeamPlayerName(team, "CB", 1),
+        cornerbackNames[1] || generatedFullTeamPlayerName(team, "CB", 2)
+      ];
       cbNames.forEach((name, index) => makePlayer(
         team, "CB", index + 1, name, "cornerback",
-        room.lineOfScrimmage + 36, index === 0 ? 110 : 390
+        room.lineOfScrimmage + 36, index === 0 ? 88 : 412
       ));
       for (let i = 1; i <= 2; i++) {
-        makePlayer(team, "S", i, `Safety ${i} ${team}`, "safety", room.lineOfScrimmage + 112, i === 1 ? 165 : 335);
+        makePlayer(team, "DL", i, generatedFullTeamPlayerName(team, "DL", i), "defensiveLine", room.lineOfScrimmage + 12, i === 1 ? 225 : 275);
+        makePlayer(team, "LB", i, generatedFullTeamPlayerName(team, "LB", i), "linebacker", room.lineOfScrimmage + 50, i === 1 ? 185 : 315);
       }
-      for (let i = 1; i <= 3; i++) {
-        makePlayer(team, "LB", i, `Linebacker ${i} ${team}`, "linebacker", room.lineOfScrimmage + 48, [165, 250, 335][i - 1]);
-      }
-      for (let i = 1; i <= 4; i++) {
-        makePlayer(team, "DL", i, `Defensive Line ${i} ${team}`, "defensiveLine", room.lineOfScrimmage + 12, [105, 205, 295, 395][i - 1]);
-      }
+      makePlayer(team, "S", 1, generatedFullTeamPlayerName(team, "S", 1), "safety", room.lineOfScrimmage + 112, 250);
       continue;
     }
 
@@ -4396,130 +4429,92 @@ function getIntroductionOverall(room, player) {
 function buildIntroductionRoster(room) {
   const roster = [];
   if (room.franchiseMode) {
-    const human = Object.values(room.players)[0];
-    const appearance = human?.appearance || defaultAppearance();
-    if (room.franchiseOffensePlayerName && room.franchiseOffensePlayerRole) {
-      roster.push({
-        id: "FRANCHISE_OFFENSE_PLAYER",
-        name: room.franchiseOffensePlayerName,
-        team: "A",
-        position: room.franchiseOffensePlayerRole.toUpperCase(),
-        jerseyNumber: human?.jerseyNumber ?? room.franchisePlayerNumber,
-        appearance
-      });
-    }
-    if (room.franchiseDefensePlayerName) {
-      roster.push({
-        id: "FRANCHISE_DEFENSE_PLAYER",
-        name: room.franchiseDefensePlayerName,
-        team: "A",
-        position: "CB",
-        jerseyNumber: human?.jerseyNumber ?? room.franchisePlayerNumber,
-        appearance
-      });
-    }
-  } else {
-    for (const player of Object.values(room.players)) {
+    for (const player of Object.values(room.players || {})) {
       roster.push({
         id: player.id,
         name: getPlayerStatName(room, player.id),
         team: player.team || "A",
         position: String(room.careerMode && player.isCareerPlayer ? room.careerPlayerPosition : (player.offensiveRole || "player")).toUpperCase(),
         jerseyNumber: player.jerseyNumber,
-        appearance: player.appearance || defaultAppearance()
+        appearance: player.appearance || defaultAppearance(),
+        franchiseRatings: getFranchisePlayerRatings(room, player) || null
       });
     }
-  }
 
-  for (const player of Object.values(room.aiPlayers || {})) {
-    if (room.franchiseFullTeamMode) {
-      const offenseTypes = new Set(["receiver", "runningBack", "tightEnd", "offensiveLine"]);
-      const defenseTypes = new Set(["cornerback", "safety", "linebacker", "defensiveLine"]);
-      const activeOffenseTeam = room.possessionTeam;
-      const activeDefenseTeam = otherTeam(room.possessionTeam);
-      const isActiveStarter =
-        (player.team === activeOffenseTeam && offenseTypes.has(player.aiType)) ||
-        (player.team === activeDefenseTeam && defenseTypes.has(player.aiType));
-      if (!isActiveStarter) continue;
+    // Include both teams' full player groups so each side can introduce its
+    // own two stars, even when one team starts on offense and the other on D.
+    for (const player of Object.values(room.aiPlayers || {})) {
+      roster.push({
+        id: player.id,
+        name: getPlayerStatName(room, player.id),
+        team: player.team || "A",
+        position: String(player.position || "PLAYER").toUpperCase(),
+        jerseyNumber: player.jerseyNumber,
+        appearance: player.appearance || defaultAppearance(),
+        franchiseRatings: getFranchisePlayerRatings(room, player) || player.franchiseRatings || null
+      });
     }
-    roster.push({
-      id: player.id,
-      name: getPlayerStatName(room, player.id),
-      team: player.team || "A",
-      position: String(player.position || (player.aiType === "receiver" ? "WR" : "CB")).toUpperCase(),
-      jerseyNumber: player.jerseyNumber,
-      appearance: player.appearance || defaultAppearance(),
-      franchiseRatings: player.franchiseRatings || null
-    });
-  }
 
-  if (room.franchiseMode) {
-    const introQbTeams = room.franchiseFullTeamMode ? [room.possessionTeam] : ["A", "B"];
-    for (const team of introQbTeams) {
-      const hasTeamQB = Object.values(room.players).some(
-        player => player.team === team && player.offensiveRole === "qb"
-      );
+    for (const team of ["A", "B"]) {
+      const hasTeamQB = roster.some(player => player.team === team && player.position === "QB");
       if (!hasTeamQB) {
+        const qbName = room.franchiseRosterNames?.[team]?.qb || generatedFullTeamPlayerName(team, "QB", 1);
         roster.push({
           id: `AUTO_QB_${team}`,
-          name: room.franchiseRosterNames?.[team]?.qb || "AI Quarterback",
+          name: qbName,
           team,
           position: "QB",
+          jerseyNumber: 1,
           appearance: defaultAppearance(),
-          franchiseRatings: room.franchisePlayerRatings?.[room.franchiseRosterNames?.[team]?.qb] || null
+          franchiseRatings: room.franchisePlayerRatings?.[qbName] || createGeneratedPositionRatings(team, "QB", 1)
         });
       }
     }
 
-    // Present each team's starting lineup in a clear order: quarterback,
-    // receivers, then corners. Mark the top offensive and defensive player
-    // based on their current ratings so franchise stars are called out by name.
-    for (const player of roster) {
-      player.overall = getIntroductionOverall(room, player);
-    }
-
-    const positionOrder = { QB: 0, RB: 1, WR: 2, TE: 3, OL: 4, DL: 5, LB: 6, CB: 7, S: 8 };
-    roster.sort((a, b) => {
-      const teamDifference = (a.team === "A" ? 0 : 1) - (b.team === "A" ? 0 : 1);
-      if (teamDifference) return teamDifference;
-      const positionDifference = (positionOrder[a.position] ?? 9) - (positionOrder[b.position] ?? 9);
-      if (positionDifference) return positionDifference;
-      return String(a.name).localeCompare(String(b.name));
-    });
-
+    for (const player of roster) player.overall = getIntroductionOverall(room, player);
+    const stars = [];
     for (const team of ["A", "B"]) {
       const teamPlayers = roster.filter(player => player.team === team);
       const offensiveStar = teamPlayers
         .filter(player => ["QB", "RB", "WR", "TE"].includes(player.position))
-        .sort((a, b) => b.overall - a.overall)[0];
+        .sort((a, b) => b.overall - a.overall || String(a.name).localeCompare(String(b.name)))[0];
       const defensiveStar = teamPlayers
         .filter(player => ["CB", "S", "LB", "DL"].includes(player.position))
-        .sort((a, b) => b.overall - a.overall)[0];
-      if (offensiveStar) offensiveStar.starLabel = "OFFENSIVE STAR";
-      if (defensiveStar) defensiveStar.starLabel = "DEFENSIVE STAR";
+        .sort((a, b) => b.overall - a.overall || String(a.name).localeCompare(String(b.name)))[0];
+      if (offensiveStar) {
+        offensiveStar.starLabel = "OFFENSIVE STAR";
+        stars.push(offensiveStar);
+      }
+      if (defensiveStar && defensiveStar.id !== offensiveStar?.id) {
+        defensiveStar.starLabel = "DEFENSIVE STAR";
+        stars.push(defensiveStar);
+      }
     }
+    return stars.sort((a, b) => (a.team === "A" ? 0 : 1) - (b.team === "A" ? 0 : 1) || (a.starLabel === "OFFENSIVE STAR" ? -1 : 1));
   }
 
-  if (!room.franchiseMode) {
-    if (!hasHumanQB(room)) {
-      roster.push({
-        id: "AUTO_QB",
-        name: "AI Quarterback",
-        team: room.possessionTeam,
-        position: "QB",
-        appearance: defaultAppearance()
-      });
-    }
-    roster.sort((a, b) => {
-      const teamDifference = (a.team === "A" ? 0 : 1) - (b.team === "A" ? 0 : 1);
-      if (teamDifference) return teamDifference;
-      const positionOrder = { QB: 0, WR: 1, CB: 2 };
-      return (positionOrder[a.position] ?? 9) - (positionOrder[b.position] ?? 9);
+  for (const player of Object.values(room.players || {})) {
+    roster.push({
+      id: player.id,
+      name: getPlayerStatName(room, player.id),
+      team: player.team || "A",
+      position: String(room.careerMode && player.isCareerPlayer ? room.careerPlayerPosition : (player.offensiveRole || "player")).toUpperCase(),
+      jerseyNumber: player.jerseyNumber,
+      appearance: player.appearance || defaultAppearance()
     });
   }
-
+  if (!hasHumanQB(room)) {
+    roster.push({
+      id: "AUTO_QB",
+      name: "AI Quarterback",
+      team: room.possessionTeam,
+      position: "QB",
+      appearance: defaultAppearance()
+    });
+  }
   return roster;
 }
+
 function finishPregameIntroductions(room) {
   if (!room || !room.introActive) return;
   clearTimeout(room.introTimer);
@@ -4536,8 +4531,7 @@ function startPregameIntroductions(room) {
   room.introActive = true;
   room.hasStartedGame = true;
   const roster = buildIntroductionRoster(room);
-  // The sequential tunnel intro gives each active starter a short individual
-  // entrance; larger 11-v-11 lineups therefore need a longer presentation.
+  // The sequential tunnel intro presents only the selected Franchise stars.
   const duration = Math.max(7200, Math.min(32000, roster.length * 1250 + 1200));
   io.to(room.code).emit("pregameIntroductionsStart", {
     roster,
