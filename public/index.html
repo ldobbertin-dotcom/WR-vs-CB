@@ -3114,7 +3114,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .gridironWeeklyStage.is-speaking .gridironAnnouncerCard:first-child{border-color:#f0d17a;box-shadow:0 0 22px #d6ad4c33}.gridironWeeklyStage.is-speaking-alt .gridironAnnouncerCard:last-child{border-color:#77c5df;box-shadow:0 0 22px #5bb6d733}
 .gridironDesignerToolbar{display:grid;grid-template-columns:minmax(130px,.7fr) minmax(180px,1fr) auto auto;gap:8px;align-items:end;margin:12px 0}
 .gridironDesignerCanvasWrap{padding:8px;border:1px solid #3c5b6b;border-radius:11px;background:#071722;box-shadow:inset 0 0 24px #0006}
-#gridironPlayDesignerCanvas{display:block;width:100%;height:auto;max-height:580px;border:1px solid #507263;border-radius:7px;touch-action:none;cursor:crosshair;background:#0b593e}
+#gridironPlayDesignerCanvas{display:block;width:100%;height:auto;max-height:580px;border:1px solid #507263;border-radius:7px;touch-action:none;cursor:crosshair;background:#0b593e;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:auto}
 .gridironDesignerHint{margin:9px 0;color:#a9c1ce;font-size:11px;line-height:1.45;text-align:left}
 .gridironDesignerActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}.gridironDesignerActions span{color:#9fb6c3;font-size:11px}
 .gridironDesignerPlaybook{margin-top:20px;padding:14px;border:1px solid #3b586b;border-radius:10px;background:#0b1d2a;display:grid;grid-template-columns:1fr minmax(210px,.65fr);gap:10px;align-items:end}
@@ -3739,7 +3739,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   <section id="franchisePlaydesignerPanel" class="franchiseHubPanel" role="tabpanel" hidden>
     <div class="franchiseEyebrow">OFFENSIVE WORKSHOP</div>
     <h3 class="franchisePanelHeading">CREATE YOUR OWN PLAY</h3>
-    <p class="franchisePanelSubheading">Choose a player, start at their marker, and draw the route with your mouse or touchscreen. Save it to your Franchise playbook and load it in Coach Mode.</p>
+    <p class="franchisePanelSubheading">Choose a player, then click and drag from that player’s colored circle toward the defense. Your route appears as you draw. Plays save to your Franchise playbook, or to this browser until a Franchise is active.</p>
     <div class="gridironDesignerToolbar">
       <label>PLAYER TO DRAW
         <select id="gridironDesignerPlayer"><option value="WR1">WR 1</option><option value="WR2">WR 2</option><option value="TE">TIGHT END</option><option value="RB">RUNNING BACK</option></select>
@@ -3753,7 +3753,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div class="gridironDesignerCanvasWrap">
       <canvas id="gridironPlayDesignerCanvas" width="900" height="500" aria-label="Draw your offensive play routes on this football field"></canvas>
     </div>
-    <p class="gridironDesignerHint">Select WR 1, WR 2, TE, or RB. Start dragging from that player's circle and draw their route upfield. You can draw more than one route before saving.</p>
+    <p class="gridironDesignerHint">Choose WR 1, WR 2, TE, or RB above. Press and hold directly on the colored player circle, drag upfield, then release. You can draw multiple routes before saving.</p>
     <div class="gridironDesignerActions">
       <button id="gridironDesignerSaveButton" type="button">SAVE PLAY TO PLAYBOOK</button>
       <span id="gridironDesignerStatus" role="status" aria-live="polite">Your saved plays are stored with this Franchise.</span>
@@ -20791,15 +20791,74 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     RB:{x:450,y:445,color:"#f3a27a",label:"RB"}
   };
   const gridironDraftRoutes = {};
+  const GRIDIRON_LOCAL_PLAYBOOK_KEY = "gridironDesignerLocalPlaybookV1";
+  let gridironLocalPlaybookCache = null;
   let gridironDrawing = false;
   let gridironCurrentPoints = null;
   let gridironActiveSlot = "WR1";
+  let gridironActivePointerId = null;
 
-  function gridironEnsurePlaybook() {
-    if (!activeFranchise) return [];
-    if (!Array.isArray(activeFranchise.coachPlaybook)) activeFranchise.coachPlaybook = [];
-    return activeFranchise.coachPlaybook;
+  function gridironGetActiveFranchise() {
+    return typeof activeFranchise !== "undefined" && activeFranchise && typeof activeFranchise === "object"
+      ? activeFranchise
+      : null;
   }
+  function gridironReadLocalPlaybook() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(GRIDIRON_LOCAL_PLAYBOOK_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed.filter(play => play && play.id && play.name && play.drawnRoutes) : [];
+    } catch (error) {
+      console.warn("[GRIDIRON play designer] Could not read local playbook:", error);
+      return [];
+    }
+  }
+  function gridironEnsurePlaybook() {
+    const franchise = gridironGetActiveFranchise();
+    if (franchise) {
+      if (!Array.isArray(franchise.coachPlaybook)) franchise.coachPlaybook = [];
+      const localPlays = gridironReadLocalPlaybook();
+      if (localPlays.length) {
+        const existingIds = new Set(franchise.coachPlaybook.map(play => play.id));
+        let changed = false;
+        for (const play of localPlays) {
+          if (!existingIds.has(play.id)) {
+            franchise.coachPlaybook.push(play);
+            existingIds.add(play.id);
+            changed = true;
+          }
+        }
+        const saved = !changed || typeof saveFranchiseSave !== "function"
+          ? true
+          : saveFranchiseSave(franchise) !== false;
+        if (saved) {
+          try { localStorage.removeItem(GRIDIRON_LOCAL_PLAYBOOK_KEY); } catch (_) {}
+        }
+      }
+      gridironLocalPlaybookCache = null;
+      return franchise.coachPlaybook;
+    }
+    if (gridironLocalPlaybookCache === null) {
+      gridironLocalPlaybookCache = gridironReadLocalPlaybook();
+    }
+    return gridironLocalPlaybookCache;
+  }
+  function gridironPersistPlaybook(plays) {
+    const kept = (Array.isArray(plays) ? plays : []).slice(-30);
+    const franchise = gridironGetActiveFranchise();
+    if (franchise) {
+      franchise.coachPlaybook = kept;
+      return typeof saveFranchiseSave !== "function" || saveFranchiseSave(franchise) !== false;
+    }
+    try {
+      gridironLocalPlaybookCache = kept;
+      localStorage.setItem(GRIDIRON_LOCAL_PLAYBOOK_KEY, JSON.stringify(kept));
+      return true;
+    } catch (error) {
+      console.error("[GRIDIRON play designer] Could not save local playbook:", error);
+      return false;
+    }
+  }
+
   function gridironDrawField(ctx, width, height, starts, routes, currentSlot=null, currentPoints=null) {
     ctx.clearRect(0,0,width,height);
     ctx.fillStyle="#0a5b3b"; ctx.fillRect(0,0,width,height);
@@ -20813,7 +20872,6 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const los=370;
     ctx.strokeStyle="#f6d67d";ctx.lineWidth=3;ctx.setLineDash([10,6]);ctx.beginPath();ctx.moveTo(20,los);ctx.lineTo(width-20,los);ctx.stroke();ctx.setLineDash([]);
     ctx.fillStyle="#f6df9a";ctx.font="900 11px Arial";ctx.textAlign="left";ctx.fillText("LINE OF SCRIMMAGE",24,los-9);
-    // Two offensive linemen and QB show the intended spacing; only eligible players get drawn routes.
     const fixed=[{x:410,y:370,label:"OL"},{x:490,y:370,label:"OL"},{x:450,y:408,label:"QB"}];
     fixed.forEach(p=>{ctx.fillStyle="#d9e4eb";ctx.beginPath();ctx.arc(p.x,p.y,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#102b3b";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#0c1b26";ctx.font="1000 10px Arial";ctx.textAlign="center";ctx.fillText(p.label,p.x,p.y+3);});
     const drawRoute=(slot,points)=>{
@@ -20830,6 +20888,10 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
       ctx.beginPath();ctx.fillStyle=start.color;ctx.arc(start.x,start.y,15,0,Math.PI*2);ctx.fill();ctx.strokeStyle=slot===currentSlot?"#fff":"#0a1d2a";ctx.lineWidth=slot===currentSlot?4:2;ctx.stroke();
       ctx.fillStyle="#06131d";ctx.font="1000 10px Arial";ctx.textAlign="center";ctx.fillText(start.label,start.x,start.y+4);
     });
+    if (currentSlot && gridironDrawing) {
+      ctx.fillStyle="#fff";ctx.font="900 11px Arial";ctx.textAlign="left";
+      ctx.fillText(`DRAWING ${starts[currentSlot]?.label || currentSlot}`,18,22);
+    }
     ctx.fillStyle="rgba(255,255,255,.76)";ctx.font="900 10px Arial";ctx.textAlign="right";ctx.fillText("DRAW ROUTES UPFIELD ↑",width-23,72);
   }
   function gridironDrawDesigner() {
@@ -20838,34 +20900,116 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   }
   function gridironCanvasPoint(event) {
     const rect=gridironCanvas.getBoundingClientRect();
-    return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};
+    if (!rect.width || !rect.height) return {x:0,y:0};
+    return {
+      x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),
+      y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))
+    };
   }
-  function gridironRouteStart(slot) { const p=gridironStarts[slot]; return {x:p.x/gridironCanvas.width,y:p.y/gridironCanvas.height}; }
-  gridironEl("gridironDesignerPlayer")?.addEventListener("change",event=>{gridironActiveSlot=event.target.value;gridironCurrentPoints=null;gridironDrawDesigner();});
-  gridironCanvas?.addEventListener("pointerdown",event=>{
-    if(!activeFranchise)return;
-    const slot=gridironEl("gridironDesignerPlayer")?.value||"WR1";gridironActiveSlot=slot;
-    const point=gridironCanvasPoint(event);const start=gridironRouteStart(slot);
-    const dx=(point.x-start.x)*gridironCanvas.width,dy=(point.y-start.y)*gridironCanvas.height;
-    if(Math.hypot(dx,dy)>34){gridironEl("gridironDesignerStatus").textContent=`Start drawing at the ${gridironStarts[slot].label} marker.`;return;}
-    gridironDrawing=true;gridironCurrentPoints=[start];gridironCanvas.setPointerCapture?.(event.pointerId);gridironDrawDesigner();event.preventDefault();
-  });
-  gridironCanvas?.addEventListener("pointermove",event=>{
-    if(!gridironDrawing||!gridironCurrentPoints)return;
-    const point=gridironCanvasPoint(event);const previous=gridironCurrentPoints[gridironCurrentPoints.length-1];
-    const dx=(point.x-previous.x)*gridironCanvas.width,dy=(point.y-previous.y)*gridironCanvas.height;
-    if(Math.hypot(dx,dy)>=7&&gridironCurrentPoints.length<70){gridironCurrentPoints.push(point);gridironDrawDesigner();}
-  });
-  function gridironFinishDraw(){
-    if(!gridironDrawing)return;gridironDrawing=false;
-    if(gridironCurrentPoints?.length>=3){gridironDraftRoutes[gridironActiveSlot]=gridironCurrentPoints.slice();gridironEl("gridironDesignerStatus").textContent=`${gridironStarts[gridironActiveSlot].label} route drawn. Choose another player or save the play.`;}
-    else gridironEl("gridironDesignerStatus").textContent="Draw a longer route so the play has a clear path.";
-    gridironCurrentPoints=null;gridironDrawDesigner();
+  function gridironRouteStart(slot) {
+    const p=gridironStarts[slot] || gridironStarts.WR1;
+    return {x:p.x/gridironCanvas.width,y:p.y/gridironCanvas.height};
   }
-  gridironCanvas?.addEventListener("pointerup",gridironFinishDraw);
-  gridironCanvas?.addEventListener("pointercancel",gridironFinishDraw);
-  gridironEl("gridironDesignerClearRoute")?.addEventListener("click",()=>{delete gridironDraftRoutes[gridironEl("gridironDesignerPlayer").value];gridironCurrentPoints=null;gridironDrawDesigner();gridironEl("gridironDesignerStatus").textContent="Selected player's route cleared.";});
-  gridironEl("gridironDesignerClearAll")?.addEventListener("click",()=>{Object.keys(gridironDraftRoutes).forEach(key=>delete gridironDraftRoutes[key]);gridironCurrentPoints=null;gridironDrawDesigner();gridironEl("gridironDesignerStatus").textContent="All drawn routes cleared.";});
+  function gridironPointDistance(a,b) {
+    return Math.hypot((a.x-b.x)*gridironCanvas.width,(a.y-b.y)*gridironCanvas.height);
+  }
+  function gridironRouteLength(points) {
+    let total=0;
+    for(let i=1;i<points.length;i++) total+=gridironPointDistance(points[i-1],points[i]);
+    return total;
+  }
+  function gridironBeginDraw(event) {
+    if (!gridironCanvas || gridironDrawing) return;
+    if (event.button !== undefined && event.button !== 0) return;
+    const selector=gridironEl("gridironDesignerPlayer");
+    const slot=selector?.value || "WR1";
+    if (!gridironStarts[slot]) return;
+    gridironActiveSlot=slot;
+    const point=gridironCanvasPoint(event);
+    const start=gridironRouteStart(slot);
+    const distance=gridironPointDistance(point,start);
+    if(distance>66) {
+      const status=gridironEl("gridironDesignerStatus");
+      if(status) status.textContent=`Start at the ${gridironStarts[slot].label} circle. The start area is enlarged for easier drawing.`;
+      return;
+    }
+    gridironDrawing=true;
+    gridironActivePointerId=event.pointerId ?? "mouse";
+    gridironCurrentPoints=[start];
+    if(distance>3) gridironCurrentPoints.push(point);
+    try { gridironCanvas.setPointerCapture?.(event.pointerId); } catch (_) {}
+    const status=gridironEl("gridironDesignerStatus");
+    if(status) status.textContent=`Drawing ${gridironStarts[slot].label} route… keep dragging upfield, then release.`;
+    gridironDrawDesigner();
+    event.preventDefault?.();
+  }
+  function gridironMoveDraw(event) {
+    if(!gridironDrawing || !gridironCurrentPoints)return;
+    const pointerId=event.pointerId ?? "mouse";
+    if(gridironActivePointerId!==null && pointerId!==gridironActivePointerId)return;
+    const point=gridironCanvasPoint(event);
+    const previous=gridironCurrentPoints[gridironCurrentPoints.length-1];
+    if(gridironPointDistance(point,previous)>=3 && gridironCurrentPoints.length<100) {
+      gridironCurrentPoints.push(point);
+      gridironDrawDesigner();
+    }
+    event.preventDefault?.();
+  }
+  function gridironFinishDraw(event) {
+    if(!gridironDrawing)return;
+    if(event && gridironActivePointerId!==null) {
+      const pointerId=event.pointerId ?? "mouse";
+      if(pointerId!==gridironActivePointerId)return;
+      const finalPoint=gridironCanvasPoint(event);
+      const previous=gridironCurrentPoints?.[gridironCurrentPoints.length-1];
+      if(previous && gridironPointDistance(finalPoint,previous)>=2 && gridironCurrentPoints.length<100) {
+        gridironCurrentPoints.push(finalPoint);
+      }
+    }
+    gridironDrawing=false;
+    gridironActivePointerId=null;
+    const points=gridironCurrentPoints || [];
+    if(points.length>=2 && gridironRouteLength(points)>=14) {
+      const normalized=points.map(point=>({
+        x:Number(Math.max(.02,Math.min(.98,point.x)).toFixed(4)),
+        y:Number(Math.max(.06,Math.min(.74,point.y)).toFixed(4))
+      }));
+      gridironDraftRoutes[gridironActiveSlot]=normalized;
+      const status=gridironEl("gridironDesignerStatus");
+      if(status) status.textContent=`${gridironStarts[gridironActiveSlot].label} route drawn! Select another player or save your play.`;
+    } else {
+      const status=gridironEl("gridironDesignerStatus");
+      if(status) status.textContent="Route was too short. Start at the player circle and drag farther upfield before releasing.";
+    }
+    gridironCurrentPoints=null;
+    gridironDrawDesigner();
+  }
+  gridironCanvas?.addEventListener("pointerdown",gridironBeginDraw);
+  window.addEventListener("pointermove",gridironMoveDraw,{passive:false});
+  window.addEventListener("pointerup",gridironFinishDraw);
+  window.addEventListener("pointercancel",gridironFinishDraw);
+  gridironCanvas?.addEventListener("lostpointercapture",event=>{
+    if(gridironDrawing) gridironFinishDraw(event);
+  });
+  gridironEl("gridironDesignerPlayer")?.addEventListener("change",event=>{
+    gridironActiveSlot=event.target.value;
+    gridironCurrentPoints=null;
+    gridironDrawDesigner();
+    const status=gridironEl("gridironDesignerStatus");
+    if(status) status.textContent=`Selected ${gridironStarts[gridironActiveSlot]?.label || gridironActiveSlot}. Drag from that circle to draw the route.`;
+  });
+  gridironEl("gridironDesignerClearRoute")?.addEventListener("click",()=>{
+    delete gridironDraftRoutes[gridironEl("gridironDesignerPlayer")?.value||"WR1"];
+    gridironCurrentPoints=null;
+    gridironDrawDesigner();
+    gridironEl("gridironDesignerStatus").textContent="Selected player's route cleared.";
+  });
+  gridironEl("gridironDesignerClearAll")?.addEventListener("click",()=>{
+    Object.keys(gridironDraftRoutes).forEach(key=>delete gridironDraftRoutes[key]);
+    gridironCurrentPoints=null;
+    gridironDrawDesigner();
+    gridironEl("gridironDesignerStatus").textContent="All drawn routes cleared.";
+  });
 
   function gridironInferRoute(points, slot) {
     if(!Array.isArray(points)||points.length<3)return slot==="WR2"?"go":"slant";
@@ -20889,18 +21033,46 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     if(gridironCanvas)gridironDrawDesigner();
   }
   function gridironSaveDesignedPlay() {
-    if(!activeFranchise)return;
     const name=String(gridironEl("gridironDesignerPlayName")?.value||"").trim().slice(0,24);
-    if(!name){gridironEl("gridironDesignerStatus").textContent="Give your play a name before saving.";gridironEl("gridironDesignerPlayName")?.focus();return;}
+    if(!name){
+      gridironEl("gridironDesignerStatus").textContent="Give your play a name before saving.";
+      gridironEl("gridironDesignerPlayName")?.focus();
+      return;
+    }
     const routes={};
-    for(const [slot,points] of Object.entries(gridironDraftRoutes))if(Array.isArray(points)&&points.length>=3)routes[slot]=points.map(p=>({x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4))}));
-    if(!Object.keys(routes).length){gridironEl("gridironDesignerStatus").textContent="Draw at least one player route before saving.";return;}
-    const play={id:`drawn-play-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,name,formation:"GRIDIRON 7v7",createdAt:new Date().toISOString(),drawnRoutes:routes,wr1:gridironInferRoute(routes.WR1,"WR1"),wr2:gridironInferRoute(routes.WR2,"WR2")};
-    const book=gridironEnsurePlaybook();book.push(play);activeFranchise.coachPlaybook=book.slice(-30);
-    if(typeof saveFranchiseSave==="function"&&!saveFranchiseSave(activeFranchise)){gridironEl("gridironDesignerStatus").textContent="The play was created, but your Franchise save could not be written.";return;}
-    gridironEl("gridironDesignerPlayName").value="";gridironEl("gridironDesignerStatus").textContent=`Saved "${name}". Open Coach Mode and load it from MY SAVED PLAYS.`;
-    gridironRefreshDesignerPlaybook();gridironEl("gridironDesignerSavedSelect").value=play.id;
+    for(const [slot,points] of Object.entries(gridironDraftRoutes)) {
+      if(Array.isArray(points)&&points.length>=2&&gridironRouteLength(points)>=14) {
+        routes[slot]=points.map(p=>({x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4))}));
+      }
+    }
+    if(!Object.keys(routes).length){
+      gridironEl("gridironDesignerStatus").textContent="Draw at least one route before saving. Select a player circle, drag upfield, and release.";
+      return;
+    }
+    const play={
+      id:`drawn-play-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+      name,
+      formation:"GRIDIRON 7v7",
+      createdAt:new Date().toISOString(),
+      drawnRoutes:routes,
+      wr1:gridironInferRoute(routes.WR1,"WR1"),
+      wr2:gridironInferRoute(routes.WR2,"WR2")
+    };
+    const book=gridironEnsurePlaybook();
+    book.push(play);
+    if(!gridironPersistPlaybook(book)){
+      gridironEl("gridironDesignerStatus").textContent="The play could not be saved. Check that browser storage is available, then try again.";
+      return;
+    }
+    gridironEl("gridironDesignerPlayName").value="";
+    const franchise=gridironGetActiveFranchise();
+    gridironEl("gridironDesignerStatus").textContent=franchise
+      ? `Saved "${name}" to this Franchise playbook. Open Coach Mode and load it from MY SAVED PLAYS.`
+      : `Saved "${name}" on this browser. It will be available to import when you open a Franchise.`;
+    gridironRefreshDesignerPlaybook();
+    gridironEl("gridironDesignerSavedSelect").value=play.id;
   }
+
   gridironEl("gridironDesignerSaveButton")?.addEventListener("click",gridironSaveDesignedPlay);
 
   function gridironDrawCoachCustomPreview(play) {
@@ -20934,10 +21106,15 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   });
   gridironEl("gridironDesignerDeleteButton")?.addEventListener("click",()=>{
     const id=gridironEl("gridironDesignerSavedSelect")?.value;
-    if(!id||!activeFranchise)return;
-    activeFranchise.coachPlaybook=gridironEnsurePlaybook().filter(play=>play.id!==id);
+    if(!id)return;
+    const remaining=gridironEnsurePlaybook().filter(play=>play.id!==id);
+    if(!gridironPersistPlaybook(remaining)){
+      gridironEl("gridironDesignerStatus").textContent="Could not delete that play from storage.";
+      return;
+    }
     if(window.__GRIDIRON_ACTIVE_DRAWN_PLAY?.id===id)window.__GRIDIRON_ACTIVE_DRAWN_PLAY=null;
-    saveFranchiseSave(activeFranchise);gridironRefreshDesignerPlaybook();gridironEl("gridironDesignerStatus").textContent="Saved play deleted.";
+    gridironRefreshDesignerPlaybook();
+    gridironEl("gridironDesignerStatus").textContent="Saved play deleted.";
   });
 
   // When Coach Mode renders its normal preset-route preview, redraw the loaded
