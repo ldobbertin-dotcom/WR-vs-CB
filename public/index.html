@@ -3079,6 +3079,48 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 @media(max-width:600px){.franchiseGameplayStylePanel{padding:12px}#franchiseGameHud{width:96vw;gap:6px}.franchiseHudCard{min-width:100%;max-width:none}#franchiseFullTeamControls{align-items:center}}
 
 .franchiseHudCard .coverageShiftHint{display:block;margin-top:5px;color:#f1d98a;font-size:10px;font-weight:800;letter-spacing:.06em}
+
+/* GRIDIRON UPDATE 12 • weekly broadcast + free-draw play designer */
+.gridironWeeklyHeader{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:14px}
+.gridironWeeklyPicker{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap;background:#0c1d2a;border:1px solid #385467;border-radius:10px;padding:10px}
+.gridironWeeklyPicker label,.gridironDesignerToolbar label,.gridironDesignerPlaybook label{display:flex;flex-direction:column;gap:5px;color:#9fb8c8;font-size:9px;font-weight:1000;letter-spacing:1px;text-align:left}
+.gridironWeeklyPicker select,.gridironWeeklyPicker button,.gridironDesignerToolbar select,.gridironDesignerToolbar input,.gridironDesignerToolbar button,.gridironDesignerPlaybook select,.gridironDesignerActions button{border:1px solid #496879;border-radius:7px;background:#102738;color:#edf6fb;padding:9px 11px;font-size:11px;font-weight:900}
+.gridironWeeklyPicker button,.gridironDesignerActions button{background:linear-gradient(135deg,#b98e3c,#806022);border-color:#e0bc65;color:#fff}
+.gridironWeeklyVideo{margin-top:14px;border:1px solid #536c7e;border-radius:14px;overflow:hidden;background:#07131e;box-shadow:0 18px 45px #0005}
+.gridironWeeklyBroadcastBar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 14px;background:linear-gradient(90deg,#07131e,#16324a,#07131e);border-bottom:1px solid #456075;color:#f6d77d;font-size:10px;font-weight:1000;letter-spacing:1.4px}
+.gridironLivePill{border:1px solid #c59b48;border-radius:20px;padding:4px 8px;color:#f4d581;font-size:8px}
+.gridironWeeklyStage{position:relative;min-height:440px;padding:24px 24px 18px;overflow:hidden;background:radial-gradient(ellipse at 50% 5%,#28516b 0,#122a3d 42%,#07131f 100%);text-align:left}
+.gridironWeeklyStage:before{content:"";position:absolute;inset:0;opacity:.14;background:repeating-linear-gradient(135deg,transparent 0 34px,#b5d8e9 35px 37px,transparent 38px 70px);pointer-events:none}
+.gridironWeeklyStageGlow{position:absolute;inset:-35% 20% auto;height:280px;background:radial-gradient(ellipse,#e9bd6233,transparent 68%);pointer-events:none}
+.gridironWeeklyShowTitle{position:relative;text-align:center;color:#f3d37c;font-size:clamp(22px,4vw,37px);font-weight:1000;letter-spacing:2.4px;text-shadow:0 4px 16px #0009;margin-bottom:20px}
+.gridironWeeklySceneVisual{position:relative;max-width:920px;min-height:170px;margin:0 auto 16px;display:grid;align-content:center;gap:8px}
+.weeklyScoreGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.weeklyScoreTile{padding:9px 12px;border:1px solid #57758a;border-radius:8px;background:linear-gradient(110deg,#0c1e2cdd,#18354bdd);display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px}
+.weeklyScoreTile strong{font-size:11px;color:#e9f2f7;letter-spacing:.5px}.weeklyScoreTile b{grid-column:2;grid-row:1/3;color:#f4d27b;font-size:19px;font-variant-numeric:tabular-nums}.weeklyScoreTile small{font-size:9px;color:#a9c2d0}
+.weeklyLeaderGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.weeklyLeaderTile{padding:12px;border-radius:9px;border:1px solid #8b7449;background:linear-gradient(145deg,#263f52,#101e2a);text-align:center}
+.weeklyLeaderTile span{display:block;color:#e4be68;font-size:9px;font-weight:1000;letter-spacing:1px}.weeklyLeaderTile strong{display:block;color:#fff;font-size:17px;margin:7px 0 3px}.weeklyLeaderTile small{color:#adc0cb;font-size:10px}
+.weeklyStandingsList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.weeklyStandingRow{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;background:#0b1c29d9;border-bottom:1px solid #466175;color:#eaf1f5;font-size:11px}.weeklyStandingRow b{color:#f3d27b}
+.gridironAnnouncerDesk{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:710px;margin:0 auto 12px}
+.gridironAnnouncerCard{display:flex;align-items:center;gap:11px;padding:10px 14px;border:1px solid #547084;border-radius:9px;background:linear-gradient(100deg,#0a1723ed,#1c394bed);box-shadow:0 7px 18px #0005;color:#fff}
+.gridironAnnouncerAvatar{width:43px;height:43px;flex:0 0 43px;border-radius:50%;display:grid;place-items:center;border:2px solid #e4c16f;background:radial-gradient(circle at 35% 25%,#d7e5ea,#4a6575 70%);color:#142432;font-size:14px;font-weight:1000}
+.gridironAnnouncerAvatar.announcerTwo{border-color:#78b8d4;background:radial-gradient(circle at 35% 25%,#dce9ec,#416c83 70%)}
+.gridironAnnouncerCard strong,.gridironAnnouncerCard span{display:block}.gridironAnnouncerCard strong{font-size:11px;letter-spacing:.8px}.gridironAnnouncerCard span{margin-top:4px;color:#a9c1cf;font-size:8px;font-weight:900;letter-spacing:1px}
+.gridironWeeklyCaption{position:relative;max-width:880px;margin:0 auto;padding:12px 16px;border-left:3px solid #e6c268;border-radius:0 8px 8px 0;background:#050e17e8;min-height:79px}
+.gridironWeeklyCaption span{color:#f0ce76;font-size:9px;font-weight:1000;letter-spacing:1.3px}.gridironWeeklyCaption p{margin:7px 0 0;color:#f2f6f8;font-size:15px;line-height:1.45;font-weight:700}
+.gridironWeeklyControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 13px;background:#0b1d2a;border-top:1px solid #30495b}
+.gridironWeeklyControls button{border:1px solid #527084;border-radius:7px;padding:8px 11px;background:#173448;color:#fff;font-size:10px;font-weight:1000}.gridironWeeklyControls span{margin-left:auto;color:#f0d17a;font-size:10px;font-weight:1000;letter-spacing:1px}
+.gridironWeeklyAudioNote{margin:0;padding:0 13px 12px;background:#0b1d2a;color:#93aab8;text-align:left;font-size:10px}
+.gridironWeeklyStage.is-speaking .gridironAnnouncerCard:first-child{border-color:#f0d17a;box-shadow:0 0 22px #d6ad4c33}.gridironWeeklyStage.is-speaking-alt .gridironAnnouncerCard:last-child{border-color:#77c5df;box-shadow:0 0 22px #5bb6d733}
+.gridironDesignerToolbar{display:grid;grid-template-columns:minmax(130px,.7fr) minmax(180px,1fr) auto auto;gap:8px;align-items:end;margin:12px 0}
+.gridironDesignerCanvasWrap{padding:8px;border:1px solid #3c5b6b;border-radius:11px;background:#071722;box-shadow:inset 0 0 24px #0006}
+#gridironPlayDesignerCanvas{display:block;width:100%;height:auto;max-height:580px;border:1px solid #507263;border-radius:7px;touch-action:none;cursor:crosshair;background:#0b593e}
+.gridironDesignerHint{margin:9px 0;color:#a9c1ce;font-size:11px;line-height:1.45;text-align:left}
+.gridironDesignerActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}.gridironDesignerActions span{color:#9fb6c3;font-size:11px}
+.gridironDesignerPlaybook{margin-top:20px;padding:14px;border:1px solid #3b586b;border-radius:10px;background:#0b1d2a;display:grid;grid-template-columns:1fr minmax(210px,.65fr);gap:10px;align-items:end}
+.gridironDesignerPlaybook h4{margin:0;color:#f1d17b;font-size:13px;letter-spacing:1.2px}.gridironDesignerPlaybook .gridironDesignerActions{grid-column:1/-1;margin:0}
+@media(max-width:760px){.gridironWeeklyHeader{display:block}.gridironWeeklyPicker{margin-top:12px;justify-content:flex-start}.gridironWeeklyStage{padding:17px 10px;min-height:390px}.weeklyScoreGrid,.weeklyStandingsList{grid-template-columns:1fr}.weeklyLeaderGrid{grid-template-columns:1fr}.gridironAnnouncerDesk{gap:6px}.gridironAnnouncerCard{padding:8px;gap:6px}.gridironAnnouncerAvatar{width:34px;height:34px;flex-basis:34px}.gridironAnnouncerCard strong{font-size:9px}.gridironWeeklyCaption p{font-size:13px}.gridironDesignerToolbar{grid-template-columns:1fr 1fr}.gridironDesignerPlaybook{grid-template-columns:1fr}.gridironDesignerPlaybook .gridironDesignerActions{grid-column:auto}}
+
 </style>
 
 </head>
@@ -3574,6 +3616,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <button class="franchiseHubTab active" type="button" data-franchise-view="overview" role="tab" aria-selected="true">OVERVIEW</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="story" role="tab" aria-selected="false" hidden>PLAYER STORY</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="headlines" role="tab" aria-selected="false">HEADLINES</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="weekly" role="tab" aria-selected="false">WEEKLY SHOW</button>
+    <button class="franchiseHubTab" type="button" data-franchise-view="playdesigner" role="tab" aria-selected="false">PLAY DESIGNER</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="training" role="tab" aria-selected="false">TRAINING</button>
     <button class="franchiseHubTab" type="button" data-franchise-view="scouting" role="tab" aria-selected="false">SCOUTING</button>
@@ -3654,6 +3698,76 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <h3 class="franchisePanelHeading">LEAGUE HEADLINES</h3>
     <p class="franchisePanelSubheading">Breaking stories from around the league, including the draft, combine standouts, game results, and your team's season.</p>
     <div id="franchiseHeadlinesList" class="franchiseHeadlineList"></div>
+  </section>
+
+  <section id="franchiseWeeklyPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <div class="gridironWeeklyHeader">
+      <div>
+        <div class="franchiseEyebrow">GRIDIRON NETWORK • AROUND THE LEAGUE</div>
+        <h3 class="franchisePanelHeading">THE WEEKLY HUDDLE</h3>
+        <p class="franchisePanelSubheading">Two announcers break down every completed game, the biggest performances, and the league picture.</p>
+      </div>
+      <div class="gridironWeeklyPicker">
+        <label for="gridironWeeklyWeekSelect">WEEK</label>
+        <select id="gridironWeeklyWeekSelect"><option value="">No completed weeks</option></select>
+        <button id="gridironWeeklyWatchButton" type="button">WATCH RECAP ▶</button>
+      </div>
+    </div>
+    <div id="gridironWeeklyEmpty" class="franchiseOverviewCard">Your first weekly show will be available after the league's games for a week have been completed.</div>
+    <div id="gridironWeeklyVideo" class="gridironWeeklyVideo" hidden>
+      <div class="gridironWeeklyBroadcastBar"><span>GRIDIRON NETWORK</span><span id="gridironWeeklyWeekLabel">WEEK 1 • LEAGUE ROUNDUP</span><span class="gridironLivePill">RECORDED SHOW</span></div>
+      <div class="gridironWeeklyStage">
+        <div class="gridironWeeklyStageGlow"></div>
+        <div class="gridironWeeklyShowTitle" id="gridironWeeklySceneTitle">AROUND THE LEAGUE</div>
+        <div id="gridironWeeklySceneVisual" class="gridironWeeklySceneVisual"></div>
+        <div class="gridironAnnouncerDesk">
+          <div class="gridironAnnouncerCard"><div class="gridironAnnouncerAvatar announcerOne">A1</div><div><strong>JACK REYNOLDS</strong><span>PLAY-BY-PLAY</span></div></div>
+          <div class="gridironAnnouncerCard"><div class="gridironAnnouncerAvatar announcerTwo">A2</div><div><strong>MIKE CARTER</strong><span>ANALYST</span></div></div>
+        </div>
+        <div class="gridironWeeklyCaption"><span id="gridironWeeklySpeaker">JACK REYNOLDS</span><p id="gridironWeeklyCaptionText">Welcome to the Weekly Huddle.</p></div>
+      </div>
+      <div class="gridironWeeklyControls">
+        <button id="gridironWeeklyPauseButton" type="button">PAUSE</button>
+        <button id="gridironWeeklyReplayButton" type="button">RESTART SHOW</button>
+        <button id="gridironWeeklyCloseButton" type="button">CLOSE SHOW</button>
+        <span id="gridironWeeklyProgress">READY</span>
+      </div>
+      <p class="gridironWeeklyAudioNote">The announcers use your browser's built-in speech voices when available. Captions remain on screen either way.</p>
+    </div>
+  </section>
+
+  <section id="franchisePlaydesignerPanel" class="franchiseHubPanel" role="tabpanel" hidden>
+    <div class="franchiseEyebrow">OFFENSIVE WORKSHOP</div>
+    <h3 class="franchisePanelHeading">CREATE YOUR OWN PLAY</h3>
+    <p class="franchisePanelSubheading">Choose a player, start at their marker, and draw the route with your mouse or touchscreen. Save it to your Franchise playbook and load it in Coach Mode.</p>
+    <div class="gridironDesignerToolbar">
+      <label>PLAYER TO DRAW
+        <select id="gridironDesignerPlayer"><option value="WR1">WR 1</option><option value="WR2">WR 2</option><option value="TE">TIGHT END</option><option value="RB">RUNNING BACK</option></select>
+      </label>
+      <label>PLAY NAME
+        <input id="gridironDesignerPlayName" type="text" maxlength="24" placeholder="Example: Slot Flood">
+      </label>
+      <button id="gridironDesignerClearRoute" type="button">CLEAR PLAYER ROUTE</button>
+      <button id="gridironDesignerClearAll" type="button">CLEAR ALL ROUTES</button>
+    </div>
+    <div class="gridironDesignerCanvasWrap">
+      <canvas id="gridironPlayDesignerCanvas" width="900" height="500" aria-label="Draw your offensive play routes on this football field"></canvas>
+    </div>
+    <p class="gridironDesignerHint">Select WR 1, WR 2, TE, or RB. Start dragging from that player's circle and draw their route upfield. You can draw more than one route before saving.</p>
+    <div class="gridironDesignerActions">
+      <button id="gridironDesignerSaveButton" type="button">SAVE PLAY TO PLAYBOOK</button>
+      <span id="gridironDesignerStatus" role="status" aria-live="polite">Your saved plays are stored with this Franchise.</span>
+    </div>
+    <div class="gridironDesignerPlaybook">
+      <div><h4>MY PLAYBOOK</h4><p class="franchisePanelSubheading">Saved plays stay with this Franchise and can be loaded in Coach Mode.</p></div>
+      <label>SELECT SAVED PLAY
+        <select id="gridironDesignerSavedSelect"><option value="">No saved plays yet</option></select>
+      </label>
+      <div class="gridironDesignerActions">
+        <button id="gridironDesignerLoadButton" type="button">LOAD TO COACH MODE</button>
+        <button id="gridironDesignerDeleteButton" type="button">DELETE PLAY</button>
+      </div>
+    </div>
   </section>
 
   <section id="franchiseRosterPanel" class="franchiseHubPanel" role="tabpanel" hidden>
@@ -6736,6 +6850,8 @@ function loadFranchiseSave() {
       selectedPlayerId: saved.selectedPlayerId || null,
       startingLineups: saved.startingLineups && typeof saved.startingLineups === "object" ? saved.startingLineups : {},
       defensiveMatchups: saved.defensiveMatchups && typeof saved.defensiveMatchups === "object" ? saved.defensiveMatchups : {},
+      coachPlaybook: Array.isArray(saved.coachPlaybook) ? saved.coachPlaybook.filter(play => play && typeof play === "object" && typeof play.id === "string" && typeof play.name === "string").slice(-30) : [],
+      coachGamePlan: saved.coachGamePlan && typeof saved.coachGamePlan === "object" ? saved.coachGamePlan : {},
       gameLineups: saved.gameLineups && typeof saved.gameLineups === "object" ? saved.gameLineups : {},
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
       playerStats: loadedPlayerStats,
@@ -10215,7 +10331,7 @@ function markFranchiseViewViewed(viewName) {
 }
 
 function setFranchiseView(viewName) {
-  const validViews = ["overview", "story", "headlines", "roster", "training", "scouting", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "teams", "management"];
+  const validViews = ["overview", "story", "headlines", "weekly", "playdesigner", "roster", "training", "scouting", "schedule", "standings", "playoffs", "awards", "recaps", "history", "records", "careers", "teams", "management"];
   const safeView = activeFranchise?.playerCareerMode && viewName === "management" ? "overview" : viewName;
   const view = validViews.includes(safeView) ? safeView : "overview";
   if (view !== "training" && franchiseTrainingDrillActive) stopFranchiseTrainingDrill();
@@ -11465,6 +11581,8 @@ function showFranchiseHub() {
   renderFranchiseManagement(team);
   renderFranchiseLeagueTeams();
   renderCareerStoryPanel(activeFranchise);
+  if (typeof gridironRefreshWeeklyShow === "function") gridironRefreshWeeklyShow();
+  if (typeof gridironRefreshDesignerPlaybook === "function") gridironRefreshDesignerPlaybook();
   const storyAutoOpen = careerMode && activeFranchise.careerStory?.autoOpenPending && activeFranchise.careerStory?.pendingEvent;
   setFranchiseView(activeFranchise.fired && !careerMode ? "management" : storyAutoOpen ? "story" : "overview");
   if (storyAutoOpen) activeFranchise.careerStory.autoOpenPending = false;
@@ -17800,6 +17918,11 @@ function coachModeLoadCustomPlay() {
   document.getElementById("coachModeRouteOne").value = play.wr1 || "slant";
   document.getElementById("coachModeRouteTwo").value = play.wr2 || "go";
   document.getElementById("coachModeOffensePlay").value = "custom";
+  if (play.drawnRoutes && typeof play.drawnRoutes === "object") {
+    window.__GRIDIRON_ACTIVE_DRAWN_PLAY = play;
+    document.getElementById("coachModeRouteOne").value = play.wr1 || "slant";
+    document.getElementById("coachModeRouteTwo").value = play.wr2 || "go";
+  }
   coachModeUpdatePlayCallControls();
   coachModeDrawRoutes();
   coachModeSetMessage(`Loaded custom play: ${play.name}. Choose your target and call it when your team has the ball.`);
@@ -20409,6 +20532,441 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   document.getElementById("fullGameModeButton")?.addEventListener("click",hideCareerPanels);
   document.getElementById("oneDriveModeButton")?.addEventListener("click",hideCareerPanels);
   document.getElementById("franchiseButton")?.addEventListener("click",hideCareerPanels);
+})();
+</script>
+
+
+<script>
+// ------------------------------------------------------------
+// GRIDIRON UPDATE 12 • weekly league broadcast + custom play designer
+// All content is built from the active Franchise save and persists with it.
+// ------------------------------------------------------------
+(() => {
+  const gridironEl = id => document.getElementById(id);
+  const gridironEsc = value => typeof escapeFranchiseHtml === "function"
+    ? escapeFranchiseHtml(value)
+    : String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+
+  function gridironTeam(teamId) {
+    return (typeof FRANCHISE_TEAMS !== "undefined" ? FRANCHISE_TEAMS : []).find(team => team.id === teamId) || null;
+  }
+  function gridironTeamLabel(teamId) {
+    const team = gridironTeam(teamId);
+    return team ? `${team.city} ${team.name}` : "Unknown Team";
+  }
+  function gridironLatestCompletedWeek(save) {
+    const weeks = (save?.schedule || []).filter(week => Array.isArray(week.games) && week.games.length && week.games.every(game => game.played && game.recap));
+    return weeks.length ? Math.max(...weeks.map(week => Number(week.week) || 0)) : 0;
+  }
+  function gridironRefreshWeeklyShow() {
+    const select = gridironEl("gridironWeeklyWeekSelect");
+    const empty = gridironEl("gridironWeeklyEmpty");
+    const watch = gridironEl("gridironWeeklyWatchButton");
+    if (!select || !activeFranchise) return;
+    const completeWeeks = (activeFranchise.schedule || []).filter(week => Array.isArray(week.games) && week.games.length && week.games.every(game => game.played && game.recap)).sort((a,b) => b.week-a.week);
+    const previous = Number(select.value) || gridironLatestCompletedWeek(activeFranchise);
+    select.innerHTML = completeWeeks.length
+      ? completeWeeks.map(week => `<option value="${Number(week.week)}">WEEK ${Number(week.week)}</option>`).join("")
+      : '<option value="">No completed weeks</option>';
+    if (completeWeeks.some(week => Number(week.week) === previous)) select.value = String(previous);
+    else if (completeWeeks.length) select.value = String(completeWeeks[0].week);
+    if (empty) {
+      empty.hidden = false;
+      empty.textContent = completeWeeks.length
+        ? "Select a completed week and choose WATCH RECAP to start the broadcast. The two announcers will cover all eight matchups, the top performers, and the latest standings."
+        : "Your first weekly show will be available after the league's games for a week have been completed.";
+    }
+    if (watch) watch.disabled = completeWeeks.length === 0;
+    const video = gridironEl("gridironWeeklyVideo");
+    if (video) video.hidden = true;
+  }
+
+  function gridironGetWeekData(weekNumber) {
+    const week = activeFranchise?.schedule?.find(item => Number(item.week) === Number(weekNumber));
+    if (!week) return null;
+    const games = (week.games || []).filter(game => game.played && game.recap).map(game => ({
+      game,
+      home: gridironTeam(game.homeTeamId),
+      away: gridironTeam(game.awayTeamId)
+    }));
+    if (!games.length) return null;
+    const players = [];
+    for (const {game} of games) {
+      const recapLines = Array.isArray(game.recap?.playerStats) ? game.recap.playerStats : [];
+      const homeIds = new Set((activeFranchise.rosters?.[game.homeTeamId] || []).map(player => player.id));
+      const awayIds = new Set((activeFranchise.rosters?.[game.awayTeamId] || []).map(player => player.id));
+      for (const line of recapLines) {
+        const teamId = homeIds.has(line.playerId) ? game.homeTeamId : awayIds.has(line.playerId) ? game.awayTeamId : null;
+        if (!teamId) continue;
+        const yards = (Number(line.passingYards)||0) + (Number(line.receivingYards)||0) + (Number(line.rushingYards)||0);
+        const touchdowns = (Number(line.passingTouchdowns)||0) + (Number(line.receivingTouchdowns)||0) + (Number(line.rushingTouchdowns)||0);
+        const tackles = Number(line.tackles)||0;
+        const interceptions = (Number(line.defensiveInterceptions)||0) + (Number(line.qbInterceptions)||0);
+        players.push({ ...line, teamId, teamName:gridironTeamLabel(teamId), yards, touchdowns, tackles, interceptions,
+          impact: yards + touchdowns*35 + tackles*4 + interceptions*24 });
+      }
+    }
+    const standings = typeof getFranchiseStandings === "function" ? getFranchiseStandings(activeFranchise) : [];
+    return { week:Number(weekNumber), games, players, standings };
+  }
+
+  function gridironWeeklySlides(data) {
+    const wins = data.games.filter(({game}) => Number(game.homeScore) !== Number(game.awayScore)).length;
+    const close = data.games.slice().sort((a,b) => Math.abs(a.game.homeScore-a.game.awayScore)-Math.abs(b.game.homeScore-b.game.awayScore)).slice(0,3);
+    const scoreTiles = data.games.map(({game,home,away}) => {
+      const homeScore = Number(game.homeScore)||0, awayScore = Number(game.awayScore)||0;
+      const winnerHome = homeScore > awayScore;
+      const winnerAway = awayScore > homeScore;
+      return `<div class="weeklyScoreTile"><strong>${gridironEsc(away?.name || "Away")} <small>${winnerAway ? "WIN" : winnerHome ? "LOSS" : "TIE"}</small></strong><b>${awayScore} – ${homeScore}</b><strong>${gridironEsc(home?.name || "Home")} <small>${winnerHome ? "WIN" : winnerAway ? "LOSS" : "TIE"}</small></strong></div>`;
+    }).join("");
+    const closeTiles = close.map(({game,home,away}) => {
+      const margin = Math.abs(Number(game.homeScore)-Number(game.awayScore));
+      return `<div class="weeklyScoreTile"><strong>${gridironEsc(away?.name || "Away")} at ${gridironEsc(home?.name || "Home")}</strong><b>${game.awayScore} – ${game.homeScore}</b><small>${margin === 0 ? "Tied game" : `${margin}-point margin`} • ${gridironEsc(game.recap?.summary || "Final score")}</small></div>`;
+    }).join("");
+    const topPlayers = data.players.slice().sort((a,b) => b.impact-a.impact).slice(0,3);
+    const leaderTiles = topPlayers.map(player => {
+      let stats = [];
+      if (Number(player.passingYards)) stats.push(`${Number(player.passingYards)} PASS YDS`);
+      if (Number(player.receivingYards)) stats.push(`${Number(player.receivingYards)} REC YDS`);
+      if (Number(player.rushingYards)) stats.push(`${Number(player.rushingYards)} RUSH YDS`);
+      if (player.touchdowns) stats.push(`${player.touchdowns} TD`);
+      if (!stats.length && player.tackles) stats.push(`${player.tackles} TKL`);
+      if (player.interceptions) stats.push(`${player.interceptions} INT`);
+      return `<div class="weeklyLeaderTile"><span>${gridironEsc(player.position)} • ${gridironEsc(player.teamName)}</span><strong>${gridironEsc(player.name)}</strong><small>${gridironEsc(stats.join(" • ") || "Impact performance")}</small></div>`;
+    }).join("");
+    const userGame = data.games.find(({game}) => game.homeTeamId === activeFranchise.teamId || game.awayTeamId === activeFranchise.teamId);
+    const userCard = userGame ? `<div class="weeklyScoreGrid"><div class="weeklyScoreTile"><strong>${gridironEsc(userGame.away?.city || "Away")} ${gridironEsc(userGame.away?.name || "")}</strong><b>${Number(userGame.game.awayScore)||0}</b><small>AWAY</small></div><div class="weeklyScoreTile"><strong>${gridironEsc(userGame.home?.city || "Home")} ${gridironEsc(userGame.home?.name || "")}</strong><b>${Number(userGame.game.homeScore)||0}</b><small>HOME</small></div></div>` : '<div class="weeklyScoreTile"><strong>Your team did not have a matchup recorded for this week.</strong></div>';
+    const standingTiles = data.standings.slice(0,8).map((row,index) => `<div class="weeklyStandingRow"><span>${index+1}. ${gridironEsc(row.team.city)} ${gridironEsc(row.team.name)}</span><b>${row.wins}-${row.losses}-${row.ties}</b></div>`).join("");
+    const userTop = userGame?.game?.recap ? `Your matchup: ${userGame.game.recap.summary} ${userGame.game.recap.homeTop}. ${userGame.game.recap.awayTop}.` : "Let's look at the rest of the league.";
+    const weekSummary = `${wins} of ${data.games.length} games had a winner. ${data.games.length-wins} game${data.games.length-wins===1?"":"s"} ended in a tie.`;
+    return [
+      {title:`WEEK ${data.week} • AROUND THE LEAGUE`,visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"JACK REYNOLDS",line:`Welcome to the Weekly Huddle. Week ${data.week} is in the books, and we've got all ${data.games.length} final scores. ${weekSummary}`,replySpeaker:"MIKE CARTER",reply:`That's right. Every team has played, the standings are updated, and there were plenty of performances worth talking about.`},
+      {title:"THE WEEK'S FINAL SCORES",visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"MIKE CARTER",line:`Let's get the scoreboard up. ${data.games.map(({game,home,away})=>`${away?.name||"Away"} ${game.awayScore}, ${home?.name||"Home"} ${game.homeScore}`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`Those results are going to have an impact on the playoff picture as this season moves along.`},
+      {title:"CLOSE GAMES & BIG FINISHES",visual:`<div class="weeklyScoreGrid">${closeTiles}</div>`,speaker:"JACK REYNOLDS",line:`Here are the tightest finishes from Week ${data.week}. ${close.map(({game,home,away})=>`${away?.name||"Away"} and ${home?.name||"Home"} finished ${game.awayScore} to ${game.homeScore}`).join(". ")}.`,replySpeaker:"MIKE CARTER",reply:`Games like those can swing on one possession. The teams that finish those moments are the ones to watch.`},
+      {title:"TOP PERFORMANCES",visual:`<div class="weeklyLeaderGrid">${leaderTiles || '<div class="weeklyLeaderTile"><span>WEEKLY LEADERS</span><strong>STATS LOADING</strong><small>Check the game recap data</small></div>'}</div>`,speaker:"MIKE CARTER",line:`Now to the players. ${topPlayers.map(player=>`${player.name} of the ${player.teamName}, ${player.yards} total yards and ${player.touchdowns} touchdowns`).join(". ") || "We saw several players step up this week."}.`,replySpeaker:"JACK REYNOLDS",reply:`Big numbers, and those performances are reflected in the season statistics. Keep an eye on these names next week.`},
+      {title:"YOUR TEAM • WEEK ${data.week}",visual:userCard, speaker:"JACK REYNOLDS",line:userTop,replySpeaker:"MIKE CARTER",reply:`That's the result your fans will be talking about. The focus now turns to the next opponent and the preparation ahead.`},
+      {title:"THE PLAYOFF PICTURE",visual:`<div class="weeklyStandingsList">${standingTiles || '<div class="weeklyStandingRow"><span>Standings update after completed games.</span></div>'}</div>`,speaker:"MIKE CARTER",line:`Here's a look at the top of the league table after Week ${data.week}. ${data.standings.slice(0,5).map((row,index)=>`${index+1}, ${row.team.city} ${row.team.name}, ${row.wins} wins and ${row.losses} losses`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`That's a wrap for Week ${data.week}. We'll be back after the next slate of games. Thanks for watching the Weekly Huddle.`}
+    ];
+  }
+
+  let gridironWeeklyState = { slides:[], index:0, playing:false, paused:false, timer:null, token:0 };
+  function gridironWeeklySpeak(text, speaker, token) {
+    const stage = gridironEl("gridironWeeklyVideo");
+    const captionText = gridironEl("gridironWeeklyCaptionText");
+    const speakerLabel = gridironEl("gridironWeeklySpeaker");
+    if (captionText) captionText.textContent = text;
+    if (speakerLabel) speakerLabel.textContent = speaker;
+    if (stage) {
+      stage.querySelector(".gridironWeeklyStage")?.classList.toggle("is-speaking", speaker === "JACK REYNOLDS");
+      stage.querySelector(".gridironWeeklyStage")?.classList.toggle("is-speaking-alt", speaker === "MIKE CARTER");
+    }
+    if (!gridironWeeklyState.playing || gridironWeeklyState.paused || token !== gridironWeeklyState.token) return;
+    const utterance = window.SpeechSynthesisUtterance ? new SpeechSynthesisUtterance(text) : null;
+    if (!utterance || !window.speechSynthesis) {
+      gridironWeeklyState.timer = window.setTimeout(() => gridironWeeklyAdvance(token), Math.max(4800, Math.min(9500, text.length * 48)));
+      return;
+    }
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices().filter(voice => /^en(-|_)/i.test(voice.lang || "en")) : [];
+    if (voices.length) {
+      const preferred = speaker === "JACK REYNOLDS" ? voices[0] : (voices[1] || voices[0]);
+      utterance.voice = preferred;
+    }
+    utterance.rate = speaker === "JACK REYNOLDS" ? 0.96 : 0.92;
+    utterance.pitch = speaker === "JACK REYNOLDS" ? 0.93 : 0.86;
+    utterance.onend = () => { if (token === gridironWeeklyState.token && gridironWeeklyState.playing && !gridironWeeklyState.paused) gridironWeeklyAdvance(token); };
+    utterance.onerror = () => { if (token === gridironWeeklyState.token && gridironWeeklyState.playing && !gridironWeeklyState.paused) gridironWeeklyState.timer = window.setTimeout(() => gridironWeeklyAdvance(token), 2500); };
+    window.speechSynthesis.speak(utterance);
+  }
+  function gridironWeeklyRenderSlide() {
+    const slide = gridironWeeklyState.slides[gridironWeeklyState.index];
+    if (!slide) return;
+    gridironEl("gridironWeeklySceneTitle").textContent = slide.title;
+    gridironEl("gridironWeeklySceneVisual").innerHTML = slide.visual;
+    gridironEl("gridironWeeklyProgress").textContent = `SEGMENT ${gridironWeeklyState.index+1} / ${gridironWeeklyState.slides.length}`;
+    gridironWeeklySpeak(slide.line, slide.speaker, gridironWeeklyState.token);
+  }
+  function gridironWeeklyAdvance(token) {
+    if (token !== gridironWeeklyState.token || !gridironWeeklyState.playing || gridironWeeklyState.paused) return;
+    const slide = gridironWeeklyState.slides[gridironWeeklyState.index];
+    if (!slide) return;
+    if (!gridironWeeklyState.replying) {
+      gridironWeeklyState.replying = true;
+      gridironWeeklySpeak(slide.reply, slide.replySpeaker, token);
+      return;
+    }
+    gridironWeeklyState.replying = false;
+    gridironWeeklyState.index++;
+    if (gridironWeeklyState.index >= gridironWeeklyState.slides.length) {
+      gridironWeeklyState.playing = false;
+      gridironWeeklyState.paused = false;
+      gridironEl("gridironWeeklyProgress").textContent = "SHOW COMPLETE";
+      gridironEl("gridironWeeklyPauseButton").textContent = "PLAY AGAIN";
+      return;
+    }
+    gridironWeeklyRenderSlide();
+  }
+  function gridironStopWeeklyShow() {
+    gridironWeeklyState.token++;
+    gridironWeeklyState.playing = false;
+    gridironWeeklyState.paused = false;
+    gridironWeeklyState.replying = false;
+    if (gridironWeeklyState.timer) clearTimeout(gridironWeeklyState.timer);
+    gridironWeeklyState.timer = null;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+  function gridironStartWeeklyShow() {
+    const week = Number(gridironEl("gridironWeeklyWeekSelect")?.value);
+    const data = gridironGetWeekData(week);
+    if (!data) return;
+    gridironStopWeeklyShow();
+    gridironWeeklyState = { slides:gridironWeeklySlides(data), index:0, playing:true, paused:false, replying:false, timer:null, token:gridironWeeklyState.token+1 };
+    gridironEl("gridironWeeklyEmpty").hidden = true;
+    gridironEl("gridironWeeklyVideo").hidden = false;
+    gridironEl("gridironWeeklyWeekLabel").textContent = `SEASON ${activeFranchise.season} • WEEK ${week}`;
+    gridironEl("gridironWeeklyPauseButton").textContent = "PAUSE";
+    gridironWeeklyRenderSlide();
+  }
+  gridironEl("gridironWeeklyWatchButton")?.addEventListener("click", gridironStartWeeklyShow);
+  gridironEl("gridironWeeklyPauseButton")?.addEventListener("click", () => {
+    if (!gridironWeeklyState.slides.length) return;
+    if (!gridironWeeklyState.playing) { gridironStartWeeklyShow(); return; }
+    gridironWeeklyState.paused = !gridironWeeklyState.paused;
+    if (gridironWeeklyState.paused) {
+      if (window.speechSynthesis) window.speechSynthesis.pause();
+      gridironEl("gridironWeeklyPauseButton").textContent = "RESUME";
+      gridironEl("gridironWeeklyProgress").textContent = "PAUSED";
+    } else {
+      gridironEl("gridironWeeklyPauseButton").textContent = "PAUSE";
+      if (window.speechSynthesis) window.speechSynthesis.resume();
+      else gridironWeeklySpeak(gridironEl("gridironWeeklyCaptionText").textContent, gridironEl("gridironWeeklySpeaker").textContent, gridironWeeklyState.token);
+    }
+  });
+  gridironEl("gridironWeeklyReplayButton")?.addEventListener("click", gridironStartWeeklyShow);
+  gridironEl("gridironWeeklyCloseButton")?.addEventListener("click", () => {
+    gridironStopWeeklyShow();
+    gridironEl("gridironWeeklyVideo").hidden = true;
+    const empty = gridironEl("gridironWeeklyEmpty");
+    empty.hidden = false;
+    empty.textContent = gridironLatestCompletedWeek(activeFranchise) > 0
+      ? "Show closed. Select a week and choose WATCH RECAP to play it again."
+      : "Your first weekly show will be available after the league's games for a week have been completed.";
+  });
+
+  // ---------- Play designer ----------
+  const gridironCanvas = gridironEl("gridironPlayDesignerCanvas");
+  const gridironCtx = gridironCanvas?.getContext("2d");
+  const gridironStarts = {
+    WR1:{x:155,y:370,color:"#ffd86b",label:"WR 1"},
+    WR2:{x:745,y:370,color:"#72d7ff",label:"WR 2"},
+    TE:{x:610,y:370,color:"#8df0a4",label:"TE"},
+    RB:{x:450,y:445,color:"#f3a27a",label:"RB"}
+  };
+  const gridironDraftRoutes = {};
+  let gridironDrawing = false;
+  let gridironCurrentPoints = null;
+  let gridironActiveSlot = "WR1";
+
+  function gridironEnsurePlaybook() {
+    if (!activeFranchise) return [];
+    if (!Array.isArray(activeFranchise.coachPlaybook)) activeFranchise.coachPlaybook = [];
+    return activeFranchise.coachPlaybook;
+  }
+  function gridironDrawField(ctx, width, height, starts, routes, currentSlot=null, currentPoints=null) {
+    ctx.clearRect(0,0,width,height);
+    ctx.fillStyle="#0a5b3b"; ctx.fillRect(0,0,width,height);
+    ctx.fillStyle="#145f40"; ctx.fillRect(0,0,width,height);
+    ctx.fillStyle="#153c31"; ctx.fillRect(0,0,width,54); ctx.fillRect(0,height-54,width,54);
+    ctx.fillStyle="#fff"; ctx.font="1000 18px Arial"; ctx.textAlign="center"; ctx.fillText("DEFENSE",width/2,34); ctx.fillText("OFFENSE",width/2,height-20);
+    ctx.strokeStyle="rgba(255,255,255,.43)"; ctx.lineWidth=2;
+    for(let y=90;y<height-65;y+=56){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+    ctx.strokeStyle="rgba(255,255,255,.2)"; ctx.lineWidth=1;
+    for(let x=65;x<width;x+=70){ctx.beginPath();ctx.moveTo(x,54);ctx.lineTo(x,height-54);ctx.stroke();}
+    const los=370;
+    ctx.strokeStyle="#f6d67d";ctx.lineWidth=3;ctx.setLineDash([10,6]);ctx.beginPath();ctx.moveTo(20,los);ctx.lineTo(width-20,los);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle="#f6df9a";ctx.font="900 11px Arial";ctx.textAlign="left";ctx.fillText("LINE OF SCRIMMAGE",24,los-9);
+    // Two offensive linemen and QB show the intended spacing; only eligible players get drawn routes.
+    const fixed=[{x:410,y:370,label:"OL"},{x:490,y:370,label:"OL"},{x:450,y:408,label:"QB"}];
+    fixed.forEach(p=>{ctx.fillStyle="#d9e4eb";ctx.beginPath();ctx.arc(p.x,p.y,12,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#102b3b";ctx.lineWidth=2;ctx.stroke();ctx.fillStyle="#0c1b26";ctx.font="1000 10px Arial";ctx.textAlign="center";ctx.fillText(p.label,p.x,p.y+3);});
+    const drawRoute=(slot,points)=>{
+      if(!Array.isArray(points)||points.length<2)return;
+      const color=starts[slot]?.color||"#fff";
+      ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=5;ctx.lineCap="round";ctx.lineJoin="round";
+      ctx.beginPath();ctx.moveTo(points[0].x*width,points[0].y*height);points.slice(1).forEach(p=>ctx.lineTo(p.x*width,p.y*height));ctx.stroke();
+      const end=points[points.length-1],before=points[points.length-2];const ex=end.x*width,ey=end.y*height,bx=before.x*width,by=before.y*height;const a=Math.atan2(ey-by,ex-bx);
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-16*Math.cos(a-.55),ey-16*Math.sin(a-.55));ctx.lineTo(ex-16*Math.cos(a+.55),ey-16*Math.sin(a+.55));ctx.closePath();ctx.fill();
+    };
+    Object.entries(routes||{}).forEach(([slot,points])=>drawRoute(slot,points));
+    if(currentSlot&&currentPoints?.length>1)drawRoute(currentSlot,currentPoints);
+    Object.entries(starts).forEach(([slot,start])=>{
+      ctx.beginPath();ctx.fillStyle=start.color;ctx.arc(start.x,start.y,15,0,Math.PI*2);ctx.fill();ctx.strokeStyle=slot===currentSlot?"#fff":"#0a1d2a";ctx.lineWidth=slot===currentSlot?4:2;ctx.stroke();
+      ctx.fillStyle="#06131d";ctx.font="1000 10px Arial";ctx.textAlign="center";ctx.fillText(start.label,start.x,start.y+4);
+    });
+    ctx.fillStyle="rgba(255,255,255,.76)";ctx.font="900 10px Arial";ctx.textAlign="right";ctx.fillText("DRAW ROUTES UPFIELD ↑",width-23,72);
+  }
+  function gridironDrawDesigner() {
+    if(!gridironCtx||!gridironCanvas)return;
+    gridironDrawField(gridironCtx,gridironCanvas.width,gridironCanvas.height,gridironStarts,gridironDraftRoutes,gridironActiveSlot,gridironCurrentPoints);
+  }
+  function gridironCanvasPoint(event) {
+    const rect=gridironCanvas.getBoundingClientRect();
+    return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};
+  }
+  function gridironRouteStart(slot) { const p=gridironStarts[slot]; return {x:p.x/gridironCanvas.width,y:p.y/gridironCanvas.height}; }
+  gridironEl("gridironDesignerPlayer")?.addEventListener("change",event=>{gridironActiveSlot=event.target.value;gridironCurrentPoints=null;gridironDrawDesigner();});
+  gridironCanvas?.addEventListener("pointerdown",event=>{
+    if(!activeFranchise)return;
+    const slot=gridironEl("gridironDesignerPlayer")?.value||"WR1";gridironActiveSlot=slot;
+    const point=gridironCanvasPoint(event);const start=gridironRouteStart(slot);
+    const dx=(point.x-start.x)*gridironCanvas.width,dy=(point.y-start.y)*gridironCanvas.height;
+    if(Math.hypot(dx,dy)>34){gridironEl("gridironDesignerStatus").textContent=`Start drawing at the ${gridironStarts[slot].label} marker.`;return;}
+    gridironDrawing=true;gridironCurrentPoints=[start];gridironCanvas.setPointerCapture?.(event.pointerId);gridironDrawDesigner();event.preventDefault();
+  });
+  gridironCanvas?.addEventListener("pointermove",event=>{
+    if(!gridironDrawing||!gridironCurrentPoints)return;
+    const point=gridironCanvasPoint(event);const previous=gridironCurrentPoints[gridironCurrentPoints.length-1];
+    const dx=(point.x-previous.x)*gridironCanvas.width,dy=(point.y-previous.y)*gridironCanvas.height;
+    if(Math.hypot(dx,dy)>=7&&gridironCurrentPoints.length<70){gridironCurrentPoints.push(point);gridironDrawDesigner();}
+  });
+  function gridironFinishDraw(){
+    if(!gridironDrawing)return;gridironDrawing=false;
+    if(gridironCurrentPoints?.length>=3){gridironDraftRoutes[gridironActiveSlot]=gridironCurrentPoints.slice();gridironEl("gridironDesignerStatus").textContent=`${gridironStarts[gridironActiveSlot].label} route drawn. Choose another player or save the play.`;}
+    else gridironEl("gridironDesignerStatus").textContent="Draw a longer route so the play has a clear path.";
+    gridironCurrentPoints=null;gridironDrawDesigner();
+  }
+  gridironCanvas?.addEventListener("pointerup",gridironFinishDraw);
+  gridironCanvas?.addEventListener("pointercancel",gridironFinishDraw);
+  gridironEl("gridironDesignerClearRoute")?.addEventListener("click",()=>{delete gridironDraftRoutes[gridironEl("gridironDesignerPlayer").value];gridironCurrentPoints=null;gridironDrawDesigner();gridironEl("gridironDesignerStatus").textContent="Selected player's route cleared.";});
+  gridironEl("gridironDesignerClearAll")?.addEventListener("click",()=>{Object.keys(gridironDraftRoutes).forEach(key=>delete gridironDraftRoutes[key]);gridironCurrentPoints=null;gridironDrawDesigner();gridironEl("gridironDesignerStatus").textContent="All drawn routes cleared.";});
+
+  function gridironInferRoute(points, slot) {
+    if(!Array.isArray(points)||points.length<3)return slot==="WR2"?"go":"slant";
+    const start=points[0],end=points[points.length-1];
+    const dx=end.x-start.x,up=start.y-end.y;
+    if(up<0.035)return "curl";
+    if(Math.abs(dx)<0.035)return up>0.18?"go":"curl";
+    if(up<0.1)return dx>0?"out":"in";
+    const ratio=Math.abs(dx)/Math.max(.01,up);
+    if(ratio>.72)return "corner";
+    if(ratio>.38)return "post";
+    return dx>0?"slant":"slant";
+  }
+  function gridironRefreshDesignerPlaybook() {
+    const select=gridironEl("gridironDesignerSavedSelect");if(!select)return;
+    const book=gridironEnsurePlaybook();const previous=select.value;
+    select.innerHTML=book.length?book.map(play=>`<option value="${gridironEsc(play.id)}">${gridironEsc(play.name)}</option>`).join(""):'<option value="">No saved plays yet</option>';
+    if(book.some(play=>play.id===previous))select.value=previous;
+    const coachSelect=gridironEl("coachModeSavedPlays");
+    if(typeof coachModeRefreshSavedPlays==="function")coachModeRefreshSavedPlays();
+    if(gridironCanvas)gridironDrawDesigner();
+  }
+  function gridironSaveDesignedPlay() {
+    if(!activeFranchise)return;
+    const name=String(gridironEl("gridironDesignerPlayName")?.value||"").trim().slice(0,24);
+    if(!name){gridironEl("gridironDesignerStatus").textContent="Give your play a name before saving.";gridironEl("gridironDesignerPlayName")?.focus();return;}
+    const routes={};
+    for(const [slot,points] of Object.entries(gridironDraftRoutes))if(Array.isArray(points)&&points.length>=3)routes[slot]=points.map(p=>({x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4))}));
+    if(!Object.keys(routes).length){gridironEl("gridironDesignerStatus").textContent="Draw at least one player route before saving.";return;}
+    const play={id:`drawn-play-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,name,formation:"GRIDIRON 7v7",createdAt:new Date().toISOString(),drawnRoutes:routes,wr1:gridironInferRoute(routes.WR1,"WR1"),wr2:gridironInferRoute(routes.WR2,"WR2")};
+    const book=gridironEnsurePlaybook();book.push(play);activeFranchise.coachPlaybook=book.slice(-30);
+    if(typeof saveFranchiseSave==="function"&&!saveFranchiseSave(activeFranchise)){gridironEl("gridironDesignerStatus").textContent="The play was created, but your Franchise save could not be written.";return;}
+    gridironEl("gridironDesignerPlayName").value="";gridironEl("gridironDesignerStatus").textContent=`Saved "${name}". Open Coach Mode and load it from MY SAVED PLAYS.`;
+    gridironRefreshDesignerPlaybook();gridironEl("gridironDesignerSavedSelect").value=play.id;
+  }
+  gridironEl("gridironDesignerSaveButton")?.addEventListener("click",gridironSaveDesignedPlay);
+
+  function gridironDrawCoachCustomPreview(play) {
+    const canvas=gridironEl("coachModeRouteCanvas");if(!canvas||!play?.drawnRoutes)return;
+    const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);ctx.fillStyle="#0b583d";ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle="rgba(255,255,255,.2)";ctx.lineWidth=1;
+    for(let x=28;x<w;x+=56){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+    for(let y=25;y<h;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+    ctx.strokeStyle="rgba(255,255,255,.72)";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,h-34);ctx.lineTo(w,h-34);ctx.stroke();
+    const colorMap={WR1:"#ffd86d",WR2:"#72d7ff",TE:"#8df0a4",RB:"#f3a27a"};
+    for(const [slot,points] of Object.entries(play.drawnRoutes)){
+      if(!Array.isArray(points)||points.length<2)continue;
+      const color=colorMap[slot]||"#fff";ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=3.5;ctx.lineCap="round";ctx.lineJoin="round";
+      ctx.beginPath();ctx.moveTo(points[0].x*w,points[0].y*h);points.slice(1).forEach(p=>ctx.lineTo(p.x*w,p.y*h));ctx.stroke();
+      const end=points[points.length-1],prev=points[points.length-2],a=Math.atan2((end.y-prev.y)*h,(end.x-prev.x)*w),ex=end.x*w,ey=end.y*h;
+      ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-11*Math.cos(a-.5),ey-11*Math.sin(a-.5));ctx.lineTo(ex-11*Math.cos(a+.5),ey-11*Math.sin(a+.5));ctx.closePath();ctx.fill();
+      ctx.font="900 9px Arial";ctx.fillText(slot,points[0].x*w-12,points[0].y*h-8);
+    }
+    ctx.fillStyle="rgba(255,255,255,.9)";ctx.font="900 10px Arial";ctx.fillText(`${play.name.toUpperCase()} • CUSTOM PLAY ART`,10,15);
+  }
+  gridironEl("gridironDesignerLoadButton")?.addEventListener("click",()=>{
+    const id=gridironEl("gridironDesignerSavedSelect")?.value;
+    const play=gridironEnsurePlaybook().find(item=>item.id===id);
+    if(!play){gridironEl("gridironDesignerStatus").textContent="Select a saved play first.";return;}
+    const coachSelect=gridironEl("coachModeSavedPlays");
+    if(coachSelect){coachSelect.value=play.id;}
+    window.__GRIDIRON_ACTIVE_DRAWN_PLAY=play;
+    if(gridironEl("coachModeLoadPlayButton"))gridironEl("coachModeLoadPlayButton").click();
+    gridironEl("gridironDesignerStatus").textContent=`Loaded "${play.name}" into Coach Mode. Start Coach Mode and call Custom Routes to use it.`;
+  });
+  gridironEl("gridironDesignerDeleteButton")?.addEventListener("click",()=>{
+    const id=gridironEl("gridironDesignerSavedSelect")?.value;
+    if(!id||!activeFranchise)return;
+    activeFranchise.coachPlaybook=gridironEnsurePlaybook().filter(play=>play.id!==id);
+    if(window.__GRIDIRON_ACTIVE_DRAWN_PLAY?.id===id)window.__GRIDIRON_ACTIVE_DRAWN_PLAY=null;
+    saveFranchiseSave(activeFranchise);gridironRefreshDesignerPlaybook();gridironEl("gridironDesignerStatus").textContent="Saved play deleted.";
+  });
+
+  // When Coach Mode renders its normal preset-route preview, redraw the loaded
+  // custom art on top. Route types are also mapped to WR1/WR2 play simulation.
+  if(typeof window.coachModeRender==="function"&&!window.__GRIDIRON_COACH_RENDER_WRAPPED){
+    const originalCoachRender=window.coachModeRender;
+    window.coachModeRender=function(...args){
+      const result=originalCoachRender.apply(this,args);
+      const play=window.__GRIDIRON_ACTIVE_DRAWN_PLAY;
+      if(play?.drawnRoutes&&franchiseCoachState?.possession==="A"&&!franchiseCoachState?.gameOver)gridironDrawCoachCustomPreview(play);
+      return result;
+    };
+    window.__GRIDIRON_COACH_RENDER_WRAPPED=true;
+  }
+  gridironEl("coachModeLoadPlayButton")?.addEventListener("click",()=>{
+    const id=gridironEl("coachModeSavedPlays")?.value;
+    const play=gridironEnsurePlaybook().find(item=>item.id===id);
+    if(play?.drawnRoutes){window.__GRIDIRON_ACTIVE_DRAWN_PLAY=play;requestAnimationFrame(()=>gridironDrawCoachCustomPreview(play));}
+    else window.__GRIDIRON_ACTIVE_DRAWN_PLAY=null;
+  });
+  ["coachModeRouteOne","coachModeRouteTwo"].forEach(id=>gridironEl(id)?.addEventListener("change",()=>{
+    // Manual route edits return to the standard two-route preview.
+    if(window.__GRIDIRON_ACTIVE_DRAWN_PLAY)window.__GRIDIRON_ACTIVE_DRAWN_PLAY=null;
+  }));
+
+  // The drawn WR paths drive Coach Mode's existing route-based resolution.
+  const originalCoachResolvePass=window.coachModeResolvePass;
+  if(typeof originalCoachResolvePass==="function"&&!window.__GRIDIRON_PASS_WRAPPED){
+    window.coachModeResolvePass=function(offenseSide,playId,userCall=false){
+      const play=window.__GRIDIRON_ACTIVE_DRAWN_PLAY;
+      if(offenseSide==="A"&&userCall&&play?.drawnRoutes){
+        const target=gridironEl("coachModeTarget")?.value;
+        const wrs=typeof coachModeRoster==="function"?coachModeRoster("A").wrs:[];
+        const selected=wrs.find(player=>player.id===target)||wrs[0];
+        if(selected&&wrs[0]?.id===selected.id&&play.drawnRoutes.WR1)gridironEl("coachModeRouteOne").value=play.wr1||"slant";
+        else if(selected&&play.drawnRoutes.WR2)gridironEl("coachModeRouteTwo").value=play.wr2||"go";
+      }
+      return originalCoachResolvePass.call(this,offenseSide,playId,userCall);
+    };
+    window.__GRIDIRON_PASS_WRAPPED=true;
+  }
+
+  // Refresh selectors and canvas whenever either new section is opened.
+  const originalSetFranchiseView=window.setFranchiseView;
+  if(typeof originalSetFranchiseView==="function"&&!window.__GRIDIRON_VIEW_WRAPPED){
+    window.setFranchiseView=function(viewName){
+      const result=originalSetFranchiseView.call(this,viewName);
+      if(viewName==="weekly")gridironRefreshWeeklyShow();
+      if(viewName==="playdesigner"){gridironRefreshDesignerPlaybook();requestAnimationFrame(gridironDrawDesigner);}
+      return result;
+    };
+    window.__GRIDIRON_VIEW_WRAPPED=true;
+  }
+
+  gridironRefreshWeeklyShow();
+  gridironRefreshDesignerPlaybook();
+  gridironDrawDesigner();
+  window.addEventListener("beforeunload",gridironStopWeeklyShow);
 })();
 </script>
 
