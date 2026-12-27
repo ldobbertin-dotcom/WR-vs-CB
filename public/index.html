@@ -3104,17 +3104,15 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .weeklyLeaderTile{padding:12px;border-radius:9px;border:1px solid #8b7449;background:linear-gradient(145deg,#263f52,#101e2a);text-align:center}
 .weeklyLeaderTile span{display:block;color:#e4be68;font-size:9px;font-weight:1000;letter-spacing:1px}.weeklyLeaderTile strong{display:block;color:#fff;font-size:17px;margin:7px 0 3px}.weeklyLeaderTile small{color:#adc0cb;font-size:10px}
 .weeklyStandingsList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}.weeklyStandingRow{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;background:#0b1c29d9;border-bottom:1px solid #466175;color:#eaf1f5;font-size:11px}.weeklyStandingRow b{color:#f3d27b}
-.gridironAnnouncerDesk{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:710px;margin:0 auto 12px}
-.gridironAnnouncerCard{display:flex;align-items:center;gap:11px;padding:10px 14px;border:1px solid #547084;border-radius:9px;background:linear-gradient(100deg,#0a1723ed,#1c394bed);box-shadow:0 7px 18px #0005;color:#fff}
-.gridironAnnouncerAvatar{width:43px;height:43px;flex:0 0 43px;border-radius:50%;display:grid;place-items:center;border:2px solid #e4c16f;background:radial-gradient(circle at 35% 25%,#d7e5ea,#4a6575 70%);color:#142432;font-size:14px;font-weight:1000}
-.gridironAnnouncerAvatar.announcerTwo{border-color:#78b8d4;background:radial-gradient(circle at 35% 25%,#dce9ec,#416c83 70%)}
-.gridironAnnouncerCard strong,.gridironAnnouncerCard span{display:block}.gridironAnnouncerCard strong{font-size:11px;letter-spacing:.8px}.gridironAnnouncerCard span{margin-top:4px;color:#a9c1cf;font-size:8px;font-weight:900;letter-spacing:1px}
+.gridironAnnouncerDesk{position:relative;width:min(920px,100%);margin:0 auto 14px;border:1px solid #927747;border-radius:13px;overflow:hidden;background:linear-gradient(145deg,#0c1c2c,#1c3b52 52%,#091724);box-shadow:0 15px 34px #0008}
+.gridironAnnouncerModelsCanvas{display:block;width:100%;height:auto;aspect-ratio:1100/420;background:linear-gradient(130deg,#10283a,#07131f);}
+.gridironWeeklyStage.is-speaking .gridironAnnouncerDesk{border-color:#f0d17a;box-shadow:0 0 24px #d7ae5533,0 15px 34px #0008}
+.gridironWeeklyStage.is-speaking-alt .gridironAnnouncerDesk{border-color:#83c9e5;box-shadow:0 0 24px #5fb8dd33,0 15px 34px #0008}
 .gridironWeeklyCaption{position:relative;max-width:880px;margin:0 auto;padding:12px 16px;border-left:3px solid #e6c268;border-radius:0 8px 8px 0;background:#050e17e8;min-height:79px}
 .gridironWeeklyCaption span{color:#f0ce76;font-size:9px;font-weight:1000;letter-spacing:1.3px}.gridironWeeklyCaption p{margin:7px 0 0;color:#f2f6f8;font-size:15px;line-height:1.45;font-weight:700}
 .gridironWeeklyControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 13px;background:#0b1d2a;border-top:1px solid #30495b}
 .gridironWeeklyControls button{border:1px solid #527084;border-radius:7px;padding:8px 11px;background:#173448;color:#fff;font-size:10px;font-weight:1000}.gridironWeeklyControls span{margin-left:auto;color:#f0d17a;font-size:10px;font-weight:1000;letter-spacing:1px}
 .gridironWeeklyAudioNote{margin:0;padding:0 13px 12px;background:#0b1d2a;color:#93aab8;text-align:left;font-size:10px}
-.gridironWeeklyStage.is-speaking .gridironAnnouncerCard:first-child{border-color:#f0d17a;box-shadow:0 0 22px #d6ad4c33}.gridironWeeklyStage.is-speaking-alt .gridironAnnouncerCard:last-child{border-color:#77c5df;box-shadow:0 0 22px #5bb6d733}
 .gridironDesignerToolbar{display:grid;grid-template-columns:minmax(130px,.7fr) minmax(180px,1fr) auto auto;gap:8px;align-items:end;margin:12px 0}
 .gridironDesignerCanvasWrap{padding:8px;border:1px solid #3c5b6b;border-radius:11px;background:#071722;box-shadow:inset 0 0 24px #0006}
 #gridironPlayDesignerCanvas{display:block;width:100%;height:auto;max-height:580px;border:1px solid #507263;border-radius:7px;touch-action:none;cursor:crosshair;background:#0b593e;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:auto}
@@ -3122,7 +3120,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .gridironDesignerActions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0}.gridironDesignerActions span{color:#9fb6c3;font-size:11px}
 .gridironDesignerPlaybook{margin-top:20px;padding:14px;border:1px solid #3b586b;border-radius:10px;background:#0b1d2a;display:grid;grid-template-columns:1fr minmax(210px,.65fr);gap:10px;align-items:end}
 .gridironDesignerPlaybook h4{margin:0;color:#f1d17b;font-size:13px;letter-spacing:1.2px}.gridironDesignerPlaybook .gridironDesignerActions{grid-column:1/-1;margin:0}
-@media(max-width:760px){.gridironWeeklyHeader{display:block}.gridironWeeklyPicker{margin-top:12px;justify-content:flex-start}.gridironWeeklyStage{padding:17px 10px;min-height:390px}.weeklyScoreGrid,.weeklyStandingsList{grid-template-columns:1fr}.weeklyLeaderGrid{grid-template-columns:1fr}.gridironAnnouncerDesk{gap:6px}.gridironAnnouncerCard{padding:8px;gap:6px}.gridironAnnouncerAvatar{width:34px;height:34px;flex-basis:34px}.gridironAnnouncerCard strong{font-size:9px}.gridironWeeklyCaption p{font-size:13px}.gridironDesignerToolbar{grid-template-columns:1fr 1fr}.gridironDesignerPlaybook{grid-template-columns:1fr}.gridironDesignerPlaybook .gridironDesignerActions{grid-column:auto}}
+@media(max-width:760px){.gridironWeeklyHeader{display:block}.gridironWeeklyPicker{margin-top:12px;justify-content:flex-start}.gridironWeeklyStage{padding:17px 10px;min-height:390px}.weeklyScoreGrid,.weeklyStandingsList{grid-template-columns:1fr}.weeklyLeaderGrid{grid-template-columns:1fr}gridironWeeklyCaption p{font-size:13px}.gridironDesignerToolbar{grid-template-columns:1fr 1fr}.gridironDesignerPlaybook{grid-template-columns:1fr}.gridironDesignerPlaybook .gridironDesignerActions{grid-column:auto}}
 
 </style>
 
@@ -3723,9 +3721,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         <div class="gridironWeeklyStageGlow"></div>
         <div class="gridironWeeklyShowTitle" id="gridironWeeklySceneTitle">AROUND THE LEAGUE</div>
         <div id="gridironWeeklySceneVisual" class="gridironWeeklySceneVisual"></div>
-        <div class="gridironAnnouncerDesk">
-          <div class="gridironAnnouncerCard"><div class="gridironAnnouncerAvatar announcerOne">A1</div><div><strong>JACK REYNOLDS</strong><span>PLAY-BY-PLAY</span></div></div>
-          <div class="gridironAnnouncerCard"><div class="gridironAnnouncerAvatar announcerTwo">A2</div><div><strong>MIKE CARTER</strong><span>ANALYST</span></div></div>
+        <div class="gridironAnnouncerDesk" aria-label="GRIDIRON Network studio">
+          <canvas id="gridironAnnouncerModelsCanvas" class="gridironAnnouncerModelsCanvas" width="1100" height="420" role="img" aria-label="Jack Reynolds and Mike Carter seated in suits behind the GRIDIRON Network sports desk"></canvas>
         </div>
         <div class="gridironWeeklyCaption"><span id="gridironWeeklySpeaker">JACK REYNOLDS</span><p id="gridironWeeklyCaptionText">Welcome to the Weekly Huddle.</p></div>
       </div>
@@ -5162,18 +5159,25 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
     SKIN_TONE_COLORS[appearance.skinTone] || SKIN_TONE_COLORS.light;
   const hatType = appearance.hat || "none";
   const { outfit: selectedOutfit, pants } = getOutfit(appearance);
-  const franchiseTeamVisual = player.careerTeamVisual || getFranchiseTeamForSide(player.team);
-  const outfit = franchiseTeamVisual
+  const franchiseTeamVisual = player.isAnnouncer ? null : (player.careerTeamVisual || getFranchiseTeamForSide(player.team));
+  const outfit = player.isAnnouncer
     ? {
         ...selectedOutfit,
-        style: "football",
-        shirtColor: franchiseTeamVisual.color,
-        trim: franchiseTeamVisual.isCustom ? (franchiseTeamVisual.secondaryColor || "#ffffff") : "#ffffff",
-        secondaryColor: franchiseTeamVisual.secondaryColor || "#ffffff",
-        jerseyStyle: franchiseTeamVisual.jerseyStyle || "classic",
-        number: player.jerseyNumber != null ? String(player.jerseyNumber).padStart(2, "0") : (player.aiSlot ? String(player.aiSlot).padStart(2, "0") : "00")
+        shirtColor: player.suitColor || selectedOutfit.shirtColor,
+        trim: player.suitTrimColor || selectedOutfit.trim,
+        tieColor: player.tieColor || selectedOutfit.tieColor
       }
-    : selectedOutfit;
+    : franchiseTeamVisual
+      ? {
+          ...selectedOutfit,
+          style: "football",
+          shirtColor: franchiseTeamVisual.color,
+          trim: franchiseTeamVisual.isCustom ? (franchiseTeamVisual.secondaryColor || "#ffffff") : "#ffffff",
+          secondaryColor: franchiseTeamVisual.secondaryColor || "#ffffff",
+          jerseyStyle: franchiseTeamVisual.jerseyStyle || "classic",
+          number: player.jerseyNumber != null ? String(player.jerseyNumber).padStart(2, "0") : (player.aiSlot ? String(player.aiSlot).padStart(2, "0") : "00")
+        }
+      : selectedOutfit;
 
   const s = scale;
   const isMoving = Boolean(player.visualMoving);
@@ -5206,7 +5210,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
           : Math.sin(animationPhase) * 0.35 * s;
 
   const shirtColor = outfit.shirtColor;
-  const pantsColor = franchiseTeamVisual ? "#f0f1f3" : pants.color;
+  const pantsColor = player.isAnnouncer ? (player.suitColor || "#202b3b") : franchiseTeamVisual ? "#f0f1f3" : pants.color;
 
   // Keep the character upright at all times. Only the arms and legs
   // rotate at their joints, so running never turns the whole body sideways.
@@ -5238,7 +5242,7 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
   drawCtx.fill();
 
   // Team-colored outline.
-  const teamColor = franchiseTeamVisual?.color || (
+  const teamColor = player.isAnnouncer ? (player.suitAccentColor || "#d8b765") : franchiseTeamVisual?.color || (
     player.team === "A" ? "#45a9ff" :
     player.team === "B" ? "#ff6262" : "#f1c40f"
   );
@@ -5706,6 +5710,139 @@ function drawAvatar(drawCtx, x, y, player, scale = 1, visualNow = Date.now(), ha
 
   drawCtx.restore();
 }
+
+
+// GRIDIRON Network studio: reuse the exact character model renderer used by players,
+// but dress the two presenters in tailored suits and seat them behind a broadcast desk.
+window.gridironDrawAnnouncerStudio = function(activeSpeaker = "JACK REYNOLDS", clock = 0) {
+  const canvas = document.getElementById("gridironAnnouncerModelsCanvas");
+  if (!canvas || typeof drawAvatar !== "function") return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width, h = canvas.height;
+  const now = Number(clock) || performance.now();
+  const speakingJack = activeSpeaker === "JACK REYNOLDS";
+  const speakingMike = activeSpeaker === "MIKE CARTER";
+
+  ctx.clearRect(0, 0, w, h);
+  const wall = ctx.createLinearGradient(0, 0, w, h);
+  wall.addColorStop(0, "#172c40"); wall.addColorStop(.48, "#0d2030"); wall.addColorStop(1, "#172f43");
+  ctx.fillStyle = wall; ctx.fillRect(0, 0, w, h);
+
+  // Broadcast-studio LED wall and subtle vertical light strips.
+  for (let x = 18; x < w; x += 28) {
+    ctx.fillStyle = x % 56 === 18 ? "rgba(105,160,190,.075)" : "rgba(220,235,245,.025)";
+    ctx.fillRect(x, 0, 2, 278);
+  }
+  const headerGlow = ctx.createRadialGradient(w/2, 26, 5, w/2, 26, 420);
+  headerGlow.addColorStop(0, "rgba(211,177,103,.20)"); headerGlow.addColorStop(1, "rgba(211,177,103,0)");
+  ctx.fillStyle = headerGlow; ctx.fillRect(0, 0, w, 130);
+
+  // Side studio monitors with football broadcast graphics.
+  function monitor(x, y, mw, mh, side) {
+    ctx.save();
+    ctx.fillStyle = "#050d16"; ctx.strokeStyle = "#7892a4"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(x, y, mw, mh, 10); ctx.fill(); ctx.stroke();
+    const g = ctx.createLinearGradient(x, y, x, y+mh);
+    g.addColorStop(0, "#1b4058"); g.addColorStop(1, "#0a1928");
+    ctx.fillStyle = g; ctx.fillRect(x+8, y+8, mw-16, mh-16);
+    ctx.fillStyle = side === "left" ? "#e3bd69" : "#84c5dd";
+    ctx.font = "1000 15px Arial"; ctx.textAlign = "center"; ctx.fillText(side === "left" ? "WEEKLY HUDDLE" : "LEAGUE DESK", x+mw/2, y+34);
+    ctx.strokeStyle = "rgba(235,244,249,.7)"; ctx.lineWidth = 2;
+    for (let i=0;i<4;i++) { const yy=y+52+i*17; ctx.beginPath(); ctx.moveTo(x+20,yy); ctx.lineTo(x+mw-20-(i%2)*20,yy); ctx.stroke(); }
+    ctx.restore();
+  }
+  monitor(45, 52, 220, 145, "left");
+  monitor(835, 52, 220, 145, "right");
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#e6c675"; ctx.font = "1000 22px Arial"; ctx.fillText("GRIDIRON NETWORK", w/2, 35);
+  ctx.fillStyle = "#a9c0d0"; ctx.font = "900 11px Arial"; ctx.letterSpacing = "4px"; ctx.fillText("THE WEEKLY HUDDLE • LEAGUE DESK", w/2, 55); ctx.letterSpacing = "0px";
+  ctx.fillStyle = "#d94e48"; ctx.beginPath(); ctx.arc(w/2, 75, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = "#e4edf2"; ctx.font = "1000 9px Arial"; ctx.fillText("ON AIR", w/2+23, 78);
+
+  // Desk chairs and warm key lights behind the hosts.
+  const hosts = [
+    {name:"JACK REYNOLDS", role:"PLAY-BY-PLAY", x:365, y:270, suit:"#172a43", trim:"#c5d0db", tie:"#c49a45", accent:"#e4c16f", hair:"brown", skin:"light", face:"square", active:speakingJack},
+    {name:"MIKE CARTER", role:"ANALYST", x:735, y:270, suit:"#252b37", trim:"#bbc8d4", tie:"#4b9cbd", accent:"#79c7df", hair:"black", skin:"medium", face:"oval", active:speakingMike}
+  ];
+  for (const host of hosts) {
+    ctx.save();
+    ctx.fillStyle = host.active ? "rgba(228,193,111,.18)" : "rgba(105,145,170,.10)";
+    ctx.beginPath(); ctx.ellipse(host.x, 218, 145, 125, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#152639"; ctx.strokeStyle = "#5b7184"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(host.x-76, 112, 152, 180, 42); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    const phase = now / 430 + (host.active ? .6 : 0);
+    const avatar = {
+      isAnnouncer:true,
+      name:host.name,
+      team:"STUDIO",
+      position:"ANNOUNCER",
+      visualMoving:false,
+      visualPhase:phase,
+      visualReaction:host.active ? "release" : null,
+      visualReactionStartedAt:now-360,
+      visualReactionDuration:900,
+      visualReactionUntil:now+600,
+      appearance:{hairColor:host.hair,hairLength:"short",hairStyle:"short",faceShape:host.face,skinTone:host.skin,hat:"none",shirt:"suit",pants:"matching-suit-pants"},
+      suitColor:host.suit,
+      suitTrimColor:host.trim,
+      tieColor:host.tie,
+      suitAccentColor:host.accent
+    };
+    drawAvatar(ctx, host.x, host.y + Math.sin(now/600 + (host.x/500))*1.2, avatar, 4.35, now, false);
+
+    // Small mouth movement during the active speaker's turn.
+    const mouthOpen = host.active && Math.sin(now/95) > .1;
+    ctx.save();
+    ctx.fillStyle = mouthOpen ? "#53352d" : "#7c4d3e";
+    if (mouthOpen) {
+      ctx.beginPath(); ctx.ellipse(host.x, host.y-8*4.35, 5.2, 3.8, 0, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.strokeStyle = "#74483c"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(host.x-4.5, host.y-8*4.35); ctx.quadraticCurveTo(host.x, host.y-6.5*4.35, host.x+4.5, host.y-8*4.35); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Broadcast desk top, front panel, trim, and presenter nameplates.
+  const deskTop = ctx.createLinearGradient(0, 268, 0, 315);
+  deskTop.addColorStop(0, "#536b7c"); deskTop.addColorStop(.22, "#1b2d3d"); deskTop.addColorStop(1, "#08131f");
+  ctx.fillStyle = deskTop; ctx.strokeStyle = "#d5b66b"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(56, 292); ctx.lineTo(1044, 292); ctx.lineTo(1090, 420); ctx.lineTo(10, 420); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#091724"; ctx.fillRect(18, 314, 1064, 106);
+  ctx.strokeStyle = "#b99550"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(25, 318); ctx.lineTo(1075, 318); ctx.stroke();
+  ctx.fillStyle = "#142a3d"; ctx.fillRect(38, 326, 1024, 76);
+  ctx.strokeStyle = "rgba(212,183,111,.65)"; ctx.lineWidth = 1.5; ctx.strokeRect(38, 326, 1024, 76);
+
+  // Host-side desk monitors and a subtle center network emblem.
+  for (const x of [284, 816]) {
+    ctx.fillStyle = "#050c14"; ctx.strokeStyle = "#7a91a1"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(x-50, 266, 100, 26, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#84bad0"; ctx.font = "900 8px Arial"; ctx.textAlign = "center"; ctx.fillText("GRIDIRON • LIVE", x, 283);
+  }
+  ctx.fillStyle = "#e6c675"; ctx.textAlign = "center"; ctx.font = "1000 21px Arial"; ctx.fillText("GRIDIRON", w/2, 361);
+  ctx.fillStyle = "#a9becc"; ctx.font = "900 8px Arial"; ctx.fillText("NETWORK", w/2, 378);
+  ctx.strokeStyle = "#d6b76c"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(w/2-62, 367); ctx.lineTo(w/2-38, 367); ctx.moveTo(w/2+38, 367); ctx.lineTo(w/2+62, 367); ctx.stroke();
+
+  // Lower-third nameplates make it clear which real model is which.
+  for (const host of hosts) {
+    const x = host.x;
+    ctx.fillStyle = host.active ? "#e0bd67" : "#8da8b8";
+    ctx.fillRect(x-112, 334, 224, 3);
+    ctx.fillStyle = "#f4f7f9"; ctx.font = "1000 13px Arial"; ctx.textAlign = "center"; ctx.fillText(host.name, x, 356);
+    ctx.fillStyle = host.active ? "#f0d17a" : "#9fb6c4"; ctx.font = "900 8px Arial"; ctx.fillText(host.role, x, 383);
+  }
+
+  // Two desk microphones and papers reinforce the studio-table setting.
+  for (const x of [440, 660]) {
+    ctx.strokeStyle = "#b8c5ce"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 272); ctx.lineTo(x, 296); ctx.stroke();
+    ctx.fillStyle = "#111b27"; ctx.beginPath(); ctx.roundRect(x-7, 265, 14, 13, 6); ctx.fill();
+    ctx.fillStyle = "#d4e0e8"; ctx.fillRect(x-22, 298, 44, 3);
+  }
+};
 
 function drawCharacterPreview() {
   const w = previewCanvas.width;
@@ -20781,6 +20918,24 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   }
 
   let gridironWeeklyState = { slides:[], index:0, playing:false, paused:false, timer:null, token:0 };
+  let gridironAnnouncerFrame = 0;
+  let gridironAnnouncerSpeaker = "JACK REYNOLDS";
+  function gridironAnimateAnnouncerStudio(speaker) {
+    gridironAnnouncerSpeaker = speaker || "JACK REYNOLDS";
+    if (gridironAnnouncerFrame) return;
+    const animate = now => {
+      const video = gridironEl("gridironWeeklyVideo");
+      if (!video || video.hidden || !gridironWeeklyState.playing || gridironWeeklyState.paused) {
+        gridironAnnouncerFrame = 0;
+        return;
+      }
+      if (typeof window.gridironDrawAnnouncerStudio === "function") {
+        window.gridironDrawAnnouncerStudio(gridironAnnouncerSpeaker, now);
+      }
+      gridironAnnouncerFrame = window.requestAnimationFrame(animate);
+    };
+    gridironAnnouncerFrame = window.requestAnimationFrame(animate);
+  }
   function gridironWeeklySpeak(text, speaker, token) {
     const stage = gridironEl("gridironWeeklyVideo");
     const captionText = gridironEl("gridironWeeklyCaptionText");
@@ -20792,6 +20947,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
       stage.querySelector(".gridironWeeklyStage")?.classList.toggle("is-speaking-alt", speaker === "MIKE CARTER");
     }
     if (!gridironWeeklyState.playing || gridironWeeklyState.paused || token !== gridironWeeklyState.token) return;
+    gridironAnimateAnnouncerStudio(speaker);
     const utterance = window.SpeechSynthesisUtterance ? new SpeechSynthesisUtterance(text) : null;
     if (!utterance || !window.speechSynthesis) {
       gridironWeeklyState.timer = window.setTimeout(() => gridironWeeklyAdvance(token), Math.max(4800, Math.min(9500, text.length * 48)));
@@ -20838,6 +20994,8 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   }
   function gridironStopWeeklyShow() {
     gridironWeeklyState.token++;
+    if (gridironAnnouncerFrame) window.cancelAnimationFrame(gridironAnnouncerFrame);
+    gridironAnnouncerFrame = 0;
     gridironWeeklyState.playing = false;
     gridironWeeklyState.paused = false;
     gridironWeeklyState.replying = false;
@@ -20857,6 +21015,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const video = gridironEl("gridironWeeklyVideo");
     if (empty) empty.hidden = true;
     if (video) video.hidden = false;
+    if (typeof window.gridironDrawAnnouncerStudio === "function") window.gridironDrawAnnouncerStudio("JACK REYNOLDS", performance.now());
     const label = gridironEl("gridironWeeklyWeekLabel");
     if (label) label.textContent = `SEASON ${save?.season || 1} • WEEK ${week}${data.hasFinalResults ? "" : " • PREVIEW"}`;
     const pause = gridironEl("gridironWeeklyPauseButton");
@@ -20880,7 +21039,8 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     } else {
       gridironEl("gridironWeeklyPauseButton").textContent = "PAUSE";
       if (window.speechSynthesis) window.speechSynthesis.resume();
-      else gridironWeeklySpeak(gridironEl("gridironWeeklyCaptionText").textContent, gridironEl("gridironWeeklySpeaker").textContent, gridironWeeklyState.token);
+      gridironAnimateAnnouncerStudio(gridironEl("gridironWeeklySpeaker").textContent || "JACK REYNOLDS");
+      if (!window.speechSynthesis) gridironWeeklySpeak(gridironEl("gridironWeeklyCaptionText").textContent, gridironEl("gridironWeeklySpeaker").textContent, gridironWeeklyState.token);
     }
   });
   gridironEl("gridironWeeklyReplayButton")?.addEventListener("click", gridironStartWeeklyShow);
