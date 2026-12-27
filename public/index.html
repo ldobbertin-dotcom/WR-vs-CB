@@ -13837,13 +13837,12 @@ function clearReceiverTapTimers() {
 
 function updateDownDisplay() {
   const downNames = ["1st", "2nd", "3rd", "4th"];
-
-  const downName = downNames[currentDown - 1] ||
-    currentDown + "th";
-
-  downInfo.textContent = midfieldReached
-    ? downName + " & " + yardsToGo + " TO TOUCHDOWN"
-    : downName + " & " + yardsToGo + " TO MIDFIELD";
+  const safeDown = Math.max(1, Math.min(4, Math.floor(Number(currentDown) || 1)));
+  const safeYards = Math.max(1, Math.ceil(Number(yardsToGo) || 1));
+  const downName = downNames[safeDown - 1] || `${safeDown}th`;
+  const targetName = midfieldReached ? "TO TOUCHDOWN" : "TO MIDFIELD";
+  downInfo.textContent = `${downName} & ${safeYards} ${targetName}`;
+  downInfo.setAttribute("aria-label", `${downName} and ${safeYards} yards ${targetName.toLowerCase()}`);
 }
 
 function updateScoreboard(data) {
@@ -15123,14 +15122,14 @@ socket.on("aiFieldGoalAnnouncement", data => {
   const sideName = side === "A"
     ? (document.getElementById("teamALabel")?.textContent || "TEAM A")
     : (document.getElementById("teamBLabel")?.textContent || "TEAM B");
-  title.textContent = `${sideName.toUpperCase()} FIELD GOAL ATTEMPT`;
-  distance.textContent = `${Math.max(0, Number(data?.distance) || 0)}-YARD KICK`;
+  title.textContent = `${sideName.toUpperCase()} • FIELD GOAL ATTEMPT`;
+  distance.textContent = `THEY ARE KICKING FROM ${Math.max(0, Number(data?.distance) || 0)} YARDS`;
   toast.hidden = false;
   gameStatus.textContent = `${sideName.toUpperCase()} IS ATTEMPTING A FIELD GOAL`;
   aiFieldGoalAnnouncementTimer = setTimeout(() => {
     toast.hidden = true;
     aiFieldGoalAnnouncementTimer = null;
-  }, 2100);
+  }, Math.max(3000, Number(data?.announcementDuration) || 3000));
 });
 
 socket.on("fieldGoalDecision", data => {
@@ -15438,8 +15437,8 @@ socket.on("passBrokenUp", data => {
 });
 
 socket.on("blockEngaged", data => {
-  if (data?.blockerId) triggerPlayerReaction(data.blockerId, "block", 620);
-  if (data?.defenderId) triggerPlayerReaction(data.defenderId, "stumble", 460);
+  if (data?.blockerId) triggerPlayerReaction(data.blockerId, "block", 900);
+  if (data?.defenderId) triggerPlayerReaction(data.defenderId, "stumble", 620);
 });
 
 socket.on("ballIntercepted", data => {
@@ -15558,6 +15557,15 @@ socket.on("playEnded", data => {
 
   if (data.spotlight && ["touchdown", "tackled", "sack", "interception"].includes(data.reason)) {
     showPlayerSpotlight(data.spotlight, data.reason);
+  }
+
+  // endPlay is followed immediately by the server's down/possession update.
+  // Request one authoritative snapshot so the scoreboard cannot remain on the
+  // previous down if a client misses or processes the separate event late.
+  if (!gameOver && roomCode) {
+    setTimeout(() => {
+      if (!gameOver && roomCode) socket.emit("requestRoomState");
+    }, 90);
   }
 });
 
@@ -16363,6 +16371,9 @@ function smoothRemotePlayers(deltaMs) {
 
 function drawRoutePreview() {
   if (!routePreview || playStarted || playEnded) return;
+  // In Full Team Franchise, route art belongs to the offense only. When
+  // Team A is defending, only defensive matchup art is drawn.
+  if (franchiseFullTeamMode && possessionTeam !== "A") return;
 
   const routes = Array.isArray(routePreview)
     ? routePreview
@@ -16609,24 +16620,24 @@ function drawFullTeamCoverageOverlay(drawCtx, renderedPlayers) {
     const controlX = (defender.x + receiver.x) / 2 - (dy / gap) * bend;
     const controlY = (defender.y + receiver.y) / 2 + (dx / gap) * bend;
     drawCtx.beginPath();
-    drawCtx.setLineDash([10, 6]);
-    drawCtx.strokeStyle = "rgba(255,91,91,.98)";
-    drawCtx.lineWidth = 2.5;
-    drawCtx.shadowColor = "rgba(255,70,70,.5)";
-    drawCtx.shadowBlur = 5;
+    drawCtx.setLineDash([14, 7]);
+    drawCtx.strokeStyle = "rgba(255,55,72,1)";
+    drawCtx.lineWidth = 3.6;
+    drawCtx.shadowColor = "rgba(255,48,60,.72)";
+    drawCtx.shadowBlur = 8;
     drawCtx.moveTo(defender.x, defender.y);
     drawCtx.quadraticCurveTo(controlX, controlY, receiver.x, receiver.y);
     drawCtx.stroke();
     drawCtx.shadowBlur = 0;
     drawCtx.setLineDash([]);
     drawCtx.beginPath();
-    drawCtx.arc(receiver.x, receiver.y, 18, 0, Math.PI * 2);
-    drawCtx.strokeStyle = "rgba(255,180,155,.98)";
-    drawCtx.lineWidth = 2.4;
+    drawCtx.arc(receiver.x, receiver.y, 23, 0, Math.PI * 2);
+    drawCtx.strokeStyle = "rgba(255,222,205,1)";
+    drawCtx.lineWidth = 3.2;
     drawCtx.stroke();
     drawCtx.beginPath();
-    drawCtx.arc(defender.x, defender.y - 21, 9, 0, Math.PI * 2);
-    drawCtx.fillStyle = "rgba(168,48,48,.98)";
+    drawCtx.arc(defender.x, defender.y - 23, 10, 0, Math.PI * 2);
+    drawCtx.fillStyle = "rgba(190,34,48,1)";
     drawCtx.fill();
     drawCtx.strokeStyle = "rgba(255,230,224,.95)";
     drawCtx.lineWidth = 1.3;
@@ -16635,7 +16646,7 @@ function drawFullTeamCoverageOverlay(drawCtx, renderedPlayers) {
     drawCtx.font = "1000 9px Arial";
     drawCtx.textAlign = "center";
     drawCtx.textBaseline = "middle";
-    drawCtx.fillText("M", defender.x, defender.y - 18);
+    drawCtx.fillText("M", defender.x, defender.y - 23);
   }
 
   // Blitz responsibility uses an orange arrow toward the quarterback.
@@ -16663,6 +16674,24 @@ function drawFullTeamCoverageOverlay(drawCtx, renderedPlayers) {
     drawCtx.moveTo(endX, endY);
     drawCtx.lineTo(endX - Math.cos(angle + 0.45) * 12, endY - Math.sin(angle + 0.45) * 12);
     drawCtx.stroke();
+  }
+
+  // A compact legend appears only to the defensive user. It does not name
+  // the scheme; it simply clarifies what the red matchup lines mean.
+  if (possessionTeam !== "A" && franchiseCoverageVisuals.some(item => item.type === "man")) {
+    drawCtx.setLineDash([]);
+    drawCtx.fillStyle = "rgba(8,18,30,.86)";
+    drawCtx.strokeStyle = "rgba(255,90,96,.9)";
+    drawCtx.lineWidth = 1.2;
+    drawCtx.beginPath();
+    drawCtx.roundRect(12, 12, 142, 25, 6);
+    drawCtx.fill();
+    drawCtx.stroke();
+    drawCtx.fillStyle = "#fff";
+    drawCtx.font = "1000 10px Arial";
+    drawCtx.textAlign = "left";
+    drawCtx.textBaseline = "middle";
+    drawCtx.fillText("MAN ASSIGNMENTS", 22, 24.5);
   }
 
   drawCtx.setLineDash([]);
@@ -16960,9 +16989,9 @@ function drawField(replayFrame = null, drawingContext = ctx) {
     trail.forEach((point, index) => {
       const strength = (index + 1) / Math.max(1, trail.length);
       drawFootballGlyph(ctx, point.x, point.y, {
-        scale: 0.72 + strength * 0.22,
+        scale: 0.95 + strength * 0.30,
         rotation: footballRotation,
-        alpha: 0.08 + strength * 0.19,
+        alpha: 0.12 + strength * 0.24,
         shadow: false
       });
     });
@@ -16970,11 +16999,11 @@ function drawField(replayFrame = null, drawingContext = ctx) {
     // A pale-gold halo makes the ball readable against both the turf and uniforms.
     ctx.save();
     ctx.beginPath();
-    ctx.arc(ballX, ballY, 14, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,226,137,.22)";
+    ctx.arc(ballX, ballY, 23, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,218,92,.30)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,244,205,.86)";
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(255,248,214,.98)";
+    ctx.lineWidth = 2.8;
     ctx.stroke();
     ctx.restore();
 
@@ -16983,7 +17012,7 @@ function drawField(replayFrame = null, drawingContext = ctx) {
       ballX,
       ballY,
       {
-        scale: (renderBall.bullet ? 1.22 : 1.30) + airtime * 0.009,
+        scale: (renderBall.bullet ? 1.58 : 1.72) + airtime * 0.012,
         rotation: footballRotation,
         alpha: 1,
         shadowAlpha: Math.max(0.14, 0.34 - airtime * 0.006)
@@ -17017,20 +17046,20 @@ function drawField(replayFrame = null, drawingContext = ctx) {
     if (carrier) {
       ctx.save();
       ctx.beginPath();
-      ctx.ellipse(carrier.x + 16, carrier.y + 4, 13, 15, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,220,98,.20)";
+      ctx.arc(carrier.x + 18, carrier.y + 3, 23, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,220,75,.26)";
       ctx.fill();
-      ctx.strokeStyle = "rgba(255,229,128,.95)";
-      ctx.lineWidth = 1.7;
+      ctx.strokeStyle = "rgba(255,241,164,.98)";
+      ctx.lineWidth = 2.6;
       ctx.stroke();
-      drawFootballGlyph(ctx, carrier.x + 16, carrier.y + 4, { scale: 1.15, rotation: -0.55, shadowAlpha: 0.30 });
-      ctx.fillStyle = "#ffeb3b";
-      ctx.font = "bold 13px Arial";
+      drawFootballGlyph(ctx, carrier.x + 18, carrier.y + 3, { scale: 1.58, rotation: -0.55, shadowAlpha: 0.40 });
+      ctx.fillStyle = "#fff06a";
+      ctx.font = "1000 13px Arial";
       ctx.textAlign = "center";
-      ctx.strokeStyle = "rgba(0,0,0,.85)";
-      ctx.lineWidth = 3;
-      ctx.strokeText("BALL", carrier.x, carrier.y - 43);
-      ctx.fillText("BALL", carrier.x, carrier.y - 43);
+      ctx.strokeStyle = "rgba(0,0,0,.96)";
+      ctx.lineWidth = 4;
+      ctx.strokeText("BALL", carrier.x, carrier.y - 45);
+      ctx.fillText("BALL", carrier.x, carrier.y - 45);
       ctx.restore();
     }
   }
