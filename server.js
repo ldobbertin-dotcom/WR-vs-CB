@@ -737,6 +737,38 @@ function sanitizeFranchiseRosterNames(raw) {
   return result;
 }
 
+function sanitizeFranchiseCustomPlaybook(raw) {
+  if (!Array.isArray(raw)) return [];
+  const allowedSlots = new Set(["WR1", "WR2", "TE", "RB"]);
+  const result = [];
+  for (const source of raw.slice(-30)) {
+    if (!source || typeof source !== "object") continue;
+    const id = String(source.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 100);
+    const name = cleanChatName(source.name).slice(0, 24);
+    if (!id || !name || !source.drawnRoutes || typeof source.drawnRoutes !== "object") continue;
+    const drawnRoutes = {};
+    for (const [slot, rawPoints] of Object.entries(source.drawnRoutes)) {
+      if (!allowedSlots.has(slot) || !Array.isArray(rawPoints)) continue;
+      const points = rawPoints.slice(0, 100).map(point => ({
+        x: Number(point?.x),
+        y: Number(point?.y)
+      })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y)
+        && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1);
+      if (points.length >= 2) drawnRoutes[slot] = points;
+    }
+    if (!Object.keys(drawnRoutes).length) continue;
+    result.push({
+      id,
+      name,
+      formation: "GRIDIRON 7v7",
+      drawnRoutes,
+      wr1: String(source.wr1 || "slant").slice(0, 20),
+      wr2: String(source.wr2 || "go").slice(0, 20)
+    });
+  }
+  return result;
+}
+
 const FRANCHISE_STYLE_IDS = {
   QB: {
     archetypes: new Set(["pocket-passer", "gunslinger", "field-general", "precision-passer"]),
@@ -1278,7 +1310,13 @@ function roomInfo(room, viewer = null) {
       ? getFranchiseCoverageVisuals(room)
       : [],
     franchiseRoutePackageIndex: room.franchiseFullTeamMode ? (Number(room.franchiseRoutePackageIndex) || 0) : 0,
-    franchisePlayCall: room.franchiseFullTeamMode ? (room.currentPlayCall || getCurrentFullTeamPlayCall(room).label) : "PASS PLAY",
+    franchisePlayCall: room.franchiseFullTeamMode ? getCurrentFullTeamPlayCall(room).label : "PASS PLAY",
+    franchiseCustomPlaybook: room.franchiseFullTeamMode && viewer?.team === "A"
+      ? (room.franchiseCustomPlaybook || []).map(play => ({ id: play.id, name: play.name }))
+      : [],
+    franchiseSelectedCustomPlayId: room.franchiseFullTeamMode && viewer?.team === "A"
+      ? room.franchiseSelectedCustomPlayId || ""
+      : "",
     franchiseControlledPlayerId: viewer && room.franchiseFullTeamMode ? (room.franchiseControlledPlayerId || null) : null,
     franchiseControlOptions: controlOptions,
     crowd,
@@ -1435,6 +1473,35 @@ function chooseFullTeamPackageRoute(receiver, routeName) {
   }) || matches[0];
 }
 
+function makeFranchiseCustomRoute(receiver, slot, normalizedPoints, playName) {
+  const designerStarts = {
+    WR1: { x: 155, y: 370 },
+    WR2: { x: 745, y: 370 },
+    TE: { x: 610, y: 370 },
+    RB: { x: 450, y: 445 }
+  };
+  const start = designerStarts[slot];
+  if (!start || !Array.isArray(normalizedPoints) || normalizedPoints.length < 2) return null;
+  // The designer places WR1 on the left and WR2 on the right. The live
+  // field uses the same orientation: left maps to the upper sideline and
+  // right maps to the lower sideline, so route direction keeps its sign.
+  const lateralOrientation = 1;
+  const origin = normalizedPoints[0];
+  const points = normalizedPoints.slice(1).map(point => {
+    const canvasX = Number(point.x) * 900;
+    const canvasY = Number(point.y) * 500;
+    const forward = Math.max(-55, Math.min(700, (Number(origin.y) * 500 - canvasY) * 1.7));
+    const lateral = Math.max(-210, Math.min(210, (canvasX - Number(origin.x) * 900) * 0.46 * lateralOrientation));
+    return [Math.round(forward), Math.round(lateral)];
+  }).filter(point => Math.abs(point[0]) + Math.abs(point[1]) >= 8);
+  if (!points.length) return null;
+  return {
+    name: `CUSTOM • ${String(playName || "PLAY").slice(0, 24)}`,
+    points,
+    custom: true
+  };
+}
+
 function clearAIRoute(receiver, blockRole = "pass-protect") {
   if (!receiver) return;
   receiver.route = null;
@@ -1454,6 +1521,30 @@ function assignNextAIRoute(room) {
 
   if (room.franchiseFullTeamMode) {
     const playCall = getCurrentFullTeamPlayCall(room);
+    if (playCall.customPlay?.drawnRoutes) {
+      const drawnRoutes = playCall.customPlay.drawnRoutes;
+      for (const receiver of receivers) {
+        const slot = receiver.position === "WR"
+          ? `WR${Math.max(1, Number(receiver.aiSlot) || 1)}`
+          : receiver.position === "TE" ? "TE"
+          : receiver.position === "RB" ? "RB" : "";
+        const route = slot ? makeFranchiseCustomRoute(
+          receiver, slot, drawnRoutes[slot], playCall.customPlay.name
+        ) : null;
+        if (route) {
+          setAIRoute(receiver, route);
+        } else if (receiver.position === "WR") {
+          // If the designer left a WR without a drawn path, keep the formation
+          // functional with a simple slant instead of parking the receiver.
+          setAIRoute(receiver, chooseFullTeamPackageRoute(receiver, "SLANT"));
+        } else {
+          clearAIRoute(receiver, receiver.position === "RB" ? "pass-protect" : "edge-block");
+        }
+      }
+      room.pendingAIRoutes = {};
+      room.pendingAIRoute = null;
+      return;
+    }
     if (playCall.id !== "pass") {
       for (const receiver of receivers) {
         clearAIRoute(receiver, receiver.position === "RB" ? "run-carrier" : "run-block");
@@ -1871,8 +1962,29 @@ function chooseAIFullTeamPlayCall(room) {
 function getCurrentFullTeamPlayCall(room) {
   if (!room?.franchiseFullTeamMode) return FULL_TEAM_PLAY_CALLS[0];
   if (room.possessionTeam !== "A" && room.aiFullTeamPlayCall) return room.aiFullTeamPlayCall;
+  const selectedCustom = (room.franchiseCustomPlaybook || []).find(play => play.id === room.franchiseSelectedCustomPlayId);
+  if (selectedCustom) {
+    return { id: "pass", label: `CUSTOM • ${selectedCustom.name}`, customPlay: selectedCustom };
+  }
   const index = ((Math.floor(Number(room.franchisePlayCallIndex) || 0) % FULL_TEAM_PLAY_CALLS.length) + FULL_TEAM_PLAY_CALLS.length) % FULL_TEAM_PLAY_CALLS.length;
   return FULL_TEAM_PLAY_CALLS[index];
+}
+
+function advanceFranchisePlayCall(room) {
+  const customPlays = Array.isArray(room.franchiseCustomPlaybook) ? room.franchiseCustomPlaybook : [];
+  const selectedIndex = customPlays.findIndex(play => play.id === room.franchiseSelectedCustomPlayId);
+  const currentIndex = selectedIndex >= 0
+    ? FULL_TEAM_PLAY_CALLS.length + selectedIndex
+    : ((Math.floor(Number(room.franchisePlayCallIndex) || 0) % FULL_TEAM_PLAY_CALLS.length) + FULL_TEAM_PLAY_CALLS.length) % FULL_TEAM_PLAY_CALLS.length;
+  const nextIndex = (currentIndex + 1) % (FULL_TEAM_PLAY_CALLS.length + customPlays.length);
+  if (nextIndex < FULL_TEAM_PLAY_CALLS.length) {
+    room.franchisePlayCallIndex = nextIndex;
+    room.franchiseSelectedCustomPlayId = null;
+  } else {
+    room.franchiseSelectedCustomPlayId = customPlays[nextIndex - FULL_TEAM_PLAY_CALLS.length]?.id || null;
+  }
+  room.currentPlayCall = getCurrentFullTeamPlayCall(room).label;
+  assignNextAIRoute(room);
 }
 
 function sanitizeFranchiseDefensiveMatchups(raw) {
@@ -4244,6 +4356,12 @@ function updateAIReceiverOne(room, now, receiver) {
   let step = receiver.routeStep || 0;
 
   if (step >= receiver.route.points.length) {
+    if (receiver.route.custom) {
+      receiver.routeFinished = true;
+      receiver.vx = 0;
+      receiver.vy = 0;
+      return;
+    }
     if (receiver.routePauseUntil && now < receiver.routePauseUntil) {
       receiver.vx = 0;
       receiver.vy = 0;
@@ -4280,6 +4398,13 @@ function updateAIReceiverOne(room, now, receiver) {
     step = receiver.routeStep;
 
     if (step >= receiver.route.points.length) {
+      if (receiver.route.custom) {
+        receiver.routeFinished = true;
+        receiver.vx = 0;
+        receiver.vy = 0;
+        broadcastPlayerMove(room, receiver);
+        return;
+      }
       if (String(receiver.route.name || "").toUpperCase().includes("COMEBACK")) {
         receiver.routePauseUntil = now + 1000;
         receiver.vx = 0;
@@ -5120,6 +5245,9 @@ io.on("connection", socket => {
     const franchiseRosterNames = settings.franchiseMode === true
       ? sanitizeFranchiseRosterNames(settings.franchiseRosterNames)
       : null;
+    const franchiseCustomPlaybook = settings.franchiseMode === true && settings.franchiseControlMode === "full-team"
+      ? sanitizeFranchiseCustomPlaybook(settings.franchiseCustomPlaybook)
+      : [];
     const franchisePlayerRatings = franchiseRosterNames
       ? sanitizeFranchisePlayerRatings(settings.franchisePlayerRatings, franchiseRosterNames)
       : {};
@@ -5183,6 +5311,8 @@ io.on("connection", socket => {
       franchiseDefensiveMatchups: sanitizeFranchiseDefensiveMatchups(settings.franchiseDefensiveMatchups),
       franchiseRoutePackageIndex: 0,
       franchisePlayCallIndex: 0,
+      franchiseCustomPlaybook: franchiseMode && settings.franchiseControlMode === "full-team" ? franchiseCustomPlaybook : [],
+      franchiseSelectedCustomPlayId: null,
       franchiseUserSocketId: franchiseMode ? socket.id : null,
       franchiseControlledPlayerId: null,
       franchiseHomeTeam: settings.franchiseHomeGame === false ? "B" : "A",
@@ -5900,10 +6030,8 @@ io.on("connection", socket => {
   socket.on("franchiseCyclePlayCall", () => {
     const room = getRoom(socket.data.roomCode);
     if (!room || !room.franchiseMode || !room.franchiseFullTeamMode || !room.players[socket.id]) return;
-    if (room.possessionTeam !== "A" || room.playStarted || room.countdownStarted || room.playEnded || room.gameOver || room.interceptionReturn) return;
-    const current = Math.max(0, Math.floor(Number(room.franchisePlayCallIndex) || 0));
-    room.franchisePlayCallIndex = (current + 1) % FULL_TEAM_PLAY_CALLS.length;
-    assignNextAIRoute(room);
+    if (room.franchiseUserSocketId !== socket.id || room.possessionTeam !== "A" || room.playStarted || room.countdownStarted || room.playEnded || room.gameOver || room.interceptionReturn) return;
+    advanceFranchisePlayCall(room);
     socket.emit("franchisePlayCallChanged", { success: true, label: getCurrentFullTeamPlayCall(room).label });
     updateRoom(room);
   });
@@ -5911,11 +6039,28 @@ io.on("connection", socket => {
   socket.on("franchiseCycleRoutePackage", () => {
     const room = getRoom(socket.data.roomCode);
     if (!room || !room.franchiseMode || !room.franchiseFullTeamMode || !room.players[socket.id]) return;
-    if (room.possessionTeam !== "A" || room.playStarted || room.countdownStarted || room.playEnded || room.gameOver || room.interceptionReturn) return;
-    const current = Math.max(0, Math.floor(Number(room.franchisePlayCallIndex) || 0));
-    room.franchisePlayCallIndex = (current + 1) % FULL_TEAM_PLAY_CALLS.length;
-    assignNextAIRoute(room);
+    if (room.franchiseUserSocketId !== socket.id || room.possessionTeam !== "A" || room.playStarted || room.countdownStarted || room.playEnded || room.gameOver || room.interceptionReturn) return;
+    advanceFranchisePlayCall(room);
     socket.emit("franchisePlayCallChanged", { success: true, label: getCurrentFullTeamPlayCall(room).label });
+    updateRoom(room);
+  });
+
+  socket.on("franchiseSelectCustomPlay", rawPlayId => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.franchiseMode || !room.franchiseFullTeamMode || !room.players[socket.id]) return;
+    if (room.franchiseUserSocketId !== socket.id || room.possessionTeam !== "A" || room.playStarted || room.countdownStarted || room.playEnded || room.gameOver || room.interceptionReturn) return;
+    const playId = String(rawPlayId || "").slice(0, 100);
+    if (!playId) {
+      room.franchiseSelectedCustomPlayId = null;
+      room.franchisePlayCallIndex = 0;
+    } else {
+      const play = (room.franchiseCustomPlaybook || []).find(item => item.id === playId);
+      if (!play) return;
+      room.franchiseSelectedCustomPlayId = play.id;
+    }
+    room.currentPlayCall = getCurrentFullTeamPlayCall(room).label;
+    assignNextAIRoute(room);
+    socket.emit("franchisePlayCallChanged", { success: true, label: room.currentPlayCall });
     updateRoom(room);
   });
 
