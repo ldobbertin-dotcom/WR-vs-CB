@@ -2754,6 +2754,38 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
 .playerCareerDraftPick.friendPick { border:2px solid #88b5d0; background:linear-gradient(120deg,#173b50,#152b3c); box-shadow:0 0 12px #6ca8cf24; }
 
+
+/* GRIDIRON overhead team walkout */
+#pregameIntroOverlay { background:#030a12; }
+#pregameIntroOverlay .introBackdrop { z-index:0; background:radial-gradient(ellipse at 50% 40%,#17364c 0%,#071522 58%,#02060c 100%); }
+#pregameIntroOverlay .introTunnel,
+#pregameIntroOverlay .introRunnerStage,
+#pregameIntroOverlay .introSmoke { display:none !important; }
+#introFieldCanvas { position:absolute; z-index:1; inset:0; display:block; width:100%; height:100%; object-fit:fill; }
+#pregameIntroOverlay .introPanel { z-index:2; }
+#introTeamTitle { top:10.5%; font-size:clamp(21px,3.7vw,38px); letter-spacing:3px; text-shadow:0 3px 18px #000,0 0 22px rgba(100,190,255,.34); }
+#introGameInfo { top:5.8%; font-size:clamp(8px,1vw,11px); }
+#introPlayerInfo { display:none; bottom:5.5%; width:min(610px,88vw); padding:12px 20px; background:linear-gradient(90deg,transparent,rgba(2,8,14,.94) 11%,rgba(2,8,14,.94) 89%,transparent); border-top:2px solid #e9c45e; border-bottom:1px solid rgba(255,255,255,.35); box-shadow:0 0 28px rgba(0,0,0,.4); }
+#introPlayerInfo.active { display:block; animation:introPlayerReveal .35s ease-out both; }
+#introPlayerStarTag { margin-bottom:7px; }
+#introPlayerName { font-size:clamp(22px,3.5vw,36px); }
+#introPlayerPosition { color:#f2d77f; }
+#introProgress { bottom:1.4%; font-size:clamp(8px,.9vw,10px); letter-spacing:2px; }
+#skipIntroductionsButton { top:14px; bottom:auto; }
+#pregameIntroOverlay.franchise-noon #introPlayerInfo { background:linear-gradient(90deg,transparent,rgba(239,248,253,.96) 11%,rgba(239,248,253,.96) 89%,transparent); border-color:#9f7b31; }
+#pregameIntroOverlay.franchise-noon #introPlayerName { color:#102a3b; text-shadow:none; }
+#pregameIntroOverlay.franchise-noon #introPlayerPosition { color:#76551b; }
+@media(max-width:700px) {
+  #introFieldCanvas { width:100%; height:100%; }
+  #introTeamTitle { top:12%; font-size:clamp(17px,5vw,27px); letter-spacing:1.4px; }
+  #introGameInfo { top:7%; left:8px; right:8px; font-size:7px; letter-spacing:.8px; }
+  #introPlayerInfo { bottom:5%; width:94vw; padding:8px 9px; }
+  #introPlayerName { font-size:clamp(19px,6vw,27px); }
+  #introPlayerPosition { font-size:9px; }
+  #introProgress { bottom:1.3%; font-size:7px; letter-spacing:1px; }
+  #skipIntroductionsButton { top:auto; bottom:11%; right:9px; padding:7px 9px; font-size:8px; }
+}
+
 </style>
 
 <style>
@@ -3882,6 +3914,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <div class="introLight right"></div>
       <div class="introWeatherOverlay" aria-hidden="true"></div>
     </div>
+    <canvas id="introFieldCanvas" width="1200" height="760" aria-label="Overhead view of both teams running onto the field"></canvas>
     <div class="introTunnel" aria-hidden="true">
       <div class="introTunnelCeiling"></div>
       <div class="introTunnelWall left"></div>
@@ -4300,12 +4333,15 @@ let selectedEntryMode = "full";
 let customizeReturnTarget = "home";
 const gameScreen = document.getElementById("gameScreen");
 const pregameIntroOverlay = document.getElementById("pregameIntroOverlay");
+const introFieldCanvas = document.getElementById("introFieldCanvas");
 const introTeamTitle = document.getElementById("introTeamTitle");
 const introPlayerCanvas = document.getElementById("introPlayerCanvas");
 const introPlayerName = document.getElementById("introPlayerName");
 const introPlayerPosition = document.getElementById("introPlayerPosition");
 const introPlayerStarTag = document.getElementById("introPlayerStarTag");
+const introPlayerInfo = document.getElementById("introPlayerInfo");
 const introProgress = document.getElementById("introProgress");
+const introProgressFill = document.getElementById("introProgressFill");
 const skipIntroductionsButton = document.getElementById("skipIntroductionsButton");
 const playerSpotlight = document.getElementById("playerSpotlight");
 const spotlightTeam = document.getElementById("spotlightTeam");
@@ -4689,6 +4725,12 @@ let introIndex = 0;
 let introAdvanceTimer = null;
 let introAnimationFrame = null;
 let introPlayerStartedAt = 0;
+let introRunoutStartedAt = 0;
+let introStarQueue = [];
+let introCurrentStarIndex = -1;
+let introCurrentStarKey = "";
+const INTRO_RUNOUT_DURATION_MS = 3900;
+const INTRO_STAR_DURATION_MS = 2050;
 let spotlightTimer = null;
 
 const TOUCHDOWN_REPLAY_CAPTURE_MS = 2600;
@@ -13735,123 +13777,429 @@ function stopIntroductionAnimation() {
   introAnimationFrame = null;
 }
 
-function animateIntroductionAvatar(player, timestamp) {
-  const introCtx = introPlayerCanvas.getContext("2d");
-  const elapsed = timestamp - introPlayerStartedAt;
-  const walkDuration = 920;
-  const rawProgress = Math.max(0, Math.min(1, elapsed / walkDuration));
-  const progress = rawProgress * rawProgress * (3 - 2 * rawProgress);
-  const walkPhase = timestamp / 92;
-  const walkActive = elapsed < walkDuration;
+function introTeamName(team) {
+  const franchiseTeam = typeof getFranchiseTeamForSide === "function"
+    ? getFranchiseTeamForSide(team)
+    : null;
+  if (franchiseTeam) return `${franchiseTeam.city} ${franchiseTeam.name}`;
+  if (window.__playerCareerMatch) {
+    return team === "B"
+      ? (window.__playerCareerMatch.opponent || "AWAY TEAM")
+      : (window.__playerCareerMatch.teamName || "HOME TEAM");
+  }
+  const label = document.getElementById(team === "B" ? "teamBLabel" : "teamALabel");
+  return label?.textContent || `TEAM ${team}`;
+}
 
-  // The player starts small and deep in the tunnel, then runs toward the camera.
-  // Make the player fill much more of the foreground as they approach.
-  // The larger final scale creates a close-up tunnel entrance without
-  // changing the time each player gets on screen.
-  const scale = 2.15 + progress * 6.1;
-  const y = 385 + progress * 5;
-  introCtx.clearRect(0, 0, introPlayerCanvas.width, introPlayerCanvas.height);
-  introCtx.save();
-  introCtx.globalAlpha = 0.72 + progress * 0.28;
-  drawAvatar(introCtx, 260, y, {
-    ...player,
-    visualMoving: walkActive,
-    visualPhase: walkPhase,
-    visualReaction: null,
-    visualReactionUntil: 0
-  }, scale);
-  introCtx.restore();
+function introTeamColor(team) {
+  const franchiseTeam = typeof getFranchiseTeamForSide === "function"
+    ? getFranchiseTeamForSide(team)
+    : null;
+  if (franchiseTeam?.color) return franchiseTeam.color;
+  return team === "B" ? "#f05b5b" : "#46a8f5";
+}
 
-  if (walkActive) {
-    introAnimationFrame = requestAnimationFrame(nextTimestamp =>
-      animateIntroductionAvatar(player, nextTimestamp)
-    );
+function introPlayerTarget(player, orderInTeam) {
+  const isB = player.team === "B";
+  const position = String(player.position || "").toUpperCase();
+  const samePosition = introRoster
+    .filter(item => item.team === player.team && String(item.position || "").toUpperCase() === position);
+  const roleIndex = Math.max(0, samePosition.indexOf(player));
+  const side = isB ? 1 : -1;
+  let x;
+  let y;
+  if (position === "QB") {
+    x = isB ? 755 : 445;
+    y = 390;
+  } else if (position === "WR") {
+    x = isB ? 865 : 335;
+    y = roleIndex % 2 === 0 ? 275 : 505;
+  } else if (position === "CB") {
+    x = isB ? 695 : 505;
+    y = roleIndex % 2 === 0 ? 260 : 520;
   } else {
-    introAnimationFrame = null;
+    x = (isB ? 820 : 380) + (orderInTeam % 2 ? 26 : -26);
+    y = 300 + orderInTeam * 48;
+  }
+  return { x, y, side };
+}
+
+function drawIntroCrowd(ctx, x, y, width, height, horizontal = true) {
+  ctx.save();
+  ctx.fillStyle = "#111e2a";
+  ctx.fillRect(x, y, width, height);
+  const cols = horizontal ? 88 : 12;
+  const rows = horizontal ? 5 : 38;
+  const cellW = width / cols;
+  const cellH = height / rows;
+  const crowdColors = ["#b2bac3", "#e2e5e8", "#52708a", "#b64e4e", "#d1a24d", "#3d9b82", "#52647a"];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const pick = (row * 17 + col * 11 + (row * col) % 13) % crowdColors.length;
+      ctx.fillStyle = crowdColors[pick];
+      const dot = horizontal ? 2.4 : 2.1;
+      ctx.fillRect(x + col * cellW + cellW * .28, y + row * cellH + cellH * .25, dot, dot);
+    }
+  }
+  ctx.restore();
+}
+
+function drawIntroField(ctx, timestamp, activeStar) {
+  const W = introFieldCanvas.width;
+  const H = introFieldCanvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#081726");
+  bg.addColorStop(.48, "#172b3a");
+  bg.addColorStop(1, "#050c14");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Overhead stadium bowl and crowd seating.
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.72)";
+  ctx.shadowBlur = 28;
+  ctx.fillStyle = "#263747";
+  ctx.beginPath();
+  ctx.roundRect(45, 38, 1110, 684, 34);
+  ctx.fill();
+  ctx.restore();
+  drawIntroCrowd(ctx, 92, 58, 1016, 56, true);
+  drawIntroCrowd(ctx, 92, 646, 1016, 55, true);
+  drawIntroCrowd(ctx, 58, 122, 45, 510, false);
+  drawIntroCrowd(ctx, 1097, 122, 45, 510, false);
+
+  // Stadium lighting banks.
+  for (const lampX of [145, 365, 600, 835, 1055]) {
+    const glow = ctx.createRadialGradient(lampX, 118, 2, lampX, 118, 95);
+    glow.addColorStop(0, "rgba(236,247,255,.32)");
+    glow.addColorStop(1, "rgba(236,247,255,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(lampX - 95, 25, 190, 185);
+  }
+
+  const fieldX = 125;
+  const fieldY = 135;
+  const fieldW = 950;
+  const fieldH = 510;
+  const endZoneW = 82;
+  const teamAColor = introTeamColor("A");
+  const teamBColor = introTeamColor("B");
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.7)";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#16733d";
+  ctx.fillRect(fieldX, fieldY, fieldW, fieldH);
+  ctx.restore();
+
+  // Alternating mowing stripes across the whole playing surface.
+  const stripeW = (fieldW - endZoneW * 2) / 10;
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,.055)" : "rgba(0,0,0,.055)";
+    ctx.fillRect(fieldX + endZoneW + i * stripeW, fieldY, stripeW, fieldH);
+  }
+  ctx.fillStyle = teamAColor;
+  ctx.fillRect(fieldX, fieldY, endZoneW, fieldH);
+  ctx.fillStyle = teamBColor;
+  ctx.fillRect(fieldX + fieldW - endZoneW, fieldY, endZoneW, fieldH);
+
+  // End-zone labels and field boundaries.
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.9)";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(fieldX, fieldY, fieldW, fieldH);
+  ctx.fillStyle = "rgba(255,255,255,.94)";
+  ctx.font = "1000 24px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.save();
+  ctx.translate(fieldX + endZoneW / 2, fieldY + fieldH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText(introTeamName("A").toUpperCase().slice(0, 18), 0, 0);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(fieldX + fieldW - endZoneW / 2, fieldY + fieldH / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText(introTeamName("B").toUpperCase().slice(0, 18), 0, 0);
+  ctx.restore();
+  ctx.restore();
+
+  // Ten-yard lines and hashes, rendered from a straight-down camera.
+  const playingX = fieldX + endZoneW;
+  const playingW = fieldW - endZoneW * 2;
+  ctx.save();
+  for (let yard = 0; yard <= 10; yard++) {
+    const x = playingX + playingW * yard / 10;
+    ctx.strokeStyle = yard === 5 ? "rgba(255,255,255,.92)" : "rgba(255,255,255,.65)";
+    ctx.lineWidth = yard === 5 ? 3 : 1.7;
+    ctx.beginPath();
+    ctx.moveTo(x, fieldY + 3);
+    ctx.lineTo(x, fieldY + fieldH - 3);
+    ctx.stroke();
+    if (yard > 0 && yard < 10) {
+      const number = yard <= 5 ? yard * 10 : (10 - yard) * 10;
+      ctx.fillStyle = "rgba(255,255,255,.78)";
+      ctx.font = "bold 18px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(number), x, fieldY + 62);
+      ctx.fillText(String(number), x, fieldY + fieldH - 54);
+    }
+  }
+  ctx.strokeStyle = "rgba(255,255,255,.7)";
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i <= 100; i++) {
+    const x = playingX + playingW * i / 100;
+    for (const y of [fieldY + fieldH * .38, fieldY + fieldH * .62]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x, y + 6);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // The center-field mark and stadium tunnel mouths.
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.45)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(fieldX + fieldW / 2, fieldY + fieldH / 2, 52, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.9)";
+  ctx.font = "1000 18px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("GRIDIRON", fieldX + fieldW / 2, fieldY + fieldH / 2 + 7);
+  ctx.restore();
+
+  // Tunnel openings sit just outside the near sideline. Teams sprint from
+  // opposite entrances onto the field and spread into their pregame formation.
+  for (const tunnel of [
+    { x: 315, color: teamAColor, label: introTeamName("A").toUpperCase() },
+    { x: 805, color: teamBColor, label: introTeamName("B").toUpperCase() }
+  ]) {
+    ctx.save();
+    ctx.fillStyle = "#02060b";
+    ctx.fillRect(tunnel.x, 675, 80, 35);
+    ctx.strokeStyle = tunnel.color;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(tunnel.x, 675, 80, 35);
+    ctx.fillStyle = "rgba(255,255,255,.86)";
+    ctx.font = "bold 9px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(tunnel.label.slice(0, 18), tunnel.x + 40, 668);
+    ctx.restore();
+  }
+
+  // Compact, top-down player models. Every starter runs out together; only
+  // the selected stars receive the gold spotlight during the next phase.
+  const teamOrder = { A: 0, B: 0 };
+  const positions = [];
+  for (const player of introRoster) {
+    const order = teamOrder[player.team] || 0;
+    teamOrder[player.team] = order + 1;
+    const target = introPlayerTarget(player, order);
+    const delay = order * 145 + (player.team === "B" ? 180 : 0);
+    const elapsed = timestamp - introRunoutStartedAt - delay;
+    const progress = Math.max(0, Math.min(1, elapsed / 2850));
+    const eased = progress * progress * (3 - 2 * progress);
+    const startX = player.team === "B" ? 845 : 355;
+    const startY = 690;
+    const x = startX + (target.x - startX) * eased;
+    const y = startY + (target.y - startY) * eased;
+    positions.push({ player, x, y, target, progress, order });
+  }
+
+  for (const item of positions) {
+    const { player, x, y, progress, order } = item;
+    const color = introTeamColor(player.team);
+    const isActiveStar = activeStar && activeStar.id === player.id;
+    const running = progress > 0 && progress < 1;
+    const phase = timestamp / 90 + order * .8;
+    const bounce = running ? Math.sin(phase) * 2.1 : Math.sin(timestamp / 540 + order) * .45;
+
+    if (isActiveStar) {
+      const pulse = .5 + .5 * Math.sin(timestamp / 160);
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,220,112,${.55 + pulse * .4})`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, 25 + pulse * 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255,239,178,${.25 + pulse * .22})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 39 + pulse * 11, 0, Math.PI * 2);
+      ctx.stroke();
+      const spotlight = ctx.createRadialGradient(x, y, 4, x, y, 82);
+      spotlight.addColorStop(0, "rgba(255,221,126,.28)");
+      spotlight.addColorStop(1, "rgba(255,221,126,0)");
+      ctx.fillStyle = spotlight;
+      ctx.fillRect(x - 90, y - 90, 180, 180);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(x, y + bounce);
+    ctx.globalAlpha = progress <= 0 ? 0 : 1;
+    // Running shadow and the player's helmet/body viewed from directly above.
+    ctx.fillStyle = "rgba(0,0,0,.42)";
+    ctx.beginPath();
+    ctx.ellipse(1, 5, isActiveStar ? 16 : 12, isActiveStar ? 22 : 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    const armSwing = running ? Math.sin(phase) * 5 : 0;
+    ctx.beginPath();
+    ctx.moveTo(-7, -2); ctx.lineTo(-13 - armSwing, 6);
+    ctx.moveTo(7, -2); ctx.lineTo(13 + armSwing, 6);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, isActiveStar ? 11 : 8, isActiveStar ? 16 : 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#f1f3f5";
+    ctx.beginPath();
+    ctx.arc(0, -10, isActiveStar ? 6.2 : 4.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#14202b";
+    ctx.beginPath();
+    ctx.ellipse(0, -11, isActiveStar ? 6.8 : 5.2, 3.1, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e8edf2";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-3, 12); ctx.lineTo(-5 - (running ? Math.sin(phase) * 4 : 0), 19);
+    ctx.moveTo(3, 12); ctx.lineTo(5 + (running ? Math.sin(phase) * 4 : 0), 19);
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 7px Arial, sans-serif";
+    ctx.textAlign = "center";
+    const jerseyNumber = player.jerseyNumber == null ? "" : String(player.jerseyNumber);
+    if (jerseyNumber) ctx.fillText(jerseyNumber.slice(0, 3), 0, 5);
+    ctx.restore();
+  }
+
+  // Small team labels reinforce the split entrance while preserving the
+  // uncluttered overhead view of the whole field.
+  ctx.save();
+  ctx.font = "1000 12px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = teamAColor;
+  ctx.fillText(introTeamName("A").toUpperCase(), 340, 125);
+  ctx.fillStyle = teamBColor;
+  ctx.fillText(introTeamName("B").toUpperCase(), 860, 125);
+  ctx.restore();
+
+  // Weather is drawn over the field as well as the stadium backdrop.
+  if (pregameIntroOverlay.classList.contains("franchise-weather-rain")) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(216,237,255,.32)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 125; i++) {
+      const x = (i * 97 + timestamp * .22) % W;
+      const y = (i * 53 + timestamp * .62) % H;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 13); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (pregameIntroOverlay.classList.contains("franchise-weather-snow")) {
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,.7)";
+    for (let i = 0; i < 85; i++) {
+      const x = (i * 79 + Math.sin(timestamp / 900 + i) * 18) % W;
+      const y = (i * 61 + timestamp * .035 * (1 + (i % 3))) % H;
+      ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * .35, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
 }
 
-function showIntroductionPlayer() {
-  if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
-  introAdvanceTimer = null;
-  stopIntroductionAnimation();
+function setIntroStarCard(player, index) {
+  const info = document.getElementById("introPlayerInfo");
+  const panel = pregameIntroOverlay.querySelector(".introPanel");
+  panel.dataset.team = player.team === "B" ? "B" : "A";
+  panel.style.setProperty("--intro-accent", introTeamColor(player.team));
+  introTeamTitle.textContent = `${introTeamName(player.team).toUpperCase()} • STAR INTRODUCTION`;
+  introPlayerName.textContent = player.name || "PLAYER";
+  const details = [player.position || "PLAYER"];
+  if (player.jerseyNumber !== null && player.jerseyNumber !== undefined) details.push("#" + player.jerseyNumber);
+  if (Number.isFinite(Number(player.overall))) details.push(Math.round(Number(player.overall)) + " OVR");
+  introPlayerPosition.textContent = details.join("  •  ");
+  introPlayerStarTag.textContent = "★  " + String(player.starLabel || "TEAM STAR");
+  introPlayerStarTag.classList.add("active");
+  info.classList.remove("active", "introPlayerReveal");
+  void info.offsetWidth;
+  info.classList.add("active", "introPlayerReveal");
+  introProgress.textContent = `STAR PLAYER INTRODUCTIONS  •  ${index + 1} / ${introStarQueue.length}`;
+}
 
-  const introPanel = pregameIntroOverlay.querySelector(".introPanel");
-  const introPlayerInfo = document.getElementById("introPlayerInfo");
-  const introProgressFill = document.getElementById("introProgressFill");
-  const introSmoke = document.getElementById("introSmoke");
-
-  if (!introRoster.length || introIndex >= introRoster.length) {
-    introPanel.dataset.team = "A";
-    introTeamTitle.textContent = "BOTH TEAMS ARE READY";
-    introPanel.style.removeProperty("--intro-accent");
-    introPlayerName.textContent = "READY FOR KICKOFF";
-    introPlayerPosition.textContent = "";
-    introPlayerStarTag.textContent = "";
-    introPlayerStarTag.classList.remove("active");
-    introProgress.textContent = "STARTING LINEUP COMPLETE";
-    introProgressFill.style.width = "100%";
-    introPlayerCanvas.getContext("2d").clearRect(
-      0, 0, introPlayerCanvas.width, introPlayerCanvas.height
-    );
-    introSmoke.classList.remove("introSmokeBurst");
-    introPlayerInfo.classList.remove("introPlayerReveal");
-    void introPlayerInfo.offsetWidth;
-    introPlayerInfo.classList.add("introPlayerReveal");
+function animateOverheadWalkout(timestamp) {
+  if (pregameIntroOverlay.style.display === "none") {
+    introAnimationFrame = null;
     return;
   }
+  const elapsed = timestamp - introRunoutStartedAt;
+  let activeStar = null;
+  const info = document.getElementById("introPlayerInfo");
 
-  const player = introRoster[introIndex];
-  const currentIndex = introIndex;
-  introPanel.dataset.team = player.team === "B" ? "B" : "A";
-  if (pendingFranchiseMatch) {
-    const team = FRANCHISE_TEAMS.find(item => item.id === (player.team === "B" ? pendingFranchiseMatch.opponentId : pendingFranchiseMatch.userTeamId));
-    introTeamTitle.textContent = team ? `${team.city.toUpperCase()} ${team.name.toUpperCase()} WALKOUT` : `TEAM ${player.team} WALKOUT`;
-    if (team) introPanel.style.setProperty("--intro-accent", team.color);
-  } else if (window.__playerCareerMatch) {
-    const teamName = player.team === "A" ? window.__playerCareerMatch.teamName : window.__playerCareerMatch.opponent;
-    introTeamTitle.textContent = `${String(teamName || `TEAM ${player.team}`).toUpperCase()} WALKOUT`;
-    introPanel.style.removeProperty("--intro-accent");
+  if (elapsed < INTRO_RUNOUT_DURATION_MS) {
+    introTeamTitle.textContent = "THE TEAMS TAKE THE FIELD";
+    introProgress.textContent = "GAME DAY WALKOUT  •  BOTH TEAMS RUNNING ONTO THE FIELD";
+    info.classList.remove("active");
+    introPlayerStarTag.classList.remove("active");
+    introProgressFill.style.width = Math.min(100, elapsed / INTRO_RUNOUT_DURATION_MS * 38) + "%";
+  } else if (introStarQueue.length) {
+    const starElapsed = elapsed - INTRO_RUNOUT_DURATION_MS;
+    const starIndex = Math.floor(starElapsed / INTRO_STAR_DURATION_MS);
+    if (starIndex < introStarQueue.length) {
+      activeStar = introStarQueue[starIndex];
+      const key = `${activeStar.team}:${activeStar.id}:${starIndex}`;
+      if (key !== introCurrentStarKey) {
+        introCurrentStarKey = key;
+        introCurrentStarIndex = starIndex;
+        setIntroStarCard(activeStar, starIndex);
+      }
+      const withinStar = (starElapsed % INTRO_STAR_DURATION_MS) / INTRO_STAR_DURATION_MS;
+      introProgressFill.style.width = (38 + ((starIndex + withinStar) / introStarQueue.length) * 62) + "%";
+    } else {
+      introTeamTitle.textContent = "BOTH TEAMS ARE READY";
+      info.classList.remove("active");
+      introPlayerStarTag.classList.remove("active");
+      introProgress.textContent = "STARTING LINEUPS COMPLETE  •  READY FOR KICKOFF";
+      introProgressFill.style.width = "100%";
+    }
   } else {
-    introTeamTitle.textContent = "TEAM " + player.team + " WALKOUT";
-    introPanel.style.removeProperty("--intro-accent");
+    introTeamTitle.textContent = "BOTH TEAMS ARE READY";
+    info.classList.remove("active");
+    introPlayerStarTag.classList.remove("active");
+    introProgress.textContent = "STARTING LINEUPS COMPLETE  •  READY FOR KICKOFF";
+    introProgressFill.style.width = "100%";
   }
-  introPlayerName.textContent = player.name || "PLAYER";
-  const playerDetails = [player.position || "PLAYER"];
-  if (player.jerseyNumber !== null && player.jerseyNumber !== undefined && Number.isFinite(Number(player.jerseyNumber))) {
-    playerDetails.push("#" + Number(player.jerseyNumber));
-  }
-  if (Number.isFinite(Number(player.overall))) {
-    playerDetails.push(Math.round(Number(player.overall)) + " OVR");
-  }
-  introPlayerPosition.textContent = playerDetails.join("  •  ");
-  introPlayerStarTag.textContent = player.starLabel ? "★  " + player.starLabel : "";
-  introPlayerStarTag.classList.toggle("active", Boolean(player.starLabel));
-  introProgress.textContent =
-    "STARTING LINEUP  •  " + (currentIndex + 1) + " / " + introRoster.length;
-  introProgressFill.style.width =
-    (((currentIndex + 1) / introRoster.length) * 100) + "%";
 
-  introPlayerInfo.classList.remove("introPlayerReveal");
-  void introPlayerInfo.offsetWidth;
-  introPlayerInfo.classList.add("introPlayerReveal");
-
-  introSmoke.classList.remove("introSmokeBurst");
-  void introSmoke.offsetWidth;
-  introSmoke.classList.add("introSmokeBurst");
-
-  introPlayerCanvas.getContext("2d").clearRect(
-    0, 0, introPlayerCanvas.width, introPlayerCanvas.height
-  );
-  introPlayerStartedAt = performance.now();
-  introAnimationFrame = requestAnimationFrame(timestamp =>
-    animateIntroductionAvatar(player, timestamp)
-  );
-
-  introIndex++;
-  // Keep the same one-player-at-a-time pace and overall intro duration.
-  introAdvanceTimer = setTimeout(showIntroductionPlayer, 1250);
+  const ctx = introFieldCanvas.getContext("2d");
+  drawIntroField(ctx, timestamp, activeStar);
+  introAnimationFrame = requestAnimationFrame(animateOverheadWalkout);
 }
+
+function startOverheadWalkout() {
+  stopIntroductionAnimation();
+  const panel = pregameIntroOverlay.querySelector(".introPanel");
+  panel.dataset.team = "A";
+  panel.style.removeProperty("--intro-accent");
+  introPlayerInfo.classList.remove("active");
+  introPlayerStarTag.classList.remove("active");
+  introPlayerStarTag.textContent = "";
+  introStarQueue = introRoster.filter(player => Boolean(player.starLabel));
+  introCurrentStarIndex = -1;
+  introCurrentStarKey = "";
+  introRunoutStartedAt = performance.now();
+  introTeamTitle.textContent = "THE TEAMS TAKE THE FIELD";
+  introProgress.textContent = "GAME DAY WALKOUT  •  BOTH TEAMS RUNNING ONTO THE FIELD";
+  introProgressFill.style.width = "0%";
+  introAnimationFrame = requestAnimationFrame(animateOverheadWalkout);
+}
+
 function endClientIntroductions() {
   if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
   introAdvanceTimer = null;
@@ -13935,7 +14283,7 @@ socket.on("pregameIntroductionsStart", data => {
   introIndex = 0;
   if (introAdvanceTimer) clearTimeout(introAdvanceTimer);
   pregameIntroOverlay.style.display = "flex";
-  showIntroductionPlayer();
+  startOverheadWalkout();
 });
 
 socket.on("pregameIntroductionsEnd", () => {
