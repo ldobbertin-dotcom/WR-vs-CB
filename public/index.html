@@ -3112,6 +3112,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .gridironWeeklyCaption span{color:#f0ce76;font-size:9px;font-weight:1000;letter-spacing:1.3px}.gridironWeeklyCaption p{margin:7px 0 0;color:#f2f6f8;font-size:15px;line-height:1.45;font-weight:700}
 .gridironWeeklyControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 13px;background:#0b1d2a;border-top:1px solid #30495b}
 .gridironWeeklyControls button{border:1px solid #527084;border-radius:7px;padding:8px 11px;background:#173448;color:#fff;font-size:10px;font-weight:1000}.gridironWeeklyControls span{margin-left:auto;color:#f0d17a;font-size:10px;font-weight:1000;letter-spacing:1px}
+.gridironWeeklyControls button:disabled{opacity:.38;cursor:not-allowed}.gridironWeeklyControls #gridironWeeklyNextButton{background:linear-gradient(135deg,#b98e3c,#806022);border-color:#e0bc65}
 .gridironWeeklyAudioNote{margin:0;padding:0 13px 12px;background:#0b1d2a;color:#93aab8;text-align:left;font-size:10px}
 .gridironDesignerToolbar{display:grid;grid-template-columns:minmax(130px,.7fr) minmax(180px,1fr) auto auto;gap:8px;align-items:end;margin:12px 0}
 .gridironDesignerCanvasWrap{padding:8px;border:1px solid #3c5b6b;border-radius:11px;background:#071722;box-shadow:inset 0 0 24px #0006}
@@ -3727,7 +3728,9 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         <div class="gridironWeeklyCaption"><span id="gridironWeeklySpeaker">JACK REYNOLDS</span><p id="gridironWeeklyCaptionText">Welcome to the Weekly Huddle.</p></div>
       </div>
       <div class="gridironWeeklyControls">
+        <button id="gridironWeeklyPreviousButton" type="button" disabled>◀ PREVIOUS</button>
         <button id="gridironWeeklyPauseButton" type="button">PAUSE</button>
+        <button id="gridironWeeklyNextButton" type="button">NEXT TALKING POINT ▶</button>
         <button id="gridironWeeklyReplayButton" type="button">RESTART SHOW</button>
         <button id="gridironWeeklyCloseButton" type="button">CLOSE SHOW</button>
         <span id="gridironWeeklyProgress">READY</span>
@@ -20786,7 +20789,10 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const scoresPresent = game.homeScore !== null && game.homeScore !== undefined &&
       game.awayScore !== null && game.awayScore !== undefined &&
       Number.isFinite(Number(game.homeScore)) && Number.isFinite(Number(game.awayScore));
-    return Boolean(scoresPresent && (game.winnerId || game.final === true || game.isFinal === true));
+    // All schedule templates begin with null scores. Once both scores are
+    // numeric, treat the matchup as completed even if an older save omitted
+    // its played/winner marker. This recovers historical weeks from legacy saves.
+    return scoresPresent;
   }
   function gridironCompletedWeeks(save) {
     return (save?.schedule || []).filter(week =>
@@ -20804,26 +20810,41 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const watch = gridironEl("gridironWeeklyWatchButton");
     const save = gridironWeeklySave();
     if (!select) return;
-    const completeWeeks = gridironCompletedWeeks(save);
-    const previous = Number(select.value) || gridironLatestCompletedWeek(save);
-    // Keep a selectable week available even for older saves whose final result
-    // is recorded only in lastResult. This keeps the recap control usable.
-    const fallbackWeek = Number(save?.lastResult?.week) || Number(save?.currentWeek) || 1;
-    const options = completeWeeks.length
-      ? completeWeeks.map(week => `<option value="${Number(week.week)}">WEEK ${Number(week.week)}${week.games.every(gridironIsCompletedGame) ? " • FINAL" : " • RESULTS AVAILABLE"}</option>`).join("")
-      : `<option value="${fallbackWeek}">WEEK ${fallbackWeek} • RECAP PREVIEW</option>`;
-    select.innerHTML = options;
-    if (completeWeeks.some(week => Number(week.week) === previous)) select.value = String(previous);
-    else if (completeWeeks.length) select.value = String(completeWeeks[0].week);
-    else select.value = String(fallbackWeek);
+
+    const schedule = Array.isArray(save?.schedule) ? save.schedule.slice().sort((a,b) => Number(a.week)-Number(b.week)) : [];
+    const completedByWeek = new Map();
+    for (const week of schedule) {
+      const games = Array.isArray(week.games) ? week.games : [];
+      completedByWeek.set(Number(week.week), games.filter(gridironIsCompletedGame).length);
+    }
+    const previous = Number(select.value) || gridironLatestCompletedWeek(save) || Number(save?.lastResult?.week) || 1;
+    const weekNumbers = schedule.length
+      ? schedule.map(week => Number(week.week)).filter(Number.isFinite)
+      : Array.from({length:15}, (_,index) => index+1);
+    const fallbackWeek = Math.max(1, Math.min(15, previous));
+    select.innerHTML = weekNumbers.map(weekNumber => {
+      const weekRecord = schedule.find(item => Number(item.week) === weekNumber);
+      const gameCount = Array.isArray(weekRecord?.games) ? weekRecord.games.length : 8;
+      const completedCount = completedByWeek.get(weekNumber) || 0;
+      const label = completedCount >= gameCount && gameCount > 0
+        ? "FINAL"
+        : completedCount > 0
+          ? `${completedCount}/${gameCount} RESULTS`
+          : weekNumber <= (Number(save?.lastResult?.week) || 0) ? "RESULTS SAVED" : "UPCOMING";
+      return `<option value="${weekNumber}">WEEK ${weekNumber} • ${label}</option>`;
+    }).join("");
+    if (weekNumbers.includes(previous)) select.value = String(previous);
+    else if (weekNumbers.length) select.value = String(weekNumbers[0]);
+    else select.innerHTML = `<option value="${fallbackWeek}">WEEK ${fallbackWeek} • PREVIEW</option>`;
+
+    const selected = Number(select.value) || fallbackWeek;
+    const selectedCount = completedByWeek.get(selected) || 0;
     if (empty) {
       empty.hidden = false;
-      empty.textContent = completeWeeks.length
-        ? "Choose a completed week and press WATCH RECAP to play the league broadcast."
-        : "No final scores have been detected yet. You can still open the recap preview; completed results will appear here automatically after a game is saved.";
+      empty.textContent = selectedCount
+        ? `Week ${selected} has ${selectedCount} completed matchup${selectedCount === 1 ? "" : "s"}. Choose WATCH RECAP to open the show. Use the week selector to review other weeks.`
+        : `Week ${selected} has no completed matchups yet. You can open a preview, or choose another week from the selector.`;
     }
-    // Do not disable the only way into the show. If there are no completed
-    // results yet, the show opens a clearly-labelled preview instead.
     if (watch) watch.disabled = false;
     const video = gridironEl("gridironWeeklyVideo");
     if (video) video.hidden = true;
@@ -20948,11 +20969,11 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     }
     if (!gridironWeeklyState.playing || gridironWeeklyState.paused || token !== gridironWeeklyState.token) return;
     gridironAnimateAnnouncerStudio(speaker);
-    const utterance = window.SpeechSynthesisUtterance ? new SpeechSynthesisUtterance(text) : null;
-    if (!utterance || !window.speechSynthesis) {
-      gridironWeeklyState.timer = window.setTimeout(() => gridironWeeklyAdvance(token), Math.max(4800, Math.min(9500, text.length * 48)));
-      return;
-    }
+
+    // Narration is allowed to finish, but it must never advance the show.
+    // The viewer controls every speaker change and topic transition manually.
+    if (typeof window.SpeechSynthesisUtterance === "undefined" || !window.speechSynthesis) return;
+    const utterance = new SpeechSynthesisUtterance(text);
     const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices().filter(voice => /^en(-|_)/i.test(voice.lang || "en")) : [];
     if (voices.length) {
       const preferred = speaker === "JACK REYNOLDS" ? voices[0] : (voices[1] || voices[0]);
@@ -20960,25 +20981,34 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     }
     utterance.rate = speaker === "JACK REYNOLDS" ? 0.96 : 0.92;
     utterance.pitch = speaker === "JACK REYNOLDS" ? 0.93 : 0.86;
-    utterance.onend = () => { if (token === gridironWeeklyState.token && gridironWeeklyState.playing && !gridironWeeklyState.paused) gridironWeeklyAdvance(token); };
-    utterance.onerror = () => { if (token === gridironWeeklyState.token && gridironWeeklyState.playing && !gridironWeeklyState.paused) gridironWeeklyState.timer = window.setTimeout(() => gridironWeeklyAdvance(token), 2500); };
+    utterance.onend = null;
+    utterance.onerror = null;
     window.speechSynthesis.speak(utterance);
   }
+
   function gridironWeeklyRenderSlide() {
     const slide = gridironWeeklyState.slides[gridironWeeklyState.index];
     if (!slide) return;
     gridironEl("gridironWeeklySceneTitle").textContent = slide.title;
     gridironEl("gridironWeeklySceneVisual").innerHTML = slide.visual;
-    gridironEl("gridironWeeklyProgress").textContent = `SEGMENT ${gridironWeeklyState.index+1} / ${gridironWeeklyState.slides.length}`;
-    gridironWeeklySpeak(slide.line, slide.speaker, gridironWeeklyState.token);
+    const partLabel = gridironWeeklyState.replying ? "ANALYST RESPONSE" : "LEAD ANNOUNCER";
+    gridironEl("gridironWeeklyProgress").textContent = `SEGMENT ${gridironWeeklyState.index+1} / ${gridironWeeklyState.slides.length} • ${partLabel}`;
+    const previous = gridironEl("gridironWeeklyPreviousButton");
+    const next = gridironEl("gridironWeeklyNextButton");
+    if (previous) previous.disabled = gridironWeeklyState.index === 0 && !gridironWeeklyState.replying;
+    if (next) { next.disabled = false; next.textContent = gridironWeeklyState.replying ? "NEXT TOPIC ▶" : "NEXT TALKING POINT ▶"; }
+    const line = gridironWeeklyState.replying ? slide.reply : slide.line;
+    const speaker = gridironWeeklyState.replying ? slide.replySpeaker : slide.speaker;
+    gridironWeeklySpeak(line, speaker, gridironWeeklyState.token);
   }
+
   function gridironWeeklyAdvance(token) {
     if (token !== gridironWeeklyState.token || !gridironWeeklyState.playing || gridironWeeklyState.paused) return;
     const slide = gridironWeeklyState.slides[gridironWeeklyState.index];
     if (!slide) return;
     if (!gridironWeeklyState.replying) {
       gridironWeeklyState.replying = true;
-      gridironWeeklySpeak(slide.reply, slide.replySpeaker, token);
+      gridironWeeklyRenderSlide();
       return;
     }
     gridironWeeklyState.replying = false;
@@ -20988,6 +21018,10 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
       gridironWeeklyState.paused = false;
       gridironEl("gridironWeeklyProgress").textContent = "SHOW COMPLETE";
       gridironEl("gridironWeeklyPauseButton").textContent = "PLAY AGAIN";
+      const next = gridironEl("gridironWeeklyNextButton");
+      if (next) { next.textContent = "SHOW COMPLETE"; next.disabled = true; }
+      const previous = gridironEl("gridironWeeklyPreviousButton");
+      if (previous) previous.disabled = false;
       return;
     }
     gridironWeeklyRenderSlide();
@@ -21020,11 +21054,49 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     if (label) label.textContent = `SEASON ${save?.season || 1} • WEEK ${week}${data.hasFinalResults ? "" : " • PREVIEW"}`;
     const pause = gridironEl("gridironWeeklyPauseButton");
     if (pause) pause.textContent = "PAUSE";
+    const next = gridironEl("gridironWeeklyNextButton");
+    if (next) { next.textContent = "NEXT TALKING POINT ▶"; next.disabled = false; }
+    const previous = gridironEl("gridironWeeklyPreviousButton");
+    if (previous) previous.disabled = true;
     const progress = gridironEl("gridironWeeklyProgress");
     if (progress && !data.hasFinalResults) progress.textContent = "RECAP PREVIEW • NO FINAL SCORES SAVED YET";
     gridironWeeklyRenderSlide();
   }
   gridironEl("gridironWeeklyWatchButton")?.addEventListener("click", gridironStartWeeklyShow);
+  gridironEl("gridironWeeklyNextButton")?.addEventListener("click", () => {
+    if (!gridironWeeklyState.playing || gridironWeeklyState.paused) return;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (gridironWeeklyState.timer) clearTimeout(gridironWeeklyState.timer);
+    gridironWeeklyState.timer = null;
+    gridironWeeklyState.token++;
+    gridironWeeklyAdvance(gridironWeeklyState.token);
+  });
+  gridironEl("gridironWeeklyPreviousButton")?.addEventListener("click", () => {
+    if (!gridironWeeklyState.slides.length) return;
+    gridironWeeklyState.playing = true;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (gridironWeeklyState.timer) clearTimeout(gridironWeeklyState.timer);
+    gridironWeeklyState.timer = null;
+    gridironWeeklyState.token++;
+    gridironWeeklyState.paused = false;
+    if (gridironWeeklyState.replying) {
+      gridironWeeklyState.replying = false;
+    } else if (gridironWeeklyState.index > 0) {
+      gridironWeeklyState.index = Math.min(gridironWeeklyState.slides.length - 1, gridironWeeklyState.index - 1);
+      gridironWeeklyState.replying = false;
+    }
+    const pauseButton = gridironEl("gridironWeeklyPauseButton");
+    if (pauseButton) pauseButton.textContent = "PAUSE";
+    gridironWeeklyRenderSlide();
+  });
+  gridironEl("gridironWeeklyWeekSelect")?.addEventListener("change", () => {
+    const video = gridironEl("gridironWeeklyVideo");
+    if (video && !video.hidden) {
+      gridironStopWeeklyShow();
+      video.hidden = true;
+    }
+    gridironRefreshWeeklyShow();
+  });
   document.querySelectorAll('.franchiseHubTab[data-franchise-view="weekly"]').forEach(button => {
     button.addEventListener("click", () => window.setTimeout(gridironRefreshWeeklyShow, 0));
   });
