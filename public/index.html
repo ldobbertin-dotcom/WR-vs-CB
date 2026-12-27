@@ -2963,6 +2963,32 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 @media(max-width:600px) { .filmRoomScreen { padding:10px; } .filmRoomHeader { align-items:flex-start; } .filmRoomHeader p { max-width:250px; line-height:1.45; } .filmRoomToolbar { align-items:stretch; flex-direction:column; } .filmRoomToolbar label { justify-content:space-between; } .filmRoomToolbar select { flex:1; } .filmRoomClipGrid { grid-template-columns:1fr; } .filmRoomPlayerHeading { align-items:flex-start; flex-direction:column; } .filmRoomClipActions button { padding:10px 6px; } #saveTouchdownHighlightButton { left:6px; bottom:6px; padding:8px 9px; font-size:10px; } #skipTouchdownReplayButton { right:6px; bottom:6px; padding:8px 9px; font-size:10px; } }
 </style>
 
+
+<style>
+.franchiseGameplayStylePanel{width:min(780px,100%);margin:15px auto;padding:15px 16px;border:1px solid #536f83;border-radius:12px;background:linear-gradient(140deg,rgba(22,43,58,.96),rgba(9,23,34,.96));text-align:left;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.franchiseGameplayStylePanel label{display:block;margin:8px 0 6px;color:#f3d277;font-size:11px;font-weight:1000;letter-spacing:1.2px}
+.franchiseGameplayStylePanel select{width:100%;padding:11px 12px;border:1px solid #8295a2;border-radius:7px;background:#eef3f6;color:#122433;font-weight:900}
+.franchiseGameplayStylePanel p{margin:8px 0 0;color:#c8d7e2;font-size:12px;line-height:1.5}
+.franchiseFanbaseMeter{display:grid;grid-template-columns:1fr auto;gap:7px 12px;align-items:center;margin-top:12px;color:#dce8ef;font-size:10px;font-weight:1000;letter-spacing:1px}
+.franchiseFanbaseMeter strong{color:#f5d477;font-size:12px}
+.franchiseFanbaseTrack,.franchiseCrowdTrack{grid-column:1/-1;height:8px;overflow:hidden;border-radius:99px;background:#07131d;border:1px solid #456074}
+.franchiseFanbaseTrack>div,.franchiseCrowdTrack>div{height:100%;width:65%;background:linear-gradient(90deg,#4c93a3,#eac25d);transition:width .35s ease}
+#franchiseGameHud{width:min(900px,96vw);margin:8px auto 12px;display:flex;justify-content:center;align-items:stretch;gap:10px;flex-wrap:wrap;position:relative;z-index:12}
+#franchiseGameHud[hidden],#franchiseFullTeamControls[hidden]{display:none!important}
+.franchiseHudCard{min-width:220px;max-width:390px;flex:1 1 260px;padding:9px 12px;border:1px solid rgba(143,174,193,.55);border-radius:8px;background:linear-gradient(135deg,rgba(9,25,38,.94),rgba(22,43,58,.94));box-shadow:0 6px 16px rgba(0,0,0,.25);color:#edf5fa;text-align:left}
+.franchiseHudLine{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:10px;font-weight:1000;letter-spacing:1px}
+.franchiseHudLine strong{color:#f5d477}
+.franchiseCrowdTrack{margin:7px 0 5px;height:6px}
+.franchiseHudCard small{display:block;color:#c4d4df;font-size:10px;line-height:1.35}
+#franchiseFullTeamControls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#franchiseSwitchPlayerButton{margin:0;padding:8px 12px;border:1px solid #f2d06b;border-radius:6px;background:linear-gradient(135deg,#f0ce69,#bb872d);color:#17222a;font-size:10px;font-weight:1000;letter-spacing:.6px;cursor:pointer}
+#franchiseSwitchPlayerButton:disabled{opacity:.45;cursor:not-allowed}
+#stadiumShell.crowd-hot::before,#stadiumShell.crowd-hot::after{filter:brightness(1.16);box-shadow:0 0 20px rgba(244,202,104,.3),inset 0 0 18px rgba(255,255,255,.12)}
+#stadiumShell.crowd-building::before,#stadiumShell.crowd-building::after{filter:brightness(1.08)}
+#franchiseHubScreen.franchisePlayerCareerMode #franchiseGameplayStylePanel{display:none}
+@media(max-width:600px){.franchiseGameplayStylePanel{padding:12px}#franchiseGameHud{width:96vw;gap:6px}.franchiseHudCard{min-width:100%;max-width:none}#franchiseFullTeamControls{align-items:center}}
+</style>
+
 </head>
 
 <body>
@@ -3349,6 +3375,15 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <p>Choose one of the 16 league teams or build your own team by replacing a league slot. You can customize multiple slots before starting your Franchise.</p>
   </div>
 
+  <section class="franchiseGameplayStylePanel" aria-label="Franchise gameplay style">
+    <div class="franchiseEyebrow">CHOOSE YOUR GAMEPLAY STYLE</div>
+    <label for="franchiseTeamGameplayModeSelect">FRANCHISE TYPE</label>
+    <select id="franchiseTeamGameplayModeSelect">
+      <option value="wr-vs-cb">WR vs CB Franchise</option>
+      <option value="full-team">Full Team Franchise</option>
+    </select>
+    <p>WR vs CB keeps the current matchup controls. Full Team lets you switch between the quarterback, both receivers, and both cornerbacks currently modeled in GRIDIRON. Other positions will be added as the gameplay roster expands.</p>
+  </section>
   <div id="franchiseTeamGrid" class="franchiseTeamsGrid"></div>
 
   <div class="franchiseCustomTeamActions">
@@ -3455,6 +3490,16 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <h3 class="franchisePanelHeading">SEASON 1</h3>
     <div id="franchiseHubNotice" class="franchiseOverviewCard">Your roster and 15-game schedule have been created. Start with five players and build your bench through the draft.</div>
     <div id="franchiseCloudStatus" class="franchiseOverviewCard franchiseCloudStatus" role="status">Sign in to your player account to sync Franchise progress across devices. This browser currently keeps a local copy.</div>
+    <section id="franchiseGameplayStylePanel" class="franchiseGameplayStylePanel">
+      <div class="franchiseEyebrow">GAMEPLAY STYLE & HOME SUPPORT</div>
+      <label for="franchiseGameplayModeSelect">FRANCHISE TYPE</label>
+      <select id="franchiseGameplayModeSelect">
+        <option value="wr-vs-cb">WR vs CB Franchise</option>
+        <option value="full-team">Full Team Franchise</option>
+      </select>
+      <p id="franchiseGameplayModeDescription">Choose how you want to control game day.</p>
+      <div class="franchiseFanbaseMeter"><span>FAN SUPPORT</span><strong id="franchiseFanbaseValue">65 / 99</strong><div class="franchiseFanbaseTrack"><div id="franchiseFanbaseFill"></div></div></div>
+    </section>
     <div class="franchisePlayerSelectRow">
       <div class="franchiseControlChoice">
         <label for="franchiseOffensePlayerSelect">OFFENSE PLAYER</label>
@@ -3979,6 +4024,17 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
   </div>
   <div id="gameStatus">Waiting...</div>
+  <div id="franchiseGameHud" aria-live="polite" hidden>
+    <div id="franchiseCrowdMeter" class="franchiseHudCard">
+      <div class="franchiseHudLine"><span id="franchiseCrowdHeading">HOME CROWD</span><strong id="franchiseCrowdLabel">STEADY</strong></div>
+      <div class="franchiseCrowdTrack"><div id="franchiseCrowdFill"></div></div>
+      <small id="franchiseCrowdMessage">The home crowd is ready.</small>
+    </div>
+    <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
+      <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
+      <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
+    </div>
+  </div>
 
   <div id="connectionInfo">
     Ping: checking... | FPS: checking...
@@ -4355,6 +4411,14 @@ const status = document.getElementById("status");
 const readyButton = document.getElementById("readyButton");
 const selectedRoleText = document.getElementById("selectedRole");
 const gameStatus = document.getElementById("gameStatus");
+const franchiseGameHud = document.getElementById("franchiseGameHud");
+const franchiseCrowdLabel = document.getElementById("franchiseCrowdLabel");
+const franchiseCrowdHeading = document.getElementById("franchiseCrowdHeading");
+const franchiseCrowdFill = document.getElementById("franchiseCrowdFill");
+const franchiseCrowdMessage = document.getElementById("franchiseCrowdMessage");
+const franchiseFullTeamControls = document.getElementById("franchiseFullTeamControls");
+const franchiseControlledPlayerName = document.getElementById("franchiseControlledPlayerName");
+const franchiseSwitchPlayerButton = document.getElementById("franchiseSwitchPlayerButton");
 const interceptionPopup = document.getElementById("interceptionPopup");
 const connectionInfo = document.getElementById("connectionInfo");
 const downInfo = document.getElementById("downInfo");
@@ -4666,6 +4730,9 @@ window.__wrvscbCareerLeaveRoom = () => socket.emit("leaveRoom");
 window.__wrvscbCareerAppearance = () => ({ ...currentAppearance });
 
 let roomCode = "";
+let franchiseFullTeamMode = false;
+let franchiseControlledPlayerId = null;
+let franchiseControlOptions = [];
 let myRole = null;
 let myOffensiveRole = null;
 let myTeam = null;
@@ -5496,6 +5563,12 @@ const franchiseTeamGrid = document.getElementById("franchiseTeamGrid");
 const franchiseScheduleList = document.getElementById("franchiseScheduleList");
 const confirmFranchiseTeamButton = document.getElementById("confirmFranchiseTeamButton");
 const franchiseTeamMessage = document.getElementById("franchiseTeamMessage");
+const franchiseTeamGameplayModeSelect = document.getElementById("franchiseTeamGameplayModeSelect");
+const franchiseGameplayModeSelect = document.getElementById("franchiseGameplayModeSelect");
+const franchiseGameplayModeDescription = document.getElementById("franchiseGameplayModeDescription");
+const franchiseFanbaseValue = document.getElementById("franchiseFanbaseValue");
+const franchiseFanbaseFill = document.getElementById("franchiseFanbaseFill");
+let selectedFranchiseGameplayMode = "wr-vs-cb";
 const FRANCHISE_STORAGE_KEY = "wrVsCbFranchiseSaveV1";
 const FRANCHISE_CLOUD_OWNER_KEY = "wrVsCbFranchiseCloudOwnerV1";
 let franchiseCloudAccountUserId = null;
@@ -6498,8 +6571,10 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 14,
+      version: 16,
       teamId: team.id,
+      gameplayMode: saved.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb",
+      fanbase: Math.max(25, Math.min(99, Number(saved.fanbase) || 65)),
       customTeamOverrides: saved.customTeamOverrides && typeof saved.customTeamOverrides === "object" && !Array.isArray(saved.customTeamOverrides) ? saved.customTeamOverrides : {},
       season: Math.max(1, Number(saved.season) || 1),
       wins: Math.max(0, Number(saved.wins) || 0),
@@ -6576,9 +6651,29 @@ function loadFranchiseSave() {
   }
 }
 
+function ensureFranchiseFanbase(save) {
+  if (!save || typeof save !== "object") return 65;
+  save.fanbase = Math.max(25, Math.min(99, Number(save.fanbase) || 65));
+  return save.fanbase;
+}
+
+function updateFranchiseFanbaseFromResult(save, userScore, opponentScore, match) {
+  if (!save || save.playerCareerMode) return;
+  const delta = userScore > opponentScore ? 3 : userScore < opponentScore ? -3 : 1;
+  const margin = Math.abs(Number(userScore) - Number(opponentScore));
+  let change = delta;
+  if (userScore > opponentScore && margin >= 14) change += 1;
+  if (userScore < opponentScore && margin >= 21) change -= 1;
+  if (match?.isHome && userScore > opponentScore) change += 1;
+  if (match?.competition === "playoff" && userScore > opponentScore) change += 1;
+  save.fanbase = Math.max(25, Math.min(99, ensureFranchiseFanbase(save) + change));
+}
+
 function saveFranchiseSave(save) {
   try {
-    save.version = 15;
+    save.version = 16;
+    ensureFranchiseFanbase(save);
+    save.gameplayMode = save.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb";
     ensureFranchisePlayerRatings(save);
     save.updatedAt = new Date().toISOString();
     if (save.playerCareerMode) {
@@ -7055,10 +7150,12 @@ function showNextFranchiseManagementEvent() {
   openFranchiseManagementEvent(event, choiceId => {
     if (event.type === "reporter") {
       if (choiceId === event.correctId) {
+        activeFranchise.fanbase = Math.min(99, ensureFranchiseFanbase(activeFranchise) + 2);
         adjustFranchiseOwnerApproval(activeFranchise, 4, "You answered the reporter's question correctly");
         logFranchiseManagement(activeFranchise, "MEDIA", "You gave an accurate answer in the postgame press conference.");
         queueFranchisePostgameEvent(activeFranchise, { type: "notice", title: "ANSWER ACCEPTED", eyebrow: "POSTGAME MEDIA", body: `That's right. ${event.explanation || "Your answer matched the game statistics."} The owner appreciates that you knew the details.`, choices: [{ id: "continue", text: "CONTINUE" }] });
       } else {
+        activeFranchise.fanbase = Math.max(25, ensureFranchiseFanbase(activeFranchise) - 2);
         adjustFranchiseOwnerApproval(activeFranchise, -4, "You gave an inaccurate answer to the reporter");
         logFranchiseManagement(activeFranchise, "MEDIA", "You gave an incorrect answer in the postgame press conference.");
         queueFranchisePostgameEvent(activeFranchise, { type: "notice", title: "THE NUMBERS DON'T MATCH", eyebrow: "POSTGAME MEDIA", body: `The correct answer was not the one you selected. ${event.explanation || "The reporter's question was based on the official game statistics."} The owner expected you to know the game details.`, choices: [{ id: "continue", text: "CONTINUE" }] });
@@ -7341,6 +7438,7 @@ function recordFranchisePlayoffMatchResult(data, matchInfo) {
   const teamAScore = Number(data.teamAScore);
   const teamBScore = Number(data.teamBScore);
   if (!Number.isFinite(teamAScore) || !Number.isFinite(teamBScore)) return false;
+  updateFranchiseFanbaseFromResult(activeFranchise, teamAScore, teamBScore, matchInfo);
 
   const userTeamIsHome = game.homeTeamId === activeFranchise.teamId;
   game.homeScore = userTeamIsHome ? teamAScore : teamBScore;
@@ -7389,6 +7487,7 @@ function recordFranchiseMatchResult(data) {
   const teamAScore = Number(data.teamAScore);
   const teamBScore = Number(data.teamBScore);
   if (!Number.isFinite(teamAScore) || !Number.isFinite(teamBScore)) return false;
+  updateFranchiseFanbaseFromResult(activeFranchise, teamAScore, teamBScore, match);
 
   const userTeamIsHome = game.homeTeamId === activeFranchise.teamId;
   game.homeScore = userTeamIsHome ? teamAScore : teamBScore;
@@ -11044,6 +11143,17 @@ function resolveCareerStoryChoice(choiceId) {
   return true;
 }
 
+function updateFranchiseGameplayModeUi(mode = selectedFranchiseGameplayMode) {
+  const fullTeam = mode === "full-team";
+  const playerSelectRow = document.querySelector("#franchiseOverviewPanel .franchisePlayerSelectRow");
+  const playerSelectHint = document.querySelector("#franchiseOverviewPanel .franchisePlayerSelectHint");
+  if (playerSelectRow) playerSelectRow.style.display = fullTeam ? "none" : "";
+  if (playerSelectHint) {
+    playerSelectHint.style.display = fullTeam ? "none" : "";
+    if (!fullTeam) playerSelectHint.textContent = "Choose a player on each side independently. Select NONE to let the AI simulate that entire side of the ball.";
+  }
+}
+
 function showFranchiseHub() {
   const team = franchiseTeamForSave(activeFranchise);
   if (!team) {
@@ -11073,6 +11183,16 @@ function showFranchiseHub() {
   franchiseHubScreen.style.display = "block";
   franchiseHubScreen.classList.toggle("franchisePlayerCareerMode", Boolean(activeFranchise.playerCareerMode));
   const careerMode = Boolean(activeFranchise.playerCareerMode);
+  ensureFranchiseFanbase(activeFranchise);
+  selectedFranchiseGameplayMode = activeFranchise.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb";
+  if (franchiseGameplayModeSelect) franchiseGameplayModeSelect.value = selectedFranchiseGameplayMode;
+  if (franchiseTeamGameplayModeSelect) franchiseTeamGameplayModeSelect.value = selectedFranchiseGameplayMode;
+  if (franchiseGameplayModeDescription) franchiseGameplayModeDescription.textContent = selectedFranchiseGameplayMode === "full-team"
+    ? "Full Team: press Q or use the on-screen button to switch between your QB, two receivers, and two cornerbacks."
+    : "WR vs CB: keep the current matchup-style controls and choose a player on offense and defense.";
+  if (franchiseFanbaseValue) franchiseFanbaseValue.textContent = `${ensureFranchiseFanbase(activeFranchise)} / 99`;
+  if (franchiseFanbaseFill) franchiseFanbaseFill.style.width = `${ensureFranchiseFanbase(activeFranchise)}%`;
+  updateFranchiseGameplayModeUi(selectedFranchiseGameplayMode);
   const hubEyebrow = franchiseHubScreen.querySelector(".franchiseHero .franchiseEyebrow");
   const hubHeading = franchiseHubScreen.querySelector(".franchiseHero h2");
   const hubDescription = franchiseHubScreen.querySelector(".franchiseHero p");
@@ -11790,6 +11910,11 @@ function launchPendingFranchiseGameRoom() {
     aiReceiverBEnabled: true,
     aiCornerbackBEnabled: true,
     franchiseMode: true,
+    franchiseControlMode: activeFranchise.playerCareerMode ? "wr-vs-cb" : (activeFranchise.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb"),
+    franchiseHomeGame: Boolean(match.isHome),
+    franchiseFanbase: ensureFranchiseFanbase(activeFranchise),
+    franchiseOpponentFanbase: 86,
+    franchiseEvent: match.competition === "playoff" ? (match.roundId === "championship" ? "superbowl" : "playoff") : (match.holidayType || ""),
     franchiseOffensePlayerName: validOffensePlayer?.name || "",
     franchiseOffensePlayerRole: validOffensePlayer?.position.toLowerCase() || "none",
     franchiseOffensePlayerId: validOffensePlayer?.id || "",
@@ -12278,6 +12403,25 @@ document.getElementById("franchiseCreateCustomTeamButton").addEventListener("cli
 document.getElementById("franchiseCustomTeamCancelButton").addEventListener("click", () => {
   document.getElementById("franchiseCustomTeamEditor").hidden = true;
 });
+if (franchiseTeamGameplayModeSelect) {
+  franchiseTeamGameplayModeSelect.addEventListener("change", () => {
+    selectedFranchiseGameplayMode = franchiseTeamGameplayModeSelect.value === "full-team" ? "full-team" : "wr-vs-cb";
+  });
+}
+if (franchiseGameplayModeSelect) {
+  franchiseGameplayModeSelect.addEventListener("change", () => {
+    if (!activeFranchise || activeFranchise.playerCareerMode) return;
+    selectedFranchiseGameplayMode = franchiseGameplayModeSelect.value === "full-team" ? "full-team" : "wr-vs-cb";
+    activeFranchise.gameplayMode = selectedFranchiseGameplayMode;
+    if (franchiseTeamGameplayModeSelect) franchiseTeamGameplayModeSelect.value = selectedFranchiseGameplayMode;
+    if (franchiseGameplayModeDescription) franchiseGameplayModeDescription.textContent = selectedFranchiseGameplayMode === "full-team"
+      ? "Full Team: press Q or use the on-screen button to switch between your QB, two receivers, and two cornerbacks."
+      : "WR vs CB: keep the current matchup-style controls and choose a player on offense and defense.";
+    updateFranchiseGameplayModeUi(selectedFranchiseGameplayMode);
+    saveFranchiseSave(activeFranchise);
+  });
+}
+
 ["franchiseCustomTeamCity", "franchiseCustomTeamName", "franchiseCustomTeamMark", "franchiseCustomTeamPrimary", "franchiseCustomTeamSecondary", "franchiseCustomTeamTertiary", "franchiseCustomTeamJerseyStyle"].forEach(id => {
   document.getElementById(id).addEventListener("input", refreshFranchiseCustomTeamPreview);
   document.getElementById(id).addEventListener("change", refreshFranchiseCustomTeamPreview);
@@ -12330,8 +12474,10 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 10,
+    version: 16,
     teamId: selectedFranchiseTeam.id,
+    gameplayMode: selectedFranchiseGameplayMode,
+    fanbase: 65,
     customTeamOverrides: cloneFranchiseData(pendingFranchiseCustomTeams),
     season: 1,
     wins: 0,
@@ -13494,7 +13640,9 @@ function updateStartPrompt() {
 }
 
 function updateMyRoleFromPlayers() {
-  const me = players.find(p => p.id === socket.id);
+  const me = (franchiseFullTeamMode && franchiseControlledPlayerId
+    ? players.find(p => p.id === franchiseControlledPlayerId)
+    : null) || players.find(p => p.id === socket.id);
 
   if (!me) {
     // The Career avatar is intentionally hidden on the side of the ball the
@@ -14378,6 +14526,49 @@ socket.on("pregameIntroductionsEnd", () => {
   endClientIntroductions();
 });
 
+function updateFranchiseGameHud(crowd) {
+  if (!franchiseGameHud) return;
+  const showHud = Boolean(crowd) || franchiseFullTeamMode;
+  franchiseGameHud.hidden = !showHud;
+  if (franchiseCrowdLabel && crowd) franchiseCrowdLabel.textContent = crowd.label || "STEADY";
+  if (franchiseCrowdHeading && crowd) franchiseCrowdHeading.textContent = crowd.homeTeam === "A" ? "HOME CROWD" : "OPPONENT CROWD";
+  if (franchiseCrowdFill && crowd) franchiseCrowdFill.style.width = `${Math.max(0, Math.min(100, Number(crowd.energy) || 0))}%`;
+  if (franchiseCrowdMessage && crowd) {
+    franchiseCrowdMessage.textContent = crowd.disruption
+      ? "THE CROWD IS DEAFENING — ROAD AUDIBLES AND ROUTE PREVIEWS ARE LIMITED."
+      : crowd.awayOffense
+        ? "The road offense is dealing with the home crowd."
+        : crowd.homeTeam === "A"
+          ? "The home crowd is behind your offense."
+          : "The home crowd is behind the opposing offense.";
+  }
+  if (franchiseFullTeamControls) franchiseFullTeamControls.hidden = !franchiseFullTeamMode;
+  const selected = franchiseControlOptions.find(option => option.id === franchiseControlledPlayerId);
+  if (franchiseControlledPlayerName) franchiseControlledPlayerName.textContent = selected
+    ? `${String(selected.role || "PLAYER").toUpperCase()} • ${selected.name}`
+    : "SELECTING PLAYER";
+  if (franchiseSwitchPlayerButton) franchiseSwitchPlayerButton.disabled = franchiseControlOptions.length < 2 || playEnded || gameOver || interceptionReturnActive;
+  if (stadiumShell) {
+    stadiumShell.classList.remove("crowd-hot", "crowd-building");
+    if (crowd?.energy >= 85) stadiumShell.classList.add("crowd-hot");
+    else if (crowd?.energy >= 65) stadiumShell.classList.add("crowd-building");
+  }
+}
+
+if (franchiseSwitchPlayerButton) {
+  franchiseSwitchPlayerButton.addEventListener("click", () => {
+    if (franchiseFullTeamMode && roomCode && !playEnded && !gameOver) socket.emit("franchiseSwitchPlayer");
+  });
+}
+
+socket.on("franchiseControlChanged", data => {
+  if (data?.success === false) {
+    gameStatus.textContent = data.message || "No other player is available.";
+    return;
+  }
+  if (data?.name) gameStatus.textContent = `NOW CONTROLLING ${String(data.role || "PLAYER").toUpperCase()} • ${data.name}`;
+});
+
 socket.on("roomUpdate", data => {
   const incomingPlayers = data.players || [];
 
@@ -14410,6 +14601,10 @@ socket.on("roomUpdate", data => {
   });
 
   routePreview = data.routePreview || null;
+  franchiseFullTeamMode = Boolean(data.franchiseFullTeamMode);
+  franchiseControlledPlayerId = data.franchiseControlledPlayerId || null;
+  franchiseControlOptions = Array.isArray(data.franchiseControlOptions) ? data.franchiseControlOptions : [];
+  updateFranchiseGameHud(data.crowd || null);
 
   const returnIsActive = Boolean(data.interceptionReturn);
   const justIntercepted = returnIsActive && !interceptionReturnActive;
@@ -14486,6 +14681,7 @@ socket.on("roomUpdate", data => {
   if (data.gameOver) {
     gameOver = true;
   }
+  updateFranchiseGameHud(data.crowd || null);
 
   if (data.fieldGoalDecisionPending) {
     lobby.style.display = "none";
@@ -15214,21 +15410,24 @@ function handleReceiverTap(number) {
     ballCarrier
   ) return;
 
+  const selectedPlayer = getMyPlayer();
   const aiReceiver = players.find(p =>
     p.isAI &&
     p.role === "wr" &&
-    p.team === possessionTeam
+    p.team === possessionTeam &&
+    p.id !== selectedPlayer?.id
   );
 
   let target = "self";
 
   if (number === 2 && aiReceiver) {
-    target = "ai";
+    target = aiReceiver.aiSlot === 2 ? "ai2" : "ai";
   } else if (!aiReceiver) {
     const receivers = getReceivers();
 
+    const controlledId = getMyPlayer()?.id || socket.id;
     const myIndex = receivers.findIndex(
-      p => p.id === socket.id
+      p => p.id === controlledId
     );
 
     if (myIndex !== number - 1) return;
@@ -15310,6 +15509,12 @@ document.addEventListener("keydown", event => {
     targetTag === "select" ||
     targetTag === "button" ||
     event.target?.isContentEditable;
+
+  if (key === "q" && franchiseFullTeamMode && !typingInField && roomCode && !event.repeat && !playEnded && !gameOver && franchiseControlOptions.length > 1) {
+    event.preventDefault();
+    socket.emit("franchiseSwitchPlayer");
+    return;
+  }
 
   if (key === "shift" && !event.repeat) {
     // Wait until Shift is released so Shift+1 / Shift+2 can select a
@@ -15405,6 +15610,10 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function getMyPlayer() {
+  if (franchiseFullTeamMode && franchiseControlledPlayerId) {
+    const controlled = players.find(p => p.id === franchiseControlledPlayerId);
+    if (controlled) return controlled;
+  }
   return players.find(p => p.id === socket.id);
 }
 
