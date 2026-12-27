@@ -51,6 +51,53 @@ button:disabled {
   width: min(1000px, 97vw);
   margin: 18px auto 30px;
 }
+
+/* Small cross-promotion link shown only on the main game-selection screen. */
+.crossGameLink {
+  position: fixed;
+  top: 14px;
+  right: 18px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid rgba(245, 205, 92, .72);
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(27, 43, 59, .97), rgba(10, 20, 31, .97));
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, .3);
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.crossGameLink:hover {
+  transform: translateY(-2px);
+  border-color: #f5cd5c;
+  background: linear-gradient(135deg, #29465e, #13283b);
+}
+.crossGameLink:focus-visible {
+  outline: 3px solid #f5cd5c;
+  outline-offset: 3px;
+}
+.crossGameLinkLabel {
+  color: #b7c6d4;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+}
+.crossGameLink strong {
+  color: #f5cd5c;
+  font-size: 12px;
+  font-weight: 1000;
+  letter-spacing: .7px;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .crossGameLink { top: 9px; right: 9px; padding: 6px 8px; }
+  .crossGameLinkLabel { font-size: 7px; letter-spacing: 1px; }
+  .crossGameLink strong { font-size: 10px; }
+}
 .modeSelectHero { margin: 18px auto 20px; }
 .modeSelectEyebrow {
   color: #f2d06b;
@@ -3041,6 +3088,17 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 <h1>GRIDIRON</h1>
 
 <div id="modeSelectScreen">
+  <a
+    class="crossGameLink"
+    href="https://slap-showdown.onrender.com/"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Open Slap Showdown in a new tab"
+  >
+    <span class="crossGameLinkLabel">PLAY ANOTHER GAME</span>
+    <strong>SLAP SHOWDOWN ↗</strong>
+  </a>
+
   <div class="modeSelectHero">
     <div class="modeSelectEyebrow">GRIDIRON</div>
     <h2>CHOOSE YOUR GAME</h2>
