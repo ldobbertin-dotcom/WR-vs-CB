@@ -1256,6 +1256,8 @@ function roomInfo(room, viewer = null) {
     careerOpponentName: room.careerOpponentName || null,
     franchiseFullTeamMode: Boolean(room.franchiseFullTeamMode),
     franchiseCoverageScheme: normalizeFullTeamCoverageScheme(room.franchiseCoverageScheme || "cover2"),
+    franchiseCoverageVisuals: room.franchiseFullTeamMode ? getFranchiseCoverageVisuals(room) : [],
+    franchiseRoutePackageIndex: room.franchiseFullTeamMode ? (Number(room.franchiseRoutePackageIndex) || 0) : 0,
     franchiseControlledPlayerId: viewer && room.franchiseFullTeamMode ? (room.franchiseControlledPlayerId || null) : null,
     franchiseControlOptions: controlOptions,
     crowd,
@@ -1385,9 +1387,71 @@ function setAIRoute(receiver, route) {
   receiver.vy = 0;
 }
 
+const FULL_TEAM_ROUTE_PACKAGES = [
+  { id: "balanced", wr: ["SLANT", "QUICK OUT", "DEEP GO"], te: "SHORT COMEBACK", teRelease: true },
+  { id: "quick", wr: ["SHORT COMEBACK", "CROSSING ROUTE", "SLANT"], te: "QUICK OUT", teRelease: false },
+  { id: "vertical", wr: ["DEEP GO", "POST", "CORNER"], te: "DEEP SLANT", teRelease: true },
+  { id: "crossing", wr: ["CROSSING ROUTE", "CROSSING ROUTE", "SHORT COMEBACK"], te: "POST", teRelease: false },
+  { id: "flood", wr: ["CORNER", "DEEP SLANT", "DEEP GO"], te: "QUICK OUT", teRelease: true }
+];
+
+function chooseFullTeamPackageRoute(receiver, routeName) {
+  const matches = AI_ROUTES.filter(route => String(route.name || "").toUpperCase() === String(routeName || "").toUpperCase());
+  if (!matches.length) return chooseAIRoute();
+  if (matches.length === 1) return matches[0];
+  const wantedSign = Number(receiver?.y) < 250 ? 1 : -1;
+  return matches.find(route => {
+    const last = route.points?.[route.points.length - 1];
+    return last && Math.sign(Number(last[1]) || 0) === wantedSign;
+  }) || matches[0];
+}
+
+function clearAIRoute(receiver, blockRole = "pass-protect") {
+  if (!receiver) return;
+  receiver.route = null;
+  receiver.routeStep = 0;
+  receiver.routeStartX = receiver.x;
+  receiver.routeStartY = receiver.y;
+  receiver.routeFinished = true;
+  receiver.routePauseUntil = 0;
+  receiver.aiProtectionRole = blockRole;
+  receiver.vx = 0;
+  receiver.vy = 0;
+}
+
 function assignNextAIRoute(room) {
   const receivers = getAIReceivers(room);
   if (!receivers.length) return;
+
+  if (room.franchiseFullTeamMode) {
+    const packageIndex = Math.max(0, Math.min(FULL_TEAM_ROUTE_PACKAGES.length - 1,
+      Math.floor(Number(room.franchiseRoutePackageIndex) || 0)));
+    const routePackage = FULL_TEAM_ROUTE_PACKAGES[packageIndex];
+    for (const receiver of receivers) {
+      if (receiver.position === "RB") {
+        // The back stays in protection. He is a check-down only after the
+        // quarterback actually targets him, never a default route runner.
+        clearAIRoute(receiver, "pass-protect");
+        continue;
+      }
+      if (receiver.position === "TE") {
+        // Some route packages release the tight end; others keep him attached
+        // to the edge of the offensive line as an extra blocker.
+        if (!routePackage.teRelease) {
+          clearAIRoute(receiver, "edge-block");
+          continue;
+        }
+        setAIRoute(receiver, chooseFullTeamPackageRoute(receiver, routePackage.te));
+        continue;
+      }
+      const slotIndex = Math.max(0, Number(receiver.aiSlot || 1) - 1);
+      const selectedRoute = routePackage.wr[slotIndex] || routePackage.wr[0];
+      setAIRoute(receiver, chooseFullTeamPackageRoute(receiver, selectedRoute));
+    }
+    room.pendingAIRoutes = {};
+    room.pendingAIRoute = null;
+    return;
+  }
 
   const pendingRoutes = room.pendingAIRoutes && typeof room.pendingAIRoutes === "object"
     ? room.pendingAIRoutes
@@ -1428,16 +1492,16 @@ function resetPositions(room) {
       // Five-man front aligned to the four defensive rush lanes. The center
       // sets a little deeper between the guards so he can help either side.
       player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 8));
-      player.y = [105, 205, 250, 295, 395][index] ?? 250;
+      player.y = [105, 190, 250, 310, 395][index] ?? 250;
     } else if (role === "wr") {
       const index = receivers.findIndex(p => p.id === player.id);
       player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 35));
       if (player.position === "RB") {
-        player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 20));
-        player.y = 250;
+        player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 30));
+        player.y = 270;
       } else if (player.position === "TE") {
-        player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 5));
-        player.y = 315;
+        player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 8));
+        player.y = 445;
       } else if (player.position === "WR" && player.aiSlot === 1) player.y = 90;
       else if (player.position === "WR" && player.aiSlot === 2) player.y = 410;
       else if (player.position === "WR" && player.aiSlot === 3) player.y = 175;
@@ -1471,7 +1535,7 @@ function resetPositions(room) {
     player.calling = false;
     player.lastCall = 0;
 
-    if (player.aiType === "receiver") {
+    if (["receiver", "tightEnd"].includes(player.aiType) && player.route) {
       player.routeStep = 0;
       player.routeStartX = player.x;
       player.routeStartY = player.y;
@@ -1611,45 +1675,45 @@ function assignFullTeamCoverage(room) {
   const man = (defender, receiver) => {
     if (defender && receiver) assignments[defender.id] = { type: "man", targetId: receiver.id };
   };
-  const zone = (defender, depth, lane, widthX = 78, widthY = 76, label = "zone") => {
+  const zone = (defender, depth, lane, widthX = 190, widthY = 92, label = "zone") => {
     if (defender) assignments[defender.id] = {
       type: "zone", depth, lane, widthX, widthY, label
     };
   };
   const hookZones = () => {
-    zone(linebackers[0], 42, 175, 82, 72, "left hook");
-    zone(linebackers[1], 42, 250, 84, 76, "middle hook");
-    zone(linebackers[2], 42, 325, 82, 72, "right hook");
+    zone(linebackers[0], 82, 150, 175, 92, "left hook");
+    zone(linebackers[1], 88, 250, 190, 100, "middle hook");
+    zone(linebackers[2], 82, 350, 175, 92, "right hook");
   };
 
   if (scheme === "cover0") {
-    // Zero-deep pressure: five underneath defenders take the five eligible
-    // receivers, while both safeties double the outside matchups.
+    // Five underneath defenders match every eligible receiver; the safeties
+    // provide bracket help over the outside matchups.
     man(corners[0], wr1); man(corners[1], wr2);
     man(linebackers[0], rb); man(linebackers[1], te); man(linebackers[2], wr3);
     man(safeties[0], wr1); man(safeties[1], wr2);
   } else if (scheme === "cover1") {
     man(corners[0], wr1); man(corners[1], wr2);
     man(linebackers[0], rb); man(linebackers[1], te); man(linebackers[2], wr3);
-    zone(safeties[0], 145, 250, 120, 170, "deep middle");
-    zone(safeties[1], 48, 250, 82, 82, "robber");
+    zone(safeties[0], 205, 250, 260, 185, "deep middle");
+    zone(safeties[1], 92, 250, 180, 105, "robber");
   } else if (scheme === "cover2") {
-    zone(corners[0], 30, 105, 92, 96, "left flat");
-    zone(corners[1], 30, 395, 92, 96, "right flat");
-    zone(safeties[0], 126, 165, 128, 150, "left deep half");
-    zone(safeties[1], 126, 335, 128, 150, "right deep half");
+    zone(corners[0], 62, 105, 175, 78, "left flat");
+    zone(corners[1], 62, 395, 175, 78, "right flat");
+    zone(safeties[0], 205, 125, 255, 132, "left deep half");
+    zone(safeties[1], 205, 375, 255, 132, "right deep half");
     hookZones();
   } else if (scheme === "cover3") {
-    zone(corners[0], 120, 88, 145, 130, "left deep third");
-    zone(corners[1], 120, 412, 145, 130, "right deep third");
-    zone(safeties[0], 150, 250, 140, 165, "middle deep third");
-    zone(safeties[1], 48, 385, 92, 110, "curl flat");
+    zone(corners[0], 220, 72, 260, 102, "left deep third");
+    zone(corners[1], 220, 428, 260, 102, "right deep third");
+    zone(safeties[0], 230, 250, 275, 118, "middle deep third");
+    zone(safeties[1], 105, 390, 190, 96, "curl flat");
     hookZones();
   } else { // cover4 / quarters
-    zone(corners[0], 132, 105, 112, 112, "left outside quarter");
-    zone(corners[1], 132, 395, 112, 112, "right outside quarter");
-    zone(safeties[0], 142, 205, 112, 118, "left inside quarter");
-    zone(safeties[1], 142, 295, 112, 118, "right inside quarter");
+    zone(corners[0], 215, 70, 245, 75, "left outside quarter");
+    zone(corners[1], 215, 430, 245, 75, "right outside quarter");
+    zone(safeties[0], 225, 190, 255, 78, "left inside quarter");
+    zone(safeties[1], 225, 310, 255, 78, "right inside quarter");
     hookZones();
   }
 
@@ -1657,11 +1721,48 @@ function assignFullTeamCoverage(room) {
   room.aiFullTeamCoverageScheme = scheme;
 }
 
+function getFranchiseCoverageVisuals(room) {
+  if (!room?.franchiseFullTeamMode) return [];
+  const direction = getDirection(room.possessionTeam, room);
+  const assignments = room.aiFullTeamCoverageAssignments || {};
+  return getAIDefenders(room, otherTeam(room.possessionTeam)).flatMap(defender => {
+    const assignment = assignments[defender.id];
+    if (!assignment) return [];
+    if (assignment.type === "man") {
+      return [{ type: "man", defenderId: defender.id, targetId: assignment.targetId }];
+    }
+    const near = Number(room.lineOfScrimmage || FIELD_START) + direction * 18;
+    const far = Number(room.lineOfScrimmage || FIELD_START) + direction * (
+      (Number(assignment.depth) || 120) + Math.max(62, (Number(assignment.widthX) || 150) * 0.46)
+    );
+    return [{
+      type: "zone",
+      defenderId: defender.id,
+      x1: Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, Math.min(near, far))),
+      x2: Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, Math.max(near, far))),
+      y1: Math.max(12, (Number(assignment.lane) || 250) - (Number(assignment.widthY) || 90)),
+      y2: Math.min(488, (Number(assignment.lane) || 250) + (Number(assignment.widthY) || 90))
+    }];
+  });
+}
+
+function getFullTeamBlockingPlayers(room) {
+  const offense = Object.values(room.aiPlayers || {}).filter(player => player.team === room.possessionTeam);
+  const blockers = offense.filter(player => player.aiType === "offensiveLine");
+  const runningBack = offense.find(player => player.position === "RB");
+  const tightEnd = offense.find(player => player.position === "TE");
+  if (runningBack) blockers.push(runningBack);
+  if (tightEnd && !tightEnd.route) blockers.push(tightEnd);
+  return blockers;
+}
+
 function assignFullTeamMatchups(room) {
   if (!room?.franchiseFullTeamMode) return;
-  const blockers = Object.values(room.aiPlayers || {})
-    .filter(player => player.team === room.possessionTeam && player.aiType === "offensiveLine")
-    .sort((a, b) => Number(a.aiSlot || 0) - Number(b.aiSlot || 0));
+  const blockers = getFullTeamBlockingPlayers(room)
+    .sort((a, b) => {
+      const rank = player => player.aiType === "offensiveLine" ? Number(player.aiSlot || 0) : player.position === "TE" ? 6 : 7;
+      return rank(a) - rank(b);
+    });
   const rushers = getAIDefenders(room, otherTeam(room.possessionTeam))
     .filter(player => player.aiType === "defensiveLine")
     .sort((a, b) => Number(a.y || 250) - Number(b.y || 250));
@@ -1673,7 +1774,9 @@ function assignFullTeamMatchups(room) {
     // Balance the five blockers across four rush lanes. Lateral alignment is
     // the main factor; the small load penalty prevents every lineman choosing
     // the same interior rusher.
-    const targetLane = [105, 205, 250, 295, 395][index] ?? Number(blocker.y || 250);
+    const targetLane = blocker.aiType === "offensiveLine"
+      ? ([105, 190, 250, 310, 395][Math.max(0, Number(blocker.aiSlot || 1) - 1)] ?? Number(blocker.y || 250))
+      : Number(blocker.y || 250);
     const rusher = [...rushers].sort((a, b) => {
       const scoreA = Math.abs(Number(a.y || 250) - targetLane) + (assignmentCounts.get(a.id) || 0) * 28;
       const scoreB = Math.abs(Number(b.y || 250) - targetLane) + (assignmentCounts.get(b.id) || 0) * 28;
@@ -1699,8 +1802,8 @@ function isRusherBlocked(room, rusher, now = Date.now()) {
 
 function updateFullTeamBlocking(room, now, direction) {
   if (!room?.franchiseFullTeamMode || room.ballInFlight || room.interceptionReturn) return;
-  const blockers = Object.values(room.aiPlayers || {}).filter(player =>
-    player.team === room.possessionTeam && player.aiType === "offensiveLine"
+  const blockers = getFullTeamBlockingPlayers(room).filter(player =>
+    player.id !== room.franchiseControlledPlayerId
   );
   const defenders = getAIDefenders(room, otherTeam(room.possessionTeam));
   const carrier = room.hasCaughtBall ? getPlayer(room, room.ballCarrier) : null;
@@ -4046,7 +4149,7 @@ function updateAI(room) {
           for (const receiver of coverageReceivers) {
             const dx = Math.abs(receiver.x - zoneX);
             const dy = Math.abs(receiver.y - zoneY);
-            if (dx <= widthX && dy <= widthY) {
+            if (dx <= widthX + 34 && dy <= widthY + 22) {
               const gap = Math.hypot(dx, dy);
               if (gap < threatGap) { threatGap = gap; zoneThreat = receiver; }
             }
@@ -4231,10 +4334,10 @@ function createAIPlayers(room) {
         team, "WR", index + 1, name, "receiver",
         Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35), [90, 410, 175][index]
       ));
-      makePlayer(team, "RB", 4, `Running Back ${team}`, "runningBack", room.lineOfScrimmage - 20, 250);
-      makePlayer(team, "TE", 5, `Tight End ${team}`, "tightEnd", room.lineOfScrimmage - 5, 315);
+      makePlayer(team, "RB", 4, `Running Back ${team}`, "runningBack", room.lineOfScrimmage - 30, 270);
+      makePlayer(team, "TE", 5, `Tight End ${team}`, "tightEnd", room.lineOfScrimmage - 8, 445);
       for (let i = 1; i <= 5; i++) {
-        makePlayer(team, "OL", i, `Offensive Line ${i} ${team}`, "offensiveLine", room.lineOfScrimmage - 4, [125, 188, 250, 312, 375][i - 1]);
+        makePlayer(team, "OL", i, `Offensive Line ${i} ${team}`, "offensiveLine", room.lineOfScrimmage - 8, [105, 190, 250, 310, 395][i - 1]);
       }
 
       // 11-man defense: 2 CB, 2 safeties, 3 linebackers, 4 defensive linemen.
@@ -4478,6 +4581,7 @@ function startNewRoomGame(room) {
   resetDriveAt(room, getOwnEnd(room.possessionTeam, room));
   syncRoles(room);
   resetPositions(room);
+  if (room.franchiseFullTeamMode) assignFullTeamCoverage(room);
 }
 
 io.on("connection", socket => {
@@ -4610,6 +4714,7 @@ io.on("connection", socket => {
       franchiseMode,
       franchiseFullTeamMode: Boolean(franchiseMode && settings.franchiseControlMode === "full-team"),
       franchiseCoverageScheme: normalizeFullTeamCoverageScheme(settings.franchiseCoverageScheme || "cover2"),
+      franchiseRoutePackageIndex: 0,
       franchiseUserSocketId: franchiseMode ? socket.id : null,
       franchiseControlledPlayerId: null,
       franchiseHomeTeam: settings.franchiseHomeGame === false ? "B" : "A",
@@ -5318,11 +5423,7 @@ io.on("connection", socket => {
     }
     room.franchiseCoverageScheme = scheme;
     assignFullTeamCoverage(room);
-    socket.emit("franchiseCoverageChanged", {
-      success: true, scheme,
-      label: FULL_TEAM_COVERAGE_LABELS[scheme],
-      message: `DEFENSE: ${FULL_TEAM_COVERAGE_LABELS[scheme]}`
-    });
+    socket.emit("franchiseCoverageChanged", { success: true, scheme });
     updateRoom(room);
   });
 
@@ -5339,11 +5440,18 @@ io.on("connection", socket => {
     const scheme = FULL_TEAM_COVERAGE_SCHEMES[(currentIndex + 1) % FULL_TEAM_COVERAGE_SCHEMES.length];
     room.franchiseCoverageScheme = scheme;
     assignFullTeamCoverage(room);
-    socket.emit("franchiseCoverageChanged", {
-      success: true, scheme,
-      label: FULL_TEAM_COVERAGE_LABELS[scheme],
-      message: `SHIFT: ${FULL_TEAM_COVERAGE_LABELS[scheme]}`
-    });
+    socket.emit("franchiseCoverageChanged", { success: true, scheme });
+    updateRoom(room);
+  });
+
+  socket.on("franchiseCycleRoutePackage", () => {
+    const room = getRoom(socket.data.roomCode);
+    if (!room || !room.franchiseMode || !room.franchiseFullTeamMode || !room.players[socket.id]) return;
+    if (room.possessionTeam !== "A" || room.playStarted || room.countdownStarted || room.playEnded || room.gameOver || room.interceptionReturn) return;
+    const current = Math.max(0, Math.floor(Number(room.franchiseRoutePackageIndex) || 0));
+    room.franchiseRoutePackageIndex = (current + 1) % FULL_TEAM_ROUTE_PACKAGES.length;
+    assignNextAIRoute(room);
+    socket.emit("franchiseRoutePackageChanged", { success: true, index: room.franchiseRoutePackageIndex });
     updateRoom(room);
   });
 
