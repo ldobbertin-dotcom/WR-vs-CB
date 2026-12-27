@@ -3671,6 +3671,21 @@ function createAIPlayers(room) {
   }
 }
 
+function getIntroductionOverall(room, player) {
+  const ratings = room.franchisePlayerRatings?.[player.name] ||
+    room.franchisePlayerRatings?.[cleanChatName(player.name)] ||
+    player.franchiseRatings || {};
+  const keysByPosition = {
+    QB: ["throwPower", "accuracy", "awareness"],
+    WR: ["speed", "catching", "routeRunning", "release"],
+    CB: ["speed", "coverage", "reaction", "ballSkills"]
+  };
+  const keys = keysByPosition[player.position] || [];
+  const values = keys.map(key => Number(ratings[key])).filter(Number.isFinite);
+  if (!values.length) return 80;
+  return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
+}
+
 function buildIntroductionRoster(room) {
   const roster = [];
   if (room.franchiseMode) {
@@ -3703,19 +3718,24 @@ function buildIntroductionRoster(room) {
         name: getPlayerStatName(room, player.id),
         team: player.team || "A",
         position: String(room.careerMode && player.isCareerPlayer ? room.careerPlayerPosition : (player.offensiveRole || "player")).toUpperCase(),
+        jerseyNumber: player.jerseyNumber,
         appearance: player.appearance || defaultAppearance()
       });
     }
   }
+
   for (const player of Object.values(room.aiPlayers || {})) {
     roster.push({
       id: player.id,
       name: getPlayerStatName(room, player.id),
       team: player.team || "A",
       position: player.aiType === "receiver" ? "WR" : "CB",
-      appearance: player.appearance || defaultAppearance()
+      jerseyNumber: player.jerseyNumber,
+      appearance: player.appearance || defaultAppearance(),
+      franchiseRatings: player.franchiseRatings || null
     });
   }
+
   if (room.franchiseMode) {
     for (const team of ["A", "B"]) {
       const hasTeamQB = Object.values(room.players).some(
@@ -3727,23 +3747,61 @@ function buildIntroductionRoster(room) {
           name: room.franchiseRosterNames?.[team]?.qb || "AI Quarterback",
           team,
           position: "QB",
-          appearance: defaultAppearance()
+          appearance: defaultAppearance(),
+          franchiseRatings: room.franchisePlayerRatings?.[room.franchiseRosterNames?.[team]?.qb] || null
         });
       }
     }
-  } else if (!hasHumanQB(room)) {
-    roster.push({
-      id: "AUTO_QB",
-      name: "AI Quarterback",
-      team: room.possessionTeam,
-      position: "QB",
-      appearance: defaultAppearance()
+
+    // Present each team's starting lineup in a clear order: quarterback,
+    // receivers, then corners. Mark the top offensive and defensive player
+    // based on their current ratings so franchise stars are called out by name.
+    for (const player of roster) {
+      player.overall = getIntroductionOverall(room, player);
+    }
+
+    const positionOrder = { QB: 0, WR: 1, CB: 2 };
+    roster.sort((a, b) => {
+      const teamDifference = (a.team === "A" ? 0 : 1) - (b.team === "A" ? 0 : 1);
+      if (teamDifference) return teamDifference;
+      const positionDifference = (positionOrder[a.position] ?? 9) - (positionOrder[b.position] ?? 9);
+      if (positionDifference) return positionDifference;
+      return String(a.name).localeCompare(String(b.name));
+    });
+
+    for (const team of ["A", "B"]) {
+      const teamPlayers = roster.filter(player => player.team === team);
+      const offensiveStar = teamPlayers
+        .filter(player => player.position === "QB" || player.position === "WR")
+        .sort((a, b) => b.overall - a.overall)[0];
+      const defensiveStar = teamPlayers
+        .filter(player => player.position === "CB")
+        .sort((a, b) => b.overall - a.overall)[0];
+      if (offensiveStar) offensiveStar.starLabel = "OFFENSIVE STAR";
+      if (defensiveStar) defensiveStar.starLabel = "DEFENSIVE STAR";
+    }
+  }
+
+  if (!room.franchiseMode) {
+    if (!hasHumanQB(room)) {
+      roster.push({
+        id: "AUTO_QB",
+        name: "AI Quarterback",
+        team: room.possessionTeam,
+        position: "QB",
+        appearance: defaultAppearance()
+      });
+    }
+    roster.sort((a, b) => {
+      const teamDifference = (a.team === "A" ? 0 : 1) - (b.team === "A" ? 0 : 1);
+      if (teamDifference) return teamDifference;
+      const positionOrder = { QB: 0, WR: 1, CB: 2 };
+      return (positionOrder[a.position] ?? 9) - (positionOrder[b.position] ?? 9);
     });
   }
-  roster.sort((a, b) => String(a.team).localeCompare(String(b.team)));
+
   return roster;
 }
-
 function finishPregameIntroductions(room) {
   if (!room || !room.introActive) return;
   clearTimeout(room.introTimer);
