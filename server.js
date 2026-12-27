@@ -662,15 +662,16 @@ function getFranchiseControlOptions(room) {
   }
 
   if (room.possessionTeam === "A") {
-    if (!room.hasCaughtBall) {
-      const quarterback = getQB(room);
-      if (quarterback?.team === "A") add(quarterback, "qb");
-    }
+    const quarterback = getQB(room);
+    if (quarterback?.team === "A") add(quarterback, "qb");
     for (const receiver of getReceivers(room)) {
-      if (receiver.team === "A") add(receiver, "wr");
+      if (receiver.team === "A") add(receiver, receiver.position || "WR");
+    }
+    for (const blocker of Object.values(room.aiPlayers || {}).filter(player => player.team === "A" && player.aiType === "offensiveLine")) {
+      add(blocker, "OL");
     }
   } else {
-    for (const cornerback of getAICornerbacks(room, "A")) add(cornerback, "cb");
+    for (const defender of getAIDefenders(room, "A")) add(defender, defender.position || "DEF");
   }
   return options;
 }
@@ -876,15 +877,26 @@ function getEffectiveRole(room, player) {
   // an AI cornerback who makes an interception temporarily becomes the
   // returner, but must become a cornerback again on later defensive plays.
   if (player.isAI) {
-    if (player.aiType === "receiver") {
+    if (["receiver", "runningBack", "tightEnd"].includes(player.aiType)) {
       return player.team === room.possessionTeam ? "wr" : "cb";
     }
 
-    if (player.aiType === "cornerback") {
+    if (player.aiType === "offensiveLine") {
+      return player.team === room.possessionTeam ? "blocker" : "inactive";
+    }
+
+    if (["cornerback", "safety", "linebacker", "defensiveLine"].includes(player.aiType)) {
       return player.team === room.possessionTeam ? "wr" : "cb";
     }
 
     return player.role;
+  }
+
+  // The franchise Full Team quarterback is the server-managed AUTO_QB object.
+  // It must remain a real QB when the user switches to another offensive player,
+  // and it must become controllable/throwable when the user switches back to it.
+  if (player.isAutomatic || player.id === room.autoQB?.id || /^AUTO_QB(?:_[AB])?$/.test(String(player.id || ""))) {
+    return player.team === room.possessionTeam ? "qb" : "inactive";
   }
 
   if (player.offensiveRole === "alltimeqb") {
@@ -955,6 +967,10 @@ function syncRoles(room) {
   for (const player of allPlayers) {
     player.role = getEffectiveRole(room, player);
   }
+  if (room.autoQB) {
+    room.autoQB.role = getEffectiveRole(room, room.autoQB);
+    room.autoQB.position = "QB";
+  }
 }
 
 function getOffensivePlayers(room) {
@@ -965,15 +981,26 @@ function getOffensivePlayers(room) {
 }
 
 function getAIReceivers(room, team = room.possessionTeam) {
+  const skillTypes = new Set(["receiver", "runningBack", "tightEnd"]);
   return Object.values(room.aiPlayers || {})
-    .filter(player => player.aiType === "receiver" && player.team === team)
-    .sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
+    .filter(player => skillTypes.has(player.aiType) && player.team === team)
+    .sort((a, b) => (a.joinOrder || a.aiSlot || 1) - (b.joinOrder || b.aiSlot || 1));
 }
 
 function getAICornerbacks(room, team = otherTeam(room.possessionTeam)) {
   return Object.values(room.aiPlayers || {})
     .filter(player => player.aiType === "cornerback" && player.team === team)
     .sort((a, b) => (a.aiSlot || 1) - (b.aiSlot || 1));
+}
+
+function getAIDefenders(room, team = otherTeam(room.possessionTeam)) {
+  const types = new Set(["cornerback", "safety", "linebacker", "defensiveLine"]);
+  return Object.values(room.aiPlayers || {})
+    .filter(player => types.has(player.aiType) && player.team === team)
+    .sort((a, b) => {
+      const order = { cornerback: 0, safety: 1, linebacker: 2, defensiveLine: 3 };
+      return (order[a.aiType] - order[b.aiType]) || (a.aiSlot || 1) - (b.aiSlot || 1);
+    });
 }
 
 function getAIReceiver(room, team = room.possessionTeam, slot = 1) {
@@ -987,13 +1014,30 @@ function getAICornerback(room, team = otherTeam(room.possessionTeam)) {
 
 function getActiveAIPlayers(room) {
   let active;
-  if (room.interceptionReturn) {
+  if (room.interceptionReturn && room.franchiseFullTeamMode) {
+    const originalOffense = room.interceptionOffense;
+    const returnTeam = room.returningTeam;
+    const originalOffensiveLine = Object.values(room.aiPlayers || {}).filter(player =>
+      player.team === originalOffense && player.aiType === "offensiveLine"
+    );
+    active = [
+      ...getAIReceivers(room, originalOffense),
+      ...originalOffensiveLine,
+      ...getAIDefenders(room, returnTeam)
+    ];
+  } else if (room.interceptionReturn) {
     active = [
       ...getAIReceivers(room, room.interceptionOffense),
-      ...getAICornerbacks(room, room.returningTeam)
+      ...getAIDefenders(room, room.returningTeam)
     ];
+  } else if (room.franchiseFullTeamMode) {
+    const offensiveSkill = getAIReceivers(room, room.possessionTeam);
+    const offensiveLine = Object.values(room.aiPlayers || {}).filter(player =>
+      player.team === room.possessionTeam && player.aiType === "offensiveLine"
+    );
+    const defense = getAIDefenders(room, otherTeam(room.possessionTeam));
+    active = [...offensiveSkill, ...offensiveLine, ...defense];
   } else {
-    // Two receivers from the offense and two cornerbacks from the defense.
     active = [
       ...getAIReceivers(room, room.possessionTeam),
       ...getAICornerbacks(room, otherTeam(room.possessionTeam))
@@ -1040,7 +1084,7 @@ function getDefenders(room) {
   );
   const ai = room.interceptionReturn
     ? getAIReceivers(room, room.interceptionOffense)
-    : getAICornerbacks(room);
+    : getAIDefenders(room);
   return [...humans, ...ai];
 }
 
@@ -1132,7 +1176,7 @@ function getVisiblePlayers(room, canSeeRoute) {
     });
 
   const aiPlayers = getActiveAIPlayers(room).map(p => {
-    if (p.aiType !== "receiver") return { ...p };
+    if (!["receiver", "runningBack", "tightEnd"].includes(p.aiType)) return { ...p };
 
     if (canSeeRoute) {
       return {
@@ -1157,10 +1201,13 @@ function getVisiblePlayers(room, canSeeRoute) {
     ...aiPlayers
   ];
 
-  if (!hasHumanQB(room) && !room.hasCaughtBall) {
+  if (!hasHumanQB(room) && (!room.hasCaughtBall || room.franchiseFullTeamMode)) {
     players.push({
       ...room.autoQB,
+      id: room.autoQB.id,
       name: getPlayerStatName(room, room.autoQB.id),
+      role: getEffectiveRole(room, room.autoQB),
+      position: "QB",
       ready: true,
       isAutomatic: true,
       team: room.possessionTeam,
@@ -1356,47 +1403,47 @@ function resetPositions(room) {
     const role = getEffectiveRole(room, player);
 
     if (role === "qb") {
-      player.x = Math.max(
-        FIELD_MIN_X,
-        Math.min(
-          FIELD_MAX_X,
-          room.lineOfScrimmage - direction * QB_OFFSET
-        )
-      );
-
+      player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * QB_OFFSET));
       player.y = 250;
+    } else if (role === "blocker" && room.franchiseFullTeamMode) {
+      const blockers = Object.values(room.aiPlayers || {}).filter(item => item.team === room.possessionTeam && item.aiType === "offensiveLine");
+      const index = Math.max(0, blockers.findIndex(item => item.id === player.id));
+      player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 4));
+      player.y = [125, 188, 250, 312, 375][index] ?? 250;
     } else if (role === "wr") {
-      const index = receivers.findIndex(
-        p => p.id === player.id
-      );
-
-      player.x = Math.max(
-        FIELD_MIN_X,
-        Math.min(
-          FIELD_MAX_X,
-          room.lineOfScrimmage - direction * 35
-        )
-      );
-
-      player.y = index >= 0 && receivers.length > 1
-        ? (index % 2 === 0 ? 155 : 345)
-        : 250;
+      const index = receivers.findIndex(p => p.id === player.id);
+      player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 35));
+      if (player.position === "RB") {
+        player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 20));
+        player.y = 250;
+      } else if (player.position === "TE") {
+        player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * 5));
+        player.y = 315;
+      } else if (player.position === "WR" && player.aiSlot === 1) player.y = 90;
+      else if (player.position === "WR" && player.aiSlot === 2) player.y = 410;
+      else if (player.position === "WR" && player.aiSlot === 3) player.y = 175;
+      else player.y = index >= 0 ? [90, 410, 175, 315, 250][index] ?? 250 : 250;
     } else {
-      const index = defenders.findIndex(
-        p => p.id === player.id
-      );
-
-      player.x = Math.max(
-        FIELD_MIN_X,
-        Math.min(
-          FIELD_MAX_X,
-          room.lineOfScrimmage + direction * 40
-        )
-      );
-
-      player.y = index >= 0 && defenders.length > 1
-        ? (index % 2 === 0 ? 155 : 345)
-        : 250;
+      const index = defenders.findIndex(p => p.id === player.id);
+      let depth = 40;
+      let lane = index >= 0 ? [155, 345][index % 2] : 250;
+      if (room.franchiseFullTeamMode) {
+        if (player.aiType === "defensiveLine") {
+          depth = 12;
+          lane = [105, 205, 295, 395][(player.aiSlot || 1) - 1] ?? 250;
+        } else if (player.aiType === "linebacker") {
+          depth = 48;
+          lane = [165, 250, 335][(player.aiSlot || 1) - 1] ?? 250;
+        } else if (player.aiType === "safety") {
+          depth = 112;
+          lane = [165, 335][(player.aiSlot || 1) - 1] ?? 250;
+        } else if (player.aiType === "cornerback") {
+          depth = 36;
+          lane = (player.aiSlot || 1) === 1 ? 110 : 390;
+        }
+      }
+      player.x = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage + direction * depth));
+      player.y = lane;
     }
 
     player.vx = 0;
@@ -1575,11 +1622,33 @@ function startPlay(room) {
   // so crossing routes cannot trigger a mid-play matchup swap.
   room.aiCBAssignments = Object.create(null);
   const receiversAtSnap = getReceivers(room);
-  const cornerbacksAtSnap = getAICornerbacks(room, otherTeam(room.possessionTeam));
-  cornerbacksAtSnap.forEach((cornerback, index) => {
-    const receiver = receiversAtSnap[index] || null;
+  const cornerbacksAtSnap = getAICornerbacks(room, otherTeam(room.possessionTeam))
+    .slice()
+    .sort((a, b) => Number(a.y || 250) - Number(b.y || 250));
+  // Assign coverage from the actual pre-snap alignment. Each CB gets the
+  // nearest unassigned outside receiver in his lane, once, at the snap.
+  // The assignment is then immutable for the play, even when routes cross.
+  const alignedReceivers = (room.franchiseFullTeamMode
+    ? receiversAtSnap.filter(receiver => receiver.position === "WR")
+    : receiversAtSnap)
+    .slice()
+    .sort((a, b) => Number(a.y || 250) - Number(b.y || 250));
+  const unassignedReceivers = [...alignedReceivers];
+  for (const cornerback of cornerbacksAtSnap) {
+    if (room.franchiseFullTeamMode && cornerback.id === room.franchiseControlledPlayerId) continue;
+    if (unassignedReceivers.length === 0) break;
+    let bestIndex = 0;
+    let bestGap = Infinity;
+    for (let i = 0; i < unassignedReceivers.length; i++) {
+      const gap = Math.abs(Number(unassignedReceivers[i].y || 250) - Number(cornerback.y || 250));
+      if (gap < bestGap) {
+        bestGap = gap;
+        bestIndex = i;
+      }
+    }
+    const [receiver] = unassignedReceivers.splice(bestIndex, 1);
     if (receiver) room.aiCBAssignments[cornerback.id] = receiver.id;
-  });
+  }
   room.playHighlightStartIndex = Array.isArray(room.gameHighlights)
     ? room.gameHighlights.length
     : 0;
@@ -1996,8 +2065,7 @@ function getPlayerStatName(room, playerId) {
   const ai = room.aiPlayers[playerId];
   if (ai) {
     if (ai.name) return ai.name;
-    const position = ai.aiType === "receiver" ? "AI Receiver" : "AI Cornerback";
-    return `${position} (Team ${ai.team})`;
+    return `${ai.position || (ai.aiType === "receiver" ? "WR" : "DEFENDER")} ${ai.name || "Player"} (Team ${ai.team})`;
   }
 
   return "Player";
@@ -3534,12 +3602,10 @@ function updateAI(room) {
       const hasSnapAssignment = Object.prototype.hasOwnProperty.call(coverageAssignments, cornerback.id);
       let receiver = receivers.find(candidate => candidate.id === coverageAssignments[cornerback.id]) || null;
 
-      // Safety fallback only for an AI defender that appeared after the snap.
-      // Never replace an existing (even stale) assignment with another WR.
-      if (!hasSnapAssignment && receivers.length) {
-        receiver = receivers[Math.min(index, receivers.length - 1)] || null;
-        if (receiver) coverageAssignments[cornerback.id] = receiver.id;
-      }
+      // A corner is never allowed to acquire a new receiver mid-play. If it
+      // did not get a pre-snap matchup, it holds its landmark zone instead of
+      // guessing and chasing the wrong player.
+      if (!hasSnapAssignment) receiver = null;
 
       const isAssignedPassDefender = Boolean(
         room.ballInFlight &&
@@ -3624,6 +3690,88 @@ function updateAI(room) {
     });
   }
 
+  // Full Team Franchise adds the remaining 10 players around the existing
+  // QB/receiver/CB systems. Linemen engage rushers, the front four pursue the
+  // QB, linebackers cover the backfield/middle, and safeties protect deep zones.
+  if (room.franchiseFullTeamMode) {
+    const fullTeamCarrier = room.hasCaughtBall ? getPlayer(room, room.ballCarrier) : null;
+    const allAI = Object.values(room.aiPlayers || {});
+    const blockers = allAI.filter(player => player.team === room.possessionTeam && player.aiType === "offensiveLine");
+    const defenders = getAIDefenders(room, otherTeam(room.possessionTeam));
+    const rushers = defenders.filter(player => player.aiType === "defensiveLine" || player.aiType === "linebacker");
+    const qb = getQB(room);
+
+    for (const blocker of blockers) {
+      if (blocker.id === room.franchiseControlledPlayerId) continue;
+      const preferred = rushers.slice().sort((a, b) => {
+        const dA = Math.hypot(a.x - blocker.x, a.y - blocker.y);
+        const dB = Math.hypot(b.x - blocker.x, b.y - blocker.y);
+        return dA - dB;
+      })[0];
+      const targetX = preferred ? preferred.x - direction * 13 : room.lineOfScrimmage + direction * 7;
+      const targetY = preferred ? preferred.y : blocker.y;
+      if (Math.hypot(targetX - blocker.x, targetY - blocker.y) > 5 &&
+          moveToward(blocker, targetX, targetY, 2.3)) {
+        broadcastPlayerMove(room, blocker);
+      }
+    }
+
+    for (const defender of defenders) {
+      if (defender.id === room.franchiseControlledPlayerId) continue;
+      let targetX = defender.x;
+      let targetY = defender.y;
+      let speed = 2.8;
+
+      if (defender.aiType === "defensiveLine") {
+        if (qb && !room.ballInFlight && !room.hasCaughtBall) {
+          targetX = qb.x + direction * 14;
+          targetY = qb.y + ((defender.aiSlot || 1) - 2.5) * 8;
+        } else if (room.hasCaughtBall && fullTeamCarrier) {
+          targetX = fullTeamCarrier.x;
+          targetY = fullTeamCarrier.y;
+          speed = 4.0;
+        } else {
+          targetX = room.lineOfScrimmage + direction * 22;
+        }
+      } else if (defender.aiType === "linebacker") {
+        const backfieldTarget = getReceivers(room).find(player => player.position === (defender.aiSlot === 1 ? "RB" : defender.aiSlot === 2 ? "TE" : "WR") &&
+          (defender.aiSlot !== 3 || player.position === "WR"));
+        if (room.ballInFlight && room.passTarget && backfieldTarget && room.passTargetReceiverId === backfieldTarget.id) {
+          targetX = room.passTarget.x;
+          targetY = room.passTarget.y;
+          speed = 4.1;
+        } else if (room.hasCaughtBall && fullTeamCarrier) {
+          targetX = fullTeamCarrier.x;
+          targetY = fullTeamCarrier.y;
+          speed = 4.2;
+        } else {
+          targetX = room.lineOfScrimmage + direction * 42;
+          targetY = [170, 250, 330][(defender.aiSlot || 1) - 1] ?? 250;
+        }
+      } else if (defender.aiType === "safety") {
+        const deepReceivers = getReceivers(room).filter(player => player.position === "WR");
+        const deepTarget = deepReceivers[(defender.aiSlot || 1) - 1] || deepReceivers[0];
+        if (room.ballInFlight && room.passTarget) {
+          targetX = room.passTarget.x + direction * 10;
+          targetY = room.passTarget.y;
+          speed = 4.4;
+        } else if (room.hasCaughtBall && fullTeamCarrier) {
+          targetX = fullTeamCarrier.x;
+          targetY = fullTeamCarrier.y;
+          speed = 4.5;
+        } else {
+          targetX = room.lineOfScrimmage + direction * 105;
+          targetY = deepTarget ? deepTarget.y : ((defender.aiSlot || 1) === 1 ? 155 : 345);
+        }
+      }
+
+      if (moveToward(defender, targetX, targetY, speed)) {
+        broadcastPlayerMove(room, defender);
+        if (room.hasCaughtBall) checkForTackle(room);
+      }
+    }
+  }
+
   // No automatic route-finished pass when a human receiver is present.
   // Press 1 for the human receiver or 2 for the AI receiver.
   // Preserve AI-to-AI passing if there are no human receivers.
@@ -3661,6 +3809,56 @@ function updateAI(room) {
 function createAIPlayers(room) {
   room.aiPlayers = {};
 
+  const makePlayer = (team, position, slot, name, aiType, x, y) => {
+    const idPrefix = position === "OL" ? "AI_OL" :
+      ["DL", "LB", "S"].includes(position) ? `AI_${position}` :
+      position === "CB" ? "AI_CB" : "AI_WR";
+    const id = `${idPrefix}_${team}_${slot}`;
+    const safeName = cleanChatName(name) || `${position} ${slot}`;
+    const jerseyByPosition = {
+      WR: [10, 11, 12],
+      RB: [28],
+      TE: [87],
+      OL: [60, 61, 62, 63, 64],
+      CB: [21, 24],
+      S: [31, 38],
+      LB: [50, 51, 52],
+      DL: [90, 91, 92, 93]
+    };
+    const jerseyNumber = jerseyByPosition[position]?.[Math.max(0, Number(slot) - 1)] ?? (Number(slot) || 0);
+    room.aiPlayers[id] = {
+      id,
+      name: safeName,
+      team,
+      aiType,
+      aiSlot: slot,
+      jerseyNumber,
+      position,
+      role: aiType === "offensiveLine" ? "blocker" : ["cornerback", "safety", "linebacker", "defensiveLine"].includes(aiType) ? "cb" : "wr",
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      joinOrder: 900 + slot + ({ WR: 0, RB: 10, TE: 20, OL: 30, CB: 40, S: 50, LB: 60, DL: 70 }[position] || 0),
+      ready: true,
+      isAI: true,
+      franchiseRatings: room.franchisePlayerRatings?.[safeName] || null,
+      speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[safeName]?.speedMultiplier) || 1)),
+      lastMoveAt: Date.now(),
+      route: null,
+      routeStep: 0,
+      routeStartX: 0,
+      routeStartY: 0,
+      routeFinished: false,
+      appearance: {
+        hairColor: "black",
+        hairLength: "short",
+        shirt: team === "A" ? "football-a" : "football-b",
+        pants: "white-football-pants"
+      }
+    };
+  };
+
   for (const team of ["A", "B"]) {
     let receiverNames = room.franchiseMode
       ? [...(room.franchiseRosterNames?.[team]?.wr || [])]
@@ -3682,67 +3880,54 @@ function createAIPlayers(room) {
       }
     }
 
+    if (room.franchiseFullTeamMode) {
+      // 11-man offense: QB is the existing automatic QB, plus 3 WR, RB, TE,
+      // and five offensive linemen. The franchise's two saved WR names are
+      // retained; remaining positions receive stable generated names.
+      const wrNames = [
+        receiverNames[0] || `Receiver One ${team}`,
+        receiverNames[1] || `Receiver Two ${team}`,
+        receiverNames[2] || `Receiver Three ${team}`
+      ];
+      wrNames.forEach((name, index) => makePlayer(
+        team, "WR", index + 1, name, "receiver",
+        Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35), [90, 410, 175][index]
+      ));
+      makePlayer(team, "RB", 4, `Running Back ${team}`, "runningBack", room.lineOfScrimmage - 20, 250);
+      makePlayer(team, "TE", 5, `Tight End ${team}`, "tightEnd", room.lineOfScrimmage - 5, 315);
+      for (let i = 1; i <= 5; i++) {
+        makePlayer(team, "OL", i, `Offensive Line ${i} ${team}`, "offensiveLine", room.lineOfScrimmage - 4, [125, 188, 250, 312, 375][i - 1]);
+      }
+
+      // 11-man defense: 2 CB, 2 safeties, 3 linebackers, 4 defensive linemen.
+      const cbNames = [cornerbackNames[0] || `Cornerback One ${team}`, cornerbackNames[1] || `Cornerback Two ${team}`];
+      cbNames.forEach((name, index) => makePlayer(
+        team, "CB", index + 1, name, "cornerback",
+        room.lineOfScrimmage + 36, index === 0 ? 110 : 390
+      ));
+      for (let i = 1; i <= 2; i++) {
+        makePlayer(team, "S", i, `Safety ${i} ${team}`, "safety", room.lineOfScrimmage + 112, i === 1 ? 165 : 335);
+      }
+      for (let i = 1; i <= 3; i++) {
+        makePlayer(team, "LB", i, `Linebacker ${i} ${team}`, "linebacker", room.lineOfScrimmage + 48, [165, 250, 335][i - 1]);
+      }
+      for (let i = 1; i <= 4; i++) {
+        makePlayer(team, "DL", i, `Defensive Line ${i} ${team}`, "defensiveLine", room.lineOfScrimmage + 12, [105, 205, 295, 395][i - 1]);
+      }
+      continue;
+    }
+
     receiverNames.forEach((name, index) => {
       const slot = index + 1;
-      const id = `AI_WR_${team}_${slot}`;
-      room.aiPlayers[id] = {
-        id,
-        name: cleanChatName(name) || `Receiver ${slot}`,
-        team,
-        aiType: "receiver",
-        aiSlot: slot,
-        role: "wr",
-        x: Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35),
-        y: slot === 1 ? 155 : 345,
-        vx: 0,
-        vy: 0,
-        joinOrder: 900 + slot,
-        ready: true,
-        isAI: true,
-        franchiseRatings: room.franchisePlayerRatings?.[name] || null,
-        speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[name]?.speedMultiplier) || 1)),
-        lastMoveAt: Date.now(),
-        route: null,
-        routeStep: 0,
-        routeStartX: 0,
-        routeStartY: 0,
-        routeFinished: false,
-        appearance: {
-          hairColor: "black",
-          hairLength: "short",
-          shirt: team === "A" ? "football-a" : "football-b",
-          pants: "white-football-pants"
-        }
-      };
+      makePlayer(team, "WR", slot, name || `Receiver ${slot}`, "receiver",
+        Math.max(FIELD_MIN_X, room.lineOfScrimmage - 35), slot === 1 ? 155 : 345);
     });
 
     cornerbackNames.forEach((name, index) => {
       const slot = index + 1;
-      const id = `AI_CB_${team}_${slot}`;
-      room.aiPlayers[id] = {
-        id,
-        name: cleanChatName(name) || `Cornerback ${slot}`,
-        team,
-        aiType: "cornerback",
-        aiSlot: slot,
-        role: "cb",
-        x: Math.max(FIELD_START, Math.min(FIELD_END, room.lineOfScrimmage + getDirection(room.possessionTeam, room) * 40)),
-        y: slot === 1 ? 155 : 345,
-        vx: 0,
-        vy: 0,
-        joinOrder: 950 + slot,
-        ready: true,
-        isAI: true,
-        franchiseRatings: room.franchisePlayerRatings?.[name] || null,
-        speedMultiplier: Math.max(0.88, Math.min(1.04, Number(room.franchisePlayerEffects?.[name]?.speedMultiplier) || 1)),
-        lastMoveAt: Date.now(),
-        appearance: {
-          hairColor: "brown",
-          hairLength: "short",
-          shirt: team === "A" ? "football-a" : "football-b",
-          pants: "white-football-pants"
-        }
-      };
+      makePlayer(team, "CB", slot, name || `Cornerback ${slot}`, "cornerback",
+        Math.max(FIELD_START, Math.min(FIELD_END, room.lineOfScrimmage + getDirection(room.possessionTeam, room) * 40)),
+        slot === 1 ? 155 : 345);
     });
   }
 }
@@ -3914,7 +4099,7 @@ function startNewRoomGame(room) {
   room.careerSavePromise = null;
   room.introTimer = null;
   room.introActive = false;
-  room.introCompleted = false;
+  room.introCompleted = true;
   room.quarter = 1;
   room.overtime = false;
   room.overtimeNumber = 0;
@@ -4131,6 +4316,8 @@ io.on("connection", socket => {
         name: "AI Quarterback",
         team: "A",
         role: "qb",
+        position: "QB",
+        jerseyNumber: 1,
         x: FIELD_START - QB_OFFSET,
         y: 250,
         isAutomatic: true,
@@ -4259,9 +4446,12 @@ io.on("connection", socket => {
     });
 
     if (room.franchiseMode || room.careerMode) {
-      // Franchise PLAY WEEK goes directly to the lineup presentation. The
-      // room is preconfigured and its only human is already marked ready.
-      startPregameIntroductions(room);
+      // Restore the classic direct-to-game flow: no tunnel/run-out sequence.
+      // The user sees the normal field and can start the first play with Space.
+      room.introActive = false;
+      room.introCompleted = true;
+      room.hasStartedGame = false;
+      updateRoom(room);
     } else {
       updateRoom(room);
     }
@@ -4652,11 +4842,10 @@ io.on("connection", socket => {
       return;
     }
 
-    if (!room.introCompleted) {
-      if (!room.introActive) startPregameIntroductions(room);
-      return;
-    }
-
+    // GRIDIRON now uses the original direct-to-game flow. No tunnel/run-out
+    // presentation is launched between READY and the normal snap countdown.
+    room.introActive = false;
+    room.introCompleted = true;
     startCountdown(room);
   });
 
@@ -4877,9 +5066,18 @@ io.on("connection", socket => {
       Date.now() < (room.interceptionPauseUntil || 0)
     ) return;
 
+    if (room.franchiseFullTeamMode) syncRoles(room);
     const player = room.franchiseFullTeamMode
       ? ensureFranchiseControlledPlayer(room)
       : room.players[socket.id];
+
+    if (room.franchiseFullTeamMode && player && player.id === room.autoQB?.id) {
+      // The automatic Franchise QB is a normal controllable field player in
+      // Full Team mode. Keep its role/team synced before validating a throw.
+      room.autoQB.role = "qb";
+      room.autoQB.position = "QB";
+      room.autoQB.team = room.possessionTeam;
+    }
 
     if (
       !player ||
