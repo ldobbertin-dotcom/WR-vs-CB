@@ -4015,7 +4015,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
-      <div class="franchiseCoveragePicker"><label for="franchiseCoverageSelect">DEFENSIVE COVERAGE</label><select id="franchiseCoverageSelect"><option value="cover0">COVER 0 • MAN BLITZ</option><option value="cover1">COVER 1 • MAN FREE</option><option value="cover2">COVER 2 • TWO-DEEP</option><option value="cover3">COVER 3 • THREE-DEEP</option><option value="cover4">COVER 4 • QUARTERS</option></select><small class="coverageShiftHint">ON DEFENSE: PRESS SHIFT TO CYCLE COVERAGES</small></div>
+      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • ROUTE PACKAGE ON OFFENSE / COVERAGE SHAPE ON DEFENSE</small></div>
       <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
     </div>
   </div>
@@ -4257,14 +4257,25 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
           <div class="coachModeCallGrid">
             <label>PLAY CALL
               <select id="coachModeOffensePlay">
-                <option value="inside">Inside Zone</option>
-                <option value="outside">Outside Run</option>
-                <option value="draw">QB Draw</option>
-                <option value="quick">Quick Pass</option>
-                <option value="playaction">Play Action</option>
-                <option value="deep">Deep Shot</option>
-                <option value="screen">Screen Pass</option>
-                <option value="custom">Custom Routes</option>
+                <optgroup label="RUN PLAYS">
+                  <option value="inside">Inside Zone</option>
+                  <option value="power">Power Run</option>
+                  <option value="counter">Counter Run</option>
+                  <option value="outside">Outside Run</option>
+                  <option value="draw">QB Draw</option>
+                </optgroup>
+                <optgroup label="OPTION PLAYS">
+                  <option value="option">QB Option</option>
+                  <option value="readoption">Read Option</option>
+                  <option value="speedoption">Speed Option</option>
+                </optgroup>
+                <optgroup label="PASS PLAYS">
+                  <option value="quick">Quick Pass</option>
+                  <option value="playaction">Play Action</option>
+                  <option value="deep">Deep Shot</option>
+                  <option value="screen">Screen Pass</option>
+                  <option value="custom">Custom Routes</option>
+                </optgroup>
               </select>
             </label>
             <label>TARGET RECEIVER
@@ -4718,6 +4729,7 @@ let roomCode = "";
 let franchiseFullTeamMode = false;
 let franchiseControlledPlayerId = null;
 let franchiseControlOptions = [];
+let franchiseCoverageVisuals = [];
 let myRole = null;
 let myOffensiveRole = null;
 let myTeam = null;
@@ -12877,6 +12889,10 @@ socket.on("lobbyChatMessage", message => {
 
 document.addEventListener("keyup", event => {
   if (event.key !== "Shift") return;
+  if (franchiseFullTeamMode) {
+    shiftAudibleNumberPressed = false;
+    return;
+  }
 
   const targetTag = event.target?.tagName?.toLowerCase();
   const typingInField =
@@ -14578,10 +14594,6 @@ if (franchiseCoverageSelect) {
 socket.on("franchiseCoverageChanged", data => {
   if (data?.success === false) {
     gameStatus.textContent = data.message || "Coverage could not be changed right now.";
-    if (franchiseCoverageSelect && data.scheme) franchiseCoverageSelect.value = data.scheme;
-  } else if (data?.scheme && franchiseCoverageSelect) {
-    franchiseCoverageSelect.value = data.scheme;
-    gameStatus.textContent = data.message || `DEFENSE SET: ${String(data.scheme).toUpperCase()}`;
   }
 });
 
@@ -14641,7 +14653,7 @@ socket.on("roomUpdate", data => {
   franchiseFullTeamMode = Boolean(data.franchiseFullTeamMode);
   franchiseControlledPlayerId = data.franchiseControlledPlayerId || null;
   franchiseControlOptions = Array.isArray(data.franchiseControlOptions) ? data.franchiseControlOptions : [];
-  if (franchiseCoverageSelect && data.franchiseCoverageScheme) franchiseCoverageSelect.value = data.franchiseCoverageScheme;
+  franchiseCoverageVisuals = Array.isArray(data.franchiseCoverageVisuals) ? data.franchiseCoverageVisuals : [];
   updateFranchiseGameHud(data.crowd || null);
 
   const returnIsActive = Boolean(data.interceptionReturn);
@@ -15555,17 +15567,27 @@ document.addEventListener("keydown", event => {
   }
 
   if (key === "shift" && !event.repeat) {
-    // In Full Team Franchise, Shift cycles the five defensive coverages only
-    // while Team A is defending. On offense, Shift+1 / Shift+2 still audibles.
     if (
-      franchiseFullTeamMode && possessionTeam !== "A" && !typingInField &&
-      roomCode && !playEnded && !gameOver && !interceptionReturnActive
+      franchiseFullTeamMode && !typingInField && roomCode &&
+      !playEnded && !gameOver && !interceptionReturnActive
     ) {
       event.preventDefault();
-      socket.emit("franchiseCycleCoverage");
+      if (possessionTeam === "A") {
+        if (!playStarted && !countdownStarted) socket.emit("franchiseCycleRoutePackage");
+      } else {
+        socket.emit("franchiseCycleCoverage");
+      }
       return;
     }
     shiftAudibleNumberPressed = false;
+    return;
+  }
+
+  if (
+    franchiseFullTeamMode && event.shiftKey &&
+    (event.code === "Digit1" || event.code === "Digit2")
+  ) {
+    event.preventDefault();
     return;
   }
 
@@ -15982,10 +16004,8 @@ function drawRoutePreview() {
       ctx.fill();
     }
 
-    ctx.fillStyle = routeColor;
-    ctx.font = "bold 14px Arial";
-    ctx.textAlign = "left";
-    ctx.fillText(route.name || "ROUTE", points[0].x + 12, points[0].y + (routeIndex === 0 ? 34 : 52));
+    // Keep the play diagram clean: the route package is shown through the
+    // paths themselves, not individual route-name labels over the field.
     ctx.restore();
   });
 }
@@ -16125,6 +16145,52 @@ function drawFootballGlyph(drawCtx, x, y, options = {}) {
   drawCtx.restore();
 }
 
+function drawFullTeamCoverageOverlay(drawCtx, renderedPlayers) {
+  if (!franchiseFullTeamMode || !Array.isArray(franchiseCoverageVisuals) || !franchiseCoverageVisuals.length) return;
+  const byId = new Map((renderedPlayers || []).map(player => [player.id, player]));
+  drawCtx.save();
+  drawCtx.lineCap = "round";
+  drawCtx.lineJoin = "round";
+
+  // Zone responsibilities appear as translucent, outlined field areas.
+  for (const item of franchiseCoverageVisuals) {
+    if (item.type !== "zone") continue;
+    const x = Math.min(Number(item.x1) || 0, Number(item.x2) || 0);
+    const y = Math.min(Number(item.y1) || 0, Number(item.y2) || 0);
+    const width = Math.max(0, Math.abs((Number(item.x2) || 0) - (Number(item.x1) || 0)));
+    const height = Math.max(0, Math.abs((Number(item.y2) || 0) - (Number(item.y1) || 0)));
+    drawCtx.fillStyle = "rgba(64,157,238,.105)";
+    drawCtx.strokeStyle = "rgba(133,205,255,.80)";
+    drawCtx.lineWidth = 2;
+    drawCtx.setLineDash([8, 6]);
+    drawCtx.fillRect(x, y, width, height);
+    drawCtx.strokeRect(x, y, width, height);
+  }
+
+  // Man responsibilities appear as a direct link between defender and receiver.
+  for (const item of franchiseCoverageVisuals) {
+    if (item.type !== "man") continue;
+    const defender = byId.get(item.defenderId);
+    const receiver = byId.get(item.targetId);
+    if (!defender || !receiver) continue;
+    drawCtx.beginPath();
+    drawCtx.setLineDash([7, 5]);
+    drawCtx.strokeStyle = "rgba(255,126,117,.88)";
+    drawCtx.lineWidth = 2.6;
+    drawCtx.moveTo(defender.x, defender.y);
+    drawCtx.lineTo(receiver.x, receiver.y);
+    drawCtx.stroke();
+    drawCtx.setLineDash([]);
+    drawCtx.beginPath();
+    drawCtx.arc(receiver.x, receiver.y, 12, 0, Math.PI * 2);
+    drawCtx.strokeStyle = "rgba(255,183,153,.75)";
+    drawCtx.lineWidth = 1.6;
+    drawCtx.stroke();
+  }
+  drawCtx.setLineDash([]);
+  drawCtx.restore();
+}
+
 function drawField(replayFrame = null, drawingContext = ctx) {
   const ctx = drawingContext;
   const renderPlayers = replayFrame ? replayFrame.players : players;
@@ -16245,7 +16311,10 @@ function drawField(replayFrame = null, drawingContext = ctx) {
     475
   );
 
-  if (!replayFrame) drawRoutePreview();
+  if (!replayFrame) {
+    drawRoutePreview();
+    drawFullTeamCoverageOverlay(ctx, renderPlayers);
+  }
 
   renderPlayers.forEach(player => {
     drawAvatar(ctx, player.x, player.y, player, 1, renderTime, player.id === renderBallCarrier);
@@ -17343,6 +17412,7 @@ function coachModeLoadCustomPlay() {
   document.getElementById("coachModeRouteOne").value = play.wr1 || "slant";
   document.getElementById("coachModeRouteTwo").value = play.wr2 || "go";
   document.getElementById("coachModeOffensePlay").value = "custom";
+  coachModeUpdatePlayCallControls();
   coachModeDrawRoutes();
   coachModeSetMessage(`Loaded custom play: ${play.name}. Choose your target and call it when your team has the ball.`);
 }
@@ -17658,8 +17728,21 @@ function coachModeScoutingFocus(state, side) {
   return state?.halftimeApplied && halftime && halftime !== "same" ? halftime : (plan[baseKey] || "balanced");
 }
 
+function coachModeIsRunPlay(playId) {
+  return ["inside", "power", "counter", "outside", "draw", "option", "readoption", "speedoption"].includes(String(playId || ""));
+}
+
+function coachModeUpdatePlayCallControls() {
+  const playId = document.getElementById("coachModeOffensePlay")?.value || "quick";
+  const isRun = coachModeIsRunPlay(playId);
+  const targetLabel = document.getElementById("coachModeTarget")?.closest("label");
+  const routeEditor = document.getElementById("coachModeRouteEditor");
+  if (targetLabel) targetLabel.hidden = isRun;
+  if (routeEditor) routeEditor.hidden = isRun;
+}
+
 function coachModePlayFamily(playId) {
-  if (["inside", "outside", "draw"].includes(playId)) return "run";
+  if (coachModeIsRunPlay(playId)) return "run";
   if (playId === "deep") return "deep";
   if (playId === "screen") return "screen";
   if (playId === "playaction") return "playaction";
@@ -17762,9 +17845,24 @@ function coachModeResolveRun(offenseSide, playId, userCall = false) {
     ? defense.cbs.reduce((sum, player) => sum + (coachModeRating(player, "coverage", 76) * 0.45 + coachModeRating(player, "reaction", 76) * 0.55), 0) / defense.cbs.length
     : 76;
   const blockingEdge = coachModeClamp((perimeterBlocking - defensiveRunFit) * 0.045, -1.3, 1.4);
-  let yards = playId === "outside" ? coachModeRandomInt(0, 11) : playId === "draw" ? coachModeRandomInt(2, 9) : coachModeRandomInt(1, 9);
+  let yards;
+  if (playId === "outside" || playId === "speedoption") yards = coachModeRandomInt(0, 12);
+  else if (playId === "draw") yards = coachModeRandomInt(2, 9);
+  else if (playId === "power") yards = coachModeRandomInt(2, 10);
+  else if (playId === "counter") yards = coachModeRandomInt(1, 11);
+  else if (["option", "readoption"].includes(playId)) yards = coachModeRandomInt(1, 12);
+  else yards = coachModeRandomInt(1, 9);
   yards += Math.round((qbSpeed - 78) * .055 + (qbAwareness - 78) * .025);
-  yards += blockingEdge * (playId === "outside" ? 1.15 : 0.82);
+  yards += blockingEdge * (["outside", "speedoption"].includes(playId) ? 1.15 : 0.82);
+  if (["option", "readoption", "speedoption"].includes(playId)) {
+    // Option keepers reward QB speed and awareness, but a disciplined edge
+    // defender can still close the lane.
+    const edgeDiscipline = defense.cbs.length
+      ? defense.cbs.reduce((sum, player) => sum + coachModeRating(player, "reaction", 76), 0) / defense.cbs.length
+      : 76;
+    yards += coachModeClamp((qbSpeed - edgeDiscipline) * 0.055, -2, 2);
+    if (playId === "readoption" && edgeDiscipline >= qbAwareness + 4) yards -= 1;
+  }
   if (offenseSide === "A" && plan.offense === "run") yards += 1;
   if (offenseSide === "A" && plan.offense === "pass") yards -= 1;
   if (offenseSide === "A" && plan.offense === "aggressive") yards += 1;
@@ -17798,7 +17896,11 @@ function coachModeResolveRun(offenseSide, playId, userCall = false) {
     : blockingEdge <= -0.8
       ? " The defense sheds the perimeter blocks quickly."
       : " The blocking is fairly even at the point of attack.";
-  coachModeCompleteSnap(yards, `${playId === "outside" ? "Outside Run" : playId === "draw" ? "QB Draw" : "Inside Zone"}.${blockingNote}`, offenseSide, null, false, state.ballOn + yards >= 100);
+  const playLabels = {
+    inside: "Inside Zone", power: "Power Run", counter: "Counter Run", outside: "Outside Run",
+    draw: "QB Draw", option: "QB Option", readoption: "Read Option", speedoption: "Speed Option"
+  };
+  coachModeCompleteSnap(yards, `${playLabels[playId] || "Inside Zone"}.${blockingNote}`, offenseSide, null, false, state.ballOn + yards >= 100);
 }
 
 function coachModeResolvePass(offenseSide, playId, userCall = false) {
@@ -18010,14 +18112,14 @@ function coachModeCallPlay(forceGo = false) {
   if (state.possession === "A") {
     const playId = document.getElementById("coachModeOffensePlay").value;
     coachModeRememberTendency("offense", coachModePlayFamily(playId));
-    if (!["inside", "outside", "draw"].includes(playId)) {
+    if (!coachModeIsRunPlay(playId)) {
       const selectedReceiver = coachModeRoster("A").wrs.find(player => player.id === document.getElementById("coachModeTarget").value) || coachModeRoster("A").wrs[0];
       const routeValue = selectedReceiver && coachModeRoster("A").wrs[0]?.id === selectedReceiver.id
         ? document.getElementById("coachModeRouteOne").value
         : document.getElementById("coachModeRouteTwo").value;
       if (routeValue) coachModeRememberTendency("routes", routeValue);
     }
-    if (["inside", "outside", "draw"].includes(playId)) coachModeResolveRun("A", playId, true);
+    if (coachModeIsRunPlay(playId)) coachModeResolveRun("A", playId, true);
     else coachModeResolvePass("A", playId, true);
   } else {
     const defenseCall = document.getElementById("coachModeDefenseCall").value;
@@ -18126,6 +18228,8 @@ document.getElementById("coachModePuntButton")?.addEventListener("click", coachM
 document.getElementById("coachModeFieldGoalButton")?.addEventListener("click", coachModeResolveFieldGoal);
 document.getElementById("coachModeTimeoutButton")?.addEventListener("click", coachModeUseTimeout);
 document.getElementById("coachModeFinishButton")?.addEventListener("click", coachModeFinalizeGame);
+document.getElementById("coachModeOffensePlay")?.addEventListener("change", coachModeUpdatePlayCallControls);
+coachModeUpdatePlayCallControls();
 document.getElementById("coachModeRouteOne")?.addEventListener("change", coachModeDrawRoutes);
 document.getElementById("coachModeRouteTwo")?.addEventListener("change", coachModeDrawRoutes);
 document.getElementById("coachModeSavePlayButton")?.addEventListener("click", coachModeSaveCustomPlay);
