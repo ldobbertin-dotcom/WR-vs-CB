@@ -353,6 +353,34 @@ button:disabled {
   animation: interceptionPop .45s ease-out both;
 }
 
+#gameAnnouncementPopup {
+  display: none;
+  position: fixed;
+  top: 72px;
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: none;
+  padding: 0 10px;
+}
+#gameAnnouncementPopup > div {
+  padding: 9px 24px;
+  border: 2px solid #f2d273;
+  border-radius: 8px;
+  background: linear-gradient(110deg, #10283b, #1d4966);
+  color: #fff;
+  font-size: clamp(21px, 3.8vw, 32px);
+  line-height: 1.05;
+  font-weight: 1000;
+  letter-spacing: 2px;
+  text-align: center;
+  text-shadow: 0 2px 5px #000;
+  box-shadow: 0 6px 22px #0009;
+  animation: interceptionPop .3s ease-out both;
+}
+
 @keyframes interceptionPop {
   0% { transform: scale(.35) rotate(-8deg); opacity: 0; }
   35% { transform: scale(1.12) rotate(2deg); opacity: 1; }
@@ -4107,6 +4135,9 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 <div id="interceptionPopup" aria-live="assertive">
   <div>INTERCEPTION!<br>RUN!</div>
 </div>
+<div id="gameAnnouncementPopup" aria-live="assertive" aria-atomic="true">
+  <div id="gameAnnouncementPopupText">RUN PLAY</div>
+</div>
 
 <div id="franchisePregameShow" aria-live="polite">
   <div id="franchisePregameCard">
@@ -4438,6 +4469,8 @@ const franchiseCyclePlayButton = document.getElementById("franchiseCyclePlayButt
 const franchiseCurrentPlayCall = document.getElementById("franchiseCurrentPlayCall");
 const franchiseCoverageSelect = document.getElementById("franchiseCoverageSelect");
 const interceptionPopup = document.getElementById("interceptionPopup");
+const gameAnnouncementPopup = document.getElementById("gameAnnouncementPopup");
+const gameAnnouncementPopupText = document.getElementById("gameAnnouncementPopupText");
 const connectionInfo = document.getElementById("connectionInfo");
 const downInfo = document.getElementById("downInfo");
 const endScreen = document.getElementById("endScreen");
@@ -4774,6 +4807,7 @@ let deflectionVisual = null;
 let interceptionPopupTimer = null;
 let touchdownCelebrationTimer = null;
 let interceptionPopupActive = false;
+let gameAnnouncementPopupTimer = null;
 let interceptionReturnActive = false;
 let landingMarker = null;
 let callingPlayers = {};
@@ -13013,6 +13047,17 @@ function showInterceptionPopup(duration = 1800) {
   showResultPopup("INTERCEPTION!\nRUN!", duration, true);
 }
 
+function showGameAnnouncement(message, duration = 1500) {
+  if (!gameAnnouncementPopup || !gameAnnouncementPopupText) return;
+  if (gameAnnouncementPopupTimer) clearTimeout(gameAnnouncementPopupTimer);
+  gameAnnouncementPopupText.textContent = String(message || "").toUpperCase();
+  gameAnnouncementPopup.style.display = "flex";
+  gameAnnouncementPopupTimer = setTimeout(() => {
+    gameAnnouncementPopup.style.display = "none";
+    gameAnnouncementPopupTimer = null;
+  }, Math.max(500, Number(duration) || 1500));
+}
+
 function renderGameStats(stats) {
   statsContainer.textContent = "";
 
@@ -14980,6 +15025,16 @@ socket.on("playStarted", data => {
   gameStatus.textContent = "PLAY!";
 
   if (
+    data?.franchiseFullTeamMode &&
+    myTeam &&
+    data.possessionTeam &&
+    myTeam !== data.possessionTeam &&
+    (data.currentPlayType === "run" || data.currentPlayType === "pass")
+  ) {
+    showGameAnnouncement(data.currentPlayType === "run" ? "RUN PLAY" : "PASS PLAY", 1500);
+  }
+
+  if (
     myRole === "wr" &&
     !players.some(p =>
       p.role === "qb" && !p.isAutomatic
@@ -15237,6 +15292,9 @@ socket.on("playEnded", data => {
 
   const resultMessage = messages[data.reason] || "PLAY OVER!";
   gameStatus.textContent = resultMessage;
+  if (data.reason === "sack") {
+    showGameAnnouncement("SACK! FIVE-YARD LOSS", 2100);
+  }
 
   const popupResults = {
     incomplete: "INCOMPLETE!",
