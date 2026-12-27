@@ -1295,6 +1295,8 @@ function roomInfo(room, viewer = null) {
 
     playStarted: room.playStarted,
     playEnded: room.playEnded,
+    currentPlayType: room.currentPlayType || null,
+    currentPlayCall: room.currentPlayCall || null,
     countdownStarted: room.countdownStarted,
     interceptionReturn: Boolean(room.interceptionReturn),
     returningTeam: room.returningTeam || null,
@@ -1535,7 +1537,7 @@ function resetPositions(room) {
       if (["receiver", "runningBack", "tightEnd", "offensiveLine"].includes(player.aiType) && player.team === offenseTeam) {
         if (player.position === "RB") {
           // The back is set behind the quarterback, not between the QB and LOS.
-          setPlayer(player, qbX - direction * 26, 250);
+          setPlayer(player, qbX - direction * 36, 250);
         } else if (player.position === "WR") {
           const y = player.aiSlot === 1 ? 82 : 418;
           setPlayer(player, room.lineOfScrimmage - direction * 34, y);
@@ -2027,11 +2029,15 @@ function updateFullTeamBlocking(room, now, direction) {
         const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
         const rushSkill = dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
         const designedRun = room.ballCarrierType === "run";
-        const baseHold = designedRun ? 0.86 : 0.83;
-        const holdChance = clampGameplay(baseHold + (combinedProtection - rushSkill) * 0.011, designedRun ? 0.68 : 0.64, 0.97);
+        const baseHold = designedRun ? 0.91 : 0.83;
+        const holdChance = clampGameplay(
+          baseHold + (combinedProtection - rushSkill) * (designedRun ? 0.009 : 0.011),
+          designedRun ? 0.76 : 0.64,
+          designedRun ? 0.985 : 0.97
+        );
         state.held = Math.random() < holdChance;
         const duration = state.held
-          ? (designedRun ? 980 : 900) + Math.random() * (designedRun ? 420 : 380)
+          ? (designedRun ? 1280 : 900) + Math.random() * (designedRun ? 420 : 380)
           : 270 + Math.random() * 150;
         state.holdUntil = now + duration;
         state.nextTestAt = state.holdUntil;
@@ -2213,6 +2219,9 @@ function startPlay(room) {
   room.ballCarrierType = null;
 
   const fullTeamPlayCall = getCurrentFullTeamPlayCall(room);
+  room.currentPlayCall = fullTeamPlayCall.label;
+  room.currentPlayType = "pass";
+  room.runDefenseReactUntil = 0;
   if (room.franchiseFullTeamMode && fullTeamPlayCall.id !== "pass") {
     const runningBack = Object.values(room.aiPlayers || {}).find(player =>
       player.team === room.possessionTeam && player.position === "RB"
@@ -2222,11 +2231,31 @@ function startPlay(room) {
       room.hasCaughtBall = true;
       room.ballCarrier = runner.id;
       room.ballCarrierType = "run";
+      room.currentPlayType = "run";
       room.ballInFlight = false;
       room.ballPosition = null;
-      room.fullTeamRunTargetY = fullTeamPlayCall.id === "outside-run" ? 112 : 250;
+      room.fullTeamRunTargetY = fullTeamPlayCall.id === "outside-run"
+        ? (Math.random() < 0.5 ? 112 : 388)
+        : 250;
+      room.runDefenseReactUntil = Date.now() + 430;
       room.aiPassAt = 0;
       assignFullTeamRunBlocking(room);
+
+      // On designed RB runs, take control of the runner automatically so the
+      // user is not left steering a receiver or quarterback while the back
+      // advances into the line. QB Option remains QB-controlled.
+      if (room.franchiseFullTeamMode && room.possessionTeam === "A") {
+        room.franchiseControlledPlayerId = runner.id;
+        const controlNotice = {
+          success: true,
+          id: runner.id,
+          name: getPlayerStatName(room, runner.id),
+          role: runner.position || "RB"
+        };
+        for (const human of Object.values(room.players || {})) {
+          if (human.team === "A") io.to(human.id).emit("franchiseControlChanged", controlNotice);
+        }
+      }
     }
   }
 
@@ -2522,9 +2551,11 @@ function checkForTackle(room) {
     }
     // A teammate in the defender's pursuit lane can shield the carrier and
     // force the tackler to get closer before the tackle is completed.
+    const runCarrier = room.ballCarrierType === "run" && String(carrier.position || "").toUpperCase() === "RB";
+    const baseTackleRadius = runCarrier ? TACKLE_DISTANCE * 0.88 : TACKLE_DISTANCE;
     const tackleRadius = blocker
-      ? TACKLE_DISTANCE * (0.88 - blocker.leverage * 0.42)
-      : TACKLE_DISTANCE;
+      ? baseTackleRadius * (0.88 - blocker.leverage * 0.42)
+      : baseTackleRadius;
     if (distance <= tackleRadius) {
       const carrierRatings = getFranchisePlayerRatings(room, carrier) || {};
       const defenderRatings = getFranchisePlayerRatings(room, defender) || {};
@@ -3224,9 +3255,10 @@ function finishDown(room, reason) {
     const carrier = getPlayer(room, room.ballCarrier);
 
     if (carrier) {
-      newSpot = direction === 1
-        ? Math.max(room.lineOfScrimmage, carrier.x)
-        : Math.min(room.lineOfScrimmage, carrier.x);
+      // Use the actual ball-carrier spot, even when it is behind the line of
+      // scrimmage. This allows negative rushing yards and tackles for loss;
+      // sacks continue to use their separate fixed-yardage rule below.
+      newSpot = carrier.x;
 
       const reachedEnd = direction === 1
         ? carrier.x >= FIELD_END
@@ -4332,10 +4364,18 @@ function updateAI(room) {
           : room.lineOfScrimmage - fullTeamCarrier.x;
         const ratedTackling = getPlayerRating(room, defender, "tackling", 78) / 80;
         if (defender.aiType === "linebacker") {
-          // Linebackers fill the run fit, but do not get an unrealistically large speed edge.
-          targetX = fullTeamCarrier.x;
-          targetY = fullTeamCarrier.y;
-          speed = 5.25 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+          // On inside runs, linebackers read the handoff for a brief moment,
+          // hold their second-level landmarks, then fill downhill. This gives
+          // the two-man front and attached TE time to create a realistic crease.
+          if (now < (room.runDefenseReactUntil || 0)) {
+            targetX = room.lineOfScrimmage + direction * 46;
+            targetY = defender.y;
+            speed = 2.35 * getRatedSpeedMultiplier(room, defender);
+          } else {
+            targetX = fullTeamCarrier.x;
+            targetY = fullTeamCarrier.y;
+            speed = 4.9 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+          }
         } else if (defender.aiType === "cornerback") {
           // Corners keep outside contain until the runner reaches their level or threatens their sideline.
           const hasReachedSecondLevel = runnerProgress > 26;
@@ -4822,6 +4862,9 @@ function startNewRoomGame(room) {
   room.gameWinner = null;
   room.gameHighlights = [];
   room.lastAIQBTargetReceiverId = null;
+  room.currentPlayType = null;
+  room.currentPlayCall = null;
+  room.runDefenseReactUntil = 0;
   room.pendingAIRoutes = {};
   room.pendingAIRoute = null;
 
