@@ -3365,7 +3365,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <option value="wr-vs-cb">WR vs CB Franchise</option>
       <option value="full-team">Full Team Franchise</option>
     </select>
-    <p>WR vs CB keeps the individual matchup controls. Full Team is 11-on-11: QB, RB, three WRs, TE and five offensive linemen against four defensive linemen, three linebackers, two cornerbacks and two safeties. Press Q or use the on-screen control to switch between all 11 players on your side.</p>
+    <p>WR vs CB keeps the individual matchup controls. Full Team is 7-on-7: QB, RB, two WRs, TE and two offensive linemen against two defensive linemen, two linebackers, two cornerbacks and one safety. Press Q or use the on-screen control to switch between the skill players and defenders on your side; the offensive linemen stay AI-controlled.</p>
   </section>
   <div id="franchiseTeamGrid" class="franchiseTeamsGrid"></div>
 
@@ -3471,7 +3471,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
     <h3 class="franchisePanelHeading">SEASON 1</h3>
-    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your roster and 15-game schedule have been created. Full Team games put 11 players on each side of the field; extra line and backfield positions are currently generated as supporting AI players.</div>
+    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your roster and 15-game schedule have been created. Full Team games use seven players per side: QB, RB, two WRs, TE and two offensive linemen against two defensive linemen, two linebackers, two cornerbacks and one safety.</div>
     <div id="franchiseCloudStatus" class="franchiseOverviewCard franchiseCloudStatus" role="status">Sign in to your player account to sync Franchise progress across devices. This browser currently keeps a local copy.</div>
     <section id="franchiseGameplayStylePanel" class="franchiseGameplayStylePanel">
       <div class="franchiseEyebrow">GAMEPLAY STYLE & HOME SUPPORT</div>
@@ -4015,7 +4015,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
-      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • ROUTE PACKAGE ON OFFENSE / COVERAGE SHAPE ON DEFENSE</small></div>
+      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • CHANGE ROUTE PACKAGE / DEFENSIVE ASSIGNMENTS</small></div>
       <button id="franchiseSwitchPlayerButton" type="button">SWITCH PLAYER • Q</button>
     </div>
   </div>
@@ -11185,7 +11185,7 @@ function showFranchiseHub() {
   if (franchiseGameplayModeSelect) franchiseGameplayModeSelect.value = selectedFranchiseGameplayMode;
   if (franchiseTeamGameplayModeSelect) franchiseTeamGameplayModeSelect.value = selectedFranchiseGameplayMode;
   if (franchiseGameplayModeDescription) franchiseGameplayModeDescription.textContent = selectedFranchiseGameplayMode === "full-team"
-    ? "Full Team: press Q or use the on-screen button to switch between all 11 players on your current side of the ball."
+    ? "Full Team: press Q or use the on-screen button to switch between the five skill players on offense or all seven defenders on defense."
     : "WR vs CB: keep the current matchup-style controls and choose a player on offense and defense.";
   if (franchiseFanbaseValue) franchiseFanbaseValue.textContent = `${ensureFranchiseFanbase(activeFranchise)} / 99`;
   if (franchiseFanbaseFill) franchiseFanbaseFill.style.width = `${ensureFranchiseFanbase(activeFranchise)}%`;
@@ -12412,7 +12412,7 @@ if (franchiseGameplayModeSelect) {
     activeFranchise.gameplayMode = selectedFranchiseGameplayMode;
     if (franchiseTeamGameplayModeSelect) franchiseTeamGameplayModeSelect.value = selectedFranchiseGameplayMode;
     if (franchiseGameplayModeDescription) franchiseGameplayModeDescription.textContent = selectedFranchiseGameplayMode === "full-team"
-      ? "Full Team: press Q or use the on-screen button to switch between all 11 players on your current side of the ball."
+      ? "Full Team: press Q or use the on-screen button to switch between the five skill players on offense or all seven defenders on defense."
       : "WR vs CB: keep the current matchup-style controls and choose a player on offense and defense.";
     updateFranchiseGameplayModeUi(selectedFranchiseGameplayMode);
     saveFranchiseSave(activeFranchise);
@@ -16152,41 +16152,121 @@ function drawFullTeamCoverageOverlay(drawCtx, renderedPlayers) {
   drawCtx.lineCap = "round";
   drawCtx.lineJoin = "round";
 
-  // Zone responsibilities appear as translucent, outlined field areas.
+  // Madden-inspired zone drops: translucent blue assignment wedges that begin
+  // at the defender and widen/deepen into the defender's responsibility area.
   for (const item of franchiseCoverageVisuals) {
     if (item.type !== "zone") continue;
-    const x = Math.min(Number(item.x1) || 0, Number(item.x2) || 0);
-    const y = Math.min(Number(item.y1) || 0, Number(item.y2) || 0);
-    const width = Math.max(0, Math.abs((Number(item.x2) || 0) - (Number(item.x1) || 0)));
-    const height = Math.max(0, Math.abs((Number(item.y2) || 0) - (Number(item.y1) || 0)));
-    drawCtx.fillStyle = "rgba(64,157,238,.105)";
-    drawCtx.strokeStyle = "rgba(133,205,255,.80)";
-    drawCtx.lineWidth = 2;
-    drawCtx.setLineDash([8, 6]);
-    drawCtx.fillRect(x, y, width, height);
-    drawCtx.strokeRect(x, y, width, height);
+    const anchorX = Number(item.anchorX) || Number(item.nearX) || 0;
+    const anchorY = Number(item.anchorY) || 250;
+    const nearX = Number(item.nearX) || anchorX;
+    const farX = Number(item.farX) || Number(item.x2) || nearX;
+    const y1 = Math.min(Number(item.y1) || 170, Number(item.y2) || 330);
+    const y2 = Math.max(Number(item.y1) || 170, Number(item.y2) || 330);
+    const midY = (y1 + y2) / 2;
+    const shoulderX = nearX + (farX - nearX) * 0.34;
+    const sign = farX >= nearX ? 1 : -1;
+    const shoulderWidth = Math.max(18, Math.min(68, (y2 - y1) * 0.23));
+
+    drawCtx.beginPath();
+    drawCtx.moveTo(anchorX, anchorY);
+    drawCtx.lineTo(shoulderX, midY - shoulderWidth);
+    drawCtx.lineTo(farX, y1);
+    drawCtx.lineTo(farX, y2);
+    drawCtx.lineTo(shoulderX, midY + shoulderWidth);
+    drawCtx.closePath();
+    drawCtx.fillStyle = "rgba(55,143,232,.17)";
+    drawCtx.strokeStyle = "rgba(124,198,255,.92)";
+    drawCtx.lineWidth = 2.2;
+    drawCtx.setLineDash([9, 6]);
+    drawCtx.fill();
+    drawCtx.stroke();
+
+    // Subtle depth edge and defender's zone marker.
+    drawCtx.setLineDash([4, 5]);
+    drawCtx.beginPath();
+    drawCtx.moveTo(farX, y1);
+    drawCtx.lineTo(farX, y2);
+    drawCtx.strokeStyle = "rgba(172,220,255,.72)";
+    drawCtx.lineWidth = 1.5;
+    drawCtx.stroke();
+    drawCtx.setLineDash([]);
+    const defender = byId.get(item.defenderId);
+    const markerX = defender ? defender.x : anchorX;
+    const markerY = defender ? defender.y : anchorY;
+    drawCtx.beginPath();
+    drawCtx.arc(markerX, markerY - 18, 8, 0, Math.PI * 2);
+    drawCtx.fillStyle = "rgba(31,104,174,.96)";
+    drawCtx.fill();
+    drawCtx.strokeStyle = "rgba(218,241,255,.95)";
+    drawCtx.lineWidth = 1.3;
+    drawCtx.stroke();
+    drawCtx.fillStyle = "#fff";
+    drawCtx.font = "1000 9px Arial";
+    drawCtx.textAlign = "center";
+    drawCtx.textBaseline = "middle";
+    drawCtx.fillText("Z", markerX, markerY - 18);
   }
 
-  // Man responsibilities appear as a direct link between defender and receiver.
+  // Man coverage is a clear red tether with a DB marker and a receiver target ring.
   for (const item of franchiseCoverageVisuals) {
     if (item.type !== "man") continue;
     const defender = byId.get(item.defenderId);
     const receiver = byId.get(item.targetId);
     if (!defender || !receiver) continue;
     drawCtx.beginPath();
-    drawCtx.setLineDash([7, 5]);
-    drawCtx.strokeStyle = "rgba(255,126,117,.88)";
-    drawCtx.lineWidth = 2.6;
+    drawCtx.setLineDash([8, 5]);
+    drawCtx.strokeStyle = "rgba(255,105,98,.96)";
+    drawCtx.lineWidth = 2.8;
     drawCtx.moveTo(defender.x, defender.y);
     drawCtx.lineTo(receiver.x, receiver.y);
     drawCtx.stroke();
     drawCtx.setLineDash([]);
     drawCtx.beginPath();
-    drawCtx.arc(receiver.x, receiver.y, 12, 0, Math.PI * 2);
-    drawCtx.strokeStyle = "rgba(255,183,153,.75)";
-    drawCtx.lineWidth = 1.6;
+    drawCtx.arc(receiver.x, receiver.y, 13, 0, Math.PI * 2);
+    drawCtx.strokeStyle = "rgba(255,181,163,.96)";
+    drawCtx.lineWidth = 2;
+    drawCtx.stroke();
+    drawCtx.beginPath();
+    drawCtx.arc(defender.x, defender.y - 18, 8, 0, Math.PI * 2);
+    drawCtx.fillStyle = "rgba(168,48,48,.97)";
+    drawCtx.fill();
+    drawCtx.strokeStyle = "rgba(255,230,224,.95)";
+    drawCtx.lineWidth = 1.3;
+    drawCtx.stroke();
+    drawCtx.fillStyle = "#fff";
+    drawCtx.font = "1000 9px Arial";
+    drawCtx.textAlign = "center";
+    drawCtx.textBaseline = "middle";
+    drawCtx.fillText("M", defender.x, defender.y - 18);
+  }
+
+  // Blitz responsibility uses an orange arrow toward the quarterback.
+  for (const item of franchiseCoverageVisuals) {
+    if (item.type !== "blitz") continue;
+    const defender = byId.get(item.defenderId);
+    const target = byId.get(item.targetId);
+    if (!defender || !target) continue;
+    const dx = target.x - defender.x;
+    const dy = target.y - defender.y;
+    const angle = Math.atan2(dy, dx);
+    const endX = target.x - Math.cos(angle) * 18;
+    const endY = target.y - Math.sin(angle) * 18;
+    drawCtx.beginPath();
+    drawCtx.setLineDash([7, 5]);
+    drawCtx.strokeStyle = "rgba(255,174,70,.96)";
+    drawCtx.lineWidth = 3;
+    drawCtx.moveTo(defender.x, defender.y);
+    drawCtx.lineTo(endX, endY);
+    drawCtx.stroke();
+    drawCtx.setLineDash([]);
+    drawCtx.beginPath();
+    drawCtx.moveTo(endX, endY);
+    drawCtx.lineTo(endX - Math.cos(angle - 0.45) * 12, endY - Math.sin(angle - 0.45) * 12);
+    drawCtx.moveTo(endX, endY);
+    drawCtx.lineTo(endX - Math.cos(angle + 0.45) * 12, endY - Math.sin(angle + 0.45) * 12);
     drawCtx.stroke();
   }
+
   drawCtx.setLineDash([]);
   drawCtx.restore();
 }
