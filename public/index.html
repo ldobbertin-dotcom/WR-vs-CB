@@ -3382,7 +3382,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <option value="wr-vs-cb">WR vs CB Franchise</option>
       <option value="full-team">Full Team Franchise</option>
     </select>
-    <p>WR vs CB keeps the current matchup controls. Full Team lets you switch between the quarterback, both receivers, and both cornerbacks currently modeled in GRIDIRON. Other positions will be added as the gameplay roster expands.</p>
+    <p>WR vs CB keeps the individual matchup controls. Full Team is 11-on-11: QB, RB, three WRs, TE and five offensive linemen against four defensive linemen, three linebackers, two cornerbacks and two safeties. Press Q or use the on-screen control to switch between all 11 players on your side.</p>
   </section>
   <div id="franchiseTeamGrid" class="franchiseTeamsGrid"></div>
 
@@ -3488,7 +3488,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
     <h3 class="franchisePanelHeading">SEASON 1</h3>
-    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your roster and 15-game schedule have been created. Start with five players and build your bench through the draft.</div>
+    <div id="franchiseHubNotice" class="franchiseOverviewCard">Your roster and 15-game schedule have been created. Full Team games put 11 players on each side of the field; extra line and backfield positions are currently generated as supporting AI players.</div>
     <div id="franchiseCloudStatus" class="franchiseOverviewCard franchiseCloudStatus" role="status">Sign in to your player account to sync Franchise progress across devices. This browser currently keeps a local copy.</div>
     <section id="franchiseGameplayStylePanel" class="franchiseGameplayStylePanel">
       <div class="franchiseEyebrow">GAMEPLAY STYLE & HOME SUPPORT</div>
@@ -11188,7 +11188,7 @@ function showFranchiseHub() {
   if (franchiseGameplayModeSelect) franchiseGameplayModeSelect.value = selectedFranchiseGameplayMode;
   if (franchiseTeamGameplayModeSelect) franchiseTeamGameplayModeSelect.value = selectedFranchiseGameplayMode;
   if (franchiseGameplayModeDescription) franchiseGameplayModeDescription.textContent = selectedFranchiseGameplayMode === "full-team"
-    ? "Full Team: press Q or use the on-screen button to switch between your QB, two receivers, and two cornerbacks."
+    ? "Full Team: press Q or use the on-screen button to switch between all 11 players on your current side of the ball."
     : "WR vs CB: keep the current matchup-style controls and choose a player on offense and defense.";
   if (franchiseFanbaseValue) franchiseFanbaseValue.textContent = `${ensureFranchiseFanbase(activeFranchise)} / 99`;
   if (franchiseFanbaseFill) franchiseFanbaseFill.style.width = `${ensureFranchiseFanbase(activeFranchise)}%`;
@@ -12415,7 +12415,7 @@ if (franchiseGameplayModeSelect) {
     activeFranchise.gameplayMode = selectedFranchiseGameplayMode;
     if (franchiseTeamGameplayModeSelect) franchiseTeamGameplayModeSelect.value = selectedFranchiseGameplayMode;
     if (franchiseGameplayModeDescription) franchiseGameplayModeDescription.textContent = selectedFranchiseGameplayMode === "full-team"
-      ? "Full Team: press Q or use the on-screen button to switch between your QB, two receivers, and two cornerbacks."
+      ? "Full Team: press Q or use the on-screen button to switch between all 11 players on your current side of the ball."
       : "WR vs CB: keep the current matchup-style controls and choose a player on offense and defense.";
     updateFranchiseGameplayModeUi(selectedFranchiseGameplayMode);
     saveFranchiseSave(activeFranchise);
@@ -13663,8 +13663,13 @@ function updateMyRoleFromPlayers() {
     return;
   }
 
-  myRole = me.role;
-  myOffensiveRole = me.offensiveRole || myOffensiveRole;
+  const selectedControlOption = franchiseFullTeamMode
+    ? franchiseControlOptions.find(option => option.id === franchiseControlledPlayerId)
+    : null;
+  myRole = selectedControlOption && String(selectedControlOption.role || "").toLowerCase() === "qb"
+    ? "qb"
+    : me.role;
+  myOffensiveRole = me.offensiveRole || (myRole === "qb" ? "qb" : myOffensiveRole);
   myTeam = me.team || myTeam;
 
   if (me.appearance) {
@@ -14565,6 +14570,19 @@ socket.on("franchiseControlChanged", data => {
   if (data?.success === false) {
     gameStatus.textContent = data.message || "No other player is available.";
     return;
+  }
+  if (data?.id) franchiseControlledPlayerId = data.id;
+  const selectedRole = String(data?.role || "").toLowerCase();
+  if (selectedRole === "qb") {
+    // Set QB controls immediately; the authoritative room update follows.
+    myRole = "qb";
+    myOffensiveRole = "qb";
+  } else if (selectedRole === "ol") {
+    myRole = "blocker";
+  } else if (["cb", "s", "lb", "dl", "cornerback", "safety", "linebacker", "defensiveline"].includes(selectedRole)) {
+    myRole = "cb";
+  } else if (selectedRole) {
+    myRole = "wr";
   }
   if (data?.name) gameStatus.textContent = `NOW CONTROLLING ${String(data.role || "PLAYER").toUpperCase()} • ${data.name}`;
 });
@@ -15841,8 +15859,8 @@ function updatePlayerAnimations(deltaMs) {
       const measuredSpeed = distance / Math.max(0.001, elapsed / 1000);
       player.visualMoveSpeed = Math.max(0.35, Math.min(1.35, measuredSpeed / 145));
       const roleName = String(player.position || player.role || player.offensiveRole || "").toLowerCase();
-      const phaseRate = roleName === "wr" || roleName.includes("receiver") ? 0.014 :
-        roleName === "cb" || roleName.includes("corner") ? 0.011 : 0.012;
+      const phaseRate = roleName === "wr" || roleName.includes("receiver") || roleName === "rb" || roleName === "te" ? 0.014 :
+        roleName === "cb" || roleName.includes("corner") || roleName === "s" || roleName === "lb" || roleName === "dl" ? 0.011 : 0.012;
       player.visualPhase = ((Number(player.visualPhase) || 0) + elapsed * phaseRate * (0.62 + player.visualMoveSpeed * 0.48)) % (Math.PI * 2);
     } else {
       // Keep a very small idle loop so players do not look like frozen cutouts.
@@ -15877,7 +15895,7 @@ function smoothRemotePlayers(deltaMs) {
     1 - Math.exp(-safeDelta / 80);
 
   for (const player of players) {
-    if (player.id === socket.id) continue;
+    if (player.id === socket.id || (franchiseFullTeamMode && player.id === franchiseControlledPlayerId)) continue;
 
     if (
       player.targetX === undefined ||
@@ -16207,10 +16225,10 @@ function drawField(replayFrame = null, drawingContext = ctx) {
     ctx.textAlign = "center";
 
     const playerId = String(player.id || "");
-    const isAIPlayer =
-      Boolean(player.isAutomatic) ||
-      playerId.startsWith("AI_WR") ||
-      playerId.startsWith("AI_CB");
+    const isAIPlayer = Boolean(player.isAI || player.isAutomatic) ||
+      playerId.startsWith("AI_WR") || playerId.startsWith("AI_CB") ||
+      playerId.startsWith("AI_OL") || playerId.startsWith("AI_DL") ||
+      playerId.startsWith("AI_LB") || playerId.startsWith("AI_S");
 
     if (!isAIPlayer) {
       // Human players get a compact nameplate showing both their name and team.
@@ -16251,11 +16269,9 @@ function drawField(replayFrame = null, drawingContext = ctx) {
 
       if (player.isAutomatic) label = "AUTO QB";
       if (player.offensiveRole === "alltimeqb") label = "ALL-TIME QB";
-      if (playerId.startsWith("AI_WR")) {
-        label = player.name || player.chatName || "WR " + player.team;
-      }
-      if (playerId.startsWith("AI_CB")) {
-        label = player.name || player.chatName || "CB " + player.team;
+      if (isAIPlayer && !player.isAutomatic) {
+        const positionLabel = String(player.position || player.role || "PLAYER").toUpperCase();
+        label = `${positionLabel} • ${player.name || player.chatName || "PLAYER"}`;
       }
       if (player.id === renderBallCarrier && renderInterceptionReturnActive) {
         label = "RETURNER";
