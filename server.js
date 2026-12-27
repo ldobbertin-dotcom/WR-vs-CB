@@ -799,7 +799,7 @@ function sanitizeFranchisePlayerRatings(raw, rosterNames) {
       const value = Number(source[key]);
       ratings[key] = Number.isFinite(value) ? Math.max(40, Math.min(99, value)) : 80;
     }
-    result[name] = { position, ...ratings, ...sanitizePlayerStyleFields(source, position) };
+    result[name] = { position, ...ratings, overall: getRatingAverage(ratings, statKeys[position], 80), ...sanitizePlayerStyleFields(source, position) };
   }
   return result;
 }
@@ -832,13 +832,19 @@ function getRatedSpeedMultiplier(room, player) {
   if (!ratings) return 1;
   const speed = getPlayerRating(room, player, "speed", 80);
   const position = String(player.position || "").toUpperCase();
+  const overall = Number.isFinite(Number(ratings.overall))
+    ? Number(ratings.overall)
+    : getRatingAverage(ratings, Object.keys(ratings).filter(key => key !== "position"), 80);
+  // Position speed remains the leading factor; overall supplies a smaller
+  // baseline impact so a player's full rating profile matters as well.
+  const effectiveSpeed = speed * 0.82 + overall * 0.18;
   const routeBonus = position === "RB"
     ? (getPlayerRating(room, player, "vision", 80) - 80) * 0.00010
     : ["WR", "TE"].includes(position)
       ? (getPlayerRating(room, player, "routeRunning", 80) - 80) * 0.00012
       : 0;
   const abilityBonus = ratings.signatureAbilityId === "takeoff" ? 0.014 : ratings.signatureAbilityId === "quick-cuts" ? 0.006 : 0;
-  return clampGameplay(1 + (speed - 80) * 0.00165 + routeBonus + abilityBonus, 0.92, 1.08);
+  return clampGameplay(1 + (effectiveSpeed - 80) * 0.00165 + routeBonus + abilityBonus, 0.91, 1.09);
 }
 
 function getCoverageSpeedMultiplier(room, player, phase = "coverage") {
@@ -848,12 +854,16 @@ function getCoverageSpeedMultiplier(room, player, phase = "coverage") {
   const skill = phase === "pass"
     ? reaction * 0.62 + (Number(ratings.ballSkills) || 80) * 0.38
     : reaction * 0.48 + (Number(ratings.coverage) || 80) * 0.52;
+  const overall = Number.isFinite(Number(ratings.overall))
+    ? Number(ratings.overall)
+    : getRatingAverage(ratings, Object.keys(ratings).filter(key => key !== "position"), 80);
+  const effectiveSkill = skill * 0.88 + overall * 0.12;
   const nearLine = Number.isFinite(Number(player.x)) && Number.isFinite(Number(room.lineOfScrimmage))
     && Math.abs(Number(player.x) - Number(room.lineOfScrimmage)) <= 58;
   const abilityBonus = ratings?.signatureAbilityId === "mirror-match" ? 0.012
     : ratings?.signatureAbilityId === "press-jam" && phase === "coverage" && nearLine ? 0.016
     : ratings?.signatureAbilityId === "zone-eyes" ? 0.01 : 0;
-  return clampGameplay(1 + (skill - 80) * 0.00135 + abilityBonus, 0.93, 1.065);
+  return clampGameplay(1 + (effectiveSkill - 80) * 0.00125 + abilityBonus, 0.91, 1.075);
 }
 
 function getAIReactionDelay(room) {
@@ -1240,6 +1250,12 @@ function roomInfo(room, viewer = null) {
   const canSeeRoute = canPlayerSeeRoute(room, viewer);
   const crowd = getFranchiseCrowdState(room);
   const controlOptions = viewer && room.franchiseFullTeamMode ? getFranchiseControlOptions(room) : [];
+  const fieldGoalVisible = Boolean(viewer && viewer.team === room.possessionTeam &&
+    (room.fieldGoalDecisionPending || room.fieldGoalMode));
+  const fieldGoalTiming = fieldGoalVisible
+    ? getFieldGoalTiming(room, Number(room.fieldGoalDistance) ||
+        Math.round(getDistanceToTargetYards(room.possessionTeam, room.lineOfScrimmage, room) + 17), room.possessionTeam)
+    : null;
 
   return {
     code: room.code,
@@ -1304,9 +1320,11 @@ function roomInfo(room, viewer = null) {
     qbTimeLeft: room.qbTimeLeft,
     routePreview: canSeeRoute && !crowd?.disruption ? getRoutePreview(room) : [],
 
-    fieldGoalDecisionPending: room.fieldGoalDecisionPending,
-    fieldGoalMode: room.fieldGoalMode,
+    fieldGoalDecisionPending: Boolean(viewer && viewer.team === room.possessionTeam && room.fieldGoalDecisionPending),
+    fieldGoalMode: Boolean(viewer && viewer.team === room.possessionTeam && room.fieldGoalMode),
     fieldGoalDistance: room.fieldGoalDistance,
+    fieldGoalIdealPower: fieldGoalTiming?.idealPower ?? null,
+    fieldGoalTolerance: fieldGoalTiming?.tolerance ?? null,
     fieldGoalDecisionMade: room.fieldGoalDecisionMade
   };
 }
@@ -1592,6 +1610,82 @@ function resetPositions(room) {
   broadcastResetPositions(room);
 }
 
+function getFieldGoalTiming(room, distanceYards, team = room.possessionTeam) {
+  const kickerRatings = createGeneratedPositionRatings(team || "A", "K", 1);
+  const kickAccuracy = Number(kickerRatings.kickAccuracy) || 80;
+  const kickPower = Number(kickerRatings.kickPower) || 80;
+  const idealPower = clampGameplay(distanceYards / (65 + (kickPower - 80) * 0.28), 0.25, 0.96);
+  const tolerance = clampGameplay(0.075 - distanceYards * 0.00055 + (kickAccuracy - 80) * 0.0007, 0.025, 0.09);
+  return { idealPower, tolerance, kickAccuracy, kickPower };
+}
+
+function completeFieldGoalAttempt(room, made, distanceYards, kickerName, kickerId = null) {
+  room.fieldGoalDecisionPending = false;
+  room.fieldGoalMode = false;
+  room.playStarted = false;
+  room.playEnded = true;
+  room.driveOver = true;
+  const safeName = kickerName || "AI Kicker";
+  recordGameHighlight(room, {
+    type: made ? "fieldGoalMade" : "fieldGoalMissed",
+    team: room.possessionTeam,
+    playerName: safeName,
+    playerId: kickerId,
+    detail: made
+      ? `${safeName} made a ${Math.round(distanceYards)}-yard field goal for Team ${room.possessionTeam}.`
+      : `${safeName}'s ${Math.round(distanceYards)}-yard field goal attempt was no good.`,
+    priority: made ? 55 : 22
+  });
+  io.to(room.code).emit("playEnded", {
+    reason: made ? "fieldGoalMade" : "fieldGoalMissed",
+    playHighlights: [room.gameHighlights[room.gameHighlights.length - 1]].filter(Boolean)
+  });
+  if (made) {
+    if (room.possessionTeam === "A") room.teamAScore += 3;
+    else room.teamBScore += 3;
+  }
+  io.to(room.code).emit("fieldGoalResult", {
+    made: Boolean(made),
+    points: made ? 3 : 0,
+    distance: Math.round(distanceYards)
+  });
+  updateRoom(room);
+  beginNextPossession(room, room.lineOfScrimmage);
+}
+
+function resolveAIFourthDownDecision(room) {
+  if (!room || room.aiFourthDownDecisionPending || room.fieldGoalDecisionMade) return;
+  room.aiFourthDownDecisionPending = true;
+  room.countdownStarted = false;
+  room.playStarted = false;
+  room.fieldGoalDecisionPending = false;
+  room.fieldGoalDecisionMade = true;
+  const team = room.possessionTeam;
+  const distance = Math.round(getDistanceToTargetYards(team, room.lineOfScrimmage, room) + 17);
+  const kicker = getFieldGoalTiming(room, distance, team);
+  const ownScore = team === "A" ? room.teamAScore : room.teamBScore;
+  const otherScore = team === "A" ? room.teamBScore : room.teamAScore;
+  const trailing = ownScore < otherScore;
+  const closeLate = room.quarter >= 4 && Math.abs(ownScore - otherScore) <= 10;
+  const practicalRange = 43 + (kicker.kickPower - 80) * 0.42;
+  const shouldKick = distance <= 39 || (distance <= practicalRange && (trailing || closeLate || Math.abs(ownScore - otherScore) <= 3));
+
+  room.aiFourthDownTimer = setTimeout(() => {
+    room.aiFourthDownTimer = null;
+    room.aiFourthDownDecisionPending = false;
+    if (room.gameOver || room.possessionTeam !== team) return;
+    if (!shouldKick) {
+      io.to(room.code).emit("fieldGoalDecisionClosed");
+      updateRoom(room);
+      return;
+    }
+    const distancePenalty = Math.max(0, distance - 30) * 0.014;
+    const makeChance = clampGameplay(0.965 - distancePenalty + (kicker.kickAccuracy - 80) * 0.0035, 0.16, 0.97);
+    completeFieldGoalAttempt(room, Math.random() < makeChance, distance, `${team === "A" ? "Home" : "Away"} Kicker`, null);
+  }, 520);
+  updateRoom(room);
+}
+
 function isFieldGoalDecisionEligible(room) {
   return !isClassic(room) &&
     room.down === 4 &&
@@ -1606,26 +1700,31 @@ function offerFieldGoalDecision(room) {
     room.fieldGoalDecisionMade
   ) return;
 
+  const offensePlayers = Object.values(room.players || {}).filter(player => player.team === room.possessionTeam);
+  const aiControlledOffense = room.franchiseMode
+    ? room.possessionTeam !== "A"
+    : offensePlayers.length === 0;
+  if (aiControlledOffense) {
+    resolveAIFourthDownDecision(room);
+    return;
+  }
+
   room.fieldGoalDecisionPending = true;
-
   room.fieldGoalDistance = Math.round(
-    getDistanceToTargetYards(
-      room.possessionTeam,
-      room.lineOfScrimmage,
-      room
-    ) + 17
+    getDistanceToTargetYards(room.possessionTeam, room.lineOfScrimmage, room) + 17
   );
-
   room.countdownStarted = false;
   room.playStarted = false;
-
-  io.to(room.code).emit("fieldGoalDecision", {
+  const timing = getFieldGoalTiming(room, room.fieldGoalDistance, room.possessionTeam);
+  const payload = {
     possessionTeam: room.possessionTeam,
     distance: room.fieldGoalDistance,
     lineOfScrimmage: room.lineOfScrimmage,
-    offenseDirection: getDirection(room.possessionTeam, room)
-  });
-
+    offenseDirection: getDirection(room.possessionTeam, room),
+    idealPower: timing.idealPower,
+    tolerance: timing.tolerance
+  };
+  for (const player of offensePlayers) io.to(player.id).emit("fieldGoalDecision", payload);
   updateRoom(room);
 }
 
@@ -1701,8 +1800,9 @@ function normalizeFullTeamCoverageScheme() {
 
 function assignFullTeamCoverage(room) {
   if (!room?.franchiseFullTeamMode) return;
-  // Full Team defense is always man-to-man. Matchups are selected in the
-  // Franchise Roster tab before kickoff and remain fixed through the play.
+  // Five defenders are not all assigned to the four eligible receivers:
+  // CBs take the two WRs, linebackers take the RB and TE, and the safety is
+  // a QB spy / last line of run support rather than a double-team defender.
   room.franchiseCoverageScheme = "man";
   const defenseTeam = otherTeam(room.possessionTeam);
   const defense = getAIDefenders(room, defenseTeam);
@@ -1727,17 +1827,9 @@ function assignFullTeamCoverage(room) {
 
   man(corners[0], targetFor("cb1"));
   man(corners[1], targetFor("cb2"));
-  man(linebackers[0], rb || te || wr1);
-  man(linebackers[1], te || rb || wr2);
-
-  // The single safety plays man help on the best remaining receiving threat.
-  const safetyTarget = [wr1, wr2, te, rb].filter(Boolean).sort((a, b) => {
-    const ar = getFranchisePlayerRatings(room, a) || {};
-    const br = getFranchisePlayerRatings(room, b) || {};
-    const score = ratings => (Number(ratings.catching) || 78) * 0.5 + (Number(ratings.routeRunning) || 78) * 0.3 + (Number(ratings.speed) || 78) * 0.2;
-    return score(br) - score(ar);
-  })[0] || wr1 || te || rb;
-  man(safeties[0], safetyTarget);
+  man(linebackers[0], rb);
+  man(linebackers[1], te);
+  if (safeties[0]) assignments[safeties[0].id] = { type: "spy", targetId: null };
 
   room.aiFullTeamCoverageAssignments = assignments;
   room.aiFullTeamCoverageScheme = "man";
@@ -1757,6 +1849,7 @@ function getFranchiseCoverageVisuals(room) {
     if (assignment.type === "blitz") {
       return [{ type: "blitz", defenderId: defender.id, targetId: qb?.id || null }];
     }
+    if (assignment.type === "spy") return [];
     const near = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X,
       Number(room.lineOfScrimmage || FIELD_START) + direction * 18));
     const far = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X,
@@ -1820,6 +1913,42 @@ function assignFullTeamMatchups(room) {
     getFullTeamCoverageReceivers(room).map(player => [player.id, { x: player.x, y: player.y }])
   );
   assignFullTeamCoverage(room);
+  room.aiRunBlockAssignments = Object.create(null);
+}
+
+function assignFullTeamRunBlocking(room) {
+  if (!room?.franchiseFullTeamMode) return;
+  const direction = getDirection(room.possessionTeam, room);
+  const lane = clampGameplay(Number(room.fullTeamRunTargetY) || 250, 70, 430);
+  const blockers = getFullTeamBlockingPlayers(room)
+    .filter(player => player.id !== room.franchiseControlledPlayerId && player.id !== room.ballCarrier)
+    .sort((a, b) => {
+      const rank = player => player.aiType === "offensiveLine" ? Number(player.aiSlot || 0) : player.position === "TE" ? 3 : 4;
+      return rank(a) - rank(b);
+    });
+  const defense = getAIDefenders(room, otherTeam(room.possessionTeam));
+  const used = new Set();
+  room.aiRunBlockAssignments = Object.create(null);
+
+  for (const blocker of blockers) {
+    let candidates = defense.filter(defender => !used.has(defender.id));
+    if (blocker.aiType === "offensiveLine") {
+      const front = candidates.filter(defender => defender.aiType === "defensiveLine");
+      if (front.length) candidates = front;
+    } else if (blocker.position === "TE") {
+      const secondLevel = candidates.filter(defender => ["linebacker", "cornerback"].includes(defender.aiType));
+      if (secondLevel.length) candidates = secondLevel;
+    }
+    const target = candidates.sort((a, b) => {
+      const score = defender => Math.abs(Number(defender.y || 250) - lane) * 0.78 +
+        Math.hypot(Number(defender.x || 0) - Number(blocker.x || 0), Number(defender.y || 250) - Number(blocker.y || 250)) * 0.22;
+      return score(a) - score(b);
+    })[0];
+    if (target) {
+      room.aiRunBlockAssignments[blocker.id] = target.id;
+      used.add(target.id);
+    }
+  }
 }
 
 function isRusherBlocked(room, rusher, now = Date.now()) {
@@ -1841,14 +1970,18 @@ function updateFullTeamBlocking(room, now, direction) {
   for (const blocker of blockers) {
     let rusher = null;
     if (isRunOrCatch) {
-      // Once a runner has the ball, linemen release downfield and take the
-      // nearest defender between the runner and the goal line.
-      const candidates = defenders.filter(defender =>
-        (direction === 1 ? defender.x >= carrier.x - 8 : defender.x <= carrier.x + 8)
-      );
-      rusher = candidates.sort((a, b) =>
-        Math.hypot(a.x - blocker.x, a.y - blocker.y) - Math.hypot(b.x - blocker.x, b.y - blocker.y)
-      )[0] || null;
+      // On designed runs each blocker has a unique front/second-level target.
+      // On a completed pass, blockers release toward the nearest defender ahead.
+      const assignedId = room.aiRunBlockAssignments?.[blocker.id];
+      rusher = assignedId ? getPlayer(room, assignedId) : null;
+      if (!rusher || rusher.team === room.possessionTeam) {
+        const candidates = defenders.filter(defender =>
+          (direction === 1 ? defender.x >= carrier.x - 8 : defender.x <= carrier.x + 8)
+        );
+        rusher = candidates.sort((a, b) =>
+          Math.hypot(a.x - blocker.x, a.y - blocker.y) - Math.hypot(b.x - blocker.x, b.y - blocker.y)
+        )[0] || null;
+      }
     } else {
       const defenderId = room.aiOLAssignments?.[blocker.id];
       rusher = defenderId ? getPlayer(room, defenderId) : null;
@@ -1859,14 +1992,14 @@ function updateFullTeamBlocking(room, now, direction) {
     // the rusher's leverage point (rather than running to the defender's
     // current center) produces an actual sustained engagement.
     const targetX = isRunOrCatch
-      ? rusher.x - direction * 19
-      : rusher.x - direction * 16;
+      ? rusher.x - direction * 23
+      : rusher.x - direction * 20;
     const targetY = rusher.y;
     const blockSkill = getPlayerRating(room, blocker, "blocking", 78);
     const passProtectionRating = getPlayerRating(room, blocker, "passProtection", 78);
     const blockMoveSpeed = clampGameplay(
-      3.25 + (blockSkill - 75) * 0.018 + (passProtectionRating - 75) * 0.014,
-      2.8, 4.4
+      3.55 + (blockSkill - 75) * 0.019 + (passProtectionRating - 75) * 0.016,
+      3.0, 4.75
     );
     if (Math.hypot(targetX - blocker.x, targetY - blocker.y) > 3) {
       if (moveToward(blocker, targetX, targetY, blockMoveSpeed)) broadcastPlayerMove(room, blocker);
@@ -1880,7 +2013,7 @@ function updateFullTeamBlocking(room, now, direction) {
       room.aiOLBlockEngagements[stateKey] = state;
     }
 
-    if (gap <= 38) {
+    if (gap <= 44) {
       if (!state.inContact) {
         state.inContact = true;
         io.to(room.code).emit("blockEngaged", { blockerId: blocker.id, defenderId: rusher.id });
@@ -1893,13 +2026,17 @@ function updateFullTeamBlocking(room, now, direction) {
         const dlAwareness = getPlayerRating(room, rusher, "awareness", 78);
         const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
         const rushSkill = dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
-        const holdChance = clampGameplay(0.76 + (combinedProtection - rushSkill) * 0.012, 0.56, 0.94);
+        const designedRun = room.ballCarrierType === "run";
+        const baseHold = designedRun ? 0.86 : 0.83;
+        const holdChance = clampGameplay(baseHold + (combinedProtection - rushSkill) * 0.011, designedRun ? 0.68 : 0.64, 0.97);
         state.held = Math.random() < holdChance;
-        const duration = state.held ? 760 + Math.random() * 320 : 250 + Math.random() * 140;
+        const duration = state.held
+          ? (designedRun ? 980 : 900) + Math.random() * (designedRun ? 420 : 380)
+          : 270 + Math.random() * 150;
         state.holdUntil = now + duration;
         state.nextTestAt = state.holdUntil;
       }
-    } else if (gap > 50) {
+    } else if (gap > 58) {
       state.inContact = false;
       state.held = false;
       state.holdUntil = 0;
@@ -2002,6 +2139,7 @@ function clearRoomTimers(room) {
   clearTimeout(room.nextPlayTimer);
   clearTimeout(room.touchdownTimer);
   clearTimeout(room.introTimer);
+  clearTimeout(room.aiFourthDownTimer);
 }
 
 function startPlay(room) {
@@ -2088,6 +2226,7 @@ function startPlay(room) {
       room.ballPosition = null;
       room.fullTeamRunTargetY = fullTeamPlayCall.id === "outside-run" ? 112 : 250;
       room.aiPassAt = 0;
+      assignFullTeamRunBlocking(room);
     }
   }
 
@@ -4186,10 +4325,49 @@ function updateAI(room) {
         } else {
           targetX = room.lineOfScrimmage + direction * 22;
         }
+      } else if (fullTeamCarrier && room.ballCarrierType === "run") {
+        const runnerDistance = Math.hypot(defender.x - fullTeamCarrier.x, defender.y - fullTeamCarrier.y);
+        const runnerProgress = direction === 1
+          ? fullTeamCarrier.x - room.lineOfScrimmage
+          : room.lineOfScrimmage - fullTeamCarrier.x;
+        const ratedTackling = getPlayerRating(room, defender, "tackling", 78) / 80;
+        if (defender.aiType === "linebacker") {
+          // Linebackers fill the run fit, but do not get an unrealistically large speed edge.
+          targetX = fullTeamCarrier.x;
+          targetY = fullTeamCarrier.y;
+          speed = 5.25 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+        } else if (defender.aiType === "cornerback") {
+          // Corners keep outside contain until the runner reaches their level or threatens their sideline.
+          const hasReachedSecondLevel = runnerProgress > 26;
+          const threatensThisSide = Math.abs(defender.y - fullTeamCarrier.y) < 118;
+          if (hasReachedSecondLevel && threatensThisSide || runnerDistance < 96) {
+            targetX = fullTeamCarrier.x;
+            targetY = fullTeamCarrier.y;
+          } else {
+            targetX = room.lineOfScrimmage + direction * 34;
+            targetY = defender.y;
+          }
+          speed = 4.95 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+        } else if (defender.aiType === "safety") {
+          // The safety is the deep last line, not another immediate run-fit defender.
+          if (runnerDistance < 145 || runnerProgress > 95) {
+            targetX = fullTeamCarrier.x;
+            targetY = fullTeamCarrier.y;
+          } else {
+            targetX = room.lineOfScrimmage + direction * 102;
+            targetY = 250;
+          }
+          speed = 5.05 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+        } else {
+          targetX = fullTeamCarrier.x;
+          targetY = fullTeamCarrier.y;
+          speed = 5.05 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+        }
       } else if (fullTeamCarrier) {
         targetX = fullTeamCarrier.x;
         targetY = fullTeamCarrier.y;
-        speed = 5.95 * getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
+        speed = (defender.aiType === "cornerback" ? 5.55 : 5.35) *
+          getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
       } else {
         const assignment = defensiveAssignment;
         if (assignment?.type === "blitz") {
@@ -4198,6 +4376,17 @@ function updateAI(room) {
             targetY = qb.y + (defender.y < qb.y ? -5 : 5);
           }
           speed = 5.8 * getRatedSpeedMultiplier(room, defender);
+        } else if (assignment?.type === "spy") {
+          // The safety stays between the QB and deep middle, then closes on
+          // the ball without being assigned to double a receiver.
+          if (room.ballInFlight && room.passTarget && Math.abs(room.passTarget.x - room.lineOfScrimmage) > 125) {
+            targetX = room.lineOfScrimmage + direction * 105;
+            targetY = 250;
+          } else if (qb) {
+            targetX = room.lineOfScrimmage + direction * 105;
+            targetY = 250 + (qb.y - 250) * 0.12;
+          }
+          speed = 4.85 * getCoverageSpeedMultiplier(room, defender, "coverage") * getRatedSpeedMultiplier(room, defender);
         } else if (assignment?.type === "man") {
           const receiver = getManReceiver(assignment.targetId);
           if (receiver) {
@@ -4210,7 +4399,7 @@ function updateAI(room) {
               targetY = receiver.y + (receiver.y < 250 ? 7 : -7);
             }
           }
-          speed = (defender.aiType === "cornerback" ? 6.05 : defender.aiType === "safety" ? 5.85 : 5.65) *
+          speed = (defender.aiType === "cornerback" ? 5.55 : defender.aiType === "safety" ? 5.65 : 5.45) *
             getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
             getRatedSpeedMultiplier(room, defender);
         } else {
@@ -4298,13 +4487,14 @@ function createGeneratedPositionRatings(team, position, slot) {
   const positionKey = String(position || "WR").toUpperCase();
   const sets = {
     WR: ["speed", "catching", "routeRunning", "release", "awareness"],
-    RB: ["speed", "carrying", "breakTackle", "vision", "catching"],
-    TE: ["speed", "catching", "routeRunning", "blocking", "strength"],
+    RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
+    TE: ["speed", "catching", "routeRunning", "blocking", "passProtection", "strength", "awareness"],
     OL: ["blocking", "strength", "awareness", "speed", "passProtection"],
     CB: ["speed", "coverage", "reaction", "ballSkills", "tackling"],
     S: ["speed", "coverage", "reaction", "ballSkills", "tackling"],
     LB: ["speed", "coverage", "reaction", "tackling", "passRush", "strength"],
-    DL: ["speed", "strength", "passRush", "tackling", "awareness"]
+    DL: ["speed", "strength", "passRush", "tackling", "awareness"],
+    K: ["kickAccuracy", "kickPower", "awareness"]
   };
   const keys = sets[positionKey] || ["speed", "awareness"];
   const seed = `${team}:${positionKey}:${slot}`;
@@ -4476,8 +4666,8 @@ function getIntroductionOverall(room, player) {
   const keysByPosition = {
     QB: ["throwPower", "accuracy", "awareness"],
     WR: ["speed", "catching", "routeRunning", "release"],
-    RB: ["speed", "carrying", "breakTackle", "vision", "catching"],
-    TE: ["speed", "catching", "routeRunning", "blocking", "strength"],
+    RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
+    TE: ["speed", "catching", "routeRunning", "blocking", "passProtection", "strength", "awareness"],
     OL: ["blocking", "strength", "awareness", "passProtection"],
     CB: ["speed", "coverage", "reaction", "ballSkills"],
     S: ["speed", "coverage", "reaction", "ballSkills", "tackling"],
@@ -4882,7 +5072,9 @@ io.on("connection", socket => {
       fieldGoalDecisionPending: false,
       fieldGoalMode: false,
       fieldGoalDecisionMade: false,
-      fieldGoalDistance: 0
+      fieldGoalDistance: 0,
+      aiFourthDownDecisionPending: false,
+      aiFourthDownTimer: null
     };
 
     if (careerMode) {
@@ -5725,7 +5917,8 @@ io.on("connection", socket => {
       room.gameOver
     ) return;
 
-    if (!room.players[socket.id]) return;
+    const decisionPlayer = room.players[socket.id];
+    if (!decisionPlayer || decisionPlayer.team !== room.possessionTeam) return;
 
     room.fieldGoalDecisionPending = false;
 
@@ -5740,19 +5933,25 @@ io.on("connection", socket => {
         ) + 17
       );
 
-      io.to(room.code).emit("fieldGoalMode", {
+      const timing = getFieldGoalTiming(room, room.fieldGoalDistance, room.possessionTeam);
+      const payload = {
         possessionTeam: room.possessionTeam,
         distance: room.fieldGoalDistance,
         lineOfScrimmage: room.lineOfScrimmage,
-        offenseDirection: getDirection(room.possessionTeam, room)
-      });
+        offenseDirection: getDirection(room.possessionTeam, room),
+        idealPower: timing.idealPower,
+        tolerance: timing.tolerance
+      };
+      for (const player of Object.values(room.players || {}).filter(p => p.team === room.possessionTeam)) {
+        io.to(player.id).emit("fieldGoalMode", payload);
+      }
 
       updateRoom(room);
     } else {
       room.fieldGoalMode = false;
       room.fieldGoalDecisionMade = true;
 
-      io.to(room.code).emit("fieldGoalDecisionClosed");
+      for (const player of Object.values(room.players || {}).filter(p => p.team === room.possessionTeam)) io.to(player.id).emit("fieldGoalDecisionClosed");
       updateRoom(room);
     }
   });
@@ -5767,7 +5966,8 @@ io.on("connection", socket => {
       room.gameOver
     ) return;
 
-    if (!room.players[socket.id]) return;
+    const kickingPlayer = room.players[socket.id];
+    if (!kickingPlayer || kickingPlayer.team !== room.possessionTeam) return;
 
     const power = Number(accuracy);
 
@@ -5782,58 +5982,10 @@ io.on("connection", socket => {
       room.lineOfScrimmage,
       room
     ) + 17;
-
-    // Power is charged locally by the kicker, so network latency cannot
-    // affect the release timing. Longer kicks need more power.
-    const idealPower = Math.max(0.25, Math.min(0.92, distanceYards / 65));
-    const tolerance = Math.max(0.09, 0.22 - distanceYards * 0.0015);
-    const made = Math.abs(power - idealPower) <= tolerance;
-
-    room.fieldGoalMode = false;
-    room.playStarted = false;
-    room.playEnded = true;
-    room.driveOver = true;
-
+    const timing = getFieldGoalTiming(room, distanceYards, room.possessionTeam);
+    const made = Math.abs(power - timing.idealPower) <= timing.tolerance;
     const kickerName = getPlayerStatName(room, socket.id);
-    recordGameHighlight(room, {
-      type: made ? "fieldGoalMade" : "fieldGoalMissed",
-      team: room.possessionTeam,
-      playerName: kickerName,
-      playerId: socket.id,
-      detail: made
-        ? `${kickerName} made a ${Math.round(distanceYards)}-yard field goal for Team ${room.possessionTeam}.`
-        : `${kickerName}'s ${Math.round(distanceYards)}-yard field goal attempt was no good.`,
-      priority: made ? 55 : 22
-    });
-
-    io.to(room.code).emit("playEnded", {
-      reason: made ? "fieldGoalMade" : "fieldGoalMissed",
-      playHighlights: [room.gameHighlights[room.gameHighlights.length - 1]].filter(Boolean)
-    });
-
-    if (made) {
-      if (room.possessionTeam === "A") {
-        room.teamAScore += 3;
-      } else {
-        room.teamBScore += 3;
-      }
-
-      io.to(room.code).emit("fieldGoalResult", {
-        made: true,
-        points: 3,
-        distance: Math.round(distanceYards)
-      });
-
-      updateRoom(room);
-      beginNextPossession(room, room.lineOfScrimmage);
-    } else {
-      io.to(room.code).emit("fieldGoalResult", {
-        made: false,
-        distance: Math.round(distanceYards)
-      });
-
-      beginNextPossession(room, room.lineOfScrimmage);
-    }
+    completeFieldGoalAttempt(room, made, distanceYards, kickerName, socket.id);
   });
 
   socket.on("restartDrive", () => {
