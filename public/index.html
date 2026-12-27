@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WR vs CB</title>
+<title>GRIDIRON</title>
 
 <style>
 * { box-sizing: border-box; }
@@ -959,9 +959,11 @@ button:disabled {
 .introSmokePuff.p3 { right:5%; animation:introSmokeDriftC 4s ease-in-out infinite alternate; }
 .introSmokePuff.p4 { left:38%; bottom:-14%; width:32%; height:83%; opacity:.75; animation:introSmokeDriftA 3.3s ease-in-out infinite alternate-reverse; }
 .introSmoke.introSmokeBurst { animation:introSmokeClear .95s ease-out both; }
-.introPlayerInfo { position:absolute; z-index:7; left:50%; bottom:5%; width:min(560px,88vw); padding:10px 20px 11px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,rgba(1,7,13,.82) 13%,rgba(1,7,13,.82) 87%,transparent); border-top:1px solid rgba(255,255,255,.28); border-bottom:1px solid rgba(255,255,255,.22); }
+.introPlayerInfo { position:absolute; z-index:7; left:50%; bottom:5%; width:min(560px,88vw); padding:10px 20px 11px; transform:translateX(-50%); background:linear-gradient(90deg,transparent,rgba(1,7,13,.88) 13%,rgba(1,7,13,.88) 87%,transparent); border-top:1px solid rgba(255,255,255,.28); border-bottom:1px solid rgba(255,255,255,.22); }
+#introPlayerStarTag { display:none; width:max-content; max-width:100%; margin:0 auto 7px; padding:4px 10px; border:1px solid rgba(241,203,104,.8); border-radius:3px; background:linear-gradient(90deg,rgba(102,69,17,.86),rgba(160,119,37,.95),rgba(102,69,17,.86)); color:#fff0bf; font-size:9px; font-weight:1000; letter-spacing:2.2px; text-shadow:0 1px 5px #000; box-shadow:0 0 18px rgba(235,184,67,.2); }
+#introPlayerStarTag.active { display:block; animation:introPlayerReveal .35s ease-out both; }
 #introPlayerName { font-size:clamp(24px,4.2vw,37px); line-height:1.05; font-weight:1000; text-transform:uppercase; letter-spacing:2px; text-shadow:0 3px 17px #000; }
-#introPlayerPosition { color:var(--intro-accent,#f0ca62); font-size:12px; font-weight:1000; letter-spacing:4px; margin-top:6px; text-shadow:0 2px 9px #000; }
+#introPlayerPosition { color:var(--intro-accent,#f0ca62); font-size:12px; font-weight:1000; letter-spacing:2.2px; margin-top:6px; text-shadow:0 2px 9px #000; }
 #introProgress { position:absolute; z-index:7; bottom:1.5%; left:0; right:0; color:#d0deea; font-size:9px; font-weight:1000; letter-spacing:2.5px; text-shadow:0 2px 8px #000; }
 .introProgressTrack { position:absolute; z-index:7; bottom:0; left:0; right:0; height:3px; overflow:hidden; background:rgba(255,255,255,.13); }
 #introProgressFill { width:0%; height:100%; background:linear-gradient(90deg,#e4b748,var(--intro-accent,#57baff)); transition:width .25s ease; box-shadow:0 0 12px var(--intro-accent,#57baff); }
@@ -2933,11 +2935,11 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 
 <body>
 
-<h1>WR vs CB</h1>
+<h1>GRIDIRON</h1>
 
 <div id="modeSelectScreen">
   <div class="modeSelectHero">
-    <div class="modeSelectEyebrow">WR vs CB</div>
+    <div class="modeSelectEyebrow">GRIDIRON</div>
     <h2>CHOOSE YOUR GAME</h2>
     <p>Pick how you want to play. You can set up your player and account here, or make changes again before joining a game.</p>
   </div>
@@ -2996,7 +2998,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   <div class="filmRoomShell">
     <header class="filmRoomHeader">
       <div>
-        <div class="filmRoomEyebrow">WR vs CB • YOUR CAREER MOMENTS</div>
+        <div class="filmRoomEyebrow">GRIDIRON • YOUR CAREER MOMENTS</div>
         <h2>FILM ROOM</h2>
         <p>Every saved touchdown in one place, across all your game modes.</p>
       </div>
@@ -3199,7 +3201,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 <!-- Player Career Mode: playable 15-game pro seasons with local player career stats. -->
 <div id="playerCareerMenuScreen" class="franchiseScreen careerModeScreen">
   <div class="franchiseHero">
-    <div class="franchiseEyebrow">WR vs CB • Player Career</div>
+    <div class="franchiseEyebrow">GRIDIRON • Player Career</div>
     <h2>MAKE YOUR NAME</h2>
     <p>Start as a draft prospect. Build your profile, complete your pre-draft evaluation, and find out which team selects you.</p>
   </div>
@@ -3251,7 +3253,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   <div class="careerModeActions"><button id="playerCareerDrillBackButton" class="franchiseSecondaryButton" type="button">BACK TO COMBINE</button></div>
 </div>
 <div id="playerCareerDraftScreen" class="franchiseScreen careerModeScreen playerCareerDraftNightScreen">
-  <div class="franchiseHero playerCareerDraftIntro"><div class="franchiseEyebrow">WR vs CB • LIVE DRAFT NIGHT</div><h2>THIS IS YOUR MOMENT</h2><p>Sixteen teams. Sixteen picks. Every selection gets revealed one at a time. Watch the board move and wait for your name.</p></div>
+  <div class="franchiseHero playerCareerDraftIntro"><div class="franchiseEyebrow">GRIDIRON • LIVE DRAFT NIGHT</div><h2>THIS IS YOUR MOMENT</h2><p>Sixteen teams. Sixteen picks. Every selection gets revealed one at a time. Watch the board move and wait for your name.</p></div>
   <div class="playerCareerDraftProspectShowcase" id="playerCareerDraftProspectShowcase">
     <div class="playerCareerDraftProspectAvatarWrap"><canvas id="playerCareerDraftPlayerCanvas" width="230" height="270" aria-label="Your created player on draft night"></canvas></div>
     <div class="playerCareerDraftProspectDetails"><span class="draftRevealEyebrow" id="playerCareerDraftProspectEyebrow">YOUR DRAFT PROSPECT</span><strong id="playerCareerDraftProspectName">YOUR PLAYER</strong><span id="playerCareerDraftProspectMeta">QB • COLLEGE</span><small id="playerCareerDraftProspectTeam">WAITING TO HEAR YOUR NAME</small></div>
@@ -3282,7 +3284,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 <!-- Franchise Mode screens -->
 <div id="franchiseMenuScreen" class="franchiseScreen">
   <div class="franchiseHero">
-    <div class="franchiseEyebrow">WR vs CB • Franchise Mode</div>
+    <div class="franchiseEyebrow">GRIDIRON • Franchise Mode</div>
     <h2>BUILD YOUR DYNASTY</h2>
     <p>Take control of one of 16 teams. Build your season, develop players, and find future stars in the offseason draft.</p>
   </div>
@@ -3872,7 +3874,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 </div>
 
 <div id="gameScreen">
-  <h2>WR vs CB</h2>
+  <h2>GRIDIRON</h2>
 
   <div id="pregameIntroOverlay" style="display:none;">
     <div class="introBackdrop">
@@ -3889,7 +3891,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div class="introPanel" data-team="A">
       <div class="introTopline">
-        <span>WR vs CB  •  GAME DAY WALKOUT</span>
+        <span>GRIDIRON  •  GAME DAY WALKOUT</span>
         <span class="introLive">LIVE</span>
       </div>
       <div id="introTeamTitle">TEAM A</div>
@@ -3905,6 +3907,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         <span class="introSmokePuff p4"></span>
       </div>
       <div class="introPlayerInfo" id="introPlayerInfo">
+        <div id="introPlayerStarTag" aria-live="polite"></div>
         <div id="introPlayerName">PLAYER</div>
         <div id="introPlayerPosition">POSITION</div>
       </div>
@@ -4017,7 +4020,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div id="franchisePregameEyebrow">FRANCHISE PREGAME SHOW • LIVE</div>
     <h2 id="franchisePregameMatchup">GAME PREVIEW</h2>
     <div id="franchisePregameBooth">
-      <canvas id="franchisePregameCharacters" width="900" height="330" aria-label="The two WR vs CB studio announcers"></canvas>
+      <canvas id="franchisePregameCharacters" width="900" height="330" aria-label="The two GRIDIRON studio announcers"></canvas>
       <div class="announcerTag left" id="franchisePregameAnnouncerOneTag">ANNOUNCER 1</div>
       <div class="announcerTag right" id="franchisePregameAnnouncerTwoTag">ANNOUNCER 2</div>
     </div>
@@ -4301,6 +4304,7 @@ const introTeamTitle = document.getElementById("introTeamTitle");
 const introPlayerCanvas = document.getElementById("introPlayerCanvas");
 const introPlayerName = document.getElementById("introPlayerName");
 const introPlayerPosition = document.getElementById("introPlayerPosition");
+const introPlayerStarTag = document.getElementById("introPlayerStarTag");
 const introProgress = document.getElementById("introProgress");
 const skipIntroductionsButton = document.getElementById("skipIntroductionsButton");
 const playerSpotlight = document.getElementById("playerSpotlight");
@@ -13780,8 +13784,11 @@ function showIntroductionPlayer() {
   if (!introRoster.length || introIndex >= introRoster.length) {
     introPanel.dataset.team = "A";
     introTeamTitle.textContent = "BOTH TEAMS ARE READY";
+    introPanel.style.removeProperty("--intro-accent");
     introPlayerName.textContent = "READY FOR KICKOFF";
     introPlayerPosition.textContent = "";
+    introPlayerStarTag.textContent = "";
+    introPlayerStarTag.classList.remove("active");
     introProgress.textContent = "STARTING LINEUP COMPLETE";
     introProgressFill.style.width = "100%";
     introPlayerCanvas.getContext("2d").clearRect(
@@ -13810,7 +13817,16 @@ function showIntroductionPlayer() {
     introPanel.style.removeProperty("--intro-accent");
   }
   introPlayerName.textContent = player.name || "PLAYER";
-  introPlayerPosition.textContent = player.position || "PLAYER";
+  const playerDetails = [player.position || "PLAYER"];
+  if (player.jerseyNumber !== null && player.jerseyNumber !== undefined && Number.isFinite(Number(player.jerseyNumber))) {
+    playerDetails.push("#" + Number(player.jerseyNumber));
+  }
+  if (Number.isFinite(Number(player.overall))) {
+    playerDetails.push(Math.round(Number(player.overall)) + " OVR");
+  }
+  introPlayerPosition.textContent = playerDetails.join("  •  ");
+  introPlayerStarTag.textContent = player.starLabel ? "★  " + player.starLabel : "";
+  introPlayerStarTag.classList.toggle("active", Boolean(player.starLabel));
   introProgress.textContent =
     "STARTING LINEUP  •  " + (currentIndex + 1) + " / " + introRoster.length;
   introProgressFill.style.width =
