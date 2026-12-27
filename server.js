@@ -1516,7 +1516,7 @@ function resetPositions(room) {
   if (room.franchiseFullTeamMode) {
     const offenseTeam = room.possessionTeam;
     const defenseTeam = otherTeam(offenseTeam);
-    const fullTeamQbOffset = 76;
+    const fullTeamQbOffset = 86;
     const qbX = Math.max(FIELD_MIN_X, Math.min(FIELD_MAX_X, room.lineOfScrimmage - direction * fullTeamQbOffset));
     const setPlayer = (player, x, y) => {
       if (!player) return;
@@ -1538,31 +1538,31 @@ function resetPositions(room) {
       if (["receiver", "runningBack", "tightEnd", "offensiveLine"].includes(player.aiType) && player.team === offenseTeam) {
         if (player.position === "RB") {
           // The back is set behind the quarterback, not between the QB and LOS.
-          setPlayer(player, qbX - direction * 32, 250);
+          setPlayer(player, qbX - direction * 42, 250);
         } else if (player.position === "WR") {
-          const y = player.aiSlot === 1 ? 78 : 422;
-          setPlayer(player, room.lineOfScrimmage - direction * 40, y);
+          const y = player.aiSlot === 1 ? 68 : 432;
+          setPlayer(player, room.lineOfScrimmage - direction * 46, y);
         } else if (player.position === "TE") {
           // Attached to the end of the two-man offensive line.
-          setPlayer(player, room.lineOfScrimmage - direction * 5, 322);
+          setPlayer(player, room.lineOfScrimmage - direction * 9, 352);
         } else if (player.aiType === "offensiveLine") {
-          const y = player.aiSlot === 1 ? 224 : 276;
-          setPlayer(player, room.lineOfScrimmage - direction * 14, y);
+          const y = player.aiSlot === 1 ? 210 : 290;
+          setPlayer(player, room.lineOfScrimmage - direction * 15, y);
         }
       } else if (["cornerback", "safety", "linebacker", "defensiveLine"].includes(player.aiType) && player.team === defenseTeam) {
         let depth = 42;
         let lane = 250;
         if (player.aiType === "defensiveLine") {
           depth = 30;
-          lane = player.aiSlot === 1 ? 224 : 276;
+          lane = player.aiSlot === 1 ? 210 : 290;
         } else if (player.aiType === "linebacker") {
-          depth = 58;
-          lane = player.aiSlot === 1 ? 178 : 322;
+          depth = 64;
+          lane = player.aiSlot === 1 ? 145 : 355;
         } else if (player.aiType === "cornerback") {
-          depth = 44;
-          lane = player.aiSlot === 1 ? 92 : 408;
+          depth = 50;
+          lane = player.aiSlot === 1 ? 68 : 432;
         } else if (player.aiType === "safety") {
-          depth = 128;
+          depth = 136;
           lane = 250;
         }
         setPlayer(player, room.lineOfScrimmage + direction * depth, lane);
@@ -1692,7 +1692,8 @@ function resolveAIFourthDownDecision(room) {
       team,
       distance,
       kickerName,
-      message: `TEAM ${team} IS ATTEMPTING A ${distance}-YARD FIELD GOAL`
+      message: `TEAM ${team} IS ATTEMPTING A ${distance}-YARD FIELD GOAL`,
+      announcementDuration: 3000
     });
     updateRoom(room);
 
@@ -1704,7 +1705,7 @@ function resolveAIFourthDownDecision(room) {
       const distancePenalty = Math.max(0, distance - 30) * 0.014;
       const makeChance = clampGameplay(0.965 - distancePenalty + (kicker.kickAccuracy - 80) * 0.0035, 0.16, 0.97);
       completeFieldGoalAttempt(room, Math.random() < makeChance, distance, kickerName, null);
-    }, 1450);
+    }, 1900);
   }, 520);
   updateRoom(room);
 }
@@ -1802,39 +1803,65 @@ function chooseAIFullTeamPlayCall(room) {
   const scoreFor = room?.possessionTeam === "A" ? Number(room.teamAScore) || 0 : Number(room.teamBScore) || 0;
   const scoreAgainst = room?.possessionTeam === "A" ? Number(room.teamBScore) || 0 : Number(room.teamAScore) || 0;
   const lateAndTrailing = Number(room?.quarter) >= 4 && scoreFor < scoreAgainst;
+  const lateAndLeading = Number(room?.quarter) >= 4 && scoreFor > scoreAgainst;
 
-  // The opponent uses football situation instead of choosing runs at random.
-  // First down can feature a run, short yardage can feature a run, but 3rd &
-  // long is a passing situation and never becomes a designed RB/QB run.
+  // Situational play selection: runs are a change-up, not the default.
+  // The AI will not call a designed run on 3rd-and-6+ or 3rd-and-10,
+  // and it prefers a pass when it needs a meaningful chunk of yardage.
   let runChance = 0;
-  if (down === 1) runChance = 0.27;
-  else if (down === 2) {
-    runChance = yards <= 3 ? 0.36 : yards <= 6 ? 0.18 : yards <= 9 ? 0.06 : 0.015;
+  if (down === 1) {
+    runChance = yards <= 2 ? 0.28 : 0.22;
+  } else if (down === 2) {
+    runChance = yards <= 2 ? 0.30 : yards <= 4 ? 0.23 : yards <= 6 ? 0.10 : yards <= 9 ? 0.02 : 0;
   } else if (down === 3) {
-    runChance = yards <= 2 ? 0.20 : yards <= 5 ? 0.07 : yards <= 9 ? 0.01 : 0;
+    runChance = yards <= 1 ? 0.17 : yards <= 3 ? 0.10 : yards <= 5 ? 0.02 : 0;
   } else if (down === 4) {
-    runChance = yards <= 1 ? 0.10 : 0;
+    runChance = yards <= 1 ? 0.06 : 0;
   }
-  if (lateAndTrailing && yards > 2) runChance *= 0.25;
+
+  // A trailing team in the fourth quarter needs possessions and clock stops.
+  if (lateAndTrailing && yards > 2) runChance = 0;
+  // A leading team can lean slightly more on the run, but never on 3rd-and-long.
+  if (lateAndLeading && down <= 2 && yards <= 8) runChance = Math.min(0.34, runChance + 0.06);
+
+  // RB vision and the offensive line's run-blocking ratings influence whether
+  // the AI trusts its ground game, without overriding down-and-distance logic.
+  const backs = Object.values(room?.aiPlayers || {}).filter(player => player.team === room?.possessionTeam && player.position === "RB");
+  const blockers = Object.values(room?.aiPlayers || {}).filter(player => player.team === room?.possessionTeam && player.aiType === "offensiveLine");
+  const rbVision = backs.length ? getPlayerRating(room, backs[0], "vision", 78) : 78;
+  const avgRunBlock = blockers.length
+    ? blockers.reduce((sum, player) => sum + getPlayerRating(room, player, "blocking", 78), 0) / blockers.length
+    : 78;
+  const runQuality = ((rbVision - 78) * 0.0010) + ((avgRunBlock - 78) * 0.00065);
+  runChance = clampGameplay(runChance + runQuality, 0, 0.38);
+
+  // These are hard pass situations. Attribute bonuses must never make the
+  // AI call a designed run on 3rd-and-6+, 2nd-and-10+, or 4th-and-2+.
+  if ((down === 3 && yards >= 6) || (down === 2 && yards >= 10) || (down === 4 && yards > 1)) {
+    runChance = 0;
+  }
+  if (lateAndTrailing && down >= 2 && yards > 2) runChance = 0;
 
   if (Math.random() < runChance) {
     const runRoll = Math.random();
-    if (runRoll < 0.07 && down <= 2 && yards <= 4) {
+    if (runRoll < 0.08 && down <= 2 && yards <= 2) {
       return { id: "qb-option", label: "QB OPTION" };
     }
-    if (runRoll < 0.76) return { id: "inside-run", label: "INSIDE RUN" };
-    return { id: "outside-run", label: "OUTSIDE RUN" };
+    return runRoll < 0.78
+      ? { id: "inside-run", label: "INSIDE RUN" }
+      : { id: "outside-run", label: "OUTSIDE RUN" };
   }
 
   let routePackageIndex;
   if (down === 3 && yards >= 8) {
-    routePackageIndex = Math.random() < 0.58 ? 2 : 4; // vertical / flood on long yardage
+    routePackageIndex = Math.random() < 0.56 ? 2 : 4; // vertical / flood on long yardage
   } else if (down === 3 && yards <= 3) {
-    routePackageIndex = Math.random() < 0.65 ? 1 : 0; // quick answer on short yardage
+    routePackageIndex = Math.random() < 0.66 ? 1 : 0; // quick answers on short yardage
   } else if (down === 2 && yards >= 9) {
-    routePackageIndex = Math.random() < 0.55 ? 2 : 3;
+    routePackageIndex = Math.random() < 0.58 ? 2 : 3;
   } else {
-    routePackageIndex = Math.random() < 0.44 ? 0 : Math.random() < 0.58 ? 1 : 3;
+    const roll = Math.random();
+    routePackageIndex = roll < 0.38 ? 0 : roll < 0.66 ? 1 : roll < 0.84 ? 3 : 4;
   }
   if (lateAndTrailing && down >= 2) routePackageIndex = Math.random() < 0.62 ? 2 : 4;
   const passCall = FULL_TEAM_PLAY_CALLS[Math.max(0, Math.min(4, routePackageIndex))];
@@ -2075,16 +2102,17 @@ function updateFullTeamBlocking(room, now, direction) {
     // The blocker stays between the defender and the backfield/QB. Tracking
     // the rusher's leverage point (rather than running to the defender's
     // current center) produces an actual sustained engagement.
-    const targetX = isRunOrCatch
-      ? rusher.x - direction * 25
-      : rusher.x - direction * 25;
-    const laneOffset = blocker.y < rusher.y ? -3 : blocker.y > rusher.y ? 3 : 0;
+    // Meet the rusher at the line instead of allowing the blocker to trail
+    // behind him. The target sits just inside the defensive shoulder, keeping
+    // the two players visibly engaged without stacking their sprites.
+    const targetX = rusher.x - direction * 22;
+    const laneOffset = clampGameplay((blocker.y - rusher.y) * 0.08, -5, 5);
     const targetY = rusher.y + laneOffset;
     const blockSkill = getPlayerRating(room, blocker, "blocking", 78);
     const passProtectionRating = getPlayerRating(room, blocker, "passProtection", 78);
     const blockMoveSpeed = clampGameplay(
-      3.55 + (blockSkill - 75) * 0.019 + (passProtectionRating - 75) * 0.016,
-      3.0, 4.75
+      3.9 + (blockSkill - 75) * 0.020 + (passProtectionRating - 75) * 0.018,
+      3.25, 5.05
     );
     if (Math.hypot(targetX - blocker.x, targetY - blocker.y) > 3) {
       if (moveToward(blocker, targetX, targetY, blockMoveSpeed)) broadcastPlayerMove(room, blocker);
@@ -2098,7 +2126,7 @@ function updateFullTeamBlocking(room, now, direction) {
       room.aiOLBlockEngagements[stateKey] = state;
     }
 
-    if (gap <= 50) {
+    if (gap <= 36) {
       if (!state.inContact) {
         state.inContact = true;
         state.nextVisualAt = 0;
@@ -2116,15 +2144,15 @@ function updateFullTeamBlocking(room, now, direction) {
         const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
         const rushSkill = dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
         const designedRun = room.ballCarrierType === "run";
-        const baseHold = designedRun ? 0.91 : 0.83;
+        const baseHold = designedRun ? 0.95 : 0.88;
         const holdChance = clampGameplay(
           baseHold + (combinedProtection - rushSkill) * (designedRun ? 0.009 : 0.011),
-          designedRun ? 0.76 : 0.64,
-          designedRun ? 0.985 : 0.97
+          designedRun ? 0.84 : 0.74,
+          designedRun ? 0.995 : 0.985
         );
         state.held = Math.random() < holdChance;
         const duration = state.held
-          ? (designedRun ? 1280 : 900) + Math.random() * (designedRun ? 420 : 380)
+          ? (designedRun ? 1550 : 1180) + Math.random() * (designedRun ? 470 : 420)
           : 270 + Math.random() * 150;
         state.holdUntil = now + duration;
         state.nextTestAt = state.holdUntil;
@@ -2330,7 +2358,7 @@ function startPlay(room) {
       room.fullTeamRunTargetY = fullTeamPlayCall.id === "outside-run"
         ? (Math.random() < 0.5 ? 112 : 388)
         : 250;
-      room.runDefenseReactUntil = Date.now() + 430;
+      room.runDefenseReactUntil = Date.now() + 520;
       room.aiPassAt = 0;
       assignFullTeamRunBlocking(room);
 
@@ -4448,7 +4476,7 @@ function updateAI(room) {
       if (defender.aiType === "defensiveLine") {
         if (qb && !room.ballInFlight && !room.hasCaughtBall) {
           targetX = qb.x + direction * 14;
-          targetY = qb.y + ((defender.aiSlot || 1) - 2.5) * 7;
+          targetY = qb.y + ((Number(defender.aiSlot) || 1) === 1 ? -19 : 19);
           speed = 4.25 * getRatedSpeedMultiplier(room, defender);
         } else if (fullTeamCarrier) {
           targetX = fullTeamCarrier.x;
@@ -4760,12 +4788,12 @@ function createAIPlayers(room) {
       ];
       wrNames.forEach((name, index) => makePlayer(
         team, "WR", index + 1, name, "receiver",
-        Math.max(FIELD_MIN_X, room.lineOfScrimmage - 40), index === 0 ? 78 : 422
+        Math.max(FIELD_MIN_X, room.lineOfScrimmage - 46), index === 0 ? 68 : 432
       ));
-      makePlayer(team, "RB", 4, generatedFullTeamPlayerName(team, "RB", 1), "runningBack", room.lineOfScrimmage - 108, 250);
-      makePlayer(team, "TE", 5, generatedFullTeamPlayerName(team, "TE", 1), "tightEnd", room.lineOfScrimmage - 5, 322);
+      makePlayer(team, "RB", 4, generatedFullTeamPlayerName(team, "RB", 1), "runningBack", room.lineOfScrimmage - 128, 250);
+      makePlayer(team, "TE", 5, generatedFullTeamPlayerName(team, "TE", 1), "tightEnd", room.lineOfScrimmage - 9, 352);
       for (let i = 1; i <= 2; i++) {
-        makePlayer(team, "OL", i, generatedFullTeamPlayerName(team, "OL", i), "offensiveLine", room.lineOfScrimmage - 14, i === 1 ? 224 : 276);
+        makePlayer(team, "OL", i, generatedFullTeamPlayerName(team, "OL", i), "offensiveLine", room.lineOfScrimmage - 15, i === 1 ? 210 : 290);
       }
 
       const cbNames = [
@@ -4777,10 +4805,10 @@ function createAIPlayers(room) {
         room.lineOfScrimmage + 44, index === 0 ? 92 : 408
       ));
       for (let i = 1; i <= 2; i++) {
-        makePlayer(team, "DL", i, generatedFullTeamPlayerName(team, "DL", i), "defensiveLine", room.lineOfScrimmage + 30, i === 1 ? 224 : 276);
-        makePlayer(team, "LB", i, generatedFullTeamPlayerName(team, "LB", i), "linebacker", room.lineOfScrimmage + 58, i === 1 ? 178 : 322);
+        makePlayer(team, "DL", i, generatedFullTeamPlayerName(team, "DL", i), "defensiveLine", room.lineOfScrimmage + 30, i === 1 ? 210 : 290);
+        makePlayer(team, "LB", i, generatedFullTeamPlayerName(team, "LB", i), "linebacker", room.lineOfScrimmage + 64, i === 1 ? 145 : 355);
       }
-      makePlayer(team, "S", 1, generatedFullTeamPlayerName(team, "S", 1), "safety", room.lineOfScrimmage + 128, 250);
+      makePlayer(team, "S", 1, generatedFullTeamPlayerName(team, "S", 1), "safety", room.lineOfScrimmage + 136, 250);
       continue;
     }
 
