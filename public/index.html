@@ -2761,7 +2761,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 #pregameIntroOverlay .introTunnel,
 #pregameIntroOverlay .introRunnerStage,
 #pregameIntroOverlay .introSmoke { display:none !important; }
-#introFieldCanvas { position:absolute; z-index:1; inset:0; display:block; width:100%; height:100%; object-fit:fill; }
+#introFieldCanvas { position:absolute; z-index:1; inset:0; display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
 #pregameIntroOverlay .introPanel { z-index:2; }
 #introTeamTitle { top:10.5%; font-size:clamp(21px,3.7vw,38px); letter-spacing:3px; text-shadow:0 3px 18px #000,0 0 22px rgba(100,190,255,.34); }
 #introGameInfo { top:5.8%; font-size:clamp(8px,1vw,11px); }
@@ -3914,7 +3914,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <div class="introLight right"></div>
       <div class="introWeatherOverlay" aria-hidden="true"></div>
     </div>
-    <canvas id="introFieldCanvas" width="1200" height="760" aria-label="Overhead view of both teams running onto the field"></canvas>
+    <canvas id="introFieldCanvas" width="1200" height="675" aria-label="Overhead view of both teams running onto the field"></canvas>
     <div class="introTunnel" aria-hidden="true">
       <div class="introTunnelCeiling"></div>
       <div class="introTunnelWall left"></div>
@@ -13799,317 +13799,490 @@ function introTeamColor(team) {
   return team === "B" ? "#f05b5b" : "#46a8f5";
 }
 
+function introFieldGeometry() {
+  const W = introFieldCanvas.width;
+  const H = introFieldCanvas.height;
+  // A regulation football field is 120 yards long (including both end zones)
+  // and 53 1/3 yards wide: a 2.25:1 playing-surface proportion.
+  const fieldW = Math.min(W - 210, 990);
+  const fieldH = fieldW / 2.25;
+  const fieldX = (W - fieldW) / 2;
+  const fieldY = (H - fieldH) / 2;
+  const endZoneW = fieldW / 12;
+  const playingX = fieldX + endZoneW;
+  const playingW = fieldW - endZoneW * 2;
+  return { W, H, fieldX, fieldY, fieldW, fieldH, endZoneW, playingX, playingW, centerY: fieldY + fieldH / 2 };
+}
+
 function introPlayerTarget(player, orderInTeam) {
+  const g = introFieldGeometry();
   const isB = player.team === "B";
   const position = String(player.position || "").toUpperCase();
   const samePosition = introRoster
     .filter(item => item.team === player.team && String(item.position || "").toUpperCase() === position);
   const roleIndex = Math.max(0, samePosition.indexOf(player));
-  const side = isB ? 1 : -1;
-  let x;
-  let y;
+  const mirrored = value => isB ? 1 - value : value;
+  let xRatio;
+  let yRatio;
+
+  // Each club gathers on its own half in a balanced pregame formation.
+  // The two wideouts and two corners are staggered so no sprites overlap.
   if (position === "QB") {
-    x = isB ? 755 : 445;
-    y = 390;
+    xRatio = mirrored(0.32);
+    yRatio = 0.50;
   } else if (position === "WR") {
-    x = isB ? 865 : 335;
-    y = roleIndex % 2 === 0 ? 275 : 505;
+    xRatio = mirrored(0.245);
+    yRatio = roleIndex % 2 === 0 ? 0.365 : 0.635;
   } else if (position === "CB") {
-    x = isB ? 695 : 505;
-    y = roleIndex % 2 === 0 ? 260 : 520;
+    xRatio = mirrored(0.405);
+    yRatio = roleIndex % 2 === 0 ? 0.365 : 0.635;
   } else {
-    x = (isB ? 820 : 380) + (orderInTeam % 2 ? 26 : -26);
-    y = 300 + orderInTeam * 48;
+    xRatio = mirrored(0.32 + (orderInTeam % 2 ? 0.065 : -0.065));
+    yRatio = 0.35 + (orderInTeam % 3) * 0.15;
   }
-  return { x, y, side };
+
+  return {
+    x: g.fieldX + g.fieldW * xRatio,
+    y: g.fieldY + g.fieldH * yRatio,
+    side: isB ? 1 : -1
+  };
 }
 
-function drawIntroCrowd(ctx, x, y, width, height, horizontal = true) {
+function drawIntroCrowd(ctx, x, y, width, height, horizontal = true, seed = 0) {
   ctx.save();
-  ctx.fillStyle = "#111e2a";
+  const base = ctx.createLinearGradient(x, y, x, y + height);
+  base.addColorStop(0, "#172534");
+  base.addColorStop(0.5, "#263849");
+  base.addColorStop(1, "#101c29");
+  ctx.fillStyle = base;
   ctx.fillRect(x, y, width, height);
-  const cols = horizontal ? 88 : 12;
-  const rows = horizontal ? 5 : 38;
+
+  const cols = horizontal ? 110 : 8;
+  const rows = horizontal ? 6 : 38;
   const cellW = width / cols;
   const cellH = height / rows;
-  const crowdColors = ["#b2bac3", "#e2e5e8", "#52708a", "#b64e4e", "#d1a24d", "#3d9b82", "#52647a"];
+  const crowdColors = ["#d4d9de", "#8798a7", "#547b9a", "#b54e4e", "#d0a454", "#4c9b82", "#e5e7e9", "#344d65", "#a8b5c0"];
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const pick = (row * 17 + col * 11 + (row * col) % 13) % crowdColors.length;
-      ctx.fillStyle = crowdColors[pick];
-      const dot = horizontal ? 2.4 : 2.1;
-      ctx.fillRect(x + col * cellW + cellW * .28, y + row * cellH + cellH * .25, dot, dot);
+      const n = row * 131 + col * 67 + seed * 29;
+      const jitterX = Math.sin(n * 1.73) * cellW * 0.13;
+      const jitterY = Math.cos(n * 1.17) * cellH * 0.16;
+      const cx = x + col * cellW + cellW * 0.5 + jitterX;
+      const cy = y + row * cellH + cellH * 0.55 + jitterY;
+      const radius = 1.1 + ((n * 7) % 9) * 0.09;
+      ctx.fillStyle = crowdColors[Math.abs(n * 11) % crowdColors.length];
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      // Tiny seat backs give the stands some depth instead of looking like a
+      // flat checkerboard of colored squares.
+      if ((row + col + seed) % 4 === 0) {
+        ctx.fillStyle = "rgba(4,10,17,.48)";
+        ctx.fillRect(cx - cellW * 0.28, cy + radius, cellW * 0.56, 1.2);
+      }
     }
+  }
+  ctx.restore();
+}
+
+function drawIntroFootballPlayer(ctx, player, x, y, timestamp, running, phase, isActiveStar) {
+  const teamColor = introTeamColor(player.team);
+  const baseTeamVisual = typeof getFranchiseTeamForSide === "function"
+    ? getFranchiseTeamForSide(player.team)
+    : null;
+  const teamVisual = {
+    ...(baseTeamVisual || {}),
+    color: teamColor,
+    secondaryColor: baseTeamVisual?.secondaryColor || "#f3f5f7",
+    isCustom: Boolean(baseTeamVisual?.isCustom),
+    jerseyStyle: baseTeamVisual?.jerseyStyle || "classic"
+  };
+  const scale = isActiveStar ? 0.91 : 0.79;
+  const model = {
+    ...player,
+    position: player.position || "WR",
+    careerTeamVisual: teamVisual,
+    visualMoving: running,
+    visualPhase: phase,
+    visualMoveSpeed: 1
+  };
+
+  // Reuse GRIDIRON's actual animated football avatar instead of the tiny
+  // capsule-shaped markers that were used in the first overhead prototype.
+  drawAvatar(ctx, x, y, model, scale, timestamp, false);
+
+  // Add football equipment over the existing avatar: broad shoulder-pad
+  // outline, helmet shell, center stripe, and a visible facemask.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = "rgba(255,255,255,.7)";
+  ctx.lineWidth = 1.45 * scale;
+  ctx.beginPath();
+  ctx.roundRect(-11.5 * scale, -7 * scale, 23 * scale, 19 * scale, 5 * scale);
+  ctx.stroke();
+
+  const helmetY = -15.2 * scale;
+  const helmet = ctx.createLinearGradient(-9 * scale, helmetY - 7 * scale, 9 * scale, helmetY + 8 * scale);
+  helmet.addColorStop(0, teamVisual.secondaryColor);
+  helmet.addColorStop(0.28, teamColor);
+  helmet.addColorStop(1, "#17212b");
+  ctx.fillStyle = helmet;
+  ctx.strokeStyle = "#101820";
+  ctx.lineWidth = 1.5 * scale;
+  ctx.beginPath();
+  ctx.ellipse(0, helmetY, 9.7 * scale, 8.3 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = teamVisual.secondaryColor;
+  ctx.lineWidth = 1.7 * scale;
+  ctx.beginPath();
+  ctx.moveTo(0, helmetY - 7 * scale);
+  ctx.lineTo(0, helmetY + 4 * scale);
+  ctx.stroke();
+
+  ctx.strokeStyle = "#111820";
+  ctx.lineWidth = 1.45 * scale;
+  ctx.beginPath();
+  ctx.arc(0, helmetY + 2 * scale, 7 * scale, 0.12 * Math.PI, 0.88 * Math.PI);
+  ctx.moveTo(-6.4 * scale, helmetY + 1.5 * scale);
+  ctx.lineTo(6.4 * scale, helmetY + 1.5 * scale);
+  ctx.moveTo(-5.1 * scale, helmetY + 4.6 * scale);
+  ctx.lineTo(5.1 * scale, helmetY + 4.6 * scale);
+  ctx.stroke();
+
+  // A crisp jersey number keeps the equipment readable at the overhead scale.
+  const jerseyNumber = player.jerseyNumber == null ? "" : String(player.jerseyNumber);
+  if (jerseyNumber) {
+    ctx.fillStyle = teamVisual.secondaryColor;
+    ctx.font = `1000 ${8.5 * scale}px Arial, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(jerseyNumber.slice(0, 3), 0, 4.6 * scale);
   }
   ctx.restore();
 }
 
 function drawIntroField(ctx, timestamp, activeStar) {
-  const W = introFieldCanvas.width;
-  const H = introFieldCanvas.height;
+  const g = introFieldGeometry();
+  const { W, H, fieldX, fieldY, fieldW, fieldH, endZoneW, playingX, playingW, centerY } = g;
+  const teamAColor = introTeamColor("A");
+  const teamBColor = introTeamColor("B");
   ctx.clearRect(0, 0, W, H);
+
+  // Stadium bowl, upper deck and end-zone seating.
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#081726");
-  bg.addColorStop(.48, "#172b3a");
-  bg.addColorStop(1, "#050c14");
+  bg.addColorStop(0, "#07111d");
+  bg.addColorStop(0.48, "#1b2e3d");
+  bg.addColorStop(1, "#050b12");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Overhead stadium bowl and crowd seating.
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.72)";
-  ctx.shadowBlur = 28;
-  ctx.fillStyle = "#263747";
-  ctx.beginPath();
-  ctx.roundRect(45, 38, 1110, 684, 34);
+  ctx.shadowColor = "rgba(0,0,0,.85)";
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = "#26394a";
+  ctx.roundRect(22, 12, W - 44, H - 24, 38);
   ctx.fill();
   ctx.restore();
-  drawIntroCrowd(ctx, 92, 58, 1016, 56, true);
-  drawIntroCrowd(ctx, 92, 646, 1016, 55, true);
-  drawIntroCrowd(ctx, 58, 122, 45, 510, false);
-  drawIntroCrowd(ctx, 1097, 122, 45, 510, false);
 
-  // Stadium lighting banks.
-  for (const lampX of [145, 365, 600, 835, 1055]) {
-    const glow = ctx.createRadialGradient(lampX, 118, 2, lampX, 118, 95);
-    glow.addColorStop(0, "rgba(236,247,255,.32)");
-    glow.addColorStop(1, "rgba(236,247,255,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(lampX - 95, 25, 190, 185);
-  }
+  drawIntroCrowd(ctx, 78, 27, W - 156, 67, true, 1);
+  drawIntroCrowd(ctx, 78, H - 94, W - 156, 67, true, 2);
+  drawIntroCrowd(ctx, 34, 105, 57, H - 210, false, 3);
+  drawIntroCrowd(ctx, W - 91, 105, 57, H - 210, false, 4);
 
-  const fieldX = 125;
-  const fieldY = 135;
-  const fieldW = 950;
-  const fieldH = 510;
-  const endZoneW = 82;
-  const teamAColor = introTeamColor("A");
-  const teamBColor = introTeamColor("B");
-
+  // Deck rails, press-box lights and broadcast-style stadium screens.
   ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.7)";
-  ctx.shadowBlur = 18;
-  ctx.fillStyle = "#16733d";
-  ctx.fillRect(fieldX, fieldY, fieldW, fieldH);
-  ctx.restore();
-
-  // Alternating mowing stripes across the whole playing surface.
-  const stripeW = (fieldW - endZoneW * 2) / 10;
-  for (let i = 0; i < 10; i++) {
-    ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,.055)" : "rgba(0,0,0,.055)";
-    ctx.fillRect(fieldX + endZoneW + i * stripeW, fieldY, stripeW, fieldH);
-  }
-  ctx.fillStyle = teamAColor;
-  ctx.fillRect(fieldX, fieldY, endZoneW, fieldH);
-  ctx.fillStyle = teamBColor;
-  ctx.fillRect(fieldX + fieldW - endZoneW, fieldY, endZoneW, fieldH);
-
-  // End-zone labels and field boundaries.
-  ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,.9)";
-  ctx.lineWidth = 4;
-  ctx.strokeRect(fieldX, fieldY, fieldW, fieldH);
-  ctx.fillStyle = "rgba(255,255,255,.94)";
-  ctx.font = "1000 24px Arial, sans-serif";
+  ctx.strokeStyle = "rgba(194,215,230,.48)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(80, 99); ctx.lineTo(W - 80, 99);
+  ctx.moveTo(80, H - 99); ctx.lineTo(W - 80, H - 99);
+  ctx.stroke();
+  ctx.fillStyle = "#071521";
+  ctx.strokeStyle = "#74899a";
+  ctx.lineWidth = 2;
+  ctx.roundRect(W / 2 - 105, 35, 210, 37, 7);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#f1d17a";
+  ctx.font = "1000 17px Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.save();
-  ctx.translate(fieldX + endZoneW / 2, fieldY + fieldH / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText(introTeamName("A").toUpperCase().slice(0, 18), 0, 0);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(fieldX + fieldW - endZoneW / 2, fieldY + fieldH / 2);
-  ctx.rotate(Math.PI / 2);
-  ctx.fillText(introTeamName("B").toUpperCase().slice(0, 18), 0, 0);
-  ctx.restore();
+  ctx.fillText("GRIDIRON", W / 2, 53);
   ctx.restore();
 
-  // Ten-yard lines and hashes, rendered from a straight-down camera.
-  const playingX = fieldX + endZoneW;
-  const playingW = fieldW - endZoneW * 2;
+  // Banks of stadium lights cast visible pools onto the playing surface.
+  for (const lampX of [145, 365, 600, 835, 1055]) {
+    for (const lampY of [103, H - 103]) {
+      const glow = ctx.createRadialGradient(lampX, lampY, 1, lampX, lampY, 92);
+      glow.addColorStop(0, "rgba(238,247,255,.25)");
+      glow.addColorStop(1, "rgba(238,247,255,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(lampX - 95, lampY - 95, 190, 190);
+    }
+  }
+
+  // Field shadow and dark apron outside the boundary.
   ctx.save();
-  for (let yard = 0; yard <= 10; yard++) {
-    const x = playingX + playingW * yard / 10;
-    ctx.strokeStyle = yard === 5 ? "rgba(255,255,255,.92)" : "rgba(255,255,255,.65)";
-    ctx.lineWidth = yard === 5 ? 3 : 1.7;
+  ctx.shadowColor = "rgba(0,0,0,.72)";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#101c25";
+  ctx.roundRect(fieldX - 8, fieldY - 8, fieldW + 16, fieldH + 16, 5);
+  ctx.fill();
+  ctx.restore();
+
+  // Natural turf base and alternating five-yard mowing bands.
+  const turf = ctx.createLinearGradient(fieldX, fieldY, fieldX, fieldY + fieldH);
+  turf.addColorStop(0, "#25884b");
+  turf.addColorStop(0.5, "#1d7c42");
+  turf.addColorStop(1, "#176e39");
+  ctx.fillStyle = turf;
+  ctx.fillRect(fieldX, fieldY, fieldW, fieldH);
+  const stripeW = playingW / 20;
+  for (let i = 0; i < 20; i++) {
+    ctx.fillStyle = i % 2 === 0 ? "rgba(235,255,238,.065)" : "rgba(0,20,8,.075)";
+    ctx.fillRect(playingX + i * stripeW, fieldY, stripeW, fieldH);
+  }
+
+  // Painted end zones use each team's actual franchise color, with a subtle
+  // secondary stripe and large, readable team wordmark.
+  const endZones = [
+    { x: fieldX, color: teamAColor, secondary: teamBColor, name: introTeamName("A") },
+    { x: fieldX + fieldW - endZoneW, color: teamBColor, secondary: teamAColor, name: introTeamName("B") }
+  ];
+  for (const zone of endZones) {
+    const endGradient = ctx.createLinearGradient(zone.x, fieldY, zone.x + endZoneW, fieldY + fieldH);
+    endGradient.addColorStop(0, zone.color);
+    endGradient.addColorStop(1, "#101b27");
+    ctx.fillStyle = endGradient;
+    ctx.fillRect(zone.x, fieldY, endZoneW, fieldH);
+    ctx.fillStyle = "rgba(255,255,255,.11)";
+    ctx.fillRect(zone.x + endZoneW * 0.12, fieldY, endZoneW * 0.08, fieldH);
+    ctx.fillStyle = "rgba(255,255,255,.94)";
+    ctx.font = "1000 23px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.save();
+    ctx.translate(zone.x + endZoneW / 2, centerY);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(String(zone.name).toUpperCase().slice(0, 19), 0, 0, fieldH - 24);
+    ctx.restore();
+  }
+
+  // Boundary, sidelines, end lines and the two goal lines.
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.97)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(fieldX, fieldY, fieldW, fieldH);
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(fieldX + 5, fieldY + 5, fieldW - 10, fieldH - 10);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(playingX, fieldY); ctx.lineTo(playingX, fieldY + fieldH);
+  ctx.moveTo(playingX + playingW, fieldY); ctx.lineTo(playingX + playingW, fieldY + fieldH);
+  ctx.stroke();
+  ctx.restore();
+
+  // Five-yard lines and stronger ten-yard lines.
+  for (let yard = 0; yard <= 20; yard++) {
+    const x = playingX + playingW * yard / 20;
+    const isTen = yard % 2 === 0;
+    ctx.strokeStyle = isTen ? "rgba(255,255,255,.76)" : "rgba(255,255,255,.40)";
+    ctx.lineWidth = isTen ? 1.9 : 1.1;
     ctx.beginPath();
     ctx.moveTo(x, fieldY + 3);
     ctx.lineTo(x, fieldY + fieldH - 3);
     ctx.stroke();
-    if (yard > 0 && yard < 10) {
-      const number = yard <= 5 ? yard * 10 : (10 - yard) * 10;
-      ctx.fillStyle = "rgba(255,255,255,.78)";
-      ctx.font = "bold 18px Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(String(number), x, fieldY + 62);
-      ctx.fillText(String(number), x, fieldY + fieldH - 54);
-    }
   }
-  ctx.strokeStyle = "rgba(255,255,255,.7)";
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i <= 100; i++) {
-    const x = playingX + playingW * i / 100;
-    for (const y of [fieldY + fieldH * .38, fieldY + fieldH * .62]) {
+
+  // NFL-style hash marks: two rows, exactly spaced around the middle of the field.
+  const hashTop = centerY - fieldH * (18.5 / 160);
+  const hashBottom = centerY + fieldH * (18.5 / 160);
+  ctx.save();
+  ctx.strokeStyle = "rgba(255,255,255,.87)";
+  ctx.lineWidth = 1.8;
+  for (let yard = 0; yard <= 100; yard++) {
+    const x = playingX + playingW * yard / 100;
+    for (const y of [hashTop, hashBottom]) {
       ctx.beginPath();
-      ctx.moveTo(x, y - 6);
-      ctx.lineTo(x, y + 6);
+      ctx.moveTo(x - 2.5, y);
+      ctx.lineTo(x + 2.5, y);
       ctx.stroke();
     }
   }
   ctx.restore();
 
-  // The center-field mark and stadium tunnel mouths.
+  // Yard numbers face the nearest sideline and repeat at both ends of the field.
+  for (let yard = 10; yard <= 90; yard += 10) {
+    const x = playingX + playingW * yard / 100;
+    const label = String(Math.min(yard, 100 - yard));
+    for (const side of ["top", "bottom"]) {
+      ctx.save();
+      ctx.translate(x, side === "top" ? fieldY + 51 : fieldY + fieldH - 48);
+      if (side === "bottom") ctx.rotate(Math.PI);
+      ctx.fillStyle = "rgba(255,255,255,.94)";
+      ctx.strokeStyle = "rgba(0,0,0,.28)";
+      ctx.lineWidth = 2;
+      ctx.font = "1000 24px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.strokeText(label, 0, 0);
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  // Midfield logo and team branding.
   ctx.save();
-  ctx.strokeStyle = "rgba(255,255,255,.45)";
+  ctx.strokeStyle = "rgba(255,255,255,.65)";
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(fieldX + fieldW / 2, fieldY + fieldH / 2, 52, 0, Math.PI * 2);
+  ctx.arc(W / 2, centerY, 45, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = "rgba(255,255,255,.9)";
-  ctx.font = "1000 18px Arial, sans-serif";
+  ctx.fillStyle = "rgba(6,30,21,.42)";
+  ctx.beginPath();
+  ctx.arc(W / 2, centerY, 39, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.font = "1000 39px Georgia, serif";
   ctx.textAlign = "center";
-  ctx.fillText("GRIDIRON", fieldX + fieldW / 2, fieldY + fieldH / 2 + 7);
+  ctx.textBaseline = "middle";
+  ctx.fillText("G", W / 2, centerY - 2);
+  ctx.font = "1000 8px Arial, sans-serif";
+  ctx.fillStyle = "#f3d27d";
+  ctx.fillText("GRIDIRON", W / 2, centerY + 28);
   ctx.restore();
 
-  // Tunnel openings sit just outside the near sideline. Teams sprint from
-  // opposite entrances onto the field and spread into their pregame formation.
-  for (const tunnel of [
-    { x: 315, color: teamAColor, label: introTeamName("A").toUpperCase() },
-    { x: 805, color: teamBColor, label: introTeamName("B").toUpperCase() }
-  ]) {
+  // Orange pylons and simplified yellow goalposts at both goal lines.
+  for (const goalX of [playingX, playingX + playingW]) {
+    for (const y of [fieldY + 3, fieldY + fieldH - 3]) {
+      ctx.fillStyle = "#ff8c32";
+      ctx.beginPath();
+      ctx.moveTo(goalX - 4, y - 5);
+      ctx.lineTo(goalX + 4, y - 5);
+      ctx.lineTo(goalX + 4, y + 5);
+      ctx.lineTo(goalX - 4, y + 5);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.save();
-    ctx.fillStyle = "#02060b";
-    ctx.fillRect(tunnel.x, 675, 80, 35);
-    ctx.strokeStyle = tunnel.color;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(tunnel.x, 675, 80, 35);
-    ctx.fillStyle = "rgba(255,255,255,.86)";
-    ctx.font = "bold 9px Arial, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(tunnel.label.slice(0, 18), tunnel.x + 40, 668);
+    ctx.strokeStyle = "#f4cf54";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(goalX, centerY - 24);
+    ctx.lineTo(goalX, centerY + 24);
+    ctx.moveTo(goalX - 17, centerY - 24);
+    ctx.lineTo(goalX + 17, centerY - 24);
+    ctx.moveTo(goalX - 17, centerY + 24);
+    ctx.lineTo(goalX + 17, centerY + 24);
+    ctx.stroke();
     ctx.restore();
   }
 
-  // Compact, top-down player models. Every starter runs out together; only
-  // the selected stars receive the gold spotlight during the next phase.
+  // Team areas and tunnel entrances sit just beyond the near sideline.
+  const tunnelY = fieldY + fieldH + 7;
+  const tunnelStartY = tunnelY + 34;
+  const tunnels = [
+    { x: fieldX + fieldW * 0.27, color: teamAColor, label: introTeamName("A").toUpperCase(), team: "A" },
+    { x: fieldX + fieldW * 0.73, color: teamBColor, label: introTeamName("B").toUpperCase(), team: "B" }
+  ];
+  for (const tunnel of tunnels) {
+    ctx.save();
+    ctx.fillStyle = "#07111b";
+    ctx.strokeStyle = tunnel.color;
+    ctx.lineWidth = 3;
+    ctx.roundRect(tunnel.x - 43, tunnelY, 86, 35, 7);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    ctx.font = "1000 9px Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tunnel.label.slice(0, 19), tunnel.x, tunnelY + 17);
+    ctx.strokeStyle = "rgba(255,255,255,.32)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(tunnel.x - 34, tunnelY + 40);
+    ctx.lineTo(tunnel.x + 34, tunnelY + 40);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Animate every starter out of the tunnel. They enter as a full team, then
+  // gather in their own half; only stars receive the gold ring and name card.
   const teamOrder = { A: 0, B: 0 };
   const positions = [];
   for (const player of introRoster) {
     const order = teamOrder[player.team] || 0;
     teamOrder[player.team] = order + 1;
     const target = introPlayerTarget(player, order);
-    const delay = order * 145 + (player.team === "B" ? 180 : 0);
+    const startX = player.team === "B" ? tunnels[1].x : tunnels[0].x;
+    const delay = order * 135 + (player.team === "B" ? 170 : 0);
     const elapsed = timestamp - introRunoutStartedAt - delay;
-    const progress = Math.max(0, Math.min(1, elapsed / 2850));
+    const progress = Math.max(0, Math.min(1, elapsed / 2650));
     const eased = progress * progress * (3 - 2 * progress);
-    const startX = player.team === "B" ? 845 : 355;
-    const startY = 690;
     const x = startX + (target.x - startX) * eased;
-    const y = startY + (target.y - startY) * eased;
+    const y = tunnelStartY + (target.y - tunnelStartY) * eased;
     positions.push({ player, x, y, target, progress, order });
   }
 
   for (const item of positions) {
     const { player, x, y, progress, order } = item;
-    const color = introTeamColor(player.team);
-    const isActiveStar = activeStar && activeStar.id === player.id;
-    const running = progress > 0 && progress < 1;
-    const phase = timestamp / 90 + order * .8;
-    const bounce = running ? Math.sin(phase) * 2.1 : Math.sin(timestamp / 540 + order) * .45;
+    if (progress <= 0) continue;
+    const isActiveStar = Boolean(activeStar && activeStar.id === player.id);
+    const running = progress < 1;
+    const phase = timestamp / 115 + order * 0.92;
 
     if (isActiveStar) {
-      const pulse = .5 + .5 * Math.sin(timestamp / 160);
+      const pulse = 0.5 + 0.5 * Math.sin(timestamp / 170);
       ctx.save();
-      ctx.strokeStyle = `rgba(255,220,112,${.55 + pulse * .4})`;
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = `rgba(255,218,105,${0.62 + pulse * 0.3})`;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.arc(x, y, 25 + pulse * 8, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 7, 24 + pulse * 5, 31 + pulse * 6, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = `rgba(255,239,178,${.25 + pulse * .22})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(x, y, 39 + pulse * 11, 0, Math.PI * 2);
-      ctx.stroke();
-      const spotlight = ctx.createRadialGradient(x, y, 4, x, y, 82);
-      spotlight.addColorStop(0, "rgba(255,221,126,.28)");
-      spotlight.addColorStop(1, "rgba(255,221,126,0)");
+      const spotlight = ctx.createRadialGradient(x, y, 4, x, y, 76);
+      spotlight.addColorStop(0, "rgba(255,220,120,.27)");
+      spotlight.addColorStop(1, "rgba(255,220,120,0)");
       ctx.fillStyle = spotlight;
-      ctx.fillRect(x - 90, y - 90, 180, 180);
+      ctx.fillRect(x - 82, y - 82, 164, 164);
       ctx.restore();
     }
 
     ctx.save();
-    ctx.translate(x, y + bounce);
-    ctx.globalAlpha = progress <= 0 ? 0 : 1;
-    // Running shadow and the player's helmet/body viewed from directly above.
-    ctx.fillStyle = "rgba(0,0,0,.42)";
-    ctx.beginPath();
-    ctx.ellipse(1, 5, isActiveStar ? 16 : 12, isActiveStar ? 22 : 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    const armSwing = running ? Math.sin(phase) * 5 : 0;
-    ctx.beginPath();
-    ctx.moveTo(-7, -2); ctx.lineTo(-13 - armSwing, 6);
-    ctx.moveTo(7, -2); ctx.lineTo(13 + armSwing, 6);
-    ctx.stroke();
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(0, 2, isActiveStar ? 11 : 8, isActiveStar ? 16 : 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#f1f3f5";
-    ctx.beginPath();
-    ctx.arc(0, -10, isActiveStar ? 6.2 : 4.7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#14202b";
-    ctx.beginPath();
-    ctx.ellipse(0, -11, isActiveStar ? 6.8 : 5.2, 3.1, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#e8edf2";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-3, 12); ctx.lineTo(-5 - (running ? Math.sin(phase) * 4 : 0), 19);
-    ctx.moveTo(3, 12); ctx.lineTo(5 + (running ? Math.sin(phase) * 4 : 0), 19);
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 7px Arial, sans-serif";
-    ctx.textAlign = "center";
-    const jerseyNumber = player.jerseyNumber == null ? "" : String(player.jerseyNumber);
-    if (jerseyNumber) ctx.fillText(jerseyNumber.slice(0, 3), 0, 5);
+    ctx.globalAlpha = Math.min(1, progress * 4 + 0.08);
+    drawIntroFootballPlayer(ctx, player, x, y + Math.sin(phase) * (running ? 1.25 : 0.25), timestamp, running, phase, isActiveStar);
     ctx.restore();
   }
 
-  // Small team labels reinforce the split entrance while preserving the
-  // uncluttered overhead view of the whole field.
+  // Low-key club labels remain in the stadium, not over the field of play.
   ctx.save();
-  ctx.font = "1000 12px Arial, sans-serif";
+  ctx.font = "1000 10px Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.fillStyle = teamAColor;
-  ctx.fillText(introTeamName("A").toUpperCase(), 340, 125);
+  ctx.fillText(introTeamName("A").toUpperCase(), fieldX + fieldW * 0.27, fieldY - 12);
   ctx.fillStyle = teamBColor;
-  ctx.fillText(introTeamName("B").toUpperCase(), 860, 125);
+  ctx.fillText(introTeamName("B").toUpperCase(), fieldX + fieldW * 0.73, fieldY - 12);
   ctx.restore();
 
-  // Weather is drawn over the field as well as the stadium backdrop.
+  // Rain and snow remain visible over the upgraded stadium and field.
   if (pregameIntroOverlay.classList.contains("franchise-weather-rain")) {
     ctx.save();
     ctx.strokeStyle = "rgba(216,237,255,.32)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 125; i++) {
-      const x = (i * 97 + timestamp * .22) % W;
-      const y = (i * 53 + timestamp * .62) % H;
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 145; i++) {
+      const x = (i * 97 + timestamp * 0.22) % W;
+      const y = (i * 53 + timestamp * 0.62) % H;
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 13); ctx.stroke();
     }
     ctx.restore();
   } else if (pregameIntroOverlay.classList.contains("franchise-weather-snow")) {
     ctx.save();
-    ctx.fillStyle = "rgba(255,255,255,.7)";
-    for (let i = 0; i < 85; i++) {
+    ctx.fillStyle = "rgba(255,255,255,.72)";
+    for (let i = 0; i < 95; i++) {
       const x = (i * 79 + Math.sin(timestamp / 900 + i) * 18) % W;
-      const y = (i * 61 + timestamp * .035 * (1 + (i % 3))) % H;
-      ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * .35, 0, Math.PI * 2); ctx.fill();
+      const y = (i * 61 + timestamp * 0.035 * (1 + (i % 3))) % H;
+      ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * 0.35, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
