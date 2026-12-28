@@ -2041,9 +2041,10 @@ function normalizeFullTeamCoverageScheme() {
 
 function assignFullTeamCoverage(room) {
   if (!room?.franchiseFullTeamMode) return;
-  // Five defenders are not all assigned to the four eligible receivers:
-  // CBs take the two WRs, linebackers take the RB and TE, and the safety is
-  // a QB spy / last line of run support rather than a double-team defender.
+  // Cornerbacks stay matched to the outside receivers. The RB is usually
+  // handled by an inside linebacker, but the TE matchup is selected from the
+  // remaining linebacker(s) and the safety using actual coverage traits.
+  // This prevents a slower linebacker from being left on a fast TE by slot.
   room.franchiseCoverageScheme = "man";
   const defenseTeam = otherTeam(room.possessionTeam);
   const defense = getAIDefenders(room, defenseTeam);
@@ -2057,8 +2058,10 @@ function assignFullTeamCoverage(room) {
   const wr1 = wideouts[0] || null;
   const wr2 = wideouts[1] || null;
   const assignments = Object.create(null);
-  const man = (defender, receiver) => {
-    if (defender && receiver) assignments[defender.id] = { type: "man", targetId: receiver.id };
+  const man = (defender, receiver, matchupRole = null) => {
+    if (defender && receiver) {
+      assignments[defender.id] = { type: "man", targetId: receiver.id, ...(matchupRole ? { matchupRole } : {}) };
+    }
   };
 
   const chosen = defenseTeam === "A"
@@ -2068,9 +2071,38 @@ function assignFullTeamCoverage(room) {
 
   man(corners[0], targetFor("cb1"));
   man(corners[1], targetFor("cb2"));
-  man(linebackers[0], rb);
-  man(linebackers[1], te);
-  if (safeties[0]) assignments[safeties[0].id] = { type: "spy", targetId: null };
+
+  // Keep the more physical inside linebacker on the RB. Do not decide the
+  // TE matchup by slot number: compare coverage, speed, and awareness instead.
+  const rbLinebacker = linebackers.slice().sort((a, b) =>
+    Math.hypot(Number(a.x || 0) - Number(rb?.x || 0), Number(a.y || 250) - Number(rb?.y || 250)) -
+    Math.hypot(Number(b.x || 0) - Number(rb?.x || 0), Number(b.y || 250) - Number(rb?.y || 250))
+  )[0] || null;
+  man(rbLinebacker, rb);
+
+  const teCandidates = [
+    ...linebackers.filter(player => player.id !== rbLinebacker?.id),
+    ...safeties
+  ];
+  const teCoverageGrade = defender => {
+    const speed = getPlayerRating(room, defender, "speed", 80);
+    const coverage = getPlayerRating(room, defender, "coverage", 80);
+    const reaction = getPlayerRating(room, defender, "reaction", 80);
+    const awareness = getPlayerRating(room, defender, "awareness", 80);
+    // Safeties are trained to handle space and receiving threats; the small
+    // bonus only breaks close ties and does not override much better LB grades.
+    const safetyFit = defender.aiType === "safety" ? 1.5 : 0;
+    return speed * 0.34 + coverage * 0.31 + reaction * 0.23 + awareness * 0.12 + safetyFit;
+  };
+  const teCoverDefender = teCandidates.slice().sort((a, b) => teCoverageGrade(b) - teCoverageGrade(a))[0] || null;
+  man(teCoverDefender, te, "tightEnd");
+
+  // Any remaining second-level defender becomes an underneath/quarterback
+  // spy, keeping help in the middle without leaving the TE in a poor matchup.
+  for (const defender of [...linebackers, ...safeties]) {
+    if (!defender || assignments[defender.id]) continue;
+    assignments[defender.id] = { type: "spy", targetId: null };
+  }
 
   room.aiFullTeamCoverageAssignments = assignments;
   room.aiFullTeamCoverageScheme = "man";
@@ -4873,14 +4905,25 @@ function updateAI(room) {
               targetX = room.passTarget.x;
               targetY = room.passTarget.y;
             } else {
-              const leverage = defender.aiType === "cornerback" ? 13 : 7;
+              const leverage = defender.aiType === "cornerback" ? 13 : receiver.position === "TE" ? 10 : 7;
               targetX = receiver.x + direction * leverage;
               targetY = receiver.y + (receiver.y < 250 ? 7 : -7);
             }
           }
-          speed = (defender.aiType === "cornerback" ? (room.ballInFlight ? 6.20 : 6.05) : defender.aiType === "safety" ? 5.76 : 5.56) *
-            getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
-            getRatedSpeedMultiplier(room, defender);
+          const isTightEndMatchup = receiver.position === "TE" || assignment?.matchupRole === "tightEnd";
+          if (isTightEndMatchup) {
+            // TEs are commonly covered by LBs or safeties, but a slot-based
+            // LB speed penalty made every vertical TE route a free win. Give
+            // the selected TE defender a modest matchup-specific pursuit base
+            // and grade it with coverage/reaction rather than CB ball skills.
+            speed = (defender.aiType === "cornerback" ? 6.05 : defender.aiType === "safety" ? 5.96 : 5.86) *
+              getCoverageSpeedMultiplier(room, defender, "coverage") *
+              getRatedSpeedMultiplier(room, defender);
+          } else {
+            speed = (defender.aiType === "cornerback" ? (room.ballInFlight ? 6.20 : 6.05) : defender.aiType === "safety" ? 5.76 : 5.56) *
+              getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
+              getRatedSpeedMultiplier(room, defender);
+          }
         } else {
           const depth = Number(assignment?.depth) || (defender.aiType === "safety" ? 120 : 44);
           const lane = Number(assignment?.lane) || 250;
