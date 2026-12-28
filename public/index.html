@@ -3291,7 +3291,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <div>
         <div class="filmRoomEyebrow">GRIDIRON • YOUR CAREER MOMENTS</div>
         <h2>FILM ROOM</h2>
-        <p>Every saved touchdown in one place, across all your game modes.</p>
+        <p>Save and rewatch the complete touchdown play, from the snap through the score, across all your game modes.</p>
       </div>
       <button id="filmRoomBackButton" type="button">BACK</button>
     </header>
@@ -3323,7 +3323,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div id="filmRoomEmptyState" class="filmRoomEmptyState">
       <div class="filmRoomEmptyIcon">▶</div>
       <h3>YOUR HIGHLIGHTS WILL LIVE HERE</h3>
-      <p>When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. Your clips from Full Game, 1 Drive, Franchise, Player Career, and Coach Mode will be collected here.</p>
+      <p>When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. New clips include the full play from snap through touchdown—not just the final seconds.</p>
     </div>
     <div id="filmRoomClipGrid" class="filmRoomClipGrid"></div>
     <div class="filmRoomFooterNote">Highlights are saved locally in this browser. They remain available between game modes and visits on this device.</div>
@@ -5184,8 +5184,12 @@ const INTRO_RUNOUT_DURATION_MS = 3900;
 const INTRO_STAR_DURATION_MS = 2050;
 let spotlightTimer = null;
 
-const TOUCHDOWN_REPLAY_CAPTURE_MS = 2600;
-const TOUCHDOWN_REPLAY_CAPTURE_INTERVAL_MS = 40;
+// Keep the full snap-to-score sequence, not only the final couple of seconds.
+// A 16-second rolling window covers normal plays while keeping Film Room clips
+// compact enough for browser-local storage.
+const TOUCHDOWN_REPLAY_CAPTURE_MS = 16000;
+const TOUCHDOWN_REPLAY_CAPTURE_INTERVAL_MS = 120;
+const TOUCHDOWN_REPLAY_MAX_FRAMES = 150;
 const TOUCHDOWN_REPLAY_PLAYBACK_SPEED = 0.9;
 let touchdownReplayBuffer = [];
 let lastTouchdownReplayCaptureAt = 0;
@@ -16877,7 +16881,15 @@ function captureTouchdownReplayFrame() {
   touchdownReplayBuffer.push({
     timestamp: now,
     players: framePlayers,
-    ball: ball ? { x: ball.x, y: ball.y } : null,
+    ball: ball ? {
+      x: ball.x, y: ball.y,
+      startedAt: Number(ball.startedAt) || 0,
+      duration: Number(ball.duration) || 0,
+      arcHeight: Number(ball.arcHeight) || 0,
+      bullet: Boolean(ball.bullet),
+      rotation: Number(ball.rotation) || 0,
+      trail: Array.isArray(ball.trail) ? ball.trail.slice(-6).map(point => ({ x:Number(point.x)||0, y:Number(point.y)||0 })) : []
+    } : null,
     ballCarrier,
     lineOfScrimmage,
     midfieldReached,
@@ -16888,7 +16900,7 @@ function captureTouchdownReplayFrame() {
   const cutoff = now - TOUCHDOWN_REPLAY_CAPTURE_MS;
   while (
     touchdownReplayBuffer.length > 2 &&
-    touchdownReplayBuffer[0].timestamp < cutoff
+    (touchdownReplayBuffer[0].timestamp < cutoff || touchdownReplayBuffer.length > TOUCHDOWN_REPLAY_MAX_FRAMES)
   ) {
     touchdownReplayBuffer.shift();
   }
@@ -19284,7 +19296,9 @@ function filmRoomSafeTeamVisual(teamVisual, player) {
 }
 
 function filmRoomCompactFrames(sourceFrames) {
-  const playerKeys = ["id", "name", "chatName", "team", "role", "position", "offensiveRole", "isAutomatic", "aiSlot", "jerseyNumber", "appearance", "visualMoving", "visualPhase", "visualReaction", "visualReactionUntil", "visualReactionStartedAt", "visualReactionDuration", "visualCutUntil", "visualCutSide", "visualMoveSpeed", "visualMoveAngle"];
+  // Appearance and team artwork are stored once per clip, not repeated in
+  // every frame. This keeps complete plays small enough to save several clips.
+  const playerKeys = ["id", "name", "chatName", "team", "role", "position", "offensiveRole", "isAutomatic", "aiSlot", "jerseyNumber", "visualMoving", "visualPhase", "visualReaction", "visualReactionUntil", "visualReactionStartedAt", "visualReactionDuration", "visualCutUntil", "visualCutSide", "visualMoveSpeed", "visualMoveAngle", "visualMoveX", "visualMoveY"];
   return (Array.isArray(sourceFrames) ? sourceFrames : []).map(frame => ({
     timestamp: Number(frame.timestamp) || Date.now(),
     players: (Array.isArray(frame.players) ? frame.players : []).map(player => {
@@ -19293,7 +19307,6 @@ function filmRoomCompactFrames(sourceFrames) {
         const value = player[key];
         if (value !== undefined) saved[key] = key === "appearance" && value ? { ...value } : value;
       });
-      saved.careerTeamVisual = filmRoomSafeTeamVisual(player.careerTeamVisual, player);
       saved.x = Number(player.x) || 0;
       saved.y = Number(player.y) || 0;
       return saved;
@@ -19314,6 +19327,41 @@ function filmRoomCompactFrames(sourceFrames) {
     offenseDirection: Number(frame.offenseDirection) === -1 ? -1 : 1,
     interceptionReturnActive: Boolean(frame.interceptionReturnActive)
   }));
+}
+
+function filmRoomCollectClipVisuals(sourceFrames) {
+  const teamVisuals = {};
+  const playerAppearances = {};
+  (Array.isArray(sourceFrames) ? sourceFrames : []).some(frame => {
+    for (const player of (Array.isArray(frame?.players) ? frame.players : [])) {
+      if (!player) continue;
+      const playerId = String(player.id || "");
+      if (playerId && !Object.prototype.hasOwnProperty.call(playerAppearances, playerId) && player.appearance) {
+        playerAppearances[playerId] = { ...player.appearance };
+      }
+      const team = String(player.team || "");
+      if (team && !teamVisuals[team]) {
+        const visual = filmRoomSafeTeamVisual(player.careerTeamVisual, player);
+        if (visual) teamVisuals[team] = visual;
+      }
+    }
+    return Object.keys(playerAppearances).length >= 14 && Object.keys(teamVisuals).length >= 2;
+  });
+  return { teamVisuals, playerAppearances };
+}
+
+function filmRoomHydrateFrame(frame, clip) {
+  if (!frame) return frame;
+  const teamVisuals = clip?.teamVisuals || {};
+  const playerAppearances = clip?.playerAppearances || {};
+  return {
+    ...frame,
+    players: (Array.isArray(frame.players) ? frame.players : []).map(player => ({
+      ...player,
+      appearance: player.appearance || playerAppearances[String(player.id || "")] || null,
+      careerTeamVisual: player.careerTeamVisual || teamVisuals[String(player.team || "")] || null
+    }))
+  };
 }
 
 function buildFilmRoomTouchdownMetadata(playData = {}) {
@@ -19381,7 +19429,7 @@ function filmRoomRender() {
       empty.querySelector("p").textContent = "Save a touchdown replay in this mode and it will appear here.";
     } else {
       empty.querySelector("h3").textContent = "YOUR HIGHLIGHTS WILL LIVE HERE";
-      empty.querySelector("p").innerHTML = 'When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. Your clips from Full Game, 1 Drive, Franchise, Player Career, and Coach Mode will be collected here.';
+      empty.querySelector("p").innerHTML = 'When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. New clips include the full play from snap through touchdown—not just the final seconds.';
     }
   }
   if (!grid) return;
@@ -19403,7 +19451,7 @@ function filmRoomRender() {
     if (!thumb) return;
     try {
       if (clip.type === "coach" || !Array.isArray(clip.frames) || clip.frames.length < 2) filmRoomDrawCoachThumbnail(thumb, clip);
-      else drawField(clip.frames[0], thumb.getContext("2d"));
+      else drawField(filmRoomHydrateFrame(clip.frames[0], clip), thumb.getContext("2d"));
     } catch (error) {
       console.warn("[film room] Could not draw clip preview:", error);
       filmRoomDrawCoachThumbnail(thumb, clip);
@@ -19461,7 +19509,8 @@ function filmRoomWatchClip(clipId) {
   } else {
     canvasElement.hidden = false;
     coachText.hidden = true;
-    filmRoomPlayback = { active:true, paused:false, frames:clip.frames, startedAt:performance.now(), pausedAt:0, pausedFrame:null, clipId:clip.id };
+    const hydratedFrames = clip.frames.map(frame => filmRoomHydrateFrame(frame, clip));
+    filmRoomPlayback = { active:true, paused:false, frames:hydratedFrames, startedAt:performance.now(), pausedAt:0, pausedFrame:null, clipId:clip.id };
     const token = ++filmRoomPlaybackToken;
     if (status) status.textContent = `${clip.mode.toUpperCase()} • ${clip.matchup || "TOUCHDOWN REPLAY"}`;
     pause.style.display = "inline-block";
@@ -19512,7 +19561,20 @@ function filmRoomClose() {
 function filmRoomSaveCurrentTouchdown() {
   if (!touchdownReplay.active || touchdownReplay.saved || !Array.isArray(touchdownReplay.frames) || touchdownReplay.frames.length < 2) return;
   const metadata = touchdownReplay.metadata || buildFilmRoomTouchdownMetadata({});
-  const clip = { ...metadata, frames:filmRoomCompactFrames(touchdownReplay.frames) };
+  const frames = filmRoomCompactFrames(touchdownReplay.frames);
+  const firstFrame = frames[0];
+  const lastFrame = frames[frames.length - 1];
+  const playSeconds = firstFrame && lastFrame
+    ? Math.max(0, (Number(lastFrame.timestamp) - Number(firstFrame.timestamp)) / 1000)
+    : 0;
+  const clip = {
+    ...metadata,
+    ...filmRoomCollectClipVisuals(touchdownReplay.frames),
+    frames,
+    summary: `FULL PLAY REPLAY • ${playSeconds.toFixed(1)} SECONDS • SNAP THROUGH TOUCHDOWN`,
+    playSeconds,
+    frameCount: frames.length
+  };
   const saved = filmRoomSaveEntry(clip);
   if (!saved) {
     saveTouchdownHighlightButton.textContent = "STORAGE FULL";
