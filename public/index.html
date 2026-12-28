@@ -2870,6 +2870,92 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 #introPlayerStarTag { display:none; }
 #introPlayerStarTag.active { display:block; }
 
+
+
+/* GRIDIRON UPDATE 23 • simplified Franchise Central navigation + broadcast rundown */
+.franchiseHubTabs{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;
+  max-width:1000px;
+  margin:18px auto 16px;
+  align-items:start;
+}
+.franchiseHubNavGroup{
+  min-width:0;
+  overflow:hidden;
+  border:1px solid #40596b;
+  border-radius:11px;
+  background:linear-gradient(145deg,#102333,#0a1823);
+  box-shadow:0 8px 20px #0002;
+  text-align:left;
+}
+.franchiseHubGroupToggle{
+  display:flex;
+  width:100%;
+  min-height:62px;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:0;
+  padding:11px 14px;
+  border:0;
+  border-radius:0;
+  background:linear-gradient(100deg,#1b3548,#122737);
+  color:#f4f7fa;
+  cursor:pointer;
+  text-align:left;
+}
+.franchiseHubGroupToggle strong{display:block;color:#f4d27b;font-size:12px;letter-spacing:1.4px}
+.franchiseHubGroupToggle small{display:block;margin-top:4px;color:#a9bfce;font-size:10px;font-weight:600;letter-spacing:.1px}
+.franchiseGroupChevron{flex:none;color:#f0d17a;font-size:22px;transition:transform .15s ease}
+.franchiseHubNavGroup.is-collapsed .franchiseGroupChevron{transform:rotate(-90deg)}
+.franchiseHubGroupItems{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:7px;
+  padding:9px;
+}
+.franchiseHubNavGroup.is-collapsed .franchiseHubGroupItems{display:none}
+.franchiseHubGroupItems[hidden]{display:none!important}
+.franchiseHubGroupItems .franchiseHubTab{
+  min-width:0;
+  min-height:38px;
+  width:100%;
+  padding:9px 7px;
+  border-radius:7px;
+  font-size:10px;
+  line-height:1.25;
+  letter-spacing:.35px;
+  overflow-wrap:anywhere;
+}
+.gridironWeeklyRundown{
+  margin:10px 0 14px;
+  padding:13px;
+  border:1px solid #425d70;
+  border-radius:11px;
+  background:linear-gradient(145deg,#0c1e2b,#142f43);
+  box-shadow:0 10px 25px #0003;
+  text-align:left;
+}
+.gridironWeeklyRundownHeading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.gridironWeeklyRundownHeading strong{color:#f2d078;font-size:10px;letter-spacing:1.2px}
+.gridironWeeklyRundownHeading span{color:#8caabd;font-size:8px;font-weight:1000;letter-spacing:1.3px}
+.gridironWeeklyRundownGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.gridironWeeklyRundownCard{min-width:0;min-height:91px;padding:10px;border:1px solid #36546a;border-radius:8px;background:#081723}
+.gridironWeeklyRundownCard span{display:block;margin-bottom:7px;color:#a8bdcb;font-size:8px;font-weight:1000;letter-spacing:1px}
+.gridironWeeklyRundownCard strong{display:block;color:#f3f6f8;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.gridironWeeklyRundownCard small{display:block;margin-top:6px;color:#9db2c0;font-size:9px;line-height:1.35}
+@media(max-width:680px){
+  .franchiseHubTabs{grid-template-columns:1fr}
+  .gridironWeeklyRundownGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gridironWeeklyRundownCard{min-height:82px}
+}
+@media(max-width:380px){
+  .franchiseHubGroupItems{grid-template-columns:1fr}
+  .gridironWeeklyRundownGrid{grid-template-columns:1fr}
+}
+
 </style>
 
 <style>
@@ -3615,24 +3701,52 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   </div>
 
   <div class="franchiseHubTabs" role="tablist" aria-label="Franchise sections">
-    <button class="franchiseHubTab active" type="button" data-franchise-view="overview" role="tab" aria-selected="true">OVERVIEW</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="story" role="tab" aria-selected="false" hidden>PLAYER STORY</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="headlines" role="tab" aria-selected="false">HEADLINES</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="weekly" role="tab" aria-selected="false">WEEKLY SHOW</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="playdesigner" role="tab" aria-selected="false">PLAY DESIGNER</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="training" role="tab" aria-selected="false">TRAINING</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="scouting" role="tab" aria-selected="false">SCOUTING</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="standings" role="tab" aria-selected="false">STANDINGS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="playoffs" role="tab" aria-selected="false">PLAYOFFS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="awards" role="tab" aria-selected="false">AWARDS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="records" role="tab" aria-selected="false">ALL-TIME RECORDS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="careers" role="tab" aria-selected="false">PLAYER CAREERS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="teams" role="tab" aria-selected="false">ALL TEAMS</button>
-    <button class="franchiseHubTab" type="button" data-franchise-view="management" role="tab" aria-selected="false">TEAM MANAGEMENT</button>
+    <section class="franchiseHubNavGroup" data-franchise-nav-group="home">
+      <button class="franchiseHubGroupToggle" type="button" data-franchise-group-toggle="home" aria-expanded="true" aria-controls="franchiseNavHomeItems">
+        <span><strong>HOME</strong><small>Your club and the latest league news</small></span><span class="franchiseGroupChevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="franchiseHubGroupItems" id="franchiseNavHomeItems">
+        <button class="franchiseHubTab active" type="button" data-franchise-view="overview" role="tab" aria-selected="true">OVERVIEW</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="story" role="tab" aria-selected="false" hidden>PLAYER STORY</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="headlines" role="tab" aria-selected="false">HEADLINES</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="weekly" role="tab" aria-selected="false">WEEKLY HUDDLE</button>
+      </div>
+    </section>
+    <section class="franchiseHubNavGroup is-collapsed" data-franchise-nav-group="team">
+      <button class="franchiseHubGroupToggle" type="button" data-franchise-group-toggle="team" aria-expanded="false" aria-controls="franchiseNavTeamItems">
+        <span><strong>TEAM</strong><small>Roster, player development, and game plans</small></span><span class="franchiseGroupChevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="franchiseHubGroupItems" id="franchiseNavTeamItems" hidden>
+        <button class="franchiseHubTab" type="button" data-franchise-view="roster" role="tab" aria-selected="false">ROSTER</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="playdesigner" role="tab" aria-selected="false">PLAY DESIGNER</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="training" role="tab" aria-selected="false">TRAINING</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="scouting" role="tab" aria-selected="false">SCOUTING</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="management" role="tab" aria-selected="false">TEAM MANAGEMENT</button>
+      </div>
+    </section>
+    <section class="franchiseHubNavGroup is-collapsed" data-franchise-nav-group="league">
+      <button class="franchiseHubGroupToggle" type="button" data-franchise-group-toggle="league" aria-expanded="false" aria-controls="franchiseNavLeagueItems">
+        <span><strong>LEAGUE</strong><small>Schedule, standings, and the postseason race</small></span><span class="franchiseGroupChevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="franchiseHubGroupItems" id="franchiseNavLeagueItems" hidden>
+        <button class="franchiseHubTab" type="button" data-franchise-view="schedule" role="tab" aria-selected="false">SCHEDULE</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="standings" role="tab" aria-selected="false">STANDINGS</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="playoffs" role="tab" aria-selected="false">PLAYOFFS</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="awards" role="tab" aria-selected="false">AWARDS</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="teams" role="tab" aria-selected="false">ALL TEAMS</button>
+      </div>
+    </section>
+    <section class="franchiseHubNavGroup is-collapsed" data-franchise-nav-group="history">
+      <button class="franchiseHubGroupToggle" type="button" data-franchise-group-toggle="history" aria-expanded="false" aria-controls="franchiseNavHistoryItems">
+        <span><strong>HISTORY</strong><small>Results, records, and player legacies</small></span><span class="franchiseGroupChevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="franchiseHubGroupItems" id="franchiseNavHistoryItems" hidden>
+        <button class="franchiseHubTab" type="button" data-franchise-view="recaps" role="tab" aria-selected="false">RECAPS &amp; STATS</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="history" role="tab" aria-selected="false">HISTORY / OFFSEASON</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="records" role="tab" aria-selected="false">ALL-TIME RECORDS</button>
+        <button class="franchiseHubTab" type="button" data-franchise-view="careers" role="tab" aria-selected="false">PLAYER CAREERS</button>
+      </div>
+    </section>
   </div>
 
   <section id="franchiseOverviewPanel" class="franchiseHubPanel" role="tabpanel">
@@ -3707,12 +3821,21 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <div>
         <div class="franchiseEyebrow">GRIDIRON NETWORK • AROUND THE LEAGUE</div>
         <h3 class="franchisePanelHeading">THE WEEKLY HUDDLE</h3>
-        <p class="franchisePanelSubheading">Two announcers break down every completed game, the biggest performances, and the league picture.</p>
+        <p class="franchisePanelSubheading">A studio rundown of the week: the biggest upset, closest finish, standout player, and how the playoff race changed.</p>
       </div>
       <div class="gridironWeeklyPicker">
         <label for="gridironWeeklyWeekSelect">WEEK</label>
         <select id="gridironWeeklyWeekSelect"><option value="">No completed weeks</option></select>
         <button id="gridironWeeklyWatchButton" type="button">WATCH RECAP ▶</button>
+      </div>
+    </div>
+    <div id="gridironWeeklyRundown" class="gridironWeeklyRundown" aria-live="polite">
+      <div class="gridironWeeklyRundownHeading"><strong>THIS EDITION'S RUNDOWN</strong><span>LEAGUE DESK</span></div>
+      <div class="gridironWeeklyRundownGrid">
+        <div class="gridironWeeklyRundownCard"><span>UPSET WATCH</span><strong>Loading league results…</strong></div>
+        <div class="gridironWeeklyRundownCard"><span>GAME OF THE WEEK</span><strong>Loading scores…</strong></div>
+        <div class="gridironWeeklyRundownCard"><span>PLAYOFF CUT LINE</span><strong>Standings update with results</strong></div>
+        <div class="gridironWeeklyRundownCard"><span>PLAYER SPOTLIGHT</span><strong>Checking saved box scores…</strong></div>
       </div>
     </div>
     <div id="gridironWeeklyEmpty" class="franchiseOverviewCard">Your first weekly show will be available after the league's games for a week have been completed.</div>
@@ -10503,7 +10626,20 @@ function setFranchiseView(viewName) {
     const panel = document.getElementById(`franchise${name[0].toUpperCase()}${name.slice(1)}Panel`);
     if (panel) panel.hidden = name !== view;
   });
+  const activeNavTab = document.querySelector(`.franchiseHubTab[data-franchise-view="${view}"]`);
+  const activeNavGroup = activeNavTab?.closest("[data-franchise-nav-group]");
+  if (activeNavGroup) {
+    document.querySelectorAll("[data-franchise-nav-group]").forEach(group => {
+      const expanded = group === activeNavGroup;
+      group.classList.toggle("is-collapsed", !expanded);
+      const groupButton = group.querySelector("[data-franchise-group-toggle]");
+      const groupItems = group.querySelector(".franchiseHubGroupItems");
+      if (groupButton) groupButton.setAttribute("aria-expanded", expanded ? "true" : "false");
+      if (groupItems) groupItems.hidden = !expanded;
+    });
+  }
 }
+window.setFranchiseView = setFranchiseView;
 
 function renderFranchiseRosterLineupEditor(team) {
   const editor = document.getElementById("franchiseRosterLineupEditor");
@@ -20822,6 +20958,45 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     const savedLastWeek = Number(save?.lastResult?.week) || 0;
     return Math.max(savedLastWeek, weeks.length ? Math.max(...weeks.map(week => Number(week.week) || 0)) : 0);
   }
+  function gridironWeeklyRundownHtml(save, weekNumber, completedCount, totalCount) {
+    const data = gridironGetWeekData(weekNumber);
+    const hasResults = Boolean(data?.games?.length);
+    const standings = data?.standings || [];
+    const standingsHaveResults = standings.some(row => Number(row.gamesPlayed) > 0);
+    const cutLine = standingsHaveResults ? (standings[7] || null) : null;
+    const firstOut = standingsHaveResults ? (standings[8] || null) : null;
+    const upset = data?.upsets?.[0] || null;
+    const closest = (data?.games || []).slice().sort((a,b) =>
+      Math.abs(Number(a.game.homeScore)-Number(a.game.awayScore)) - Math.abs(Number(b.game.homeScore)-Number(b.game.awayScore))
+    )[0] || null;
+    const topPlayer = (data?.players || []).slice().sort((a,b) => Number(b.impact||0)-Number(a.impact||0))[0] || null;
+    const card = (label, headline, detail) => `<div class="gridironWeeklyRundownCard"><span>${label}</span><strong>${headline}</strong><small>${detail}</small></div>`;
+    const upsetHeadline = upset
+      ? `${gridironEsc(upset.underdog?.city || "Underdog")} ${gridironEsc(upset.underdog?.name || "")} over ${gridironEsc(upset.favorite?.name || "the favorite")}`
+      : hasResults ? "No standings-based upset" : "Waiting for final scores";
+    const upsetDetail = upset
+      ? `${gridironWeeklyRecord(upset.underdogBefore)} team beat a ${gridironWeeklyRecord(upset.favoriteBefore)} team by ${upset.margin}.`
+      : hasResults ? "No lower-ranked team defeated a higher-ranked opponent in the saved results." : "The desk will identify an upset when this week's games are saved.";
+    const gameHeadline = closest
+      ? `${gridironEsc(closest.away?.name || "Away")} ${Number(closest.game.awayScore)||0} – ${Number(closest.game.homeScore)||0} ${gridironEsc(closest.home?.name || "Home")}`
+      : "No completed matchup yet";
+    const gameDetail = closest
+      ? `${Math.abs(Number(closest.game.homeScore)-Number(closest.game.awayScore))}-point margin • closest saved finish this week.`
+      : "The closest finish will appear when a result is recorded.";
+    const playoffHeadline = cutLine
+      ? `#8 ${gridironEsc(cutLine.team.city)} ${gridironEsc(cutLine.team.name)}`
+      : "Playoff field not set yet";
+    const playoffDetail = cutLine
+      ? `${gridironWeeklyRecord(cutLine)} at the cut line${firstOut ? ` • ${gridironEsc(firstOut.team.name)} is #9 at ${gridironWeeklyRecord(firstOut)}` : ""}. Top eight advance.`
+      : "The top-eight race will take shape as league games are completed.";
+    const playerHeadline = topPlayer
+      ? `${gridironEsc(topPlayer.name)} • ${gridironEsc(topPlayer.teamName)}`
+      : hasResults ? "No player box scores saved" : "Player spotlight pending";
+    const playerDetail = topPlayer
+      ? `${topPlayer.yards} total yards • ${topPlayer.touchdowns} TD${topPlayer.tackles ? ` • ${topPlayer.tackles} tackles` : ""}.`
+      : hasResults ? "Team scores are available, but no individual stat lines were saved for this week." : "Top performances appear when player statistics are part of the saved recap.";
+    return `<div class="gridironWeeklyRundownHeading"><strong>THIS EDITION'S RUNDOWN</strong><span>WEEK ${weekNumber} • ${completedCount}/${totalCount} FINALS</span></div><div class="gridironWeeklyRundownGrid">${card("UPSET WATCH",upsetHeadline,upsetDetail)}${card("GAME OF THE WEEK",gameHeadline,gameDetail)}${card("PLAYOFF CUT LINE",playoffHeadline,playoffDetail)}${card("PLAYER SPOTLIGHT",playerHeadline,playerDetail)}</div>`;
+  }
   function gridironRefreshWeeklyShow() {
     const select = gridironEl("gridironWeeklyWeekSelect");
     const empty = gridironEl("gridironWeeklyEmpty");
@@ -20857,6 +21032,11 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
 
     const selected = Number(select.value) || fallbackWeek;
     const selectedCount = completedByWeek.get(selected) || 0;
+    const selectedWeekRecord = schedule.find(item => Number(item.week) === selected);
+    const selectedTotal = Array.isArray(selectedWeekRecord?.games) && selectedWeekRecord.games.length
+      ? selectedWeekRecord.games.length : 8;
+    const rundown = gridironEl("gridironWeeklyRundown");
+    if (rundown) rundown.innerHTML = gridironWeeklyRundownHtml(save, selected, selectedCount, selectedTotal);
     if (empty) {
       empty.hidden = false;
       empty.textContent = selectedCount
@@ -21699,6 +21879,68 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   gridironRefreshDesignerPlaybook();
   gridironDrawDesigner();
   window.addEventListener("beforeunload",gridironStopWeeklyShow);
+})();
+</script>
+
+
+
+<script>
+// GRIDIRON UPDATE 23 • expandable Franchise Central categories.
+(() => {
+  const root = document.querySelector(".franchiseHubTabs");
+  if (!root || root.dataset.groupedNavigationReady === "true") return;
+  root.dataset.groupedNavigationReady = "true";
+
+  const groups = Array.from(root.querySelectorAll("[data-franchise-nav-group]"));
+  function setGroupExpanded(group, expanded) {
+    if (!group) return;
+    const button = group.querySelector("[data-franchise-group-toggle]");
+    const items = group.querySelector(".franchiseHubGroupItems");
+    group.classList.toggle("is-collapsed", !expanded);
+    if (button) button.setAttribute("aria-expanded", expanded ? "true" : "false");
+    if (items) items.hidden = !expanded;
+  }
+  function revealViewGroup(viewName) {
+    const tab = root.querySelector(`.franchiseHubTab[data-franchise-view="${String(viewName || "").replace(/[^a-z]/gi, "")}"]`);
+    const group = tab?.closest("[data-franchise-nav-group]");
+    if (group) setGroupExpanded(group, true);
+  }
+
+  root.addEventListener("click", event => {
+    const toggle = event.target.closest("[data-franchise-group-toggle]");
+    if (toggle && root.contains(toggle)) {
+      const group = toggle.closest("[data-franchise-nav-group]");
+      const willExpand = group?.classList.contains("is-collapsed");
+      if (willExpand) groups.forEach(item => setGroupExpanded(item, item === group));
+      else setGroupExpanded(group, false);
+      return;
+    }
+    const tab = event.target.closest(".franchiseHubTab[data-franchise-view]");
+    if (tab) revealViewGroup(tab.dataset.franchiseView);
+  });
+
+  if (typeof window.setFranchiseView === "function" && !window.__GRIDIRON_GROUPED_NAV_WRAPPED) {
+    const originalSetFranchiseView = window.setFranchiseView;
+    window.setFranchiseView = function(viewName, ...args) {
+      const result = originalSetFranchiseView.call(this, viewName, ...args);
+      revealViewGroup(viewName);
+      return result;
+    };
+    window.__GRIDIRON_GROUPED_NAV_WRAPPED = true;
+  }
+
+  const activeTab = root.querySelector(".franchiseHubTab.active[data-franchise-view]");
+  revealViewGroup(activeTab?.dataset.franchiseView || "overview");
+  groups.forEach(group => {
+    if (group !== activeTab?.closest("[data-franchise-nav-group]") && !group.classList.contains("is-collapsed")) {
+      setGroupExpanded(group, false);
+    } else {
+      const items = group.querySelector(".franchiseHubGroupItems");
+      if (items) items.hidden = group.classList.contains("is-collapsed");
+      const button = group.querySelector("[data-franchise-group-toggle]");
+      if (button) button.setAttribute("aria-expanded", group.classList.contains("is-collapsed") ? "false" : "true");
+    }
+  });
 })();
 </script>
 
