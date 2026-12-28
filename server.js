@@ -2096,16 +2096,22 @@ function getFranchiseCoverageVisuals(room) {
 
 function getFullTeamBlockingPlayers(room) {
   const offense = Object.values(room.aiPlayers || {}).filter(player => player.team === room.possessionTeam);
-  const blockers = offense.filter(player => player.aiType === "offensiveLine");
+  const linemen = offense.filter(player => player.aiType === "offensiveLine");
   const runningBack = offense.find(player => player.position === "RB");
   const tightEnd = offense.find(player => player.position === "TE");
+
+  // On designed runs, protect the crease with the two OL and (when he stays
+  // in) the TE. The RB is the carrier, and WRs release to their routes instead
+  // of pinning every linebacker and defensive back at the line.
+  if (room.ballCarrierType === "run") {
+    const runBlockers = [...linemen];
+    if (tightEnd && (!tightEnd.route || tightEnd.aiProtectionRole === "run-block")) runBlockers.push(tightEnd);
+    return [...new Map(runBlockers.map(player => [player.id, player])).values()];
+  }
+
+  const blockers = [...linemen];
   if (runningBack) blockers.push(runningBack);
   if (tightEnd && (!tightEnd.route || tightEnd.aiProtectionRole === "run-block")) blockers.push(tightEnd);
-  // On designed runs the wideouts crack down on the second level. They are
-  // not added as blockers on passing plays, where their routes must stay live.
-  if (room.ballCarrierType === "run") {
-    blockers.push(...offense.filter(player => player.position === "WR" && player.aiProtectionRole === "run-block"));
-  }
   return [...new Map(blockers.map(player => [player.id, player])).values()];
 }
 
@@ -2163,27 +2169,31 @@ function assignFullTeamMatchups(room) {
 
 function assignFullTeamRunBlocking(room) {
   if (!room?.franchiseFullTeamMode) return;
-  const direction = getDirection(room.possessionTeam, room);
   const lane = clampGameplay(Number(room.fullTeamRunTargetY) || 250, 70, 430);
   const blockers = getFullTeamBlockingPlayers(room)
     .filter(player => player.id !== room.franchiseControlledPlayerId && player.id !== room.ballCarrier)
-    .sort((a, b) => {
-      const rank = player => player.aiType === "offensiveLine" ? Number(player.aiSlot || 0) : player.position === "TE" ? 3 : player.position === "WR" ? 4 : 5;
-      return rank(a) - rank(b);
-    });
+    .sort((a, b) => a.aiType === "offensiveLine" && b.aiType !== "offensiveLine" ? -1 : b.aiType === "offensiveLine" && a.aiType !== "offensiveLine" ? 1 : (Number(a.aiSlot) || 0) - (Number(b.aiSlot) || 0));
   const defense = getAIDefenders(room, otherTeam(room.possessionTeam));
   const used = new Set();
   room.aiRunBlockAssignments = Object.create(null);
 
   for (const blocker of blockers) {
-    let candidates = defense.filter(defender => !used.has(defender.id));
+    let candidates;
     if (blocker.aiType === "offensiveLine") {
-      const front = candidates.filter(defender => defender.aiType === "defensiveLine");
-      if (front.length) candidates = front;
-    } else if (blocker.position === "TE" || blocker.position === "WR") {
-      const secondLevel = candidates.filter(defender => ["linebacker", "cornerback", "safety"].includes(defender.aiType));
-      if (secondLevel.length) candidates = secondLevel;
+      // The two linemen engage the two defensive linemen, leaving the second
+      // level free to read the runner and close the lane.
+      candidates = defense.filter(defender => defender.aiType === "defensiveLine" && !used.has(defender.id));
+      if (!candidates.length) continue;
+    } else if (blocker.position === "TE") {
+      // The TE can seal one linebacker at the chosen point of attack. Do not
+      // assign WRs to corners/safety: those defenders must remain available
+      // to pursue and tackle the runner downfield.
+      candidates = defense.filter(defender => defender.aiType === "linebacker" && !used.has(defender.id));
+      if (!candidates.length) continue;
+    } else {
+      continue;
     }
+
     const target = candidates.sort((a, b) => {
       const score = defender => Math.abs(Number(defender.y || 250) - lane) * 0.78 +
         Math.hypot(Number(defender.x || 0) - Number(blocker.x || 0), Number(defender.y || 250) - Number(blocker.y || 250)) * 0.22;
@@ -2206,7 +2216,8 @@ function isRusherBlocked(room, rusher, now = Date.now()) {
 function updateFullTeamBlocking(room, now, direction) {
   if (!room?.franchiseFullTeamMode || room.ballInFlight || room.interceptionReturn) return;
   const blockers = getFullTeamBlockingPlayers(room).filter(player =>
-    player.id !== room.franchiseControlledPlayerId && player.id !== room.ballCarrier
+    player.id !== room.franchiseControlledPlayerId && player.id !== room.ballCarrier &&
+    (room.ballCarrierType !== "run" || player.aiType === "offensiveLine" || player.position === "TE")
   );
   const defenders = getAIDefenders(room, otherTeam(room.possessionTeam));
   const carrier = room.hasCaughtBall ? getPlayer(room, room.ballCarrier) : null;
@@ -2220,6 +2231,10 @@ function updateFullTeamBlocking(room, now, direction) {
       const assignedId = room.aiRunBlockAssignments?.[blocker.id];
       rusher = assignedId ? getPlayer(room, assignedId) : null;
       if (!rusher || rusher.team === room.possessionTeam) {
+        // Designed-run assignments are intentionally limited to OL vs DL and
+        // TE vs one LB. Do not silently turn every other eligible player into
+        // a blocker via nearest-defender fallback.
+        if (room.ballCarrierType === "run") continue;
         const candidates = defenders.filter(defender =>
           (direction === 1 ? defender.x >= carrier.x - 8 : defender.x <= carrier.x + 8)
         );
@@ -2278,15 +2293,17 @@ function updateFullTeamBlocking(room, now, direction) {
         const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
         const rushSkill = dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
         const designedRun = room.ballCarrierType === "run";
-        const baseHold = designedRun ? 0.965 : 0.88;
+        // Run blocks create a crease but are not automatic wins. A defender can
+        // shed a block in under a second, especially with strong rush ratings.
+        const baseHold = designedRun ? 0.75 : 0.88;
         const holdChance = clampGameplay(
-          baseHold + (combinedProtection - rushSkill) * (designedRun ? 0.009 : 0.011),
-          designedRun ? 0.84 : 0.74,
-          designedRun ? 0.995 : 0.985
+          baseHold + (combinedProtection - rushSkill) * (designedRun ? 0.0055 : 0.011),
+          designedRun ? 0.54 : 0.74,
+          designedRun ? 0.88 : 0.985
         );
         state.held = Math.random() < holdChance;
         const duration = state.held
-          ? (designedRun ? 1750 : 1180) + Math.random() * (designedRun ? 520 : 420)
+          ? (designedRun ? 620 : 1180) + Math.random() * (designedRun ? 260 : 420)
           : 270 + Math.random() * 150;
         state.holdUntil = now + duration;
         state.nextTestAt = state.holdUntil;
@@ -2510,7 +2527,7 @@ function startPlay(room) {
       room.fullTeamRunTargetY = fullTeamPlayCall.id === "outside-run"
         ? (Math.random() < 0.5 ? 112 : 388)
         : 250;
-      room.runDefenseReactUntil = Date.now() + 690;
+      room.runDefenseReactUntil = Date.now() + 420;
       room.aiPassAt = 0;
       assignFullTeamRunBlocking(room);
 
@@ -4351,6 +4368,52 @@ function moveToward(
   return Math.hypot(player.x - oldX, player.y - oldY) > 0.05;
 }
 
+function chooseAIRunLane(room, runner, direction) {
+  const preferredLane = clampGameplay(Number(room.fullTeamRunTargetY) || 250, 55, 445);
+  if (!room?.franchiseFullTeamMode || !runner || runner.id === room.franchiseControlledPlayerId) return preferredLane;
+
+  const now = Date.now();
+  if (Number(runner.nextAIRunLaneAt) > now && Number.isFinite(Number(runner.aiRunLaneY))) {
+    return Number(runner.aiRunLaneY);
+  }
+
+  const vision = getPlayerRating(room, runner, "vision", 78);
+  const offsets = [-90, -65, -40, -20, 0, 20, 40, 65, 90];
+  const defenders = getDefenders(room).filter(defender => {
+    if (!defender || defender.team === runner.team) return false;
+    if (defender.blockedUntil && now < defender.blockedUntil) return false;
+    if (isRusherBlocked(room, defender, now)) return false;
+    const ahead = (Number(defender.x) - Number(runner.x)) * direction;
+    return ahead > -12 && ahead < 205;
+  });
+
+  let bestLane = preferredLane;
+  let bestScore = Infinity;
+  for (const offset of offsets) {
+    const lane = clampGameplay(preferredLane + offset, 48, 452);
+    let score = Math.abs(lane - preferredLane) * (0.34 + Math.max(0, vision - 70) * 0.002);
+    for (const defender of defenders) {
+      const ahead = (Number(defender.x) - Number(runner.x)) * direction;
+      const progress = clampGameplay(ahead / 65, 0, 1);
+      const expectedY = Number(runner.y) + (lane - Number(runner.y)) * progress;
+      const lateralGap = Math.abs(Number(defender.y) - expectedY);
+      const gap = Math.hypot(Math.max(0, ahead), lateralGap);
+      if (gap < 112) {
+        const threatWeight = defender.aiType === "safety" ? 0.78 : defender.aiType === "linebacker" ? 1.10 : 0.96;
+        score += (112 - gap) * threatWeight * (1.15 - Math.min(0.35, ahead / 600));
+      }
+    }
+    if (lane < 62 || lane > 438) score += 28;
+    if (score < bestScore) { bestScore = score; bestLane = lane; }
+  }
+
+  // Give higher-vision backs slightly more frequent lane reads and retain the
+  // selected lane briefly to prevent twitching between adjacent gaps.
+  runner.aiRunLaneY = bestLane;
+  runner.nextAIRunLaneAt = now + clampGameplay(235 - (vision - 70) * 2.2, 130, 260);
+  return bestLane;
+}
+
 function updateAIReceiverOne(room, now, receiver) {
   if (!receiver) return;
 
@@ -4379,7 +4442,7 @@ function updateAIReceiverOne(room, now, receiver) {
 
   if (room.ballCarrier === receiver.id) {
     const carryTarget = targetEnd + direction * 35;
-    const carryTargetY = clampGameplay(Number(room.fullTeamRunTargetY) || 250, 60, 440);
+    const carryTargetY = chooseAIRunLane(room, receiver, direction);
 
     moveToward(
       receiver,
@@ -4722,36 +4785,38 @@ function updateAI(room) {
           // hold their second-level landmarks, then fill downhill. This gives
           // the two-man front and attached TE time to create a realistic crease.
           if (now < (room.runDefenseReactUntil || 0)) {
-            targetX = room.lineOfScrimmage + direction * 46;
+            targetX = room.lineOfScrimmage + direction * 38;
             targetY = defender.y;
-            speed = 2.35 * getRatedSpeedMultiplier(room, defender);
+            speed = 2.6 * getRatedSpeedMultiplier(room, defender);
           } else {
             targetX = fullTeamCarrier.x;
             targetY = fullTeamCarrier.y;
-            speed = 4.9 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+            speed = 5.15 * ratedTackling * getRatedSpeedMultiplier(room, defender);
           }
         } else if (defender.aiType === "cornerback") {
-          // Corners keep outside contain until the runner reaches their level or threatens their sideline.
-          const hasReachedSecondLevel = runnerProgress > 26;
-          const threatensThisSide = Math.abs(defender.y - fullTeamCarrier.y) < 118;
-          if (hasReachedSecondLevel && threatensThisSide || runnerDistance < 96) {
+          // Corners maintain outside leverage for the first step, then become
+          // active run-support defenders. They no longer wait for the runner
+          // to get within a few pixels while WR blocks hold them at the line.
+          const threatensThisSide = Math.abs(defender.y - fullTeamCarrier.y) < 170;
+          if ((runnerProgress > 8 && threatensThisSide) || runnerDistance < 132) {
             targetX = fullTeamCarrier.x;
             targetY = fullTeamCarrier.y;
           } else {
-            targetX = room.lineOfScrimmage + direction * 34;
-            targetY = defender.y;
+            targetX = room.lineOfScrimmage + direction * 30;
+            targetY = defender.y + (fullTeamCarrier.y < defender.y ? -12 : 12);
           }
-          speed = 5.12 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+          speed = 5.35 * ratedTackling * getRatedSpeedMultiplier(room, defender);
         } else if (defender.aiType === "safety") {
-          // The safety is the deep last line, not another immediate run-fit defender.
-          if (runnerDistance < 145 || runnerProgress > 95) {
+          // The safety remains the deep last line but closes earlier when the
+          // runner breaks through the front seven.
+          if (runnerDistance < 180 || runnerProgress > 72) {
             targetX = fullTeamCarrier.x;
             targetY = fullTeamCarrier.y;
           } else {
-            targetX = room.lineOfScrimmage + direction * 102;
+            targetX = room.lineOfScrimmage + direction * 88;
             targetY = 250;
           }
-          speed = 5.22 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+          speed = 5.35 * ratedTackling * getRatedSpeedMultiplier(room, defender);
         } else {
           targetX = fullTeamCarrier.x;
           targetY = fullTeamCarrier.y;
