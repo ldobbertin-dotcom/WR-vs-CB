@@ -2191,9 +2191,16 @@ function assignFullTeamCoverage(room) {
   const man = (defender, receiver, matchupRole = null) => {
     if (defender && receiver) assignments[defender.id] = { type: "man", targetId: receiver.id, ...(matchupRole ? { matchupRole } : {}) };
   };
-  const zone = (defender, depth, lane, widthX = 150, widthY = 82, zoneName = "") => {
-    if (defender) assignments[defender.id] = { type: "zone", depth, lane, widthX, widthY, zoneName };
+  const zone = (defender, depth, lane, widthX = 150, widthY = 82, zoneName = "", primaryReceiver = null) => {
+    if (defender) assignments[defender.id] = {
+      type: "zone", depth, lane, widthX, widthY, zoneName,
+      // A zone defender owns one primary route threat for the entire play.
+      // This stops overlapping zones from repeatedly choosing the same
+      // nearest receiver and abandoning another receiver mid-route.
+      targetId: primaryReceiver?.id || null
+    };
   };
+  let plannedLinebackerBlitz = null;
   const chosen = defenseTeam === "A"
     ? sanitizeFranchiseDefensiveMatchups(room.franchiseDefensiveMatchups)
     : { cb1: "wr1", cb2: "wr2" };
@@ -2203,38 +2210,75 @@ function assignFullTeamCoverage(room) {
   if (scheme === "man") {
     man(corners[0], cbTargets[0]);
     man(corners[1], cbTargets[1]);
+
+    // Keep the two underneath matchups unique: one linebacker owns the RB,
+    // and the other owns the TE. Do not let the safety and both LBs all
+    // independently select the same target as routes develop.
     const rbLinebacker = linebackers.slice().sort((a, b) => {
-      const fit = player => getPlayerRating(room, player, "coverage", 80) * 0.2 + getPlayerRating(room, player, "strength", 80) * 0.8;
+      const fit = player => getPlayerRating(room, player, "coverage", 80) * 0.42 +
+        getPlayerRating(room, player, "reaction", 80) * 0.24 +
+        getPlayerRating(room, player, "strength", 80) * 0.18 +
+        getPlayerRating(room, player, "awareness", 80) * 0.16;
       return fit(b) - fit(a);
     })[0] || null;
+    const teLinebacker = linebackers.find(player => player.id !== rbLinebacker?.id) || null;
     man(rbLinebacker, rb, "runningBack");
-    const teCandidates = [...linebackers.filter(player => player.id !== rbLinebacker?.id), ...safeties];
-    const teFit = defender => getPlayerRating(room, defender, "speed", 80) * 0.30 +
-      getPlayerRating(room, defender, "coverage", 80) * 0.34 +
-      getPlayerRating(room, defender, "reaction", 80) * 0.22 +
-      getPlayerRating(room, defender, "awareness", 80) * 0.14 +
-      (defender.aiType === "safety" ? 2 : 0);
-    const teDefender = teCandidates.slice().sort((a, b) => teFit(b) - teFit(a))[0] || null;
-    man(teDefender, te, "tightEnd");
+
+    if (plan.pressure === "lb-blitz" && teLinebacker) {
+      plannedLinebackerBlitz = teLinebacker;
+      // When the second LB blitzes, the safety takes the TE rather than
+      // leaving him completely uncovered.
+      man(safeties[0], te, "tightEnd");
+    } else {
+      man(teLinebacker || safeties[0], te, "tightEnd");
+    }
+
     for (const defender of [...linebackers, ...safeties]) {
       if (defender && !assignments[defender.id]) assignments[defender.id] = { type: "spy", targetId: null };
     }
   } else {
-    // GRIDIRON's 7-on-7 shells trade underneath help against deep protection.
+    // GRIDIRON's 7-on-7 shells keep distinct outside and underneath
+    // responsibilities. Each defender receives a snap-time primary target;
+    // the safety protects the deep middle instead of chasing whichever route
+    // happens to be nearest on a particular update.
     const deepDepth = scheme === "cover2" ? 105 : scheme === "cover3" ? 155 : 178;
-    zone(corners[0], deepDepth, 145, 170, 92, "outside-left");
-    zone(corners[1], deepDepth, 355, 170, 92, "outside-right");
+    zone(corners[0], deepDepth, 145, 170, 92, "outside-left", cbTargets[0]);
+    zone(corners[1], deepDepth, 355, 170, 92, "outside-right", cbTargets[1]);
     zone(safeties[0], scheme === "cover2" ? 175 : 195, 250, 190, 115, "deep-middle");
-    zone(linebackers[0], 55, 185, 155, 76, "underneath-left");
-    zone(linebackers[1], 55, 315, 155, 76, "underneath-right");
-    if (plan.pressure !== "lb-blitz") {
-      const rbCover = linebackers.slice().sort((a, b) => getPlayerRating(room, b, "coverage", 80) - getPlayerRating(room, a, "coverage", 80))[0];
-      if (rbCover && rb) man(rbCover, rb, "runningBack");
+
+    const leftLinebacker = linebackers[0] || null;
+    const rightLinebacker = linebackers[1] || null;
+    const underneathTargets = [rb, te].filter(Boolean);
+    const chooseUnderneathTarget = lane => {
+      if (!underneathTargets.length) return null;
+      let bestIndex = 0;
+      let bestGap = Infinity;
+      underneathTargets.forEach((receiver, index) => {
+        const gap = Math.abs(Number(receiver.y || 250) - lane);
+        if (gap < bestGap) { bestGap = gap; bestIndex = index; }
+      });
+      return underneathTargets.splice(bestIndex, 1)[0] || null;
+    };
+    const leftUnderneathTarget = chooseUnderneathTarget(185);
+    const rightUnderneathTarget = chooseUnderneathTarget(315);
+    zone(leftLinebacker, 55, 185, 155, 76, "underneath-left", leftUnderneathTarget);
+    zone(rightLinebacker, 55, 315, 155, 76, "underneath-right", rightUnderneathTarget);
+
+    if (plan.pressure === "lb-blitz") {
+      plannedLinebackerBlitz = rightLinebacker || leftLinebacker;
     }
   }
 
-  if (plan.pressure === "lb-blitz" && linebackers[1]) {
-    assignments[linebackers[1].id] = { type: "blitz", targetId: null };
+  if (plan.pressure === "lb-blitz" && plannedLinebackerBlitz) {
+    // Preserve the underneath receiver the blitzing linebacker was assigned
+    // to. In zone shells, the safety replaces that vacated matchup so a blitz
+    // does not accidentally leave the RB or TE completely uncovered.
+    const vacatedTargetId = assignments[plannedLinebackerBlitz.id]?.targetId || null;
+    assignments[plannedLinebackerBlitz.id] = { type: "blitz", targetId: null };
+    if (scheme !== "man" && safeties[0] && vacatedTargetId) {
+      const vacatedReceiver = receivers.find(player => player.id === vacatedTargetId) || null;
+      if (vacatedReceiver) man(safeties[0], vacatedReceiver, "blitzReplacement");
+    }
   } else if (plan.pressure === "safety-blitz" && safeties[0]) {
     assignments[safeties[0].id] = { type: "blitz", targetId: null };
   }
@@ -3052,7 +3096,14 @@ function checkForTackle(room) {
     return;
   }
 
+  const tackleCheckNow = Date.now();
   for (const defender of getDefenders(room)) {
+    // A defender who is currently being held by an OL/TE block cannot also
+    // make a tackle through that block. Previously the movement code honored
+    // the engagement, but the tackle check still let the blocked defender
+    // stop the runner, making successful run blocks feel meaningless.
+    if ((defender.blockedUntil && tackleCheckNow < defender.blockedUntil) ||
+        isRusherBlocked(room, defender, tackleCheckNow)) continue;
     const distance = Math.hypot(defender.x - carrier.x, defender.y - carrier.y);
     const blocker = findDownfieldBlocker(room, carrier, defender);
     if (blocker) {
@@ -5133,26 +5184,42 @@ function updateAI(room) {
           const zoneY = lane;
           const widthX = Number(assignment?.widthX) || 80;
           const widthY = Number(assignment?.widthY) || 75;
-          let zoneThreat = null;
-          let threatGap = Infinity;
-          for (const receiver of coverageReceivers) {
-            const dx = Math.abs(receiver.x - zoneX);
-            const dy = Math.abs(receiver.y - zoneY);
-            if (dx <= widthX + 34 && dy <= widthY + 22) {
-              const gap = Math.hypot(dx, dy);
-              if (gap < threatGap) { threatGap = gap; zoneThreat = receiver; }
-            }
-          }
-          const passIsInsideZone = room.ballInFlight && room.passTarget &&
+          // A zone defender never picks a new receiver merely because that
+          // receiver became the nearest player. That old behavior let
+          // overlapping zones pile onto one route and abandon another.
+          // Each defender tracks only its unique snap-time primary threat
+          // while that threat is inside the defender's responsibility area.
+          const primaryZoneReceiver = assignment?.targetId
+            ? getManReceiver(assignment.targetId)
+            : null;
+          const primaryDx = primaryZoneReceiver ? Math.abs(primaryZoneReceiver.x - zoneX) : Infinity;
+          const primaryDy = primaryZoneReceiver ? Math.abs(primaryZoneReceiver.y - zoneY) : Infinity;
+          const primaryReceiverInsideZone = Boolean(
+            primaryZoneReceiver &&
+            primaryDx <= widthX + 34 &&
+            primaryDy <= widthY + 22
+          );
+          const passTargetInsideZone = Boolean(
+            room.ballInFlight && room.passTarget &&
             Math.abs(room.passTarget.x - zoneX) <= widthX + 24 &&
-            Math.abs(room.passTarget.y - zoneY) <= widthY + 24;
-          if (passIsInsideZone) {
+            Math.abs(room.passTarget.y - zoneY) <= widthY + 24
+          );
+          const passIsForPrimaryReceiver = Boolean(
+            passTargetInsideZone && assignment?.targetId &&
+            room.passTargetReceiverId === assignment.targetId
+          );
+          const safetyCanBreakOnZonePass = Boolean(
+            passTargetInsideZone && !assignment?.targetId && defender.aiType === "safety"
+          );
+          if (passIsForPrimaryReceiver || safetyCanBreakOnZonePass) {
             targetX = room.passTarget.x;
             targetY = room.passTarget.y;
-          } else if (zoneThreat) {
-            targetX = zoneThreat.x + direction * 5;
-            targetY = zoneThreat.y + (zoneThreat.y < 250 ? 5 : -5);
+          } else if (primaryReceiverInsideZone) {
+            targetX = primaryZoneReceiver.x + direction * 5;
+            targetY = primaryZoneReceiver.y + (primaryZoneReceiver.y < 250 ? 5 : -5);
           } else {
+            // Hold the landmark until the assigned threat enters this zone.
+            // Do not substitute a different receiver mid-play.
             targetX = zoneX;
             targetY = zoneY;
           }
