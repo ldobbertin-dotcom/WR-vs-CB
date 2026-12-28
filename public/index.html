@@ -6964,6 +6964,16 @@ let selectedFranchiseTeam = null;
 let pendingFranchiseCustomTeams = {};
 let activeFranchise = loadFranchiseSave();
 
+// Read-only bridge for the separate GRIDIRON Weekly Huddle script.
+// Module-scoped values are not globals, so the broadcast must use this bridge
+// instead of trying to read activeFranchise / FRANCHISE_TEAMS directly.
+window.gridironWeeklyBridge = {
+  getSave: () => activeFranchise,
+  getTeams: () => FRANCHISE_TEAMS,
+  getStandings: () => activeFranchise ? getFranchiseStandings(activeFranchise) : []
+};
+window.dispatchEvent(new Event("gridiron:weekly-bridge-ready"));
+
 function loadFranchiseSave() {
   try {
     const raw = localStorage.getItem(FRANCHISE_STORAGE_KEY);
@@ -7085,11 +7095,13 @@ function saveFranchiseSave(save) {
     save.updatedAt = new Date().toISOString();
     if (save.playerCareerMode) {
       activeFranchise = save;
+      window.dispatchEvent(new Event("gridiron:weekly-save-updated"));
       if (typeof window.__playerCareerPersistFranchise !== "function") return false;
       return Boolean(window.__playerCareerPersistFranchise(save));
     }
     localStorage.setItem(FRANCHISE_STORAGE_KEY, JSON.stringify(save));
     activeFranchise = save;
+    window.dispatchEvent(new Event("gridiron:weekly-save-updated"));
     queueFranchiseCloudSave(save);
     return true;
   } catch (error) {
@@ -20762,26 +20774,32 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     ? escapeFranchiseHtml(value)
     : String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 
+  function gridironWeeklyBridge() {
+    return window.gridironWeeklyBridge && typeof window.gridironWeeklyBridge === "object"
+      ? window.gridironWeeklyBridge
+      : null;
+  }
   function gridironTeam(teamId) {
-    return (typeof FRANCHISE_TEAMS !== "undefined" ? FRANCHISE_TEAMS : []).find(team => team.id === teamId) || null;
+    const teams = gridironWeeklyBridge()?.getTeams?.() || [];
+    return teams.find(team => team.id === teamId) || null;
   }
   function gridironTeamLabel(teamId) {
     const team = gridironTeam(teamId);
     return team ? `${team.city} ${team.name}` : "Unknown Team";
   }
   function gridironWeeklySave() {
-    // Always resolve the current Franchise object at click time. This avoids
-    // holding a stale/null reference when the Franchise screen was opened later.
-    if (typeof activeFranchise !== "undefined" && activeFranchise && typeof activeFranchise === "object") return activeFranchise;
+    // The module publishes the current save through a read-only bridge.
+    // Do not fall back to module-scoped names: they are intentionally invisible
+    // to this separate classic script.
     try {
-      return typeof loadFranchiseSave === "function" ? loadFranchiseSave() : null;
+      return gridironWeeklyBridge()?.getSave?.() || null;
     } catch (_) {
       return null;
     }
   }
   function gridironIsCompletedGame(game) {
     if (!game || typeof game !== "object") return false;
-    if (game.played === true || game.completed === true || game.simulated === true || game.resultSaved === true || game.recap) return true;
+    if (Boolean(game.played || game.completed || game.simulated || game.resultSaved || game.recap)) return true;
     const status = String(game.status || game.state || "").toLowerCase();
     if (["complete", "completed", "final", "played", "simulated"].includes(status)) return true;
     // Some earlier save builds persisted final scores/winner without the
@@ -20850,6 +20868,9 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     if (video) video.hidden = true;
   }
 
+  window.addEventListener("gridiron:weekly-bridge-ready", gridironRefreshWeeklyShow);
+  window.addEventListener("gridiron:weekly-save-updated", gridironRefreshWeeklyShow);
+
   function gridironGetWeekData(weekNumber) {
     const save = gridironWeeklySave();
     const week = save?.schedule?.find(item => Number(item.week) === Number(weekNumber));
@@ -20895,7 +20916,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
           impact: yards + touchdowns*35 + tackles*4 + interceptions*24 });
       }
     }
-    const standings = typeof getFranchiseStandings === "function" && save ? getFranchiseStandings(save) : [];
+    const standings = gridironWeeklyBridge()?.getStandings?.() || [];
     return { week:Number(weekNumber) || 1, games, players, standings, hasFinalResults:games.length>0 };
   }
 
