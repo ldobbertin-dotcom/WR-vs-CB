@@ -2956,6 +2956,35 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
   .gridironWeeklyRundownGrid{grid-template-columns:1fr}
 }
 
+
+/* GRIDIRON UPDATE 29 • Football Intelligence */
+.franchiseStrategyDesigner{margin-top:18px;padding:16px;border:1px solid #526d80;border-radius:11px;background:linear-gradient(145deg,#172f42,#0e1c29)}
+.franchiseStrategyDesigner h4{margin:0 0 6px;color:#f3d47e;letter-spacing:.08em}
+.franchiseStrategyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.franchiseStrategyGrid label{display:flex;flex-direction:column;gap:5px;color:#aec4d4;font-size:10px;font-weight:900;letter-spacing:.07em}
+.franchiseStrategyGrid select,.franchiseStrategyGrid input{width:100%;padding:9px;border:1px solid #526f84;border-radius:6px;background:#102638;color:#fff}
+.franchiseStrategyActions{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.franchiseStrategyActions button{padding:9px 12px;border:1px solid #d8b85f;border-radius:7px;background:linear-gradient(135deg,#b98e3c,#806022);color:#fff;font-weight:900}
+.franchiseStrategyActions span{color:#b8cbd7;font-size:11px}
+.franchiseScoutingHeadToHead{margin:16px 0;padding:14px;border:1px solid #496477;border-radius:10px;background:#0d1d2b}
+.franchiseScoutingHeadToHead h4{margin:0 0 9px;color:#f1d27a}
+.franchiseH2HRow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #304a5e;color:#d7e5ed;font-size:11px}
+.franchiseH2HRow small{color:#9fb5c5}
+.franchiseH2HRecord{color:#f1d27a;font-weight:1000;margin-bottom:8px}
+#coinTossOverlay,#halftimeTacticalOverlay{position:fixed;inset:0;z-index:10050;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,8,14,.88);backdrop-filter:blur(7px)}
+#coinTossOverlay .tacticalModal,#halftimeTacticalOverlay .tacticalModal{width:min(620px,96vw);padding:24px;border:1px solid #9a793c;border-radius:16px;background:linear-gradient(145deg,#18364d,#081622);color:#f3f7fa;box-shadow:0 22px 65px #0009;text-align:center}
+#coinTossOverlay h2,#halftimeTacticalOverlay h2{margin:0 0 9px;color:#f4d783;letter-spacing:.08em}
+#coinTossOverlay p,#halftimeTacticalOverlay p{color:#bfd0dc;line-height:1.5}
+.tacticalModalActions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}
+.tacticalModalActions button{padding:11px 17px;border:1px solid #e2c36d;border-radius:8px;background:linear-gradient(135deg,#c19a4b,#806020);color:#fff;font-weight:1000}
+.tacticalModalActions button.secondary{background:#183247;border-color:#70889b}
+.halftimeAdjustGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left;margin-top:14px}
+.halftimeAdjustGrid label{display:flex;flex-direction:column;gap:5px;color:#b9cbd7;font-size:10px;font-weight:900}
+.halftimeAdjustGrid select{padding:9px;border:1px solid #587184;border-radius:6px;background:#102638;color:white}
+.franchisePreSnapRead{width:100%;color:#b7cbd8;font-size:9px;font-weight:900;letter-spacing:.06em}
+.franchiseCoveragePicker select:disabled{opacity:.48}
+@media(max-width:650px){.franchiseStrategyGrid,.halftimeAdjustGrid{grid-template-columns:1fr}}
+
 </style>
 
 <style>
@@ -3347,6 +3376,9 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </section>
     <div class="filmRoomToolbar">
       <div><strong id="filmRoomClipCount">0 SAVED FILM CLIPS</strong><span>Saved on this browser</span></div>
+      <label for="filmRoomSearchInput">SEARCH FILM
+        <input id="filmRoomSearchInput" type="search" placeholder="Team, opponent, or play..." autocomplete="off" />
+      </label>
       <label for="filmRoomModeFilter">FILTER BY MODE
         <select id="filmRoomModeFilter">
           <option value="all">ALL MODES</option>
@@ -3932,6 +3964,20 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
         <button id="gridironDesignerDeleteButton" type="button">DELETE PLAY</button>
       </div>
     </div>
+    <div class="franchiseStrategyDesigner" id="franchiseDefensiveDesigner">
+      <div class="franchiseEyebrow">DEFENSIVE WORKSHOP</div>
+      <h4>BUILD A DEFENSIVE CALL</h4>
+      <p class="franchisePanelSubheading">Save defensive fronts, coverage shells, pressure packages, and safety help. Your selected call is used for the next Full Team matchup.</p>
+      <div class="franchiseStrategyGrid">
+        <label>CALL NAME<input id="franchiseDefPlayName" maxlength="28" placeholder="Example: Nickel Match"></label>
+        <label>FRONT<select id="franchiseDefPlayFront"><option value="base">Base</option><option value="wide">Wide front</option><option value="tight">Tight front</option><option value="goal-line">Goal-line front</option></select></label>
+        <label>COVERAGE SHELL<select id="franchiseDefPlayCoverage"><option value="man">Man matchups</option><option value="cover2">Cover 2</option><option value="cover3">Cover 3</option><option value="cover4">Cover 4</option></select></label>
+        <label>PRESSURE<select id="franchiseDefPlayPressure"><option value="balanced">Balanced rush</option><option value="lb-blitz">Linebacker blitz</option><option value="safety-blitz">Safety blitz</option></select></label>
+        <label>SAFETY HELP<select id="franchiseDefPlaySafetyHelp"><option value="none">No special help</option><option value="wr1">Help on WR 1</option><option value="wr2">Help on WR 2</option><option value="te">Help on tight end</option></select></label>
+        <label>LOAD SAVED CALL<select id="franchiseDefPlaybookSelect"><option value="">No defensive calls saved</option></select></label>
+      </div>
+      <div class="franchiseStrategyActions"><button id="franchiseDefPlaySaveButton" type="button">SAVE DEFENSIVE CALL</button><button id="franchiseDefPlayLoadButton" type="button">LOAD CALL TO GAME PLAN</button><button id="franchiseDefPlayDeleteButton" type="button">DELETE CALL</button><span id="franchiseDefPlayStatus" role="status">Calls are saved with this Franchise.</span></div>
+    </div>
   </section>
 
   <section id="franchiseRosterPanel" class="franchiseHubPanel" role="tabpanel" hidden>
@@ -4092,6 +4138,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div id="franchiseScoutingSummary" class="franchiseScoutingSummary"></div>
     <div id="franchiseScoutingTeamReport" class="franchiseScoutingTeamReport"></div>
     <div id="franchiseScoutingTendencies" class="franchiseScoutingTendencies"></div>
+    <div id="franchiseScoutingHeadToHead" class="franchiseScoutingHeadToHead" hidden></div>
     <div id="franchiseScoutingPlayerReport" class="franchiseScoutingPlayerReport" hidden></div>
     <div id="franchiseScoutingTeamPlan" class="franchiseScoutingTeamPlan">
       <div class="franchiseScoutingPlanHeading"><div><span>YOUR GAME PLAN</span><small>Choose what to attack and how to defend. Your choices influence Coach Mode and simulated results.</small></div></div>
@@ -4131,6 +4178,21 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
             <option value="pressure-qb">Pressure the quarterback</option>
             <option value="stop-run">Stop the run</option>
           </select>
+        </label>
+        <label>DEFENSIVE FRONT
+          <select id="franchiseScoutDefenseFront"><option value="base">Base front</option><option value="wide">Wide front</option><option value="tight">Tight front</option><option value="goal-line">Goal-line front</option></select>
+        </label>
+        <label>COVERAGE SHELL
+          <select id="franchiseScoutCoverageShell"><option value="man">Man matchups</option><option value="cover2">Cover 2</option><option value="cover3">Cover 3</option><option value="cover4">Cover 4</option></select>
+        </label>
+        <label>PRESSURE PACKAGE
+          <select id="franchiseScoutPressure"><option value="balanced">Balanced rush</option><option value="lb-blitz">Linebacker blitz</option><option value="safety-blitz">Safety blitz</option></select>
+        </label>
+        <label>SAFETY HELP
+          <select id="franchiseScoutSafetyHelp"><option value="none">No special help</option><option value="wr1">Help on WR 1</option><option value="wr2">Help on WR 2</option><option value="te">Help on tight end</option></select>
+        </label>
+        <label>HALFTIME COVERAGE CHANGE
+          <select id="franchiseScoutHalftimeCoverage"><option value="same">Keep current coverage</option><option value="man">Switch to man</option><option value="cover2">Switch to Cover 2</option><option value="cover3">Switch to Cover 3</option><option value="cover4">Switch to Cover 4</option></select>
         </label>
       </div>
       <div class="franchiseScoutingPlanActions"><button id="franchiseScoutSavePlanButton" class="franchisePrimaryButton" type="button">SAVE GAME PLAN</button><span id="franchiseScoutPlanStatus" role="status">Your saved plan will be used for the upcoming matchup.</span></div>
@@ -4444,7 +4506,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     </div>
     <div id="franchiseFullTeamControls" class="franchiseHudCard" hidden>
       <div class="franchiseHudLine"><span>FULL TEAM CONTROL</span><strong id="franchiseControlledPlayerName">QB</strong></div>
-      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">SHIFT • CYCLE PASS / RUN / OPTION</small></div>
+      <div class="franchiseCoveragePicker"><small class="coverageShiftHint">DEFENSE • CHOOSE COVERAGE BEFORE THE SNAP</small><label class="sr-only" for="franchiseCoverageSelect">Defensive coverage</label><select id="franchiseCoverageSelect"><option value="man">MAN MATCHUPS</option><option value="cover2">COVER 2</option><option value="cover3">COVER 3</option><option value="cover4">COVER 4</option></select></div>
+      <div id="franchisePreSnapRead" class="franchisePreSnapRead">READ THE FORMATION BEFORE THE SNAP</div>
       <div class="franchisePlayCallControl"><strong id="franchiseCurrentPlayCall">PASS • BALANCED</strong><button id="franchiseCyclePlayButton" type="button">CHANGE PLAY • SHIFT</button></div>
       <label class="franchiseInGamePlaybook" for="franchiseInGamePlaybookSelect">MY PLAYBOOK
         <select id="franchiseInGamePlaybookSelect"><option value="">STANDARD PLAY CALLS • SHIFT</option></select>
@@ -4457,20 +4520,40 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     Ping: checking... | FPS: checking...
   </div>
 
+  <div id="coinTossOverlay" aria-live="polite">
+    <div class="tacticalModal">
+      <div class="franchiseEyebrow">GRIDIRON • PRE-GAME</div>
+      <h2>THE COIN TOSS</h2>
+      <p id="coinTossMessage">The captains meet at midfield.</p>
+      <div class="tacticalModalActions"><button id="coinTossReceiveButton" type="button">RECEIVE THE OPENING POSSESSION</button><button id="coinTossDeferButton" class="secondary" type="button">DEFER TO THE SECOND HALF</button></div>
+    </div>
+  </div>
+  <div id="halftimeTacticalOverlay" aria-live="polite">
+    <div class="tacticalModal">
+      <div class="franchiseEyebrow">GRIDIRON NETWORK • HALFTIME DESK</div>
+      <h2>JACK REYNOLDS & MIKE CARTER</h2>
+      <p id="halftimeTacticalScore">The first half is complete. Review the matchup, change your approach, and set up the second half.</p>
+      <div class="halftimeAdjustGrid">
+        <label>OFFENSIVE APPROACH<select id="halftimeOffenseSelect"><option value="balanced">Balanced</option><option value="attack-secondary">Attack the secondary</option><option value="quick-game">Quick passing game</option><option value="establish-run">Establish the run</option><option value="attack-deep">Take deep shots</option></select></label>
+        <label>DEFENSIVE FOCUS<select id="halftimeDefenseSelect"><option value="balanced">Balanced defense</option><option value="contain-qb">Contain the quarterback</option><option value="bracket-wr1">Bracket their top receiver</option><option value="pressure-qb">Pressure the quarterback</option><option value="stop-run">Stop the run</option></select></label>
+        <label>DEFENSIVE COVERAGE<select id="halftimeCoverageSelect"><option value="man">Man matchups</option><option value="cover2">Cover 2</option><option value="cover3">Cover 3</option><option value="cover4">Cover 4</option></select></label>
+        <label>PRESSURE<select id="halftimePressureSelect"><option value="balanced">Balanced rush</option><option value="lb-blitz">Linebacker blitz</option><option value="safety-blitz">Safety blitz</option></select></label>
+        <label>SAFETY HELP<select id="halftimeSafetyHelpSelect"><option value="none">No special help</option><option value="wr1">Help WR 1</option><option value="wr2">Help WR 2</option><option value="te">Help the tight end</option></select></label>
+      </div>
+      <div class="tacticalModalActions"><button id="halftimeResumeButton" type="button">START SECOND HALF</button></div>
+    </div>
+  </div>
+
   <div id="fieldGoalDecisionPanel">
-    <h3>4TH DOWN — FIELD GOAL?</h3>
+    <h3>4TH DOWN — MAKE YOUR DECISION</h3>
 
     <p id="fieldGoalDecisionText">
       You're past midfield. Choose whether to attempt a field goal or run a play.
     </p>
 
-    <button id="chooseFieldGoalButton" style="background:#e67e22;">
-      ATTEMPT FIELD GOAL
-    </button>
-
-    <button id="goForItButton" style="background:#27ae60;">
-      GO FOR IT
-    </button>
+    <button id="chooseFieldGoalButton" style="background:#e67e22;">ATTEMPT FIELD GOAL</button>
+    <button id="requestPuntButton" style="background:#426b8c;">PUNT • NO RETURN</button>
+    <button id="goForItButton" style="background:#27ae60;">GO FOR IT</button>
   </div>
 
   <div id="stadiumControls">
@@ -4966,6 +5049,7 @@ const fieldGoalDecisionPanel = document.getElementById("fieldGoalDecisionPanel")
 const fieldGoalDecisionText = document.getElementById("fieldGoalDecisionText");
 const chooseFieldGoalButton = document.getElementById("chooseFieldGoalButton");
 const goForItButton = document.getElementById("goForItButton");
+const requestPuntButton = document.getElementById("requestPuntButton");
 const fieldGoalPanel = document.getElementById("fieldGoalPanel");
 
 const canvas = document.getElementById("field");
@@ -7323,6 +7407,8 @@ function loadFranchiseSave() {
       startingLineups: saved.startingLineups && typeof saved.startingLineups === "object" ? saved.startingLineups : {},
       defensiveMatchups: saved.defensiveMatchups && typeof saved.defensiveMatchups === "object" ? saved.defensiveMatchups : {},
       coachPlaybook: Array.isArray(saved.coachPlaybook) ? saved.coachPlaybook.filter(play => play && typeof play === "object" && typeof play.id === "string" && typeof play.name === "string").slice(-30) : [],
+      defensivePlaybook: Array.isArray(saved.defensivePlaybook) ? saved.defensivePlaybook.filter(call => call && typeof call.id === "string" && typeof call.name === "string").slice(-30) : [],
+      scoutingPlans: saved.scoutingPlans && typeof saved.scoutingPlans === "object" ? saved.scoutingPlans : {},
       coachGamePlan: saved.coachGamePlan && typeof saved.coachGamePlan === "object" ? saved.coachGamePlan : {},
       gameLineups: saved.gameLineups && typeof saved.gameLineups === "object" ? saved.gameLineups : {},
       lastResult: saved.lastResult && typeof saved.lastResult === "object" ? saved.lastResult : null,
@@ -7405,7 +7491,9 @@ function updateFranchiseFanbaseFromResult(save, userScore, opponentScore, match)
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 19;
+    save.version = 20;
+    if (!Array.isArray(save.defensivePlaybook)) save.defensivePlaybook = [];
+    if (!save.scoutingPlans || typeof save.scoutingPlans !== "object") save.scoutingPlans = {};
     ensureFranchiseFanbase(save);
     save.gameplayMode = save.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb";
     ensureFranchiseRunningBacks(save);
@@ -11315,12 +11403,93 @@ function franchiseScoutingRecentPlayerForm(save, teamId, player, limit = 3) {
   return games.slice(0, limit);
 }
 
+function franchiseScoutingHeadToHead(save, opponentId) {
+  if (!save || !opponentId) return [];
+  const games = [];
+  const seen = new Set();
+  const sources = [
+    { season: Number(save.season) || 1, schedule: save.schedule || [], playoffs: save.playoffs || null },
+    ...(save.seasonHistory || []).map(archive => ({ season: Number(archive.season) || 0, schedule: archive.schedule || [], playoffs: archive.playoffs || null }))
+  ];
+  for (const source of sources) {
+    for (const week of source.schedule || []) for (const game of week.games || []) {
+      if (!game.played || ![game.homeTeamId, game.awayTeamId].includes(save.teamId) || ![game.homeTeamId, game.awayTeamId].includes(opponentId)) continue;
+      const key = `${source.season}:${game.id || `${game.week}:${game.homeTeamId}:${game.awayTeamId}`}`;
+      if (seen.has(key)) continue; seen.add(key);
+      const userHome = game.homeTeamId === save.teamId;
+      const own = Number(userHome ? game.homeScore : game.awayScore);
+      const opp = Number(userHome ? game.awayScore : game.homeScore);
+      if (!Number.isFinite(own) || !Number.isFinite(opp)) continue;
+      games.push({ season: source.season, week: Number(game.week) || Number(week.week) || 0, own, opp, simulated: Boolean(game.simulated), competition: "REGULAR SEASON" });
+    }
+    for (const round of source.playoffs?.rounds || []) for (const game of round.matches || []) {
+      if (!game.played || ![game.homeTeamId, game.awayTeamId].includes(save.teamId) || ![game.homeTeamId, game.awayTeamId].includes(opponentId)) continue;
+      const key = `${source.season}:${game.id || `${round.id}:${game.homeTeamId}:${game.awayTeamId}`}`;
+      if (seen.has(key)) continue; seen.add(key);
+      const userHome = game.homeTeamId === save.teamId;
+      const own = Number(userHome ? game.homeScore : game.awayScore);
+      const opp = Number(userHome ? game.awayScore : game.homeScore);
+      if (!Number.isFinite(own) || !Number.isFinite(opp)) continue;
+      games.push({ season: source.season, week: 16, own, opp, simulated: Boolean(game.simulated), competition: round.name || "PLAYOFFS" });
+    }
+  }
+  return games.sort((a,b) => b.season-a.season || b.week-a.week).slice(0,10);
+}
+
+
+function franchiseScoutingOpponentTendencies(save, opponentId) {
+  if (!save || !opponentId) return null;
+  const sources = [
+    { season: Number(save.season) || 1, rosters: save.rosters || {}, schedule: save.schedule || [], playoffs: save.playoffs || null },
+    ...(save.seasonHistory || []).map(archive => ({ season: Number(archive.season) || 0, rosters: archive.rosters || {}, schedule: archive.schedule || [], playoffs: archive.playoffs || null }))
+  ];
+  const games = [];
+  const seen = new Set();
+  for (const source of sources) {
+    const roster = source.rosters?.[opponentId] || save.rosters?.[opponentId] || [];
+    const rosterById = new Map(roster.map(player => [player.id, player]));
+    const add = (game, week, label = "REGULAR SEASON") => {
+      if (!game?.played || ![game.homeTeamId, game.awayTeamId].includes(opponentId) || !Array.isArray(game.recap?.playerStats)) return;
+      const key = `${source.season}:${game.id || `${week}:${game.homeTeamId}:${game.awayTeamId}`}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      const lines = game.recap.playerStats.filter(line => rosterById.has(line.playerId));
+      if (!lines.length) return;
+      const positionFor = line => String(line.position || rosterById.get(line.playerId)?.position || "").toUpperCase();
+      const passing = lines.filter(line => positionFor(line) === "QB").reduce((sum,line) => sum + (Number(line.passingYards) || 0), 0);
+      const rushing = lines.filter(line => ["RB","QB"].includes(positionFor(line))).reduce((sum,line) => sum + (Number(line.rushingYards) || 0), 0);
+      const receiving = lines.filter(line => ["WR","TE","RB"].includes(positionFor(line))).reduce((sum,line) => sum + (Number(line.receivingYards) || 0), 0);
+      const interceptions = lines.reduce((sum,line) => sum + (Number(line.defensiveInterceptions) || 0), 0);
+      const topReceiver = lines.filter(line => ["WR","TE","RB"].includes(positionFor(line))).sort((a,b) => (Number(b.receivingYards)||0) - (Number(a.receivingYards)||0))[0] || null;
+      const topRusher = lines.filter(line => ["RB","QB"].includes(positionFor(line))).sort((a,b) => (Number(b.rushingYards)||0) - (Number(a.rushingYards)||0))[0] || null;
+      games.push({ season: source.season, week: Number(game.week) || Number(week) || 0, label, passing, rushing, receiving, interceptions, topReceiver, topRusher });
+    };
+    for (const week of source.schedule || []) for (const game of week.games || []) add(game, week.week);
+    for (const round of source.playoffs?.rounds || []) for (const game of round.matches || []) add(game, game.week, round.name || "PLAYOFFS");
+  }
+  games.sort((a,b) => b.season - a.season || b.week - a.week);
+  const recent = games.slice(0,5);
+  if (!recent.length) return null;
+  const total = key => recent.reduce((sum,game) => sum + (Number(game[key]) || 0), 0);
+  const passing = total("passing"), rushing = total("rushing"), receiving = total("receiving"), interceptions = total("interceptions");
+  const receiverTotals = new Map(), rusherTotals = new Map();
+  for (const game of recent) {
+    if (game.topReceiver) receiverTotals.set(game.topReceiver.playerId, { name: game.topReceiver.name, yards: (receiverTotals.get(game.topReceiver.playerId)?.yards || 0) + (Number(game.topReceiver.receivingYards) || 0) });
+    if (game.topRusher) rusherTotals.set(game.topRusher.playerId, { name: game.topRusher.name, yards: (rusherTotals.get(game.topRusher.playerId)?.yards || 0) + (Number(game.topRusher.rushingYards) || 0) });
+  }
+  const topReceiver = [...receiverTotals.values()].sort((a,b) => b.yards-a.yards)[0] || null;
+  const topRusher = [...rusherTotals.values()].sort((a,b) => b.yards-a.yards)[0] || null;
+  const style = rushing > passing * 1.08 ? "Run-leaning offense" : passing > rushing * 1.18 ? "Pass-leaning offense" : "Balanced yardage profile";
+  return { games: recent.length, passing, rushing, receiving, interceptions, style, topReceiver, topRusher, latest: recent[0] };
+}
+
 function renderFranchiseScouting(save = activeFranchise) {
   const summary = document.getElementById("franchiseScoutingSummary");
   const teamReport = document.getElementById("franchiseScoutingTeamReport");
   const tendencies = document.getElementById("franchiseScoutingTendencies");
   const playerReport = document.getElementById("franchiseScoutingPlayerReport");
   const planPanel = document.getElementById("franchiseScoutingTeamPlan");
+  const h2hPanel = document.getElementById("franchiseScoutingHeadToHead");
   if (!summary || !teamReport || !tendencies || !playerReport || !planPanel || !save) return;
   const careerMode = Boolean(save.playerCareerMode);
   const tab = document.querySelector('.franchiseHubTab[data-franchise-view="scouting"]');
@@ -11338,6 +11507,7 @@ function renderFranchiseScouting(save = activeFranchise) {
     playerReport.innerHTML = careerMode ? '<div class="franchiseScoutingEmpty">Your next opponent matchup will appear here when a game is scheduled.</div>' : "";
     planPanel.hidden = true;
     playerReport.hidden = !careerMode;
+    if (h2hPanel) h2hPanel.hidden = true;
     return;
   }
   const opponent = FRANCHISE_TEAMS.find(item => item.id === context.opponentId);
@@ -11349,8 +11519,12 @@ function renderFranchiseScouting(save = activeFranchise) {
   const bestFor = position => opponentRoster.filter(player => player.position === position)
     .slice().sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0))[0] || null;
   const opponentQB = bestFor("QB");
+  const opponentRB = bestFor("RB");
   const opponentWR = bestFor("WR");
+  const opponentTE = bestFor("TE");
   const opponentCB = bestFor("CB");
+  const opponentLB = bestFor("LB");
+  const recordedTendencies = franchiseScoutingOpponentTendencies(save, context.opponentId);
   const qbAccuracy = franchiseScoutingRating(opponentQB, "accuracy", 75);
   const qbPower = franchiseScoutingRating(opponentQB, "throwPower", 75);
   const wrRoute = franchiseScoutingRating(opponentWR, "routeRunning", 75);
@@ -11380,12 +11554,31 @@ function renderFranchiseScouting(save = activeFranchise) {
   };
   teamReport.innerHTML = [
     playerCard(opponentQB, "QUARTERBACK / PASSING THREAT"),
+    playerCard(opponentRB, "LEAD RUNNING BACK"),
     playerCard(opponentWR, "TOP RECEIVING THREAT"),
-    playerCard(opponentCB, "TOP DEFENSIVE BACK")
+    playerCard(opponentTE, "TIGHT END / MATCHUP THREAT"),
+    playerCard(opponentCB, "TOP DEFENSIVE BACK"),
+    playerCard(opponentLB, "LINEBACKER / FRONT-SEVEN THREAT")
   ].join("");
+  const recordedTendencyHtml = recordedTendencies
+    ? `<div class="franchiseScoutingTendency"><strong>RECENT GAME TENDENCIES • ${recordedTendencies.games} SAVED GAMES</strong><b>${escapeFranchiseHtml(recordedTendencies.style)}</b><p>${recordedTendencies.passing} passing yards • ${recordedTendencies.rushing} rushing yards • ${recordedTendencies.receiving} receiving yards • ${recordedTendencies.interceptions} defensive INTs across the latest ${recordedTendencies.games} games. ${recordedTendencies.topReceiver ? `Most productive target in this sample: ${escapeFranchiseHtml(recordedTendencies.topReceiver.name)} (${recordedTendencies.topReceiver.yards} receiving yards). ` : ""}${recordedTendencies.topRusher ? `Top rushing threat: ${escapeFranchiseHtml(recordedTendencies.topRusher.name)} (${recordedTendencies.topRusher.yards} rushing yards).` : ""}</p></div>`
+    : `<div class="franchiseScoutingTendency"><strong>RECENT GAME TENDENCIES</strong><b>NO SAVED GAME DATA YET</b><p>As the league saves completed game recaps, this report will show actual passing, rushing, receiving, and defensive-interception trends.</p></div>`;
   tendencies.innerHTML = `
-    <div class="franchiseScoutingTendency"><strong>OFFENSIVE TENDENCY PROJECTION</strong><b>${escapeFranchiseHtml(offenseTendency)}</b><p>${escapeFranchiseHtml(offenseExplanation)}</p></div>
-    <div class="franchiseScoutingTendency"><strong>DEFENSIVE TENDENCY PROJECTION</strong><b>${escapeFranchiseHtml(defenseTendency)}</b><p>${escapeFranchiseHtml(defenseExplanation)}</p></div>`;
+    <div class="franchiseScoutingTendency"><strong>OFFENSIVE TENDENCY PROJECTION</strong><b>${escapeFranchiseHtml(recordedTendencies?.style || offenseTendency)}</b><p>${escapeFranchiseHtml(recordedTendencies ? `Based on ${recordedTendencies.games} saved game recaps. ${offenseExplanation}` : offenseExplanation)}</p></div>
+    <div class="franchiseScoutingTendency"><strong>DEFENSIVE TENDENCY PROJECTION</strong><b>${escapeFranchiseHtml(defenseTendency)}</b><p>${escapeFranchiseHtml(defenseExplanation)}${recordedTendencies ? ` The opponent recorded ${recordedTendencies.interceptions} defensive interceptions in the saved sample.` : ""}</p></div>
+    ${recordedTendencyHtml}`;
+
+  const h2hGames = franchiseScoutingHeadToHead(save, context.opponentId);
+  if (h2hPanel) {
+    h2hPanel.hidden = careerMode;
+    if (!careerMode) {
+      const wins = h2hGames.filter(game => game.own > game.opp).length;
+      const losses = h2hGames.filter(game => game.own < game.opp).length;
+      const ties = h2hGames.filter(game => game.own === game.opp).length;
+      const rows = h2hGames.map(game => `<div class="franchiseH2HRow"><span>SEASON ${game.season} • ${game.competition === "REGULAR SEASON" ? `WEEK ${game.week}` : escapeFranchiseHtml(game.competition)}${game.simulated ? " • SIM" : ""}</span><strong>${game.own}-${game.opp}</strong></div>`).join("");
+      h2hPanel.innerHTML = `<h4>PAST MATCHUPS • ${escapeFranchiseHtml(opponentName.toUpperCase())}</h4><div class="franchiseH2HRecord">YOUR RECORD: ${wins}-${losses}-${ties} ${h2hGames.length ? `• ${h2hGames.length} RECORDED MEETINGS` : ""}</div>${rows || '<div class="franchiseScoutingEmpty">No completed meetings between these teams are saved yet. This section will build as the rivalry develops.</div>'}<button type="button" class="franchisePrimaryButton" data-franchise-film-search="${escapeFranchiseHtml(opponentName)}">SEARCH SAVED FILM VS. ${escapeFranchiseHtml(opponent.name.toUpperCase())}</button><small>Only games previously saved to this browser's Film Room will appear.</small>`;
+    }
+  }
 
   if (careerMode) {
     planPanel.hidden = true;
@@ -11417,7 +11610,12 @@ function renderFranchiseScouting(save = activeFranchise) {
     document.getElementById("franchiseScoutDefenseFocus").value = plan.defenseFocus || "balanced";
     document.getElementById("franchiseScoutHalftimeOffense").value = plan.halftimeOffenseFocus || "same";
     document.getElementById("franchiseScoutHalftimeDefense").value = plan.halftimeDefenseFocus || "same";
-    document.getElementById("franchiseScoutPlanStatus").textContent = plan.savedAt ? "Saved for this opponent. Adjustments can change at halftime." : "No game plan saved yet. Choose your approach before kickoff.";
+    document.getElementById("franchiseScoutDefenseFront").value = plan.defensiveFront || "base";
+    document.getElementById("franchiseScoutCoverageShell").value = plan.coverageShell || "man";
+    document.getElementById("franchiseScoutPressure").value = plan.pressure || "balanced";
+    document.getElementById("franchiseScoutSafetyHelp").value = plan.safetyHelp || "none";
+    document.getElementById("franchiseScoutHalftimeCoverage").value = plan.halftimeCoverage || "same";
+    document.getElementById("franchiseScoutPlanStatus").textContent = plan.savedAt ? "Saved for this opponent. Your defensive shell is used on the field; halftime choices change the second half." : "No game plan saved yet. Choose your approach before kickoff.";
   }
 }
 
@@ -12837,6 +13035,13 @@ function launchPendingFranchiseGameRoom() {
     ),
     franchisePlayerRatings: buildFranchiseRoomPlayerRatings(userTeam.id, opponent.id, match.gameId),
     franchiseDefensiveMatchups: cloneFranchiseData(activeFranchise.defensiveMatchups?.[userTeam.id] || { cb1: "wr1", cb2: "wr2" }),
+    franchiseGamePlan: cloneFranchiseData(match.scoutingPlan || {}),
+    franchiseDefensivePlan: {
+      front: match.scoutingPlan?.defensiveFront || "base",
+      coverage: match.scoutingPlan?.coverageShell || "man",
+      pressure: match.scoutingPlan?.pressure || "balanced",
+      safetyHelp: match.scoutingPlan?.safetyHelp || "none"
+    },
     franchiseCustomPlaybook: activeFranchise.gameplayMode === "full-team"
       ? cloneFranchiseData(Array.isArray(activeFranchise.coachPlaybook) ? activeFranchise.coachPlaybook.slice(-30) : [])
       : [],
@@ -13227,6 +13432,85 @@ document.getElementById("franchisePlayoffBracket").addEventListener("click", eve
   }
 });
 
+function renderFranchiseDefensivePlaybook() {
+  const select = document.getElementById("franchiseDefPlaybookSelect");
+  if (!select) return;
+  const calls = Array.isArray(activeFranchise?.defensivePlaybook) ? activeFranchise.defensivePlaybook : [];
+  const old = select.value;
+  select.innerHTML = '<option value="">Choose saved defensive call...</option>' + calls.map(call => `<option value="${escapeFranchiseHtml(call.id)}">${escapeFranchiseHtml(call.name)}</option>`).join("");
+  if (calls.some(call => call.id === old)) select.value = old;
+}
+
+function readFranchiseDefensiveCallForm() {
+  return {
+    name: String(document.getElementById("franchiseDefPlayName")?.value || "Defensive Call").trim().slice(0,28) || "Defensive Call",
+    front: document.getElementById("franchiseDefPlayFront")?.value || "base",
+    coverage: document.getElementById("franchiseDefPlayCoverage")?.value || "man",
+    pressure: document.getElementById("franchiseDefPlayPressure")?.value || "balanced",
+    safetyHelp: document.getElementById("franchiseDefPlaySafetyHelp")?.value || "none"
+  };
+}
+
+document.getElementById("franchiseDefPlaySaveButton")?.addEventListener("click", () => {
+  if (!activeFranchise || activeFranchise.playerCareerMode) {
+    document.getElementById("franchiseDefPlayStatus").textContent = "Open a Franchise to save defensive calls.";
+    return;
+  }
+  const call = readFranchiseDefensiveCallForm();
+  if (!Array.isArray(activeFranchise.defensivePlaybook)) activeFranchise.defensivePlaybook = [];
+  const selectedId = document.getElementById("franchiseDefPlaybookSelect").value;
+  const existing = activeFranchise.defensivePlaybook.find(item => item.id === selectedId);
+  if (existing) Object.assign(existing, call);
+  else activeFranchise.defensivePlaybook.push({ id: `def-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, ...call });
+  activeFranchise.defensivePlaybook = activeFranchise.defensivePlaybook.slice(-30);
+  const saved = saveFranchiseSave(activeFranchise);
+  renderFranchiseDefensivePlaybook();
+  document.getElementById("franchiseDefPlayStatus").textContent = saved ? "Defensive call saved to this Franchise." : "Could not save defensive call.";
+});
+
+document.getElementById("franchiseDefPlayLoadButton")?.addEventListener("click", () => {
+  const id = document.getElementById("franchiseDefPlaybookSelect")?.value;
+  const call = activeFranchise?.defensivePlaybook?.find(item => item.id === id);
+  if (!call) return;
+  document.getElementById("franchiseDefPlayName").value = call.name;
+  document.getElementById("franchiseDefPlayFront").value = call.front;
+  document.getElementById("franchiseDefPlayCoverage").value = call.coverage;
+  document.getElementById("franchiseDefPlayPressure").value = call.pressure;
+  document.getElementById("franchiseDefPlaySafetyHelp").value = call.safetyHelp;
+  const pairs = [["franchiseScoutDefenseFront",call.front],["franchiseScoutCoverageShell",call.coverage],["franchiseScoutPressure",call.pressure],["franchiseScoutSafetyHelp",call.safetyHelp]];
+  for (const [control,value] of pairs) { const el=document.getElementById(control); if(el)el.value=value; }
+  document.getElementById("franchiseDefPlayStatus").textContent = `Loaded ${call.name} into the upcoming game plan. Save the plan in Scouting to attach it to this opponent.`;
+});
+
+document.getElementById("franchiseDefPlayDeleteButton")?.addEventListener("click", () => {
+  const id = document.getElementById("franchiseDefPlaybookSelect")?.value;
+  if (!activeFranchise || !id) return;
+  activeFranchise.defensivePlaybook = (activeFranchise.defensivePlaybook || []).filter(call => call.id !== id);
+  saveFranchiseSave(activeFranchise);
+  renderFranchiseDefensivePlaybook();
+  document.getElementById("franchiseDefPlayStatus").textContent = "Defensive call deleted.";
+});
+document.getElementById("franchiseDefPlaybookSelect")?.addEventListener("change", () => {
+  const call = activeFranchise?.defensivePlaybook?.find(item => item.id === document.getElementById("franchiseDefPlaybookSelect").value);
+  if (call) {
+    document.getElementById("franchiseDefPlayName").value = call.name;
+    document.getElementById("franchiseDefPlayFront").value = call.front;
+    document.getElementById("franchiseDefPlayCoverage").value = call.coverage;
+    document.getElementById("franchiseDefPlayPressure").value = call.pressure;
+    document.getElementById("franchiseDefPlaySafetyHelp").value = call.safetyHelp;
+  }
+});
+
+document.getElementById("franchiseScoutingHeadToHead")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-franchise-film-search]");
+  if (!button) return;
+  const search = document.getElementById("filmRoomSearchInput");
+  if (search) search.value = button.getAttribute("data-franchise-film-search") || "";
+  const modeFilter = document.getElementById("filmRoomModeFilter");
+  if (modeFilter) modeFilter.value = "all";
+  document.getElementById("filmRoomModeButton")?.click();
+});
+
 document.getElementById("franchiseScoutSavePlanButton")?.addEventListener("click", () => {
   if (!activeFranchise || activeFranchise.playerCareerMode) return;
   const context = getFranchiseScoutingContext(activeFranchise);
@@ -13240,11 +13524,16 @@ document.getElementById("franchiseScoutSavePlanButton")?.addEventListener("click
     defenseFocus: document.getElementById("franchiseScoutDefenseFocus").value,
     halftimeOffenseFocus: document.getElementById("franchiseScoutHalftimeOffense").value,
     halftimeDefenseFocus: document.getElementById("franchiseScoutHalftimeDefense").value,
+    defensiveFront: document.getElementById("franchiseScoutDefenseFront").value,
+    coverageShell: document.getElementById("franchiseScoutCoverageShell").value,
+    pressure: document.getElementById("franchiseScoutPressure").value,
+    safetyHelp: document.getElementById("franchiseScoutSafetyHelp").value,
+    halftimeCoverage: document.getElementById("franchiseScoutHalftimeCoverage").value,
     savedAt: new Date().toISOString()
   };
   const saved = saveFranchiseSave(activeFranchise);
   document.getElementById("franchiseScoutPlanStatus").textContent = saved
-    ? `Game plan saved for ${FRANCHISE_TEAMS.find(team => team.id === context.opponentId)?.city || "your opponent"}. It will affect Coach Mode and simulated games.`
+    ? `Game plan saved for ${FRANCHISE_TEAMS.find(team => team.id === context.opponentId)?.city || "your opponent"}. It will affect game-day assignments, Coach Mode, and simulated games.`
     : "Your game plan is in memory, but the browser could not save it.";
   updateFranchiseNavHighlights();
 });
@@ -13412,6 +13701,9 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
     selectedPlayerId: newTeamRoster.find(player => player.position === "QB")?.id || newTeamRoster[0]?.id || null,
     startingLineups: {},
     defensiveMatchups: {},
+    defensivePlaybook: [],
+    scoutingPlans: {},
+    coachPlaybook: [],
     gameLineups: {},
     lastResult: null,
     playerStats: {},
@@ -13456,6 +13748,7 @@ document.querySelectorAll(".franchiseHubTab").forEach(button => {
   button.addEventListener("click", () => {
     markFranchiseViewViewed(button.dataset.franchiseView);
     setFranchiseView(button.dataset.franchiseView);
+    if (button.dataset.franchiseView === "playdesigner") renderFranchiseDefensivePlaybook();
   });
 });
 document.getElementById("franchiseCareerStoryEvent")?.addEventListener("click", event => {
@@ -15518,7 +15811,7 @@ function updateFranchiseInGamePlaybook(data) {
     : "No custom plays saved yet. Create plays in the Franchise Play Designer.";
 }
 
-function updateFranchiseGameHud(crowd) {
+function updateFranchiseGameHud(crowd, roomData = null) {
   if (!franchiseGameHud) return;
   const showHud = Boolean(crowd) || franchiseFullTeamMode;
   franchiseGameHud.hidden = !showHud;
@@ -15535,7 +15828,16 @@ function updateFranchiseGameHud(crowd) {
           : "The home crowd is behind the opposing offense.";
   }
   if (franchiseFullTeamControls) franchiseFullTeamControls.hidden = !franchiseFullTeamMode;
-  if (franchiseCoverageSelect) franchiseCoverageSelect.disabled = true;
+  if (franchiseCoverageSelect) {
+    const currentScheme = String(roomData?.franchiseCoverageScheme || "man");
+    if (["man", "cover2", "cover3", "cover4"].includes(currentScheme)) franchiseCoverageSelect.value = currentScheme;
+    franchiseCoverageSelect.disabled = possessionTeam !== "B" || playStarted || countdownStarted || playEnded || gameOver || interceptionReturnActive;
+  }
+  const preSnapRead = document.getElementById("franchisePreSnapRead");
+  if (preSnapRead) {
+    const label = roomData?.franchiseCoverageLabel || "MAN • MATCHUP COVERAGE";
+    preSnapRead.textContent = possessionTeam === "B" ? `YOUR DEFENSE: ${label} • REVIEW THE OFFENSE BEFORE THE SNAP` : `OPPONENT DEFENSE: ${label} • CHECK THE FRONT, SAFETY DEPTH, AND AVAILABLE MATCHUPS`;
+  }
   if (franchiseCyclePlayButton) franchiseCyclePlayButton.disabled = possessionTeam !== "A" || playStarted || countdownStarted || playEnded || gameOver || interceptionReturnActive;
   if (franchiseInGamePlaybookSelect) franchiseInGamePlaybookSelect.disabled = possessionTeam !== "A" || playStarted || countdownStarted || playEnded || gameOver || interceptionReturnActive;
   const selected = franchiseControlOptions.find(option => option.id === franchiseControlledPlayerId);
@@ -15555,9 +15857,11 @@ if (franchiseSwitchPlayerButton) {
     if (franchiseFullTeamMode && roomCode && !playEnded && !gameOver) socket.emit("franchiseSwitchPlayer");
   });
 }
-if (franchiseCoverageSelect) {
+  if (franchiseCoverageSelect) {
   franchiseCoverageSelect.addEventListener("change", () => {
-    // Full Team coverage is always man-to-man; matchups are pregame roster settings.
+    if (franchiseFullTeamMode && possessionTeam === "B" && roomCode && !playStarted && !countdownStarted && !playEnded && !gameOver) {
+      socket.emit("franchiseSetCoverage", { scheme: franchiseCoverageSelect.value });
+    }
   });
 }
 if (franchiseCyclePlayButton) {
@@ -15640,7 +15944,7 @@ socket.on("roomUpdate", data => {
   franchiseCoverageVisuals = Array.isArray(data.franchiseCoverageVisuals) ? data.franchiseCoverageVisuals : [];
   if (franchiseCurrentPlayCall && data.franchisePlayCall) franchiseCurrentPlayCall.textContent = data.franchisePlayCall;
   updateFranchiseInGamePlaybook(data);
-  updateFranchiseGameHud(data.crowd || null);
+  updateFranchiseGameHud(data.crowd || null, data);
 
   const returnIsActive = Boolean(data.interceptionReturn);
   const justIntercepted = returnIsActive && !interceptionReturnActive;
@@ -15719,7 +16023,7 @@ socket.on("roomUpdate", data => {
   if (data.gameOver) {
     gameOver = true;
   }
-  updateFranchiseGameHud(data.crowd || null);
+  updateFranchiseGameHud(data.crowd || null, data);
 
   if (data.fieldGoalDecisionPending) {
     fieldGoalTiming = { idealPower: Number(data.fieldGoalIdealPower), tolerance: Number(data.fieldGoalTolerance) };
@@ -15731,11 +16035,10 @@ socket.on("roomUpdate", data => {
 
     fieldGoalMode = false;
 
-    fieldGoalDecisionText.textContent =
-      "Team " + possessionTeam +
-      " is past midfield on 4th down. Field goal distance: about " +
-      (data.fieldGoalDistance || "?") +
-      " yards. Choose an option.";
+    chooseFieldGoalButton.hidden = !data.canAttemptFieldGoal;
+    fieldGoalDecisionText.textContent = data.canAttemptFieldGoal
+      ? "Fourth down. Choose a field goal, punt, or another play."
+      : "Fourth down outside field-goal range. Choose to punt or go for it.";
   } else if (data.fieldGoalMode) {
     fieldGoalTiming = { idealPower: Number(data.fieldGoalIdealPower), tolerance: Number(data.fieldGoalTolerance) };
     lobby.style.display = "none";
@@ -15816,10 +16119,10 @@ socket.on("fieldGoalDecision", data => {
   fieldGoalPanel.style.display = "none";
   fieldGoalDecisionPanel.style.display = "block";
 
-  fieldGoalDecisionText.textContent =
-    "Team " + data.possessionTeam +
-    " is past midfield on 4th down. Field goal distance: about " +
-    data.distance + " yards. Choose an option.";
+  chooseFieldGoalButton.hidden = !data.canAttemptFieldGoal;
+  fieldGoalDecisionText.textContent = data.canAttemptFieldGoal
+    ? `Fourth down. Field goal distance: about ${data.distance} yards. Choose a field goal, punt, or another play.`
+    : "Fourth down outside field-goal range. Choose to punt or go for it.";
 
   gameStatus.textContent = "4TH DOWN DECISION";
   kickMessage.textContent = "";
@@ -15832,6 +16135,13 @@ chooseFieldGoalButton.onclick = () => {
 goForItButton.onclick = () => {
   socket.emit("chooseFieldGoal", false);
 };
+
+if (requestPuntButton) requestPuntButton.onclick = () => socket.emit("requestPunt");
+
+socket.on("puntResult", data => {
+  fieldGoalDecisionPanel.style.display = "none";
+  gameStatus.textContent = data?.message || "PUNT — POSSESSION CHANGES. NO RETURN.";
+});
 
 socket.on("fieldGoalMode", data => {
   fieldGoalTiming = { idealPower: Number(data.idealPower), tolerance: Number(data.tolerance) };
@@ -15859,6 +16169,95 @@ socket.on("fieldGoalDecisionClosed", () => {
   fieldGoalDecisionPanel.style.display = "none";
   fieldGoalPanel.style.display = "none";
   fieldGoalMode = false;
+});
+
+const coinTossOverlay = document.getElementById("coinTossOverlay");
+const coinTossMessage = document.getElementById("coinTossMessage");
+const coinTossReceiveButton = document.getElementById("coinTossReceiveButton");
+const coinTossDeferButton = document.getElementById("coinTossDeferButton");
+const halftimeTacticalOverlay = document.getElementById("halftimeTacticalOverlay");
+const halftimeTacticalScore = document.getElementById("halftimeTacticalScore");
+const halftimeOffenseSelect = document.getElementById("halftimeOffenseSelect");
+const halftimeDefenseSelect = document.getElementById("halftimeDefenseSelect");
+const halftimeCoverageSelect = document.getElementById("halftimeCoverageSelect");
+const halftimePressureSelect = document.getElementById("halftimePressureSelect");
+const halftimeSafetyHelpSelect = document.getElementById("halftimeSafetyHelpSelect");
+const halftimeResumeButton = document.getElementById("halftimeResumeButton");
+
+socket.on("coinTossStart", data => {
+  if (!coinTossOverlay) return;
+  coinTossReceiveButton.disabled = false;
+  coinTossDeferButton.disabled = false;
+  coinTossOverlay.style.display = "flex";
+  const winnerName = data?.winner === "A"
+    ? (document.getElementById("teamALabel")?.textContent || "YOUR TEAM")
+    : (document.getElementById("teamBLabel")?.textContent || "THE OPPONENT");
+  coinTossMessage.textContent = `${winnerName} won the coin toss. ${data?.userCanChoose ? "Choose whether to receive now or defer to the second half." : "The opponent has chosen to receive."}`;
+  coinTossReceiveButton.hidden = !data?.userCanChoose;
+  coinTossDeferButton.hidden = !data?.userCanChoose;
+});
+
+function sendCoinTossChoice(choice) {
+  if (!roomCode) return;
+  coinTossReceiveButton.disabled = true;
+  coinTossDeferButton.disabled = true;
+  socket.emit("coinTossChoice", { choice });
+}
+coinTossReceiveButton?.addEventListener("click", () => sendCoinTossChoice("receive"));
+coinTossDeferButton?.addEventListener("click", () => sendCoinTossChoice("defer"));
+socket.on("coinTossResult", data => {
+  const firstTeam = data?.firstPossession === "A"
+    ? (document.getElementById("teamALabel")?.textContent || "YOUR TEAM")
+    : (document.getElementById("teamBLabel")?.textContent || "THE OPPONENT");
+  if (coinTossMessage) coinTossMessage.textContent = `${firstTeam} will receive the opening possession. ${data?.secondHalfReceivingTeam === "A" ? "Your team" : "The opponent"} receives to start the second half.`;
+  if (coinTossReceiveButton) coinTossReceiveButton.hidden = true;
+  if (coinTossDeferButton) coinTossDeferButton.hidden = true;
+  setTimeout(() => { if (coinTossOverlay) coinTossOverlay.style.display = "none"; }, 1300);
+});
+
+socket.on("halftimePresentation", data => {
+  if (!halftimeTacticalOverlay) return;
+  if (halftimeTacticalScore) {
+    const a = document.getElementById("teamALabel")?.textContent || "TEAM A";
+    const b = document.getElementById("teamBLabel")?.textContent || "TEAM B";
+    halftimeTacticalScore.textContent = `${a} ${data?.teamAScore ?? 0} — ${data?.teamBScore ?? 0} ${b}. Review the first half and adjust your plan before the next possession.`;
+  }
+  const saved = pendingFranchiseMatch?.scoutingPlan || {};
+  halftimeOffenseSelect.value = saved.halftimeOffenseFocus && saved.halftimeOffenseFocus !== "same" ? saved.halftimeOffenseFocus : saved.offenseFocus || "balanced";
+  halftimeDefenseSelect.value = saved.halftimeDefenseFocus && saved.halftimeDefenseFocus !== "same" ? saved.halftimeDefenseFocus : saved.defenseFocus || "balanced";
+  halftimeCoverageSelect.value = saved.halftimeCoverage && saved.halftimeCoverage !== "same" ? saved.halftimeCoverage : saved.coverageShell || "man";
+  halftimePressureSelect.value = saved.pressure || "balanced";
+  halftimeSafetyHelpSelect.value = saved.safetyHelp || "none";
+  halftimeTacticalOverlay.style.display = "flex";
+});
+
+halftimeResumeButton?.addEventListener("click", () => {
+  const defensivePlan = {
+    front: pendingFranchiseMatch?.scoutingPlan?.defensiveFront || "base",
+    coverage: halftimeCoverageSelect.value,
+    pressure: halftimePressureSelect.value,
+    safetyHelp: halftimeSafetyHelpSelect.value
+  };
+  socket.emit("resumeHalftime", { offenseFocus: halftimeOffenseSelect.value, defenseFocus: halftimeDefenseSelect.value, defensivePlan });
+  halftimeResumeButton.disabled = true;
+});
+socket.on("halftimePresentationEnd", data => {
+  if (halftimeTacticalOverlay) halftimeTacticalOverlay.style.display = "none";
+  if (halftimeResumeButton) halftimeResumeButton.disabled = false;
+  if (pendingFranchiseMatch?.scoutingPlan) {
+    pendingFranchiseMatch.scoutingPlan.offenseFocus = halftimeOffenseSelect.value;
+    pendingFranchiseMatch.scoutingPlan.halftimeDefenseFocus = halftimeDefenseSelect.value;
+    pendingFranchiseMatch.scoutingPlan.halftimeCoverage = halftimeCoverageSelect.value;
+    pendingFranchiseMatch.scoutingPlan.pressure = halftimePressureSelect.value;
+    pendingFranchiseMatch.scoutingPlan.safetyHelp = halftimeSafetyHelpSelect.value;
+    if (activeFranchise && !activeFranchise.playerCareerMode) {
+      const key = franchiseScoutingKey(pendingFranchiseMatch.season, pendingFranchiseMatch.week, pendingFranchiseMatch.opponentId);
+      if (!activeFranchise.scoutingPlans) activeFranchise.scoutingPlans = {};
+      activeFranchise.scoutingPlans[key] = { ...pendingFranchiseMatch.scoutingPlan, savedAt: new Date().toISOString() };
+      saveFranchiseSave(activeFranchise);
+    }
+  }
+  gameStatus.textContent = "SECOND HALF • YOUR ADJUSTMENTS ARE ACTIVE";
 });
 
 socket.on("countdownTick", number => {
@@ -19812,16 +20211,17 @@ function filmRoomDrawCoachThumbnail(canvasElement, clip) {
 function filmRoomRender() {
   const clips = filmRoomReadClips().sort((a, b) => new Date(b.savedAt || 0) - new Date(a.savedAt || 0));
   const filter = document.getElementById("filmRoomModeFilter")?.value || "all";
-  const visible = filter === "all" ? clips : clips.filter(clip => clip.mode === filter);
+  const search = String(document.getElementById("filmRoomSearchInput")?.value || "").trim().toLowerCase();
+  const visible = clips.filter(clip => (filter === "all" || clip.mode === filter) && (!search || [clip.title,clip.matchup,clip.detail,clip.summary,clip.score].join(" ").toLowerCase().includes(search)));
   const count = document.getElementById("filmRoomClipCount");
   const grid = document.getElementById("filmRoomClipGrid");
   const empty = document.getElementById("filmRoomEmptyState");
   if (count) count.textContent = `${clips.length} SAVED FILM ${clips.length === 1 ? "CLIP" : "CLIPS"}`;
   if (empty) {
     empty.hidden = visible.length > 0;
-    if (filter !== "all" && clips.length && !visible.length) {
-      empty.querySelector("h3").textContent = "NO FILM FOR THIS MODE YET";
-      empty.querySelector("p").textContent = "Save a game recording or a touchdown highlight in this mode and it will appear here.";
+    if ((filter !== "all" || search) && clips.length && !visible.length) {
+      empty.querySelector("h3").textContent = search ? "NO MATCHING SAVED FILM" : "NO FILM FOR THIS MODE YET";
+      empty.querySelector("p").textContent = search ? "No saved clip matches that team, opponent, or play. Try a shorter search or save a full game after your next matchup." : "Save a game recording or a touchdown highlight in this mode and it will appear here.";
     } else {
       empty.querySelector("h3").textContent = "YOUR HIGHLIGHTS WILL LIVE HERE";
       empty.querySelector("p").innerHTML = 'Save a touchdown highlight during a game, or choose <strong>SAVE FULL GAME TO FILM ROOM</strong> after the final whistle. Open saved film to pause, rewind, step frame by frame, and draw directly on the field.';
@@ -20207,6 +20607,7 @@ document.getElementById("saveFullGameFilmButton")?.addEventListener("click", fil
 document.getElementById("filmRoomModeButton").addEventListener("click", () => filmRoomOpen("modeSelectScreen"));
 document.getElementById("filmRoomBackButton").addEventListener("click", filmRoomClose);
 document.getElementById("filmRoomModeFilter").addEventListener("change", filmRoomRender);
+document.getElementById("filmRoomSearchInput")?.addEventListener("input", filmRoomRender);
 document.getElementById("filmRoomClipGrid").addEventListener("click", event => {
   const watch = event.target.closest("[data-film-watch]");
   if (watch) { filmRoomWatchClip(watch.dataset.filmWatch); return; }
