@@ -3095,6 +3095,23 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
 .filmRoomPlayerActions { display:flex; flex-wrap:wrap; gap:7px; }
 #filmRoomPauseButton { display:none; }
 #filmRoomPlayerCanvas { display:block; width:100%; height:auto; aspect-ratio:9/5; border:1px solid #405c6e; border-radius:6px; background:#216c3a; }
+#filmRoomFieldStage { position:relative; width:100%; aspect-ratio:9/5; overflow:hidden; border:1px solid #405c6e; border-radius:6px; background:#216c3a; }
+#filmRoomFieldStage #filmRoomPlayerCanvas { width:100%; height:100%; aspect-ratio:auto; border:0; border-radius:0; }
+#filmRoomDrawingCanvas { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; touch-action:none; }
+#filmRoomFieldStage.drawingEnabled #filmRoomDrawingCanvas { pointer-events:auto; cursor:crosshair; }
+.filmRoomReviewControls { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; margin-top:10px; }
+.filmRoomReviewControls button,.filmRoomDrawingControls button,.filmRoomDrawingControls select { min-width:0; border:1px solid #617c91; border-radius:6px; padding:9px 8px; background:#172c3d; color:#edf5fb; font-size:9px; font-weight:1000; letter-spacing:.45px; cursor:pointer; }
+.filmRoomReviewControls button:hover,.filmRoomDrawingControls button:hover { background:#29445a; }
+.filmRoomTimelineRow { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; margin-top:9px; }
+#filmRoomTimeline { width:100%; accent-color:#e7c66e; cursor:pointer; }
+#filmRoomTimelineLabel { min-width:108px; color:#dbe7ef; font:900 10px Arial,sans-serif; text-align:right; font-variant-numeric:tabular-nums; }
+.filmRoomDrawingControls { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:9px; padding-top:9px; border-top:1px solid #344e61; }
+.filmRoomDrawingControls .filmRoomToolLabel { color:#9bb0bf; font-size:9px; font-weight:1000; letter-spacing:.8px; }
+#filmRoomDrawToggle.active { background:#2d6758; border-color:#e6c46d; }
+#saveFullGameFilmButton { display:none; margin:14px auto 0; padding:12px 18px; border:2px solid #e8c66d; border-radius:7px; background:linear-gradient(135deg,#345b50,#173d37); color:#fff; font-size:11px; font-weight:1000; letter-spacing:.8px; cursor:pointer; }
+#saveFullGameFilmButton:disabled { opacity:.75; cursor:default; }
+#saveFullGameFilmStatus { min-height:16px; margin:7px auto 0; color:#9fb5c3; font-size:10px; text-align:center; }
+@media(max-width:600px) { .filmRoomReviewControls { grid-template-columns:repeat(3,minmax(0,1fr)); } .filmRoomTimelineRow { grid-template-columns:1fr; } #filmRoomTimelineLabel { text-align:left; } }
 .filmRoomCoachTextPanel { min-height:190px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:25px; border:1px solid #866d3c; border-radius:8px; background:radial-gradient(circle at 50% 10%,#304357,#0a1722 72%); text-align:center; }
 .filmRoomCoachTextPanel[hidden] { display:none !important; }
 .filmRoomCoachTextPanel strong { color:#f2d37d; font-size:clamp(20px,3vw,31px); letter-spacing:1px; }
@@ -3291,7 +3308,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <div>
         <div class="filmRoomEyebrow">GRIDIRON • YOUR CAREER MOMENTS</div>
         <h2>FILM ROOM</h2>
-        <p>Save and rewatch the complete touchdown play, from the snap through the score, across all your game modes.</p>
+        <p>Review full games and touchdown plays. Rewind, step through frames, and draw directly on the field.</p>
       </div>
       <button id="filmRoomBackButton" type="button">BACK</button>
     </header>
@@ -3303,12 +3320,33 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
           <button id="filmRoomStopButton" type="button">CLOSE CLIP</button>
         </div>
       </div>
-      <canvas id="filmRoomPlayerCanvas" width="900" height="500" aria-label="Saved touchdown replay"></canvas>
+      <div id="filmRoomFieldStage">
+        <canvas id="filmRoomPlayerCanvas" width="900" height="500" aria-label="Saved game film replay"></canvas>
+        <canvas id="filmRoomDrawingCanvas" width="900" height="500" aria-label="Film Room telestration drawing layer"></canvas>
+      </div>
+      <div id="filmRoomReviewControls" class="filmRoomReviewControls" aria-label="Film playback controls">
+        <button id="filmRoomRewindButton" type="button">↶ 1 SEC</button>
+        <button id="filmRoomPreviousFrameButton" type="button">◀ FRAME</button>
+        <button id="filmRoomNextFrameButton" type="button">FRAME ▶</button>
+        <button id="filmRoomForwardButton" type="button">1 SEC ↷</button>
+        <button id="filmRoomRestartPlaybackButton" type="button">RESTART</button>
+      </div>
+      <div id="filmRoomTimelineRow" class="filmRoomTimelineRow">
+        <input id="filmRoomTimeline" type="range" min="0" max="1000" step="1" value="0" aria-label="Replay timeline" />
+        <span id="filmRoomTimelineLabel">0:00 / 0:00</span>
+      </div>
+      <div id="filmRoomDrawingControls" class="filmRoomDrawingControls" aria-label="Film Room telestration tools">
+        <span class="filmRoomToolLabel">TELESTRATION</span>
+        <button id="filmRoomDrawToggle" type="button" aria-pressed="false">DRAW ON FIELD</button>
+        <select id="filmRoomDrawTool" aria-label="Drawing tool"><option value="pen">FREEHAND</option><option value="arrow">ARROW</option></select>
+        <button id="filmRoomUndoDrawingButton" type="button">UNDO MARK</button>
+        <button id="filmRoomClearDrawingButton" type="button">CLEAR MARKS</button>
+      </div>
       <div id="filmRoomCoachTextPanel" class="filmRoomCoachTextPanel" hidden></div>
       <div id="filmRoomPlayerStatus" class="filmRoomPlayerStatus" aria-live="polite">HIGHLIGHT READY</div>
     </section>
     <div class="filmRoomToolbar">
-      <div><strong id="filmRoomClipCount">0 SAVED HIGHLIGHTS</strong><span>Saved on this browser</span></div>
+      <div><strong id="filmRoomClipCount">0 SAVED FILM CLIPS</strong><span>Saved on this browser</span></div>
       <label for="filmRoomModeFilter">FILTER BY MODE
         <select id="filmRoomModeFilter">
           <option value="all">ALL MODES</option>
@@ -3323,7 +3361,7 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
     <div id="filmRoomEmptyState" class="filmRoomEmptyState">
       <div class="filmRoomEmptyIcon">▶</div>
       <h3>YOUR HIGHLIGHTS WILL LIVE HERE</h3>
-      <p>When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. New clips include the full play from snap through touchdown—not just the final seconds.</p>
+      <p>Save a touchdown highlight during a game, or choose <strong>SAVE FULL GAME TO FILM ROOM</strong> after the final whistle. Open saved film to pause, rewind, step frame by frame, and draw directly on the field.</p>
     </div>
     <div id="filmRoomClipGrid" class="filmRoomClipGrid"></div>
     <div class="filmRoomFooterNote">Highlights are saved locally in this browser. They remain available between game modes and visits on this device.</div>
@@ -4531,6 +4569,8 @@ html.playerCareerOverlayActive, body.playerCareerOverlayActive { overflow:hidden
       <button id="skipPostgameButton" type="button">SKIP TO MVP »</button>
     </div>
   </div>
+  <button id="saveFullGameFilmButton" type="button">SAVE FULL GAME TO FILM ROOM</button>
+  <div id="saveFullGameFilmStatus" aria-live="polite"></div>
   <div id="mvpRevealCard">
     <div class="mvpEyebrow">MOST VALUABLE PLAYER</div>
     <div class="mvpPlayerCard">
@@ -5211,6 +5251,16 @@ const TOUCHDOWN_REPLAY_MAX_FRAMES = 150;
 const TOUCHDOWN_REPLAY_PLAYBACK_SPEED = 0.9;
 let touchdownReplayBuffer = [];
 let lastTouchdownReplayCaptureAt = 0;
+// A separate session recorder keeps every live-play sequence until the final
+// whistle. Film is sampled more lightly than touchdown replay footage so a
+// complete game can fit in browser storage after adaptive downsampling.
+const GAME_FILM_CAPTURE_INTERVAL_MS = 280;
+const GAME_FILM_MAX_FRAMES = 1800;
+let gameFilmRecording = { active:false, frames:[], lastCaptureAt:0, nextTimestamp:0, startedAt:0 };
+let completedGameFilmClip = null;
+let filmRoomAnnotations = [];
+let filmRoomDrawingEnabled = false;
+let filmRoomCurrentStroke = null;
 let touchdownReplay = {
   active: false,
   frames: [],
@@ -14141,6 +14191,11 @@ function getReplayFrame(replayState, now) {
 
   const first = frames[index];
   const second = frames[index + 1];
+  if (second.cutBefore) {
+    const untilCut = Math.max(1, second.timestamp - first.timestamp);
+    const cutProgress = Math.max(0,Math.min(1,(replayTime-first.timestamp)/untilCut));
+    return cutProgress >= 1 ? second : first;
+  }
   const span = Math.max(1, second.timestamp - first.timestamp);
   const amount = Math.max(0, Math.min(1, (replayTime - first.timestamp) / span));
   const secondPlayersById = new Map(second.players.map(player => [player.id, player]));
@@ -14651,6 +14706,7 @@ document.getElementById("joinButton").onclick = () => {
 
 socket.on("roomCreated", data => {
   roomCode = data.code;
+  startGameFilmRecording();
 
   document.getElementById("roomCode").textContent =
     "Room Code: " + roomCode;
@@ -14695,6 +14751,7 @@ socket.on("roomCreated", data => {
 
 socket.on("roomJoined", data => {
   roomCode = data.code;
+  startGameFilmRecording();
 
   document.getElementById("roomCode").textContent =
     "Room Code: " + roomCode;
@@ -16073,6 +16130,7 @@ socket.on("ballIntercepted", data => {
 });
 
 socket.on("playEnded", data => {
+  captureGameFilmFrame(true);
   savePostgameReplayForPlay(data);
   if (data?.reason === "touchdown") {
     startTouchdownReplay(data);
@@ -16251,6 +16309,18 @@ socket.on("possessionChange", data => {
 });
 
 socket.on("gameOver", data => {
+  gameFilmRecording.active = false;
+  completedGameFilmClip = buildFullGameFilmClip(data);
+  const saveFullGameButton = document.getElementById("saveFullGameFilmButton");
+  const saveFullGameStatus = document.getElementById("saveFullGameFilmStatus");
+  if (saveFullGameButton) {
+    saveFullGameButton.style.display = completedGameFilmClip ? "block" : "none";
+    saveFullGameButton.disabled = false;
+    saveFullGameButton.textContent = selectedEntryMode === "classic" ? "SAVE ENTIRE DRIVE TO FILM ROOM" : "SAVE FULL GAME TO FILM ROOM";
+  }
+  if (saveFullGameStatus) saveFullGameStatus.textContent = completedGameFilmClip
+    ? `${completedGameFilmClip.frameCount} moments captured across the game. Saving is optional.`
+    : "No complete field footage was captured in this session.";
   const finalEventInfo = getSpecialGameEvent(pendingFranchiseMatch || window.__playerCareerMatch);
   endScreen.classList.remove(...SPECIAL_EVENT_CLASSES);
   if (finalEventInfo.type) endScreen.classList.add(`event-${finalEventInfo.type}`);
@@ -17028,6 +17098,153 @@ function drawRoutePreview() {
   });
 }
 
+function startGameFilmRecording() {
+  gameFilmRecording = { active:true, frames:[], lastCaptureAt:0, nextTimestamp:0, startedAt:Date.now(), cutNext:false };
+  completedGameFilmClip = null;
+  const saveButton = document.getElementById("saveFullGameFilmButton");
+  const saveStatus = document.getElementById("saveFullGameFilmStatus");
+  if (saveButton) { saveButton.style.display = "none"; saveButton.disabled = false; saveButton.textContent = "SAVE FULL GAME TO FILM ROOM"; }
+  if (saveStatus) saveStatus.textContent = "";
+}
+
+function captureGameFilmFrame(force = false) {
+  if (!gameFilmRecording.active || !roomCode || !playStarted || playEnded || gameOver) return;
+  const now = Date.now();
+  const interval = gameFilmRecording.frames.length > 1250 ? 520 : GAME_FILM_CAPTURE_INTERVAL_MS;
+  if (!force && gameFilmRecording.lastCaptureAt && now - gameFilmRecording.lastCaptureAt < interval) return;
+
+  const realDelta = gameFilmRecording.lastCaptureAt ? now - gameFilmRecording.lastCaptureAt : 0;
+  const cutBefore = Boolean(gameFilmRecording.cutNext || (gameFilmRecording.lastCaptureAt && realDelta > 900));
+  gameFilmRecording.cutNext = false;
+  // Compress dead time between snaps without blending one play into the next.
+  const timelineDelta = gameFilmRecording.lastCaptureAt
+    ? Math.max(150, Math.min(520, realDelta))
+    : 0;
+  gameFilmRecording.nextTimestamp = gameFilmRecording.frames.length
+    ? gameFilmRecording.nextTimestamp + timelineDelta
+    : now;
+  const timelineTimestamp = gameFilmRecording.nextTimestamp;
+  const timeShift = now - timelineTimestamp;
+
+  const framePlayers = players.map(player => {
+    const saved = {
+      ...player,
+      x:Number(player.x) || 0,
+      y:Number(player.y) || 0,
+      appearance:player.appearance ? { ...player.appearance } : null,
+      visualMoving:Boolean(player.visualMoving),
+      visualPhase:Number(player.visualPhase) || 0,
+      visualReaction:player.visualReaction || null,
+      visualReactionUntil:Number(player.visualReactionUntil) || 0,
+      visualReactionStartedAt:Number(player.visualReactionStartedAt) || 0,
+      visualReactionDuration:Number(player.visualReactionDuration) || 0,
+      visualCutUntil:Number(player.visualCutUntil) || 0,
+      visualCutSide:Number(player.visualCutSide) || 0,
+      visualMoveX:Number(player.visualMoveX) || 0,
+      visualMoveY:Number(player.visualMoveY) || 0
+    };
+    // drawAvatar compares these values to the replay frame timestamp. Shift
+    // absolute wall-clock values onto the compressed film timeline too.
+    ["visualReactionUntil","visualReactionStartedAt","visualCutUntil"].forEach(key => {
+      if (Number(saved[key]) > 0) saved[key] = Number(saved[key]) - timeShift;
+    });
+    return saved;
+  });
+
+  const frameBall = ball ? {
+    x:Number(ball.x) || 0,
+    y:Number(ball.y) || 0,
+    startedAt:Number(ball.startedAt) || 0,
+    duration:Number(ball.duration) || 0,
+    arcHeight:Number(ball.arcHeight) || 0,
+    bullet:Boolean(ball.bullet),
+    rotation:Number(ball.rotation) || 0,
+    trail:Array.isArray(ball.trail) ? ball.trail.slice(-6).map(point => ({ x:Number(point.x)||0, y:Number(point.y)||0 })) : []
+  } : null;
+  if (frameBall?.startedAt) frameBall.startedAt -= timeShift;
+
+  gameFilmRecording.frames.push({
+    timestamp:timelineTimestamp,
+    cutBefore,
+    players:framePlayers,
+    ball:frameBall,
+    ballCarrier,
+    lineOfScrimmage,
+    midfieldReached,
+    offenseDirection,
+    interceptionReturnActive
+  });
+  gameFilmRecording.lastCaptureAt = now;
+
+  // If an unusually long game exceeds the in-memory frame budget, retain the
+  // entire timeline at a lower sampling density rather than truncating its end.
+  if (gameFilmRecording.frames.length > GAME_FILM_MAX_FRAMES) {
+    gameFilmRecording.frames = gameFilmRecording.frames.filter((frame,index) => index === 0 || index % 2 === 0);
+  }
+}
+
+function buildFullGameFilmClip(data = {}) {
+  const source = gameFilmRecording.frames;
+  if (!Array.isArray(source) || source.length < 2) return null;
+  const teamA = document.getElementById("teamALabel")?.textContent?.trim() || "TEAM A";
+  const teamB = document.getElementById("teamBLabel")?.textContent?.trim() || "TEAM B";
+  const isCareer = Boolean(activeFranchise?.playerCareerMode || window.__playerCareerMatch);
+  const mode = isCareer ? "Player Career" : pendingFranchiseMatch ? "Franchise" : (selectedEntryMode === "classic" ? "1 Drive" : "Full Game");
+  const scoreA = Number(data.teamAScore ?? document.getElementById("teamAScore")?.textContent ?? 0) || 0;
+  const scoreB = Number(data.teamBScore ?? document.getElementById("teamBScore")?.textContent ?? 0) || 0;
+  const frames = filmRoomCompactFrames(source);
+  const playSeconds = Math.max(0, (Number(frames[frames.length-1]?.timestamp) - Number(frames[0]?.timestamp)) / 1000);
+  let detail = mode === "1 Drive" ? "Complete 1 Drive recording" : "Complete game recording";
+  if (pendingFranchiseMatch) {
+    detail = isCareer
+      ? `Player Career • Season ${pendingFranchiseMatch.season || 1} • Week ${pendingFranchiseMatch.week || "?"}`
+      : pendingFranchiseMatch.competition === "playoff"
+        ? `Franchise • ${pendingFranchiseMatch.roundName || "Playoffs"}`
+        : `Franchise • Season ${pendingFranchiseMatch.season || activeFranchise?.season || 1} • Week ${pendingFranchiseMatch.week || "?"}`;
+  }
+  return {
+    id:filmRoomMakeId("game"), type:"fullGame", recordingType:"fullGame", mode,
+    title:`${teamA} vs ${teamB} • ${mode === "1 Drive" ? "DRIVE FILM" : "FULL GAME FILM"}`,
+    matchup:`${teamA} vs. ${teamB}`,
+    score:`${teamA} ${scoreA} – ${teamB} ${scoreB}`,
+    detail,
+    summary:`FULL GAME FIELD RECORDING • ${source.length} CAPTURED MOMENTS • ${playSeconds.toFixed(1)} SECONDS OF PLAY`,
+    savedAt:new Date().toISOString(),
+    frames,
+    ...filmRoomCollectClipVisuals(source),
+    playSeconds,
+    frameCount:frames.length,
+    annotations:[]
+  };
+}
+
+function filmRoomSaveFullGame() {
+  const button = document.getElementById("saveFullGameFilmButton");
+  const status = document.getElementById("saveFullGameFilmStatus");
+  if (!completedGameFilmClip || button?.disabled) return;
+  const originalFrames = completedGameFilmClip.frames || [];
+  const attempts = [1,2,3,4,6,8];
+  let saved = false;
+  for (const stride of attempts) {
+    const sampled = stride === 1 ? originalFrames : originalFrames.filter((frame,index) => index === 0 || index === originalFrames.length-1 || index % stride === 0);
+    if (sampled.length < 2) continue;
+    const candidate = { ...completedGameFilmClip, frames:sampled, frameCount:sampled.length };
+    candidate.summary = `FULL GAME FIELD RECORDING • ${sampled.length} CAPTURED MOMENTS • ${Number(candidate.playSeconds || 0).toFixed(1)} SECONDS OF PLAY`;
+    if (filmRoomSaveEntry(candidate)) {
+      saved = true;
+      completedGameFilmClip = candidate;
+      break;
+    }
+  }
+  if (saved) {
+    button.disabled = true;
+    button.textContent = "FULL GAME SAVED ✓";
+    if (status) status.textContent = `${completedGameFilmClip.frameCount} film frames saved. Open Film Room to review, rewind, and annotate the game.`;
+  } else {
+    if (status) status.textContent = "Could not save the full game: browser storage is full. Delete older clips and try again.";
+  }
+}
+
 function captureTouchdownReplayFrame() {
   if (!playStarted || playEnded || touchdownReplay.active) return;
 
@@ -17789,6 +18006,7 @@ function gameLoop(timestamp) {
   smoothRemotePlayers(deltaMs);
   updatePlayerAnimations(deltaMs);
   captureTouchdownReplayFrame();
+  captureGameFilmFrame();
 
   if (touchdownReplay.active) {
     const replayFrame = getTouchdownReplayFrame(timestamp);
@@ -19427,10 +19645,12 @@ function filmRoomReadClips() {
 }
 
 function filmRoomWriteClips(clips) {
-  let kept = (Array.isArray(clips) ? clips : []).slice(-FILM_ROOM_MAX_CLIPS);
+  const incoming = Array.isArray(clips) ? clips : [];
+  let kept = incoming.slice(-FILM_ROOM_MAX_CLIPS);
   // Keep the localStorage payload comfortably below common browser quotas.
   while (kept.length && JSON.stringify(kept).length > 2600000) kept.shift();
   if (!kept.length) {
+    if (incoming.length) return false;
     try { localStorage.setItem(FILM_ROOM_STORAGE_KEY, "[]"); return true; }
     catch (error) { return false; }
   }
@@ -19442,7 +19662,8 @@ function filmRoomWriteClips(clips) {
       kept.shift();
     }
   }
-  try { localStorage.setItem(FILM_ROOM_STORAGE_KEY, "[]"); } catch {}
+  // Do not replace an existing Film Room with an empty array and claim that
+  // an oversized recording was saved.
   return false;
 }
 
@@ -19595,15 +19816,15 @@ function filmRoomRender() {
   const count = document.getElementById("filmRoomClipCount");
   const grid = document.getElementById("filmRoomClipGrid");
   const empty = document.getElementById("filmRoomEmptyState");
-  if (count) count.textContent = `${clips.length} SAVED ${clips.length === 1 ? "HIGHLIGHT" : "HIGHLIGHTS"}`;
+  if (count) count.textContent = `${clips.length} SAVED FILM ${clips.length === 1 ? "CLIP" : "CLIPS"}`;
   if (empty) {
     empty.hidden = visible.length > 0;
     if (filter !== "all" && clips.length && !visible.length) {
-      empty.querySelector("h3").textContent = "NO HIGHLIGHTS FOR THIS MODE YET";
-      empty.querySelector("p").textContent = "Save a touchdown replay in this mode and it will appear here.";
+      empty.querySelector("h3").textContent = "NO FILM FOR THIS MODE YET";
+      empty.querySelector("p").textContent = "Save a game recording or a touchdown highlight in this mode and it will appear here.";
     } else {
       empty.querySelector("h3").textContent = "YOUR HIGHLIGHTS WILL LIVE HERE";
-      empty.querySelector("p").innerHTML = 'When a touchdown replay appears, select <strong>SAVE TO FILM ROOM</strong>. New clips include the full play from snap through touchdown—not just the final seconds.';
+      empty.querySelector("p").innerHTML = 'Save a touchdown highlight during a game, or choose <strong>SAVE FULL GAME TO FILM ROOM</strong> after the final whistle. Open saved film to pause, rewind, step frame by frame, and draw directly on the field.';
     }
   }
   if (!grid) return;
@@ -19617,7 +19838,7 @@ function filmRoomRender() {
         ${clip.score ? `<p>${escapeFranchiseHtml(clip.score)}</p>` : ""}
         ${clip.summary ? `<p>${escapeFranchiseHtml(clip.summary)}</p>` : ""}
         <div class="filmRoomClipMeta">${escapeFranchiseHtml(clip.detail || "TOUCHDOWN HIGHLIGHT")}<br>SAVED ${escapeFranchiseHtml(filmRoomFormatDate(clip.savedAt))}</div>
-        <div class="filmRoomClipActions"><button type="button" data-film-watch="${escapeFranchiseHtml(clip.id)}">WATCH HIGHLIGHT</button><button type="button" data-film-delete="${escapeFranchiseHtml(clip.id)}" aria-label="Delete ${escapeFranchiseHtml(clip.title)}">DELETE</button></div>
+        <div class="filmRoomClipActions"><button type="button" data-film-watch="${escapeFranchiseHtml(clip.id)}">${clip.type === "fullGame" ? "WATCH GAME FILM" : "WATCH HIGHLIGHT"}</button><button type="button" data-film-delete="${escapeFranchiseHtml(clip.id)}" aria-label="Delete ${escapeFranchiseHtml(clip.title)}">DELETE</button></div>
       </div>
     </article>`).join("");
   visible.forEach(clip => {
@@ -19635,32 +19856,223 @@ function filmRoomRender() {
 
 function filmRoomStopPlayback() {
   filmRoomPlaybackToken++;
-  filmRoomPlayback = { active:false, paused:false, frames:[], startedAt:0, pausedAt:0, pausedFrame:null, clipId:null };
+  filmRoomPlayback = { active:false, paused:false, frames:[], startedAt:0, pausedAt:0, pausedFrame:null, clipId:null, offsetMs:0, durationMs:0 };
   const pause = document.getElementById("filmRoomPauseButton");
   if (pause) pause.style.display = "none";
+  const stage = document.getElementById("filmRoomFieldStage");
+  if (stage) stage.classList.remove("drawingEnabled");
+  filmRoomDrawingEnabled = false;
+  const drawToggle = document.getElementById("filmRoomDrawToggle");
+  if (drawToggle) { drawToggle.classList.remove("active"); drawToggle.setAttribute("aria-pressed","false"); }
+}
+
+function filmRoomFormatTime(milliseconds) {
+  const total = Math.max(0, Math.floor((Number(milliseconds) || 0) / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2,"0")}`;
+}
+
+function filmRoomCurrentOffset(now = performance.now()) {
+  if (!filmRoomPlayback.frames.length) return 0;
+  if (filmRoomPlayback.paused) return Math.max(0, Math.min(filmRoomPlayback.durationMs, Number(filmRoomPlayback.offsetMs) || 0));
+  return Math.max(0, Math.min(filmRoomPlayback.durationMs,
+    (now - filmRoomPlayback.startedAt) * TOUCHDOWN_REPLAY_PLAYBACK_SPEED));
+}
+
+function filmRoomFrameAtOffset(offsetMs) {
+  const frames = filmRoomPlayback.frames;
+  if (!frames.length) return null;
+  const safeOffset = Math.max(0, Math.min(filmRoomPlayback.durationMs, Number(offsetMs) || 0));
+  if (safeOffset >= filmRoomPlayback.durationMs) return frames[frames.length - 1];
+  const now = performance.now();
+  const replayState = {
+    active:true,
+    frames,
+    startedAt:now - safeOffset / TOUCHDOWN_REPLAY_PLAYBACK_SPEED
+  };
+  return getReplayFrame(replayState, now) || frames[frames.length - 1];
+}
+
+function filmRoomUpdateTimeline(offsetMs) {
+  const slider = document.getElementById("filmRoomTimeline");
+  const label = document.getElementById("filmRoomTimelineLabel");
+  const duration = Math.max(0, Number(filmRoomPlayback.durationMs) || 0);
+  const offset = Math.max(0, Math.min(duration, Number(offsetMs) || 0));
+  if (slider) slider.value = duration ? String(Math.round(offset / duration * 1000)) : "0";
+  if (label) label.textContent = `${filmRoomFormatTime(offset)} / ${filmRoomFormatTime(duration)}`;
+}
+
+function filmRoomDrawAnnotations() {
+  const overlay = document.getElementById("filmRoomDrawingCanvas");
+  const drawCtx = overlay?.getContext("2d");
+  if (!drawCtx) return;
+  drawCtx.clearRect(0,0,overlay.width,overlay.height);
+  [...filmRoomAnnotations, ...(filmRoomCurrentStroke ? [filmRoomCurrentStroke] : [])].forEach(stroke => {
+    const points = Array.isArray(stroke.points) ? stroke.points : [];
+    if (points.length < 2) return;
+    drawCtx.save();
+    drawCtx.strokeStyle = stroke.color || "#f7df74";
+    drawCtx.fillStyle = stroke.color || "#f7df74";
+    drawCtx.lineWidth = Number(stroke.width) || 5;
+    drawCtx.lineCap = "round";
+    drawCtx.lineJoin = "round";
+    drawCtx.shadowColor = "rgba(0,0,0,.65)";
+    drawCtx.shadowBlur = 3;
+    drawCtx.beginPath();
+    drawCtx.moveTo(points[0].x,points[0].y);
+    if (stroke.tool === "arrow") {
+      const first = points[0], last = points[points.length-1];
+      drawCtx.lineTo(last.x,last.y);
+      drawCtx.stroke();
+      const angle = Math.atan2(last.y-first.y,last.x-first.x);
+      const head = 18;
+      drawCtx.beginPath();
+      drawCtx.moveTo(last.x,last.y);
+      drawCtx.lineTo(last.x-head*Math.cos(angle-Math.PI/6),last.y-head*Math.sin(angle-Math.PI/6));
+      drawCtx.lineTo(last.x-head*Math.cos(angle+Math.PI/6),last.y-head*Math.sin(angle+Math.PI/6));
+      drawCtx.closePath(); drawCtx.fill();
+    } else {
+      for (let i=1;i<points.length;i++) drawCtx.lineTo(points[i].x,points[i].y);
+      drawCtx.stroke();
+    }
+    drawCtx.restore();
+  });
+}
+
+function filmRoomDrawCurrentFrame(frame) {
+  if (!frame) return;
+  drawField(frame, filmRoomPlayerCtx);
+  filmRoomDrawAnnotations();
+}
+
+function filmRoomPersistAnnotations() {
+  const id = filmRoomPlayback.clipId;
+  if (!id) return;
+  const clips = filmRoomReadClips();
+  const index = clips.findIndex(item => item.id === id);
+  if (index < 0) return;
+  clips[index] = { ...clips[index], annotations:filmRoomAnnotations.map(stroke => ({
+    tool:stroke.tool, color:stroke.color, width:stroke.width,
+    points:(stroke.points || []).map(point => ({x:Number(point.x)||0,y:Number(point.y)||0}))
+  })) };
+  if (!filmRoomWriteClips(clips)) {
+    const status = document.getElementById("filmRoomPlayerStatus");
+    if (status) status.textContent = "MARKUP COULD NOT BE SAVED • BROWSER STORAGE IS FULL";
+  }
 }
 
 function filmRoomPlaybackTick(token) {
   if (token !== filmRoomPlaybackToken || !filmRoomPlayback.active) return;
   if (filmRoomPlayback.paused) {
-    if (filmRoomPlayback.pausedFrame) drawField(filmRoomPlayback.pausedFrame, filmRoomPlayerCtx);
+    if (filmRoomPlayback.pausedFrame) filmRoomDrawCurrentFrame(filmRoomPlayback.pausedFrame);
     requestAnimationFrame(() => filmRoomPlaybackTick(token));
     return;
   }
-  const frame = getReplayFrame(filmRoomPlayback, performance.now());
-  if (frame) {
-    drawField(frame, filmRoomPlayerCtx);
-    requestAnimationFrame(() => filmRoomPlaybackTick(token));
+  const offset = filmRoomCurrentOffset(performance.now());
+  filmRoomPlayback.offsetMs = offset;
+  filmRoomUpdateTimeline(offset);
+  const frame = filmRoomFrameAtOffset(offset);
+  if (frame) filmRoomDrawCurrentFrame(frame);
+  if (offset >= filmRoomPlayback.durationMs) {
+    filmRoomPlayback.active = false;
+    filmRoomPlayback.paused = true;
+    filmRoomPlayback.offsetMs = filmRoomPlayback.durationMs;
+    filmRoomPlayback.pausedFrame = filmRoomPlayback.frames[filmRoomPlayback.frames.length-1] || null;
+    const status = document.getElementById("filmRoomPlayerStatus");
+    if (status) status.textContent = "REPLAY COMPLETE • REWIND, STEP THROUGH FRAMES, OR RESTART";
+    const pause = document.getElementById("filmRoomPauseButton");
+    if (pause) pause.textContent = "REPLAY";
     return;
   }
-  const last = filmRoomPlayback.frames[filmRoomPlayback.frames.length - 1];
-  if (last) drawField(last, filmRoomPlayerCtx);
-  filmRoomPlayback.active = false;
-  const status = document.getElementById("filmRoomPlayerStatus");
-  if (status) status.textContent = "REPLAY COMPLETE • SELECT WATCH HIGHLIGHT TO PLAY AGAIN";
-  const pause = document.getElementById("filmRoomPauseButton");
-  if (pause) pause.style.display = "none";
+  requestAnimationFrame(() => filmRoomPlaybackTick(token));
 }
+
+function filmRoomSeekTo(offsetMs, pauseAfter = true) {
+  if (!filmRoomPlayback.frames.length) return;
+  const duration = filmRoomPlayback.durationMs;
+  const offset = Math.max(0,Math.min(duration,Number(offsetMs)||0));
+  filmRoomPlayback.offsetMs = offset;
+  filmRoomPlayback.startedAt = performance.now() - offset / TOUCHDOWN_REPLAY_PLAYBACK_SPEED;
+  filmRoomPlayback.paused = Boolean(pauseAfter);
+  filmRoomPlayback.active = true;
+  filmRoomPlayback.pausedAt = filmRoomPlayback.paused ? performance.now() : 0;
+  filmRoomPlayback.pausedFrame = filmRoomFrameAtOffset(offset);
+  filmRoomUpdateTimeline(offset);
+  if (filmRoomPlayback.pausedFrame) filmRoomDrawCurrentFrame(filmRoomPlayback.pausedFrame);
+  const pause = document.getElementById("filmRoomPauseButton");
+  if (pause) pause.textContent = filmRoomPlayback.paused ? "RESUME" : "PAUSE";
+  filmRoomPlaybackToken++;
+  if (!filmRoomPlayback.paused) {
+    const token = filmRoomPlaybackToken;
+    requestAnimationFrame(() => filmRoomPlaybackTick(token));
+  }
+}
+
+function filmRoomStepFrame(direction) {
+  const frames = filmRoomPlayback.frames;
+  if (!frames.length) return;
+  const offset = filmRoomCurrentOffset();
+  const firstTime = Number(frames[0].timestamp) || 0;
+  let currentIndex = 0;
+  for (let index = 0; index < frames.length; index++) {
+    if ((Number(frames[index].timestamp) || firstTime) - firstTime <= offset + 1) currentIndex = index;
+    else break;
+  }
+  const nextIndex = Math.max(0,Math.min(frames.length-1,currentIndex + (direction < 0 ? -1 : 1)));
+  filmRoomSeekTo((Number(frames[nextIndex].timestamp)||firstTime)-firstTime,true);
+}
+
+function filmRoomSetDrawingEnabled(enabled) {
+  filmRoomDrawingEnabled = Boolean(enabled);
+  const stage = document.getElementById("filmRoomFieldStage");
+  const button = document.getElementById("filmRoomDrawToggle");
+  if (stage) stage.classList.toggle("drawingEnabled",filmRoomDrawingEnabled);
+  if (button) {
+    button.classList.toggle("active",filmRoomDrawingEnabled);
+    button.setAttribute("aria-pressed",filmRoomDrawingEnabled ? "true" : "false");
+  }
+}
+
+function filmRoomDrawingPoint(event) {
+  const overlay = document.getElementById("filmRoomDrawingCanvas");
+  const rect = overlay.getBoundingClientRect();
+  return {
+    x:Math.max(0,Math.min(900,(event.clientX-rect.left)/Math.max(1,rect.width)*900)),
+    y:Math.max(0,Math.min(500,(event.clientY-rect.top)/Math.max(1,rect.height)*500))
+  };
+}
+
+function filmRoomBeginDrawing(event) {
+  if (!filmRoomDrawingEnabled || !filmRoomPlayback.clipId) return;
+  const overlay = document.getElementById("filmRoomDrawingCanvas");
+  overlay.setPointerCapture?.(event.pointerId);
+  const tool = document.getElementById("filmRoomDrawTool")?.value || "pen";
+  const point = filmRoomDrawingPoint(event);
+  filmRoomCurrentStroke = { tool, color:"#f7df74", width:5, points:[point] };
+  event.preventDefault();
+}
+
+function filmRoomMoveDrawing(event) {
+  if (!filmRoomCurrentStroke) return;
+  const point = filmRoomDrawingPoint(event);
+  const points = filmRoomCurrentStroke.points;
+  const previous = points[points.length-1];
+  if (Math.hypot(point.x-previous.x,point.y-previous.y) >= 3) points.push(point);
+  filmRoomDrawAnnotations();
+  event.preventDefault();
+}
+
+function filmRoomEndDrawing() {
+  if (!filmRoomCurrentStroke) return;
+  if (filmRoomCurrentStroke.points.length === 1) {
+    const point = filmRoomCurrentStroke.points[0];
+    filmRoomCurrentStroke.points.push({x:point.x+1,y:point.y+1});
+  }
+  filmRoomAnnotations.push(filmRoomCurrentStroke);
+  filmRoomCurrentStroke = null;
+  filmRoomDrawAnnotations();
+  filmRoomPersistAnnotations();
+}
+
 
 function filmRoomWatchClip(clipId) {
   const clip = filmRoomReadClips().find(item => item.id === clipId);
@@ -19674,7 +20086,12 @@ function filmRoomWatchClip(clipId) {
   filmRoomStopPlayback();
   if (panel) panel.hidden = false;
   if (title) title.textContent = clip.title || "TOUCHDOWN HIGHLIGHT";
-  if (clip.type === "coach" || !Array.isArray(clip.frames) || clip.frames.length < 2) {
+  const hasFrameFootage = clip.type !== "coach" && Array.isArray(clip.frames) && clip.frames.length >= 2;
+  ["filmRoomFieldStage","filmRoomReviewControls","filmRoomTimelineRow","filmRoomDrawingControls"].forEach(id => {
+    const element = document.getElementById(id);
+    if (element) element.hidden = !hasFrameFootage;
+  });
+  if (!hasFrameFootage) {
     canvasElement.hidden = true;
     coachText.hidden = false;
     coachText.innerHTML = `<strong>${escapeFranchiseHtml(clip.title || "COACH MODE TOUCHDOWN")}</strong><p>${escapeFranchiseHtml(clip.summary || "Touchdown recorded in Coach Mode.")}</p><p>${escapeFranchiseHtml(clip.matchup || "")}<br>${escapeFranchiseHtml(clip.score || "")} • ${escapeFranchiseHtml(clip.detail || "")}</p><small>Coach Mode uses a play-by-play simulator, so this saved item is a written highlight rather than an animated field replay.</small>`;
@@ -19683,12 +20100,25 @@ function filmRoomWatchClip(clipId) {
   } else {
     canvasElement.hidden = false;
     coachText.hidden = true;
+    ["filmRoomFieldStage","filmRoomReviewControls","filmRoomTimelineRow","filmRoomDrawingControls"].forEach(id => {
+      const element = document.getElementById(id);
+      if (element) element.hidden = false;
+    });
     const hydratedFrames = clip.frames.map(frame => filmRoomHydrateFrame(frame, clip));
-    filmRoomPlayback = { active:true, paused:false, frames:hydratedFrames, startedAt:performance.now(), pausedAt:0, pausedFrame:null, clipId:clip.id };
+    const durationMs = Math.max(0,(Number(hydratedFrames[hydratedFrames.length-1]?.timestamp)||0)-(Number(hydratedFrames[0]?.timestamp)||0));
+    filmRoomAnnotations = Array.isArray(clip.annotations) ? clip.annotations.map(stroke => ({
+      tool:stroke.tool === "arrow" ? "arrow" : "pen",
+      color:stroke.color || "#f7df74", width:Number(stroke.width)||5,
+      points:Array.isArray(stroke.points) ? stroke.points.map(point => ({x:Number(point.x)||0,y:Number(point.y)||0})) : []
+    })) : [];
+    filmRoomPlayback = { active:true, paused:false, frames:hydratedFrames, startedAt:performance.now(), pausedAt:0, pausedFrame:null, clipId:clip.id, offsetMs:0, durationMs };
+    filmRoomDrawAnnotations();
     const token = ++filmRoomPlaybackToken;
-    if (status) status.textContent = `${clip.mode.toUpperCase()} • ${clip.matchup || "TOUCHDOWN REPLAY"}`;
+    if (status) status.textContent = `${clip.type === "fullGame" ? "FULL GAME FILM" : clip.mode.toUpperCase()} • ${clip.matchup || "TOUCHDOWN REPLAY"}`;
     pause.style.display = "inline-block";
     pause.textContent = "PAUSE";
+    filmRoomUpdateTimeline(0);
+    filmRoomSetDrawingEnabled(false);
     filmRoomPlaybackTick(token);
   }
   panel?.scrollIntoView({ behavior:"smooth", block:"start" });
@@ -19773,6 +20203,7 @@ function filmRoomSaveCoachModeHighlight() {
 }
 
 saveTouchdownHighlightButton.addEventListener("click", filmRoomSaveCurrentTouchdown);
+document.getElementById("saveFullGameFilmButton")?.addEventListener("click", filmRoomSaveFullGame);
 document.getElementById("filmRoomModeButton").addEventListener("click", () => filmRoomOpen("modeSelectScreen"));
 document.getElementById("filmRoomBackButton").addEventListener("click", filmRoomClose);
 document.getElementById("filmRoomModeFilter").addEventListener("change", filmRoomRender);
@@ -19790,24 +20221,52 @@ document.getElementById("filmRoomClipGrid").addEventListener("click", event => {
     filmRoomRender();
   }
 });
-document.getElementById("filmRoomPauseButton").addEventListener("click", () => {
-  if (!filmRoomPlayback.active) return;
-  if (!filmRoomPlayback.paused) {
+function filmRoomTogglePlayback() {
+  if (!filmRoomPlayback.frames.length) return;
+  if (!filmRoomPlayback.active || filmRoomPlayback.paused) {
+    let offset = filmRoomCurrentOffset();
+    if (offset >= filmRoomPlayback.durationMs) offset = 0;
+    filmRoomSeekTo(offset,false);
+  } else {
+    filmRoomPlayback.offsetMs = filmRoomCurrentOffset();
+    filmRoomPlayback.pausedFrame = filmRoomFrameAtOffset(filmRoomPlayback.offsetMs);
     filmRoomPlayback.paused = true;
     filmRoomPlayback.pausedAt = performance.now();
-    filmRoomPlayback.pausedFrame = getReplayFrame(filmRoomPlayback, filmRoomPlayback.pausedAt);
-    if (filmRoomPlayback.pausedFrame) drawField(filmRoomPlayback.pausedFrame, filmRoomPlayerCtx);
+    filmRoomPlayback.active = true;
+    if (filmRoomPlayback.pausedFrame) filmRoomDrawCurrentFrame(filmRoomPlayback.pausedFrame);
     document.getElementById("filmRoomPauseButton").textContent = "RESUME";
-  } else {
-    filmRoomPlayback.startedAt += performance.now() - filmRoomPlayback.pausedAt;
-    filmRoomPlayback.paused = false;
-    filmRoomPlayback.pausedAt = 0;
-    filmRoomPlayback.pausedFrame = null;
-    document.getElementById("filmRoomPauseButton").textContent = "PAUSE";
   }
+}
+
+document.getElementById("filmRoomPauseButton").addEventListener("click", filmRoomTogglePlayback);
+document.getElementById("filmRoomRewindButton").addEventListener("click", () => filmRoomSeekTo(filmRoomCurrentOffset()-1000,true));
+document.getElementById("filmRoomForwardButton").addEventListener("click", () => filmRoomSeekTo(filmRoomCurrentOffset()+1000,true));
+document.getElementById("filmRoomPreviousFrameButton").addEventListener("click", () => filmRoomStepFrame(-1));
+document.getElementById("filmRoomNextFrameButton").addEventListener("click", () => filmRoomStepFrame(1));
+document.getElementById("filmRoomRestartPlaybackButton").addEventListener("click", () => filmRoomSeekTo(0,true));
+document.getElementById("filmRoomTimeline").addEventListener("input", event => {
+  const duration = filmRoomPlayback.durationMs || 0;
+  const offset = Number(event.target.value) / 1000 * duration;
+  filmRoomSeekTo(offset,true);
 });
+document.getElementById("filmRoomDrawToggle").addEventListener("click", () => filmRoomSetDrawingEnabled(!filmRoomDrawingEnabled));
+document.getElementById("filmRoomUndoDrawingButton").addEventListener("click", () => {
+  filmRoomAnnotations.pop(); filmRoomDrawAnnotations(); filmRoomPersistAnnotations();
+});
+document.getElementById("filmRoomClearDrawingButton").addEventListener("click", () => {
+  if (!filmRoomAnnotations.length || !window.confirm("Clear all telestration marks from this film?")) return;
+  filmRoomAnnotations = []; filmRoomDrawAnnotations(); filmRoomPersistAnnotations();
+});
+const filmRoomDrawingCanvas = document.getElementById("filmRoomDrawingCanvas");
+filmRoomDrawingCanvas.addEventListener("pointerdown", filmRoomBeginDrawing);
+filmRoomDrawingCanvas.addEventListener("pointermove", filmRoomMoveDrawing);
+filmRoomDrawingCanvas.addEventListener("pointerup", filmRoomEndDrawing);
+filmRoomDrawingCanvas.addEventListener("pointercancel", filmRoomEndDrawing);
+
 document.getElementById("filmRoomStopButton").addEventListener("click", () => {
   filmRoomStopPlayback();
+  filmRoomAnnotations = [];
+  filmRoomDrawAnnotations();
   document.getElementById("filmRoomPlayerPanel").hidden = true;
 });
 document.getElementById("playerCareerMenuFilmRoomButton").addEventListener("click", () => filmRoomOpen("playerCareerMenuScreen"));
