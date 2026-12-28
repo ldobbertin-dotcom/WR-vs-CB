@@ -728,25 +728,24 @@ function cleanFranchiseRosterPlayerName(value) {
 
 function sanitizeFranchiseRosterNames(raw) {
   if (!raw || typeof raw !== "object") return null;
-
   const result = {};
   for (const team of ["A", "B"]) {
     const source = raw[team];
     if (!source || typeof source !== "object") return null;
-
     const qb = cleanFranchiseRosterPlayerName(source.qb);
-    // Older browser saves did not send an RB name. Generate a stable fallback
-    // for those clients while using the saved franchise starter when present.
     const rb = cleanFranchiseRosterPlayerName(source.rb) || generatedFullTeamPlayerName(team, "RB", 1);
-    const wr = Array.isArray(source.wr)
-      ? source.wr.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2)
-      : [];
-    const cb = Array.isArray(source.cb)
-      ? source.cb.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2)
-      : [];
-
+    const wr = Array.isArray(source.wr) ? source.wr.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2) : [];
+    const cb = Array.isArray(source.cb) ? source.cb.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2) : [];
+    const te = cleanFranchiseRosterPlayerName(source.te) || generatedFullTeamPlayerName(team, "TE", 1);
+    const ol = Array.isArray(source.ol) ? source.ol.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2) : [];
+    const dl = Array.isArray(source.dl) ? source.dl.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2) : [];
+    const lb = Array.isArray(source.lb) ? source.lb.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2) : [];
+    const safety = cleanFranchiseRosterPlayerName(source.s) || generatedFullTeamPlayerName(team, "S", 1);
+    while (ol.length < 2) ol.push(generatedFullTeamPlayerName(team, "OL", ol.length + 1));
+    while (dl.length < 2) dl.push(generatedFullTeamPlayerName(team, "DL", dl.length + 1));
+    while (lb.length < 2) lb.push(generatedFullTeamPlayerName(team, "LB", lb.length + 1));
     if (!qb || wr.length !== 2 || cb.length !== 2) return null;
-    result[team] = { qb, rb, wr, cb };
+    result[team] = { qb, rb, wr, te, ol, dl, lb, cb, s: safety };
   }
   return result;
 }
@@ -830,13 +829,23 @@ function sanitizeFranchisePlayerRatings(raw, rosterNames) {
     if (roster.qb) validPositions[roster.qb] = "QB";
     if (roster.rb) validPositions[roster.rb] = "RB";
     for (const name of roster.wr || []) validPositions[name] = "WR";
+    if (roster.te) validPositions[roster.te] = "TE";
+    for (const name of roster.ol || []) validPositions[name] = "OL";
+    for (const name of roster.dl || []) validPositions[name] = "DL";
+    for (const name of roster.lb || []) validPositions[name] = "LB";
     for (const name of roster.cb || []) validPositions[name] = "CB";
+    if (roster.s) validPositions[roster.s] = "S";
   }
   const statKeys = {
     QB: ["throwPower", "accuracy", "awareness"],
     RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
     WR: ["speed", "catching", "routeRunning", "release"],
-    CB: ["speed", "coverage", "reaction", "ballSkills"]
+    TE: ["speed", "catching", "routeRunning", "blocking", "strength", "awareness"],
+    OL: ["runBlocking", "passBlocking", "strength", "awareness"],
+    DL: ["speed", "strength", "passRush", "blockShedding", "tackling", "awareness"],
+    LB: ["speed", "tackling", "coverage", "blockShedding", "strength", "awareness"],
+    CB: ["speed", "coverage", "reaction", "ballSkills"],
+    S: ["speed", "tackling", "coverage", "reaction", "ballSkills", "awareness"]
   };
   const result = {};
   for (const [name, position] of Object.entries(validPositions)) {
@@ -862,7 +871,14 @@ function getFranchisePlayerRatings(room, player) {
 
 function getPlayerRating(room, player, key, fallback = 80) {
   const ratings = getFranchisePlayerRatings(room, player) || {};
-  const value = Number(ratings[key]);
+  let value = Number(ratings[key]);
+  const position = String(player?.position || "").toUpperCase();
+  // Franchise OLs store separate run/pass grades. Bridge older generic
+  // gameplay lookups to the correct saved rating so development matters.
+  if (!Number.isFinite(value) && position === "OL") {
+    if (key === "blocking") value = Number(room?.ballCarrierType === "run" ? ratings.runBlocking : ratings.passBlocking);
+    else if (key === "passProtection") value = Number(ratings.passBlocking);
+  }
   return Number.isFinite(value) ? Math.max(40, Math.min(99, value)) : fallback;
 }
 
@@ -2288,11 +2304,15 @@ function updateFullTeamBlocking(room, now, direction) {
         const olStrength = getPlayerRating(room, blocker, "strength", 78);
         const olAwareness = getPlayerRating(room, blocker, "awareness", 78);
         const dlRush = getPlayerRating(room, rusher, "passRush", 78);
+        const dlBlockShedding = getPlayerRating(room, rusher, "blockShedding", 78);
+        const dlTackling = getPlayerRating(room, rusher, "tackling", 78);
         const dlStrength = getPlayerRating(room, rusher, "strength", 78);
         const dlAwareness = getPlayerRating(room, rusher, "awareness", 78);
-        const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
-        const rushSkill = dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
         const designedRun = room.ballCarrierType === "run";
+        const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
+        const rushSkill = designedRun
+          ? dlBlockShedding * 0.42 + dlTackling * 0.30 + dlStrength * 0.18 + dlAwareness * 0.10
+          : dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
         // Run blocks create a crease but are not automatic wins. A defender can
         // shed a block in under a second, especially with strong rush ratings.
         const baseHold = designedRun ? 0.75 : 0.88;
@@ -4947,8 +4967,8 @@ function createGeneratedPositionRatings(team, position, slot) {
   const sets = {
     WR: ["speed", "catching", "routeRunning", "release", "awareness"],
     RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
-    TE: ["speed", "catching", "routeRunning", "blocking", "passProtection", "strength", "awareness"],
-    OL: ["blocking", "strength", "awareness", "speed", "passProtection"],
+    TE: ["speed", "catching", "routeRunning", "blocking", "strength", "awareness"],
+    OL: ["runBlocking", "passBlocking", "strength", "awareness"],
     CB: ["speed", "coverage", "reaction", "ballSkills", "tackling"],
     S: ["speed", "coverage", "reaction", "ballSkills", "tackling"],
     LB: ["speed", "coverage", "reaction", "tackling", "passRush", "strength"],
@@ -5082,9 +5102,10 @@ function createAIPlayers(room) {
         Math.max(FIELD_MIN_X, room.lineOfScrimmage - 46), index === 0 ? 68 : 432
       ));
       makePlayer(team, "RB", 4, room.franchiseRosterNames?.[team]?.rb || generatedFullTeamPlayerName(team, "RB", 1), "runningBack", room.lineOfScrimmage - 128, 250);
-      makePlayer(team, "TE", 5, generatedFullTeamPlayerName(team, "TE", 1), "tightEnd", room.lineOfScrimmage - 9, 352);
+      makePlayer(team, "TE", 5, room.franchiseRosterNames?.[team]?.te || generatedFullTeamPlayerName(team, "TE", 1), "tightEnd", room.lineOfScrimmage - 9, 352);
       for (let i = 1; i <= 2; i++) {
-        makePlayer(team, "OL", i, generatedFullTeamPlayerName(team, "OL", i), "offensiveLine", room.lineOfScrimmage - 15, i === 1 ? 210 : 290);
+        const name = room.franchiseRosterNames?.[team]?.ol?.[i - 1] || generatedFullTeamPlayerName(team, "OL", i);
+        makePlayer(team, "OL", i, name, "offensiveLine", room.lineOfScrimmage - 15, i === 1 ? 210 : 290);
       }
 
       const cbNames = [
@@ -5096,10 +5117,12 @@ function createAIPlayers(room) {
         room.lineOfScrimmage + 44, index === 0 ? 92 : 408
       ));
       for (let i = 1; i <= 2; i++) {
-        makePlayer(team, "DL", i, generatedFullTeamPlayerName(team, "DL", i), "defensiveLine", room.lineOfScrimmage + 30, i === 1 ? 210 : 290);
-        makePlayer(team, "LB", i, generatedFullTeamPlayerName(team, "LB", i), "linebacker", room.lineOfScrimmage + 64, i === 1 ? 145 : 355);
+        const dlName = room.franchiseRosterNames?.[team]?.dl?.[i - 1] || generatedFullTeamPlayerName(team, "DL", i);
+        const lbName = room.franchiseRosterNames?.[team]?.lb?.[i - 1] || generatedFullTeamPlayerName(team, "LB", i);
+        makePlayer(team, "DL", i, dlName, "defensiveLine", room.lineOfScrimmage + 30, i === 1 ? 210 : 290);
+        makePlayer(team, "LB", i, lbName, "linebacker", room.lineOfScrimmage + 64, i === 1 ? 145 : 355);
       }
-      makePlayer(team, "S", 1, generatedFullTeamPlayerName(team, "S", 1), "safety", room.lineOfScrimmage + 136, 250);
+      makePlayer(team, "S", 1, room.franchiseRosterNames?.[team]?.s || generatedFullTeamPlayerName(team, "S", 1), "safety", room.lineOfScrimmage + 136, 250);
       continue;
     }
 
@@ -5127,7 +5150,7 @@ function getIntroductionOverall(room, player) {
     WR: ["speed", "catching", "routeRunning", "release"],
     RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
     TE: ["speed", "catching", "routeRunning", "blocking", "passProtection", "strength", "awareness"],
-    OL: ["blocking", "strength", "awareness", "passProtection"],
+    OL: ["runBlocking", "passBlocking", "strength", "awareness"],
     CB: ["speed", "coverage", "reaction", "ballSkills"],
     S: ["speed", "coverage", "reaction", "ballSkills", "tackling"],
     LB: ["speed", "coverage", "reaction", "tackling", "passRush"],
@@ -5372,10 +5395,12 @@ io.on("connection", socket => {
     const franchisePlayerEffects = {};
     if (franchiseRosterNames && settings.franchisePlayerEffects && typeof settings.franchisePlayerEffects === "object") {
       const validRosterNames = [
-        franchiseRosterNames.A?.qb, franchiseRosterNames.A?.rb, ...(franchiseRosterNames.A?.wr || []), ...(franchiseRosterNames.A?.cb || []),
-        franchiseRosterNames.B?.qb, franchiseRosterNames.B?.rb, ...(franchiseRosterNames.B?.wr || []), ...(franchiseRosterNames.B?.cb || [])
+        ...[franchiseRosterNames.A, franchiseRosterNames.B].flatMap(roster => [
+          roster?.qb, roster?.rb, ...(roster?.wr || []), roster?.te, ...(roster?.ol || []),
+          ...(roster?.dl || []), ...(roster?.lb || []), ...(roster?.cb || []), roster?.s
+        ])
       ].filter(Boolean);
-      for (const [rawName, rawEffect] of Object.entries(settings.franchisePlayerEffects).slice(0, 16)) {
+      for (const [rawName, rawEffect] of Object.entries(settings.franchisePlayerEffects).slice(0, 32)) {
         const name = cleanFranchiseRosterPlayerName(rawName);
         const multiplier = Number(rawEffect?.speedMultiplier);
         if (validRosterNames.includes(name) && Number.isFinite(multiplier)) {
