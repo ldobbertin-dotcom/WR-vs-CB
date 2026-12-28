@@ -469,9 +469,9 @@ const AI_CB_COVER_SPEED = 5.6;
 const AI_CB_PASS_SPEED = 5.85;
 // In AI-vs-AI matchups, corners play over the top and get a small speed edge.
 // This specifically prevents automatic deep routes from becoming free wins.
-const AI_CB_AI_WR_COVER_SPEED = 6.0;
-const AI_CB_AI_WR_PASS_SPEED = 6.2;
-const AI_CB_AI_WR_LEAD = 12;
+const AI_CB_AI_WR_COVER_SPEED = 6.22;
+const AI_CB_AI_WR_PASS_SPEED = 6.42;
+const AI_CB_AI_WR_LEAD = 16;
 const AI_CB_CARRY_CHASE_SPEED = 6.8;
 const AI_CB_RETURN_SPEED = 5.5;
 const AI_WR_RETURN_CHASE_SPEED = 6.35;
@@ -715,6 +715,17 @@ function cleanChatName(value) {
     .slice(0, 16);
 }
 
+// Franchise roster names must match the browser save exactly so player ratings
+// and postgame stats can be attached to the correct player. Chat names retain
+// their shorter display limit independently.
+function cleanFranchiseRosterPlayerName(value) {
+  return String(value || "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 24);
+}
+
 function sanitizeFranchiseRosterNames(raw) {
   if (!raw || typeof raw !== "object") return null;
 
@@ -723,16 +734,19 @@ function sanitizeFranchiseRosterNames(raw) {
     const source = raw[team];
     if (!source || typeof source !== "object") return null;
 
-    const qb = cleanChatName(source.qb);
+    const qb = cleanFranchiseRosterPlayerName(source.qb);
+    // Older browser saves did not send an RB name. Generate a stable fallback
+    // for those clients while using the saved franchise starter when present.
+    const rb = cleanFranchiseRosterPlayerName(source.rb) || generatedFullTeamPlayerName(team, "RB", 1);
     const wr = Array.isArray(source.wr)
-      ? source.wr.map(cleanChatName).filter(Boolean).slice(0, 2)
+      ? source.wr.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2)
       : [];
     const cb = Array.isArray(source.cb)
-      ? source.cb.map(cleanChatName).filter(Boolean).slice(0, 2)
+      ? source.cb.map(cleanFranchiseRosterPlayerName).filter(Boolean).slice(0, 2)
       : [];
 
     if (!qb || wr.length !== 2 || cb.length !== 2) return null;
-    result[team] = { qb, wr, cb };
+    result[team] = { qb, rb, wr, cb };
   }
   return result;
 }
@@ -800,11 +814,11 @@ function sanitizePlayerStyleFields(source, position) {
 
 function sanitizeFranchisePlayerRatings(raw, rosterNames) {
   if (!raw || typeof raw !== "object" || !rosterNames) return {};
-  // Roster names are normalized to 16 characters by cleanChatName(). Normalize
-  // the incoming ratings keys the same way so longer saved names still match.
+  // Franchise roster names use a 24-character limit. Normalize incoming ratings
+  // keys the same way so long saved names still match their in-game players.
   const ratingsByCleanName = {};
   for (const [rawName, value] of Object.entries(raw)) {
-    const cleanName = cleanChatName(rawName);
+    const cleanName = cleanFranchiseRosterPlayerName(rawName);
     if (cleanName && value && typeof value === "object") {
       ratingsByCleanName[cleanName] = value;
     }
@@ -814,11 +828,13 @@ function sanitizeFranchisePlayerRatings(raw, rosterNames) {
     const roster = rosterNames[team];
     if (!roster) continue;
     if (roster.qb) validPositions[roster.qb] = "QB";
+    if (roster.rb) validPositions[roster.rb] = "RB";
     for (const name of roster.wr || []) validPositions[name] = "WR";
     for (const name of roster.cb || []) validPositions[name] = "CB";
   }
   const statKeys = {
     QB: ["throwPower", "accuracy", "awareness"],
+    RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
     WR: ["speed", "catching", "routeRunning", "release"],
     CB: ["speed", "coverage", "reaction", "ballSkills"]
   };
@@ -1450,6 +1466,7 @@ function setAIRoute(receiver, route) {
   receiver.routeStartY = receiver.y;
   receiver.routeFinished = false;
   receiver.routePauseUntil = 0;
+  receiver.aiProtectionRole = null;
   receiver.vx = 0;
   receiver.vy = 0;
 }
@@ -2083,8 +2100,13 @@ function getFullTeamBlockingPlayers(room) {
   const runningBack = offense.find(player => player.position === "RB");
   const tightEnd = offense.find(player => player.position === "TE");
   if (runningBack) blockers.push(runningBack);
-  if (tightEnd && !tightEnd.route) blockers.push(tightEnd);
-  return blockers;
+  if (tightEnd && (!tightEnd.route || tightEnd.aiProtectionRole === "run-block")) blockers.push(tightEnd);
+  // On designed runs the wideouts crack down on the second level. They are
+  // not added as blockers on passing plays, where their routes must stay live.
+  if (room.ballCarrierType === "run") {
+    blockers.push(...offense.filter(player => player.position === "WR" && player.aiProtectionRole === "run-block"));
+  }
+  return [...new Map(blockers.map(player => [player.id, player])).values()];
 }
 
 function assignFullTeamMatchups(room) {
@@ -2146,7 +2168,7 @@ function assignFullTeamRunBlocking(room) {
   const blockers = getFullTeamBlockingPlayers(room)
     .filter(player => player.id !== room.franchiseControlledPlayerId && player.id !== room.ballCarrier)
     .sort((a, b) => {
-      const rank = player => player.aiType === "offensiveLine" ? Number(player.aiSlot || 0) : player.position === "TE" ? 3 : 4;
+      const rank = player => player.aiType === "offensiveLine" ? Number(player.aiSlot || 0) : player.position === "TE" ? 3 : player.position === "WR" ? 4 : 5;
       return rank(a) - rank(b);
     });
   const defense = getAIDefenders(room, otherTeam(room.possessionTeam));
@@ -2158,8 +2180,8 @@ function assignFullTeamRunBlocking(room) {
     if (blocker.aiType === "offensiveLine") {
       const front = candidates.filter(defender => defender.aiType === "defensiveLine");
       if (front.length) candidates = front;
-    } else if (blocker.position === "TE") {
-      const secondLevel = candidates.filter(defender => ["linebacker", "cornerback"].includes(defender.aiType));
+    } else if (blocker.position === "TE" || blocker.position === "WR") {
+      const secondLevel = candidates.filter(defender => ["linebacker", "cornerback", "safety"].includes(defender.aiType));
       if (secondLevel.length) candidates = secondLevel;
     }
     const target = candidates.sort((a, b) => {
@@ -2256,7 +2278,7 @@ function updateFullTeamBlocking(room, now, direction) {
         const combinedProtection = blockSkill * 0.42 + passProtectionRating * 0.34 + olStrength * 0.16 + olAwareness * 0.08;
         const rushSkill = dlRush * 0.62 + dlStrength * 0.25 + dlAwareness * 0.13;
         const designedRun = room.ballCarrierType === "run";
-        const baseHold = designedRun ? 0.95 : 0.88;
+        const baseHold = designedRun ? 0.965 : 0.88;
         const holdChance = clampGameplay(
           baseHold + (combinedProtection - rushSkill) * (designedRun ? 0.009 : 0.011),
           designedRun ? 0.84 : 0.74,
@@ -2264,7 +2286,7 @@ function updateFullTeamBlocking(room, now, direction) {
         );
         state.held = Math.random() < holdChance;
         const duration = state.held
-          ? (designedRun ? 1550 : 1180) + Math.random() * (designedRun ? 470 : 420)
+          ? (designedRun ? 1750 : 1180) + Math.random() * (designedRun ? 520 : 420)
           : 270 + Math.random() * 150;
         state.holdUntil = now + duration;
         state.nextTestAt = state.holdUntil;
@@ -2454,6 +2476,24 @@ function startPlay(room) {
   const fullTeamPlayCall = getCurrentFullTeamPlayCall(room);
   room.currentPlayCall = fullTeamPlayCall.label;
   room.currentPlayType = "pass";
+
+  // Every standard passing play starts with the QB selected, even if the
+  // previous snap automatically switched control to the running back.
+  if (room.franchiseFullTeamMode && room.possessionTeam === "A" && fullTeamPlayCall.id === "pass") {
+    const quarterback = getQB(room);
+    if (quarterback) {
+      room.franchiseControlledPlayerId = quarterback.id;
+      const controlNotice = {
+        success: true,
+        id: quarterback.id,
+        name: getPlayerStatName(room, quarterback.id),
+        role: "QB"
+      };
+      for (const human of Object.values(room.players || {})) {
+        if (human.team === "A") io.to(human.id).emit("franchiseControlChanged", controlNotice);
+      }
+    }
+  }
   room.runDefenseReactUntil = 0;
   if (room.franchiseFullTeamMode && fullTeamPlayCall.id !== "pass") {
     const runningBack = Object.values(room.aiPlayers || {}).find(player =>
@@ -2470,7 +2510,7 @@ function startPlay(room) {
       room.fullTeamRunTargetY = fullTeamPlayCall.id === "outside-run"
         ? (Math.random() < 0.5 ? 112 : 388)
         : 250;
-      room.runDefenseReactUntil = Date.now() + 520;
+      room.runDefenseReactUntil = Date.now() + 690;
       room.aiPassAt = 0;
       assignFullTeamRunBlocking(room);
 
@@ -2596,7 +2636,9 @@ function resolvePassAtTarget(room, target, passerId = null) {
   const passer = passerId ? getPlayer(room, passerId) : null;
   const passerRatings = passer ? (getFranchisePlayerRatings(room, passer) || {}) : {};
   const fieldVisionMultiplier = passerRatings.signatureAbilityId === "field-vision" ? 0.90 : 1;
-  const receivers = getReceivers(room);
+  // A back assigned to stay in pass protection is not an eligible checkdown
+  // or catch target until the play call releases him into a route.
+  const receivers = getAIQBPassTargets(room, getReceivers(room));
   const defenders = getDefenders(room);
 
   const closestReceiver = receivers
@@ -2785,7 +2827,7 @@ function checkForTackle(room) {
     // A teammate in the defender's pursuit lane can shield the carrier and
     // force the tackler to get closer before the tackle is completed.
     const runCarrier = room.ballCarrierType === "run" && String(carrier.position || "").toUpperCase() === "RB";
-    const baseTackleRadius = runCarrier ? TACKLE_DISTANCE * 0.88 : TACKLE_DISTANCE;
+    const baseTackleRadius = runCarrier ? TACKLE_DISTANCE * 0.82 : TACKLE_DISTANCE;
     const tackleRadius = blocker
       ? baseTackleRadius * (0.88 - blocker.leverage * 0.42)
       : baseTackleRadius;
@@ -2798,7 +2840,9 @@ function checkForTackle(room) {
         ? baseBreakTackle * 0.68 + getPlayerRating(room, carrier, "carrying", 78) * 0.18 + getPlayerRating(room, carrier, "vision", 78) * 0.14
         : baseBreakTackle;
       const tackling = getPlayerRating(room, defender, "tackling", 78);
-      const tackleChance = clampGameplay(0.72 + (tackling - breakTackle) * 0.009, 0.40, 0.92);
+      const tackleChance = runCarrier
+        ? clampGameplay(0.68 + (tackling - breakTackle) * 0.0085, 0.36, 0.88)
+        : clampGameplay(0.72 + (tackling - breakTackle) * 0.009, 0.40, 0.92);
       const now = Date.now();
       if (now - (defender.lastTackleAttemptAt || 0) < 260) continue;
       defender.lastTackleAttemptAt = now;
@@ -2880,6 +2924,7 @@ const EMPTY_PLAYER_STATS = {
   catches: 0,
   receivingYards: 0,
   passingYards: 0,
+  rushingAttempts: 0,
   rushingYards: 0,
   rushingTouchdowns: 0,
   defensiveInterceptions: 0,
@@ -3658,6 +3703,7 @@ function endPlay(room, reason) {
       (carrier.x - room.lineOfScrimmage) * direction / PIXELS_PER_YARD
     );
     const rushingStats = getPlayerStats(room, carrier.id);
+    rushingStats.rushingAttempts = (Number(rushingStats.rushingAttempts) || 0) + 1;
     rushingStats.rushingYards += rushingYards;
     if (resultReason === "touchdown") rushingStats.rushingTouchdowns++;
   }
@@ -3851,8 +3897,15 @@ function getAdaptiveCoverageTarget(room, candidates, assignedReceivers, cornerba
   return null;
 }
 
+function getAIQBPassTargets(room, receivers) {
+  return (receivers || []).filter(receiver => {
+    if (!receiver) return false;
+    return !(room?.franchiseFullTeamMode && receiver.position === "RB" && receiver.aiProtectionRole === "pass-protect");
+  });
+}
+
 function chooseAIQBTargetReceiver(room, qb, receivers) {
-  const eligible = (receivers || []).filter(Boolean);
+  const eligible = getAIQBPassTargets(room, receivers);
   if (!eligible.length) return null;
   if (eligible.length === 1) return eligible[0];
 
@@ -4001,7 +4054,7 @@ function throwPass(room, target, bullet = false, targetReceiverId = null, explic
     // Franchise has one human-controlled player and AI receivers. When the
     // human QB throws into a receiver's area, send the nearest AI WR to the
     // actual ball target instead of letting that receiver keep running the route.
-    const closestReceiver = getReceivers(room)
+    const closestReceiver = getAIQBPassTargets(room, getReceivers(room))
       .map(receiver => ({
         receiver,
         distance: Math.hypot(receiver.x - passTarget.x, receiver.y - passTarget.y)
@@ -4688,7 +4741,7 @@ function updateAI(room) {
             targetX = room.lineOfScrimmage + direction * 34;
             targetY = defender.y;
           }
-          speed = 4.95 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+          speed = 5.12 * ratedTackling * getRatedSpeedMultiplier(room, defender);
         } else if (defender.aiType === "safety") {
           // The safety is the deep last line, not another immediate run-fit defender.
           if (runnerDistance < 145 || runnerProgress > 95) {
@@ -4698,7 +4751,7 @@ function updateAI(room) {
             targetX = room.lineOfScrimmage + direction * 102;
             targetY = 250;
           }
-          speed = 5.05 * ratedTackling * getRatedSpeedMultiplier(room, defender);
+          speed = 5.22 * ratedTackling * getRatedSpeedMultiplier(room, defender);
         } else {
           targetX = fullTeamCarrier.x;
           targetY = fullTeamCarrier.y;
@@ -4707,7 +4760,7 @@ function updateAI(room) {
       } else if (fullTeamCarrier) {
         targetX = fullTeamCarrier.x;
         targetY = fullTeamCarrier.y;
-        speed = (defender.aiType === "cornerback" ? 5.55 : 5.35) *
+        speed = (defender.aiType === "cornerback" ? 5.88 : 5.62) *
           getPlayerRating(room, defender, "tackling", 78) / 80 * getRatedSpeedMultiplier(room, defender);
       } else {
         const assignment = defensiveAssignment;
@@ -4735,12 +4788,12 @@ function updateAI(room) {
               targetX = room.passTarget.x;
               targetY = room.passTarget.y;
             } else {
-              const leverage = defender.aiType === "cornerback" ? 7 : 5;
+              const leverage = defender.aiType === "cornerback" ? 13 : 7;
               targetX = receiver.x + direction * leverage;
               targetY = receiver.y + (receiver.y < 250 ? 7 : -7);
             }
           }
-          speed = (defender.aiType === "cornerback" ? 5.55 : defender.aiType === "safety" ? 5.65 : 5.45) *
+          speed = (defender.aiType === "cornerback" ? (room.ballInFlight ? 6.20 : 6.05) : defender.aiType === "safety" ? 5.76 : 5.56) *
             getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
             getRatedSpeedMultiplier(room, defender);
         } else {
@@ -4773,7 +4826,7 @@ function updateAI(room) {
             targetX = zoneX;
             targetY = zoneY;
           }
-          speed = (defender.aiType === "cornerback" ? 5.75 : defender.aiType === "safety" ? 5.6 : 5.45) *
+          speed = (defender.aiType === "cornerback" ? 5.90 : defender.aiType === "safety" ? 5.65 : 5.50) *
             getCoverageSpeedMultiplier(room, defender, room.ballInFlight ? "pass" : "coverage") *
             getRatedSpeedMultiplier(room, defender);
         }
@@ -4793,7 +4846,7 @@ function updateAI(room) {
   // No automatic route-finished pass when a human receiver is present.
   // Press 1 for the human receiver or 2 for the AI receiver.
   // Preserve AI-to-AI passing if there are no human receivers.
-  const availableReceivers = room.careerMode ? getReceivers(room) : aiReceivers;
+  const availableReceivers = getAIQBPassTargets(room, room.careerMode ? getReceivers(room) : aiReceivers);
   if (
     !hasHumanQB(room) &&
     !(room.franchiseFullTeamMode && getQB(room)?.id === room.franchiseControlledPlayerId) &&
@@ -4886,7 +4939,7 @@ function createAIPlayers(room) {
       ["DL", "LB", "S"].includes(position) ? `AI_${position}` :
       position === "CB" ? "AI_CB" : "AI_WR";
     const id = `${idPrefix}_${team}_${slot}`;
-    const safeName = cleanChatName(name) || `${position} ${slot}`;
+    const safeName = cleanFranchiseRosterPlayerName(name) || `${position} ${slot}`;
     const jerseyByPosition = {
       WR: [10, 11],
       RB: [28, 29, 30, 31],
@@ -4963,7 +5016,7 @@ function createAIPlayers(room) {
         team, "WR", index + 1, name, "receiver",
         Math.max(FIELD_MIN_X, room.lineOfScrimmage - 46), index === 0 ? 68 : 432
       ));
-      makePlayer(team, "RB", 4, generatedFullTeamPlayerName(team, "RB", 1), "runningBack", room.lineOfScrimmage - 128, 250);
+      makePlayer(team, "RB", 4, room.franchiseRosterNames?.[team]?.rb || generatedFullTeamPlayerName(team, "RB", 1), "runningBack", room.lineOfScrimmage - 128, 250);
       makePlayer(team, "TE", 5, generatedFullTeamPlayerName(team, "TE", 1), "tightEnd", room.lineOfScrimmage - 9, 352);
       for (let i = 1; i <= 2; i++) {
         makePlayer(team, "OL", i, generatedFullTeamPlayerName(team, "OL", i), "offensiveLine", room.lineOfScrimmage - 15, i === 1 ? 210 : 290);
@@ -5254,11 +5307,11 @@ io.on("connection", socket => {
     const franchisePlayerEffects = {};
     if (franchiseRosterNames && settings.franchisePlayerEffects && typeof settings.franchisePlayerEffects === "object") {
       const validRosterNames = [
-        franchiseRosterNames.A?.qb, ...(franchiseRosterNames.A?.wr || []), ...(franchiseRosterNames.A?.cb || []),
-        franchiseRosterNames.B?.qb, ...(franchiseRosterNames.B?.wr || []), ...(franchiseRosterNames.B?.cb || [])
+        franchiseRosterNames.A?.qb, franchiseRosterNames.A?.rb, ...(franchiseRosterNames.A?.wr || []), ...(franchiseRosterNames.A?.cb || []),
+        franchiseRosterNames.B?.qb, franchiseRosterNames.B?.rb, ...(franchiseRosterNames.B?.wr || []), ...(franchiseRosterNames.B?.cb || [])
       ].filter(Boolean);
-      for (const [rawName, rawEffect] of Object.entries(settings.franchisePlayerEffects).slice(0, 10)) {
-        const name = cleanChatName(rawName);
+      for (const [rawName, rawEffect] of Object.entries(settings.franchisePlayerEffects).slice(0, 16)) {
+        const name = cleanFranchiseRosterPlayerName(rawName);
         const multiplier = Number(rawEffect?.speedMultiplier);
         if (validRosterNames.includes(name) && Number.isFinite(multiplier)) {
           franchisePlayerEffects[name] = { speedMultiplier: Math.max(0.88, Math.min(1.04, multiplier)) };
@@ -5267,8 +5320,8 @@ io.on("connection", socket => {
     }
 
     const requestedOffenseRole = String(settings.franchiseOffensePlayerRole || "none").toLowerCase();
-    const requestedOffenseName = cleanChatName(settings.franchiseOffensePlayerName);
-    const requestedDefenseName = cleanChatName(settings.franchiseDefensePlayerName);
+    const requestedOffenseName = cleanFranchiseRosterPlayerName(settings.franchiseOffensePlayerName);
+    const requestedDefenseName = cleanFranchiseRosterPlayerName(settings.franchiseDefensePlayerName);
 
     const offenseChoiceValid = requestedOffenseRole === "none" ||
       (requestedOffenseRole === "qb" && requestedOffenseName === franchiseRosterNames?.A?.qb) ||
