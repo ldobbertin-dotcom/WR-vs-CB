@@ -20765,7 +20765,7 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
 
 <script>
 // ------------------------------------------------------------
-// GRIDIRON UPDATE 12 • weekly league broadcast + custom play designer
+// GRIDIRON UPDATE 22 • expanded Weekly Huddle: upsets, standings movement, and playoff projection + custom play designer
 // All content is built from the active Franchise save and persists with it.
 // ------------------------------------------------------------
 (() => {
@@ -20871,9 +20871,49 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
   window.addEventListener("gridiron:weekly-bridge-ready", gridironRefreshWeeklyShow);
   window.addEventListener("gridiron:weekly-save-updated", gridironRefreshWeeklyShow);
 
+  function gridironWeeklyStandingsAtWeek(save, throughWeek) {
+    const teams = gridironWeeklyBridge()?.getTeams?.() || [];
+    const rows = teams.map(team => ({
+      team, gamesPlayed:0, wins:0, losses:0, ties:0, pointsFor:0, pointsAgainst:0
+    }));
+    const byId = new Map(rows.map(row => [row.team.id, row]));
+    for (const week of (save?.schedule || [])) {
+      if (Number(week.week) > Number(throughWeek)) continue;
+      for (const game of (week.games || [])) {
+        if (!gridironIsCompletedGame(game)) continue;
+        const home = byId.get(game.homeTeamId);
+        const away = byId.get(game.awayTeamId);
+        const homeScore = Number(game.homeScore);
+        const awayScore = Number(game.awayScore);
+        if (!home || !away || !Number.isFinite(homeScore) || !Number.isFinite(awayScore)) continue;
+        home.gamesPlayed++;
+        away.gamesPlayed++;
+        home.pointsFor += homeScore;
+        home.pointsAgainst += awayScore;
+        away.pointsFor += awayScore;
+        away.pointsAgainst += homeScore;
+        if (homeScore > awayScore) { home.wins++; away.losses++; }
+        else if (awayScore > homeScore) { away.wins++; home.losses++; }
+        else { home.ties++; away.ties++; }
+      }
+    }
+    return rows.sort((a,b) => {
+      const aPct = a.gamesPlayed ? (a.wins + a.ties * 0.5) / a.gamesPlayed : 0;
+      const bPct = b.gamesPlayed ? (b.wins + b.ties * 0.5) / b.gamesPlayed : 0;
+      const aDiff = a.pointsFor - a.pointsAgainst;
+      const bDiff = b.pointsFor - b.pointsAgainst;
+      return bPct - aPct || bDiff - aDiff || b.pointsFor - a.pointsFor || a.team.name.localeCompare(b.team.name);
+    });
+  }
+
+  function gridironWeeklyRecord(row) {
+    return row ? `${row.wins}-${row.losses}-${row.ties}` : "0-0-0";
+  }
+
   function gridironGetWeekData(weekNumber) {
     const save = gridironWeeklySave();
-    const week = save?.schedule?.find(item => Number(item.week) === Number(weekNumber));
+    const selectedWeek = Math.max(1, Number(weekNumber) || 1);
+    const week = save?.schedule?.find(item => Number(item.week) === selectedWeek);
     const games = (week?.games || []).filter(gridironIsCompletedGame).map(game => ({
       game,
       home: gridironTeam(game.homeTeamId),
@@ -20881,10 +20921,10 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     }));
     // Older saves may only have a lastResult record. Rebuild the user's matchup
     // from that saved result rather than making the watch button silently do nothing.
-    if (!games.length && save?.lastResult && Number(save.lastResult.week) === Number(weekNumber)) {
+    if (!games.length && save?.lastResult && Number(save.lastResult.week) === selectedWeek) {
       const result = save.lastResult;
       const opponentId = result.opponentId;
-      const userIsHome = (save.schedule?.find(item => Number(item.week) === Number(weekNumber))?.games || [])
+      const userIsHome = (week?.games || [])
         .some(game => game.homeTeamId === save.teamId && game.awayTeamId === opponentId);
       const homeTeamId = userIsHome ? save.teamId : opponentId;
       const awayTeamId = userIsHome ? opponentId : save.teamId;
@@ -20916,13 +20956,67 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
           impact: yards + touchdowns*35 + tackles*4 + interceptions*24 });
       }
     }
-    const standings = gridironWeeklyBridge()?.getStandings?.() || [];
-    return { week:Number(weekNumber) || 1, games, players, standings, hasFinalResults:games.length>0 };
+
+    // Build a historical standings snapshot ending on the selected week. This
+    // prevents a Week 4 show from accidentally quoting the user's Week 12 table.
+    const standingsBefore = gridironWeeklyStandingsAtWeek(save, selectedWeek - 1);
+    const standings = gridironWeeklyStandingsAtWeek(save, selectedWeek);
+    const previousRank = new Map(standingsBefore.map((row,index) => [row.team.id,index+1]));
+    const currentRank = new Map(standings.map((row,index) => [row.team.id,index+1]));
+    const rankChanges = standings.map(row => {
+      const before = standingsBefore.find(item => item.team.id === row.team.id);
+      const oldRank = previousRank.get(row.team.id) || null;
+      const newRank = currentRank.get(row.team.id) || null;
+      return {
+        team:row.team, before, after:row, previousRank:oldRank, currentRank:newRank,
+        movement:oldRank && newRank ? oldRank - newRank : 0
+      };
+    }).filter(item => item.before && item.before.gamesPlayed > 0 && item.after.gamesPlayed > 0);
+
+    const upsets = [];
+    for (const entry of games) {
+      const homeScore = Number(entry.game.homeScore);
+      const awayScore = Number(entry.game.awayScore);
+      if (homeScore === awayScore) continue;
+      const homeBefore = standingsBefore.find(row => row.team.id === entry.game.homeTeamId);
+      const awayBefore = standingsBefore.find(row => row.team.id === entry.game.awayTeamId);
+      // Only call something an upset when both clubs have an established
+      // pre-week record; opening-week results are not guessed to be upsets.
+      if (!homeBefore?.gamesPlayed || !awayBefore?.gamesPlayed) continue;
+      const homeRank = previousRank.get(entry.game.homeTeamId) || 99;
+      const awayRank = previousRank.get(entry.game.awayTeamId) || 99;
+      if (homeScore > awayScore && homeRank > awayRank) {
+        upsets.push({underdog:entry.home,favorite:entry.away,underdogBefore:homeBefore,favoriteBefore:awayBefore,
+          underdogAfter:standings.find(row=>row.team.id===entry.game.homeTeamId),
+          favoriteAfter:standings.find(row=>row.team.id===entry.game.awayTeamId),
+          underdogRank:homeRank,favoriteRank:awayRank,margin:homeScore-awayScore});
+      } else if (awayScore > homeScore && awayRank > homeRank) {
+        upsets.push({underdog:entry.away,favorite:entry.home,underdogBefore:awayBefore,favoriteBefore:homeBefore,
+          underdogAfter:standings.find(row=>row.team.id===entry.game.awayTeamId),
+          favoriteAfter:standings.find(row=>row.team.id===entry.game.homeTeamId),
+          underdogRank:awayRank,favoriteRank:homeRank,margin:awayScore-homeScore});
+      }
+    }
+    upsets.sort((a,b) => (b.underdogRank-b.favoriteRank)-(a.underdogRank-a.favoriteRank) || b.margin-a.margin);
+    const regularSchedule = (save?.schedule || []).filter(item => Number(item.week) <= 15);
+    const seasonComplete = regularSchedule.length >= 15 && regularSchedule.every(item =>
+      Array.isArray(item.games) && item.games.length > 0 && item.games.every(gridironIsCompletedGame)
+    );
+    return {
+      week:selectedWeek, games, players, standings, standingsBefore, rankChanges, upsets,
+      hasFinalResults:games.length>0, seasonComplete,
+      userTeamId:save?.teamId || null,
+      userStanding:standings.find(row=>row.team.id===save?.teamId) || null,
+      userPreviousStanding:standingsBefore.find(row=>row.team.id===save?.teamId) || null
+    };
   }
 
   function gridironWeeklySlides(data) {
     const wins = data.games.filter(({game}) => Number(game.homeScore) !== Number(game.awayScore)).length;
-    const close = data.games.slice().sort((a,b) => Math.abs(a.game.homeScore-a.game.awayScore)-Math.abs(b.game.homeScore-b.game.awayScore)).slice(0,3);
+    const ties = data.games.length - wins;
+    const close = data.games.slice().sort((a,b) =>
+      Math.abs(Number(a.game.homeScore)-Number(a.game.awayScore)) - Math.abs(Number(b.game.homeScore)-Number(b.game.awayScore))
+    ).slice(0,3);
     const scoreTiles = data.games.map(({game,home,away}) => {
       const homeScore = Number(game.homeScore)||0, awayScore = Number(game.awayScore)||0;
       const winnerHome = homeScore > awayScore;
@@ -20931,11 +21025,12 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
     }).join("");
     const closeTiles = close.map(({game,home,away}) => {
       const margin = Math.abs(Number(game.homeScore)-Number(game.awayScore));
-      return `<div class="weeklyScoreTile"><strong>${gridironEsc(away?.name || "Away")} at ${gridironEsc(home?.name || "Home")}</strong><b>${game.awayScore} – ${game.homeScore}</b><small>${margin === 0 ? "Tied game" : `${margin}-point margin`} • ${gridironEsc(game.recap?.summary || "Final score")}</small></div>`;
+      const winner = Number(game.homeScore) > Number(game.awayScore) ? home : Number(game.awayScore) > Number(game.homeScore) ? away : null;
+      return `<div class="weeklyScoreTile"><strong>${gridironEsc(away?.name || "Away")} at ${gridironEsc(home?.name || "Home")}</strong><b>${game.awayScore} – ${game.homeScore}</b><small>${margin === 0 ? "Tied game" : `${margin}-point margin${winner ? ` • ${gridironEsc(winner.name)} won` : ""}`} • ${gridironEsc(game.recap?.summary || "Final score")}</small></div>`;
     }).join("");
     const topPlayers = data.players.slice().sort((a,b) => b.impact-a.impact).slice(0,3);
     const leaderTiles = topPlayers.map(player => {
-      let stats = [];
+      const stats = [];
       if (Number(player.passingYards)) stats.push(`${Number(player.passingYards)} PASS YDS`);
       if (Number(player.receivingYards)) stats.push(`${Number(player.receivingYards)} REC YDS`);
       if (Number(player.rushingYards)) stats.push(`${Number(player.rushingYards)} RUSH YDS`);
@@ -20944,19 +21039,82 @@ window.__wrvscbOpenFilmRoom = filmRoomOpen;
       if (player.interceptions) stats.push(`${player.interceptions} INT`);
       return `<div class="weeklyLeaderTile"><span>${gridironEsc(player.position)} • ${gridironEsc(player.teamName)}</span><strong>${gridironEsc(player.name)}</strong><small>${gridironEsc(stats.join(" • ") || "Impact performance")}</small></div>`;
     }).join("");
-    const userTeamId = gridironWeeklySave()?.teamId || null;
+
+    const userTeamId = data.userTeamId;
     const userGame = userTeamId ? data.games.find(({game}) => game.homeTeamId === userTeamId || game.awayTeamId === userTeamId) : null;
-    const userCard = userGame ? `<div class="weeklyScoreGrid"><div class="weeklyScoreTile"><strong>${gridironEsc(userGame.away?.city || "Away")} ${gridironEsc(userGame.away?.name || "")}</strong><b>${Number(userGame.game.awayScore)||0}</b><small>AWAY</small></div><div class="weeklyScoreTile"><strong>${gridironEsc(userGame.home?.city || "Home")} ${gridironEsc(userGame.home?.name || "")}</strong><b>${Number(userGame.game.homeScore)||0}</b><small>HOME</small></div></div>` : '<div class="weeklyScoreTile"><strong>Your team did not have a matchup recorded for this week.</strong></div>';
-    const standingTiles = data.standings.slice(0,8).map((row,index) => `<div class="weeklyStandingRow"><span>${index+1}. ${gridironEsc(row.team.city)} ${gridironEsc(row.team.name)}</span><b>${row.wins}-${row.losses}-${row.ties}</b></div>`).join("");
-    const userTop = userGame?.game?.recap ? `Your matchup: ${userGame.game.recap.summary} ${userGame.game.recap.homeTop}. ${userGame.game.recap.awayTop}.` : "Let's look at the rest of the league.";
-    const weekSummary = `${wins} of ${data.games.length} games had a winner. ${data.games.length-wins} game${data.games.length-wins===1?"":"s"} ended in a tie.`;
+    const userCard = userGame ? `<div class="weeklyScoreGrid"><div class="weeklyScoreTile"><strong>${gridironEsc(userGame.away?.city || "Away")} ${gridironEsc(userGame.away?.name || "")}</strong><b>${Number(userGame.game.awayScore)||0}</b><small>AWAY</small></div><div class="weeklyScoreTile"><strong>${gridironEsc(userGame.home?.city || "Home")} ${gridironEsc(userGame.home?.name || "")}</strong><b>${Number(userGame.game.homeScore)||0}</b><small>HOME</small></div></div>` : '<div class="weeklyScoreTile"><strong>Your team did not have a completed matchup recorded for this week.</strong></div>';
+    const userStanding = data.userStanding;
+    const userPrevious = data.userPreviousStanding;
+    const userRankBefore = userPrevious ? data.standingsBefore.findIndex(row=>row.team.id===userTeamId)+1 : 0;
+    const userRankAfter = userStanding ? data.standings.findIndex(row=>row.team.id===userTeamId)+1 : 0;
+    let userMovementText = "";
+    if (userRankBefore && userRankAfter && userRankBefore !== userRankAfter) {
+      userMovementText = ` Your team moved ${userRankBefore-userRankAfter>0?"up":"down"} ${Math.abs(userRankBefore-userRankAfter)} ${Math.abs(userRankBefore-userRankAfter)===1?"place":"places"}, from ${userRankBefore}${userRankBefore===1?"st":userRankBefore===2?"nd":userRankBefore===3?"rd":"th"} to ${userRankAfter}${userRankAfter===1?"st":userRankAfter===2?"nd":userRankAfter===3?"rd":"th"}.`;
+    } else if (userRankAfter) {
+      userMovementText = ` Your team is ${userRankAfter<=8?"inside the current top-eight playoff field":"just outside the current top eight"} at ${gridironWeeklyRecord(userStanding)}.`;
+    }
+    const userTop = userGame?.game?.recap
+      ? `Your matchup: ${userGame.game.recap.summary || `${userGame.away?.name || "The visitors"} scored ${userGame.game.awayScore} and ${userGame.home?.name || "the home team"} scored ${userGame.game.homeScore}`}. ${userGame.game.recap.homeTop || ""} ${userGame.game.recap.awayTop || ""} ${userMovementText}`
+      : userGame
+        ? `${userGame.away?.name || "The visitors"} scored ${userGame.game.awayScore}, and ${userGame.home?.name || "the home team"} scored ${userGame.game.homeScore}.${userMovementText}`
+        : `Your team has no completed result recorded in this week's slate.${userMovementText}`;
+
+    const movementHighlights = data.rankChanges.slice().filter(item=>item.movement!==0)
+      .sort((a,b)=>Math.abs(b.movement)-Math.abs(a.movement) || b.after.wins-a.after.wins).slice(0,4);
+    const movementTiles = movementHighlights.map(item => {
+      const direction = item.movement>0 ? "▲" : "▼";
+      const moveText = `${direction} ${Math.abs(item.movement)} ${Math.abs(item.movement)===1?"spot":"spots"}`;
+      return `<div class="weeklyStandingRow"><span>${gridironEsc(item.team.city)} ${gridironEsc(item.team.name)} <small>${moveText} • ${gridironWeeklyRecord(item.before)} → ${gridironWeeklyRecord(item.after)}</small></span><b>#${item.previousRank} → #${item.currentRank}</b></div>`;
+    }).join("");
+    const movementNarrative = movementHighlights.slice(0,3).map(item =>
+      `${item.team.city} ${item.team.name} moved ${item.movement>0?"up":"down"} ${Math.abs(item.movement)} ${Math.abs(item.movement)===1?"place":"places"}, from number ${item.previousRank} to number ${item.currentRank}, changing from ${gridironWeeklyRecord(item.before)} to ${gridironWeeklyRecord(item.after)}`
+    ).join(". ");
+
+    const upset = data.upsets[0] || null;
+    const upsetTiles = upset
+      ? `<div class="weeklyScoreTile"><strong>${gridironEsc(upset.underdog?.city || "Underdog")} ${gridironEsc(upset.underdog?.name || "")}</strong><b>DEFEATED</b><strong>${gridironEsc(upset.favorite?.city || "Favorite")} ${gridironEsc(upset.favorite?.name || "")}</strong><small>${gridironWeeklyRecord(upset.underdogBefore)} team beat the ${gridironWeeklyRecord(upset.favoriteBefore)} team • entered week ranked #${upset.underdogRank} vs #${upset.favoriteRank}</small></div>`
+      : `<div class="weeklyScoreTile"><strong>${data.standingsBefore.every(row=>!row.gamesPlayed) ? "Too early to label an upset" : "No clear standings-based upset this week"}</strong><small>${data.standingsBefore.every(row=>!row.gamesPlayed) ? "There were no earlier results to establish favorites and underdogs." : "No team with a worse pre-week standing defeated a higher-ranked opponent in the completed games."}</small></div>`;
+    const upsetLine = upset
+      ? `The headline upset belongs to ${upset.underdog?.city || "the underdog"} ${upset.underdog?.name || ""}. They knocked off ${upset.favorite?.city || "the favorite"} ${upset.favorite?.name || ""}. Coming into the week, the underdog was number ${upset.underdogRank} with a ${gridironWeeklyRecord(upset.underdogBefore)} record, while the favorite was number ${upset.favoriteRank} at ${gridironWeeklyRecord(upset.favoriteBefore)}. That result flipped a matchup the standings had favored the other way.`
+      : data.standingsBefore.every(row=>!row.gamesPlayed)
+        ? `We don't have enough earlier results to fairly label a team an underdog yet. Once every club has a record, we'll be able to identify real upsets instead of guessing from the final score.`
+        : `There wasn't a clear standings-based upset in the completed games. We compare each winner with its opponent's record and league position entering the week, rather than calling every close score an upset.`;
+
+    const playoffRows = data.standings.slice(0,8).map((row,index) =>
+      `<div class="weeklyStandingRow"><span>${index+1}. ${gridironEsc(row.team.city)} ${gridironEsc(row.team.name)} <small>${row.gamesPlayed} GP • ${row.pointsFor-row.pointsAgainst>=0?"+":""}${row.pointsFor-row.pointsAgainst} point diff</small></span><b>${gridironWeeklyRecord(row)}</b></div>`
+    ).join("");
+    const bubbleRows = data.standings.slice(6,10).map((row,index) => {
+      const rank=index+7;
+      return `<div class="weeklyStandingRow"><span>${rank}. ${gridironEsc(row.team.city)} ${gridironEsc(row.team.name)} <small>${rank<=8?"IN THE FIELD":"FIRST TEAM OUT"}</small></span><b>${gridironWeeklyRecord(row)}</b></div>`;
+    }).join("");
+    const playoffTop = data.standings.slice(0,3).map((row,index)=>`${index+1}, ${row.team.city} ${row.team.name}, ${gridironWeeklyRecord(row)}`).join(". ");
+    const eighth = data.standings[7];
+    const ninth = data.standings[8];
+    const standingsHaveResults = data.standings.some(row => row.gamesPlayed > 0);
+    const playoffRowsHtml = standingsHaveResults ? playoffRows : '<div class="weeklyStandingRow"><span>No regular-season results saved yet.</span><b>—</b></div>';
+    const bubbleRowsHtml = standingsHaveResults ? bubbleRows : '<div class="weeklyStandingRow"><span>The playoff cut line will appear after games are recorded.</span><b>—</b></div>';
+    const playoffLine = !standingsHaveResults
+      ? `There are no completed regular-season results through Week ${data.week}, so it is too early to project the playoff field. Once the games are saved, the top eight teams in the standings will be projected into the postseason.`
+      : data.seasonComplete
+      ? `The regular season is complete. Based on the final standings, the top eight make the playoffs. The leading teams are ${playoffTop}. ${eighth?`The eighth and final seed is ${eighth.team.city} ${eighth.team.name} at ${gridironWeeklyRecord(eighth)}.`:""}`
+      : `Here's the playoff projection using the standings through Week ${data.week}; it is a snapshot of the current table, not a prediction of games that haven't been played. The current top eight would qualify, led by ${playoffTop}. ${eighth?`The current eighth seed is ${eighth.team.city} ${eighth.team.name} at ${gridironWeeklyRecord(eighth)}.`:""} ${ninth?`${ninth.team.city} ${ninth.team.name} is first team outside the field at ${gridironWeeklyRecord(ninth)}.`:""}`;
+    const playoffReply = !standingsHaveResults
+      ? `We will wait for actual results before naming teams in the playoff field. No team gets labeled a contender or an outsider based on an empty standings table.`
+      : movementNarrative
+      ? `And here's what changed this week. ${movementNarrative}. Those shifts matter because the top eight qualify, so movement around eighth place can be just as important as the teams at the very top.`
+      : `The standings are still tightly packed, and this week's games did not create a major change in the order. The next results could still move teams across the playoff line.`;
+
+    const weekSummary = `${wins} of ${data.games.length} completed games had a winner. ${ties} ended in a tie.`;
     return [
-      {title:`WEEK ${data.week} • AROUND THE LEAGUE`,visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"JACK REYNOLDS",line:`Welcome to the Weekly Huddle. We're looking back at Week ${data.week}, with ${data.games.length} completed matchup${data.games.length===1?"":"s"} and the results saved so far. ${weekSummary}`,replySpeaker:"MIKE CARTER",reply:`Let's break down the scores we have, the players who stood out, and what the updated standings mean.`},
-      {title:"THE WEEK'S FINAL SCORES",visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"MIKE CARTER",line:`Here are the completed results. ${data.games.map(({game,home,away})=>`${away?.name||"Away"} ${game.awayScore}, ${home?.name||"Home"} ${game.homeScore}`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`Those results are going to have an impact on the playoff picture as this season moves along.`},
-      {title:"CLOSE GAMES & BIG FINISHES",visual:`<div class="weeklyScoreGrid">${closeTiles}</div>`,speaker:"JACK REYNOLDS",line:`Here are the tightest finishes from Week ${data.week}. ${close.map(({game,home,away})=>`${away?.name||"Away"} and ${home?.name||"Home"} finished ${game.awayScore} to ${game.homeScore}`).join(". ")}.`,replySpeaker:"MIKE CARTER",reply:`Games like those can swing on one possession. The teams that finish those moments are the ones to watch.`},
-      {title:"TOP PERFORMANCES",visual:`<div class="weeklyLeaderGrid">${leaderTiles || '<div class="weeklyLeaderTile"><span>WEEKLY LEADERS</span><strong>STATS LOADING</strong><small>Check the game recap data</small></div>'}</div>`,speaker:"MIKE CARTER",line:`Now to the players. ${topPlayers.map(player=>`${player.name} of the ${player.teamName}, ${player.yards} total yards and ${player.touchdowns} touchdowns`).join(". ") || "We saw several players step up this week."}.`,replySpeaker:"JACK REYNOLDS",reply:`Big numbers, and those performances are reflected in the season statistics. Keep an eye on these names next week.`},
-      {title:"YOUR TEAM • WEEK ${data.week}",visual:userCard, speaker:"JACK REYNOLDS",line:userTop,replySpeaker:"MIKE CARTER",reply:`That's the result your fans will be talking about. The focus now turns to the next opponent and the preparation ahead.`},
-      {title:"THE PLAYOFF PICTURE",visual:`<div class="weeklyStandingsList">${standingTiles || '<div class="weeklyStandingRow"><span>Standings update after completed games.</span></div>'}</div>`,speaker:"MIKE CARTER",line:`Here's a look at the top of the league table after Week ${data.week}. ${data.standings.slice(0,5).map((row,index)=>`${index+1}, ${row.team.city} ${row.team.name}, ${row.wins} wins and ${row.losses} losses`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`That's a wrap for Week ${data.week}. We'll be back after the next slate of games. Thanks for watching the Weekly Huddle.`}
+      {title:`WEEK ${data.week} • AROUND THE LEAGUE`,visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"JACK REYNOLDS",line:`Welcome to the Weekly Huddle. We're looking back at Week ${data.week}, with ${data.games.length} completed matchup${data.games.length===1?"":"s"} in the saved results. ${weekSummary} We'll get into the biggest result, the players who delivered, and exactly how the standings changed.`,replySpeaker:"MIKE CARTER",reply:`And this is more than a scoreboard. A win or loss can move a team into the playoff places, push a contender toward the edge, or give a struggling club some momentum.`},
+      {title:"THE WEEK'S FINAL SCORES",visual:`<div class="weeklyScoreGrid">${scoreTiles}</div>`,speaker:"MIKE CARTER",line:`Let's run through the completed scores from Week ${data.week}. ${data.games.map(({game,home,away})=>`${away?.city||"Away"} ${away?.name||""} ${game.awayScore}, ${home?.city||"Home"} ${home?.name||""} ${game.homeScore}`).join(". ")}.`,replySpeaker:"JACK REYNOLDS",reply:`Every one of those results is included in the standings snapshot for this show. We're looking at the table after Week ${data.week}, not pulling in games from later in the season.`},
+      {title:"UPSET ALERT",visual:upsetTiles,speaker:"JACK REYNOLDS",line:upsetLine,replySpeaker:"MIKE CARTER",reply:upset?`The important part is the standings impact. ${upset.underdog?.name || "The underdog"} came into the week behind its opponent, but this win improves its record and can change the order in the race for one of the eight playoff spots.`:`We'll keep watching for a result that changes expectations. We only call it an upset when the pre-week standings show the winner was the lower-ranked team.`},
+      {title:"CLOSE GAMES & BIG FINISHES",visual:`<div class="weeklyScoreGrid">${closeTiles}</div>`,speaker:"MIKE CARTER",line:`Now to the tight finishes. ${close.map(({game,home,away})=>{const margin=Math.abs(Number(game.homeScore)-Number(game.awayScore));return `${away?.name||"The visitors"} and ${home?.name||"the home team"} finished with a ${margin}-point margin`;}).join(". ") || "There are no completed scores to compare yet."}.`,replySpeaker:"JACK REYNOLDS",reply:`A close win still counts the same in the standings, but it can reveal which teams are finding a way to finish games when the pressure rises.`},
+      {title:"TOP PERFORMANCES",visual:`<div class="weeklyLeaderGrid">${leaderTiles || '<div class="weeklyLeaderTile"><span>WEEKLY LEADERS</span><strong>NO PLAYER BOX SCORES SAVED</strong><small>Team results are available, but this week has no saved player-stat lines.</small></div>'}</div>`,speaker:"MIKE CARTER",line:`Let's spotlight the top individual performances from the box scores. ${topPlayers.map(player=>`${player.name} of ${player.teamName} recorded ${player.yards} total yards and ${player.touchdowns} touchdowns${player.interceptions?`, plus ${player.interceptions} interceptions`:""}${player.tackles?`, with ${player.tackles} tackles`:""}`).join(". ") || "The saved results do not include player box scores for this week, so we'll stick to the team results rather than make up individual leaders."}.`,replySpeaker:"JACK REYNOLDS",reply:`Those are the kind of performances that can change a team's season. We'll see whether these players can build on it in the next matchup.`},
+      {title:`YOUR TEAM • WEEK ${data.week}`,visual:userCard,speaker:"JACK REYNOLDS",line:userTop,replySpeaker:"MIKE CARTER",reply:`That's the effect on your club's season so far. The record and the position in the table give you a clear idea of what the next game means.`},
+      {title:"STANDINGS • WHO MOVED?",visual:`<div class="weeklyStandingsList">${movementTiles || '<div class="weeklyStandingRow"><span>No teams changed positions this week.</span><b>—</b></div>'}</div>`,speaker:"MIKE CARTER",line:movementNarrative?`Here are the biggest moves in the standings after Week ${data.week}. ${movementNarrative}.`: `The order of the standings did not change after the completed Week ${data.week} games. The results still count toward every team's record, even when the rankings stay in place.`,replySpeaker:"JACK REYNOLDS",reply:`This is where a single result can matter beyond the final score. Moving up two places can put a team in the playoff field, while slipping below eighth means more ground to make up.`},
+      {title:"THE PLAYOFF PROJECTION",visual:`<div class="weeklyStandingsList">${playoffRowsHtml}</div><div class="weeklyStandingsList" style="margin-top:10px"><div class="weeklyStandingRow"><span><strong>THE PLAYOFF CUT LINE • 7–10</strong></span><b>TOP 8 ADVANCE</b></div>${bubbleRowsHtml}</div>`,speaker:"JACK REYNOLDS",line:playoffLine,replySpeaker:"MIKE CARTER",reply:playoffReply},
+      {title:"THAT'S THE WEEKLY HUDDLE",visual:`<div class="weeklyScoreTile"><strong>WEEK ${data.week} COMPLETE</strong><small>${data.games.length} saved result${data.games.length===1?"":"s"} • standings through Week ${data.week} • top 8 qualify</small></div>`,speaker:"MIKE CARTER",line:`That's the Week ${data.week} edition of the Weekly Huddle. We covered the scores, the upset watch, the biggest performances, and the playoff picture as it stands after these games.`,replySpeaker:"JACK REYNOLDS",reply:`Thanks for watching. The next week's results could change everything around that eighth-place line. We'll see you next time.`}
     ];
   }
 
