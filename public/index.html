@@ -6379,18 +6379,22 @@ const FRANCHISE_LAST_NAMES = [
 
 const FRANCHISE_POSITION_STATS = {
   QB: ["throwPower", "accuracy", "awareness"],
+  RB: ["speed", "carrying", "breakTackle", "vision", "catching", "blocking", "passProtection", "strength", "awareness"],
   WR: ["speed", "catching", "routeRunning", "release"],
   CB: ["speed", "coverage", "reaction", "ballSkills"]
 };
 const FRANCHISE_STAT_LABELS = {
   throwPower: "Throw Power", accuracy: "Accuracy", awareness: "Awareness",
   speed: "Speed", catching: "Catching", routeRunning: "Route Running", release: "Release",
-  coverage: "Coverage", reaction: "Reaction", ballSkills: "Ball Skills"
+  coverage: "Coverage", reaction: "Reaction", ballSkills: "Ball Skills",
+  carrying: "Carrying", breakTackle: "Break Tackle", vision: "Vision",
+  blocking: "Blocking", passProtection: "Pass Protection", strength: "Strength"
 };
 const FRANCHISE_OVERALL_WEIGHTS = {
   QB: { throwPower: 0.28, accuracy: 0.42, awareness: 0.30 },
   WR: { speed: 0.25, catching: 0.30, routeRunning: 0.30, release: 0.15 },
-  CB: { speed: 0.25, coverage: 0.35, reaction: 0.25, ballSkills: 0.15 }
+  CB: { speed: 0.25, coverage: 0.35, reaction: 0.25, ballSkills: 0.15 },
+  RB: { speed: 0.14, carrying: 0.18, breakTackle: 0.22, vision: 0.22, catching: 0.05, blocking: 0.08, passProtection: 0.03, strength: 0.08 }
 };
 
 
@@ -6790,12 +6794,47 @@ function ensureFranchisePlayerRatings(save) {
   }
 }
 
+function ensureFranchiseRunningBacks(save) {
+  if (!save?.rosters) return false;
+  let changed = false;
+  const usedNames = new Set(Object.values(save.rosters).flat().map(player => String(player?.name || "").trim().toLowerCase()).filter(Boolean));
+  for (const team of FRANCHISE_TEAMS) {
+    const roster = save.rosters[team.id];
+    if (!Array.isArray(roster) || roster.some(player => player?.position === "RB")) continue;
+    let name = "";
+    let attempts = 0;
+    while ((!name || usedNames.has(name.toLowerCase())) && attempts < 300) {
+      name = `${FRANCHISE_FIRST_NAMES[Math.floor(Math.random() * FRANCHISE_FIRST_NAMES.length)]} ${FRANCHISE_LAST_NAMES[Math.floor(Math.random() * FRANCHISE_LAST_NAMES.length)]}`;
+      attempts++;
+    }
+    if (usedNames.has(name.toLowerCase())) name = `${name} ${team.id}`;
+    usedNames.add(name.toLowerCase());
+    const generated = makeFranchiseRatings("RB", franchiseRandomInt(76, 88));
+    roster.push({
+      id: `${team.id}-player-rb`,
+      name,
+      position: "RB",
+      ratings: generated.ratings,
+      overall: generated.overall,
+      potential: generated.potential,
+      age: franchiseRandomInt(21, 29),
+      jerseyNumber: franchiseRandomInt(20, 49),
+      seasonsPlayed: 0,
+      isStarter: true,
+      isBench: false
+    });
+    changed = true;
+  }
+  return changed;
+}
+
 function getFranchiseBestLineup(roster) {
   const best = position => (roster || [])
     .filter(player => player.position === position && !(player.injury && Number(player.injury.weeksRemaining) > 0))
     .slice().sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0));
   return {
     qb: best("QB")[0]?.id || null,
+    rb: best("RB")[0]?.id || null,
     wr: best("WR").slice(0, 2).map(player => player.id),
     cb: best("CB").slice(0, 2).map(player => player.id)
   };
@@ -6823,10 +6862,11 @@ function ensureFranchiseLineups(save) {
       return kept;
     };
     const qb = valid(current.qb, "QB") ? current.qb : best.qb;
+    const rb = valid(current.rb, "RB") ? current.rb : best.rb;
     const wr = fill("WR", current.wr, 2);
     const cb = fill("CB", current.cb, 2);
-    save.startingLineups[team.id] = { qb, wr, cb };
-    const starterIds = new Set([qb, ...wr, ...cb].filter(Boolean));
+    save.startingLineups[team.id] = { qb, rb, wr, cb };
+    const starterIds = new Set([qb, rb, ...wr, ...cb].filter(Boolean));
     for (const player of roster) {
       player.isStarter = starterIds.has(player.id);
       player.isBench = !player.isStarter;
@@ -6850,6 +6890,7 @@ function getFranchiseLineupForGame(save, teamId, gameId = null) {
   };
   return {
     qb: available(saved?.qb, "QB") ? saved.qb : best.qb,
+    rb: available(saved?.rb, "RB") ? saved.rb : best.rb,
     wr: fill("WR", saved?.wr, 2),
     cb: fill("CB", saved?.cb, 2)
   };
@@ -6858,14 +6899,14 @@ function getFranchiseLineupForGame(save, teamId, gameId = null) {
 function getFranchiseLineupPlayers(save, teamId, gameId = null) {
   const roster = save?.rosters?.[teamId] || [];
   const lineup = getFranchiseLineupForGame(save, teamId, gameId);
-  const ids = new Set([lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])]);
+  const ids = new Set([lineup.qb, lineup.rb, ...(lineup.wr || []), ...(lineup.cb || [])]);
   return roster.filter(player => ids.has(player.id));
 }
 
 function generateLeagueRosters() {
   const usedNames = new Set();
   const rosters = {};
-  const positions = ["QB", "WR", "WR", "CB", "CB"];
+  const positions = ["QB", "RB", "WR", "WR", "CB", "CB"];
 
   for (const team of FRANCHISE_TEAMS) {
     rosters[team.id] = positions.map((position, index) => {
@@ -7108,7 +7149,7 @@ function loadFranchiseSave() {
 
     const loadedPlayerStats = saved.playerStats && typeof saved.playerStats === "object" ? saved.playerStats : {};
     const normalized = {
-      version: 16,
+      version: 17,
       teamId: team.id,
       gameplayMode: saved.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb",
       fanbase: Math.max(25, Math.min(99, Number(saved.fanbase) || 65)),
@@ -7175,6 +7216,8 @@ function loadFranchiseSave() {
       coachingHistory: Array.isArray(saved.coachingHistory) ? saved.coachingHistory : []
     };
 
+    // Existing saves gain a persistent RB without losing their schedule, records, or roster.
+    ensureFranchiseRunningBacks(normalized);
     const savedRoster = normalized.rosters[team.id] || [];
     if (!savedRoster.some(player => player.id === normalized.selectedPlayerId)) {
       normalized.selectedPlayerId = savedRoster.find(player => player.position === "QB")?.id || savedRoster[0]?.id || null;
@@ -7211,9 +7254,11 @@ function updateFranchiseFanbaseFromResult(save, userScore, opponentScore, match)
 
 function saveFranchiseSave(save) {
   try {
-    save.version = 16;
+    save.version = 17;
     ensureFranchiseFanbase(save);
     save.gameplayMode = save.gameplayMode === "full-team" ? "full-team" : "wr-vs-cb";
+    ensureFranchiseRunningBacks(save);
+    ensureFranchiseLineups(save);
     ensureFranchisePlayerRatings(save);
     save.updatedAt = new Date().toISOString();
     if (save.playerCareerMode) {
@@ -7789,7 +7834,7 @@ function franchiseScoreForCPU() {
 function getFranchiseLineupOverall(save, teamId, gameId = null, bestForCPU = false) {
   const roster = save?.rosters?.[teamId] || [];
   const lineup = bestForCPU ? getFranchiseBestLineup(roster) : getFranchiseLineupForGame(save, teamId, gameId);
-  const ids = [lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])];
+  const ids = [lineup.qb, lineup.rb, ...(lineup.wr || []), ...(lineup.cb || [])];
   const players = ids.map(id => roster.find(player => player.id === id)).filter(Boolean);
   if (!players.length) return 80;
   return players.reduce((sum, player) => sum + (Number(player.overall) || 70), 0) / players.length;
@@ -7804,7 +7849,7 @@ function franchiseScoreWithLineup(baseScore, averageOverall, styleBonus = 0) {
 function franchiseLineupStyleBonus(save, teamId, gameId = null, bestForCPU = false) {
   const roster = save?.rosters?.[teamId] || [];
   const lineup = bestForCPU ? getFranchiseBestLineup(roster) : getFranchiseLineupForGame(save, teamId, gameId);
-  const ids = [lineup.qb, ...(lineup.wr || []), ...(lineup.cb || [])];
+  const ids = [lineup.qb, lineup.rb, ...(lineup.wr || []), ...(lineup.cb || [])];
   const players = ids.map(id => roster.find(player => player.id === id)).filter(Boolean);
   const impact = players.reduce((sum, player) => {
     applyFranchisePlayerStyle(player);
@@ -8066,7 +8111,7 @@ function recordFranchiseMatchResult(data) {
 const FRANCHISE_STAT_KEYS = [
   "gamesPlayed", "tackles", "catches", "receivingYards", "passingYards",
   "defensiveInterceptions", "qbInterceptions", "passingTouchdowns", "receivingTouchdowns",
-  "rushingYards", "rushingTouchdowns"
+  "rushingAttempts", "rushingYards", "rushingTouchdowns"
 ];
 
 function emptyFranchisePlayerStats() {
@@ -8091,7 +8136,7 @@ function addFranchisePlayerStats(save, teamId, gameLines, period = "regular") {
   }
 }
 
-function makeSimulatedFranchisePlayerStats(save, teamId) {
+function makeSimulatedFranchisePlayerStats(save, teamId, teamScore = 21) {
   const roster = save.rosters?.[teamId] || [];
   const lines = roster.map(player => ({
     playerId: player.id,
@@ -8101,37 +8146,64 @@ function makeSimulatedFranchisePlayerStats(save, teamId) {
     gamesPlayed: 1
   }));
   const qb = lines.find(player => player.position === "QB");
+  const runningBack = lines.find(player => player.position === "RB");
   const receivers = lines.filter(player => player.position === "WR");
   const corners = lines.filter(player => player.position === "CB");
+  const score = Math.max(0, Number(teamScore) || 0);
+  const touchdowns = Math.max(0, Math.min(6, Math.floor(score / 7)));
   let totalReceivingYards = 0;
-  for (const receiver of receivers) {
+
+  // A simulated result follows the same basic scoring logic as the box score:
+  // total offensive TDs track the final score instead of appearing randomly.
+  let rushingTouchdowns = 0;
+  if (runningBack && touchdowns > 0) {
+    rushingTouchdowns = Math.random() < 0.34 ? 1 : 0;
+    if (touchdowns >= 3 && Math.random() < 0.08) rushingTouchdowns++;
+    rushingTouchdowns = Math.min(touchdowns, rushingTouchdowns);
+    const rbRoster = roster.find(item => item.id === runningBack.playerId);
+    const rbRatings = rbRoster?.ratings || {};
+    const rbSkill = ((Number(rbRatings.vision) || 80) + (Number(rbRatings.carrying) || 80) + (Number(rbRatings.speed) || 80)) / 3;
+    runningBack.rushingAttempts = 10 + Math.floor(Math.random() * 9);
+    runningBack.rushingYards = Math.max(20, Math.round(48 + Math.random() * 66 + (rbSkill - 80) * 0.75));
+    runningBack.rushingTouchdowns = rushingTouchdowns;
+  }
+
+  const passingTouchdowns = touchdowns - rushingTouchdowns;
+  let remainingPassTD = passingTouchdowns;
+  for (let index = 0; index < receivers.length; index++) {
+    const receiver = receivers[index];
     const player = roster.find(item => item.id === receiver.playerId);
     applyFranchisePlayerStyle(player);
-    receiver.catches = 2 + Math.floor(Math.random() * 7);
-    receiver.receivingYards = 22 + Math.floor(Math.random() * 105);
-    receiver.receivingTouchdowns = Math.floor(Math.random() * 3);
-    if (player?.signatureAbilityId === "takeoff") receiver.receivingYards = Math.round(receiver.receivingYards * 1.055);
-    if (player?.signatureAbilityId === "quick-cuts") receiver.catches = Math.min(10, receiver.catches + 1);
-    if (player?.signatureAbilityId === "sure-hands") {
-      receiver.catches = Math.min(10, receiver.catches + 1);
-      if (Math.random() < 0.12) receiver.receivingTouchdowns++;
+    receiver.catches = 2 + Math.floor(Math.random() * 5);
+    receiver.receivingYards = 28 + Math.floor(Math.random() * 83);
+    if (player?.signatureAbilityId === "takeoff") receiver.receivingYards = Math.round(receiver.receivingYards * 1.045);
+    if (player?.signatureAbilityId === "quick-cuts") receiver.catches = Math.min(9, receiver.catches + 1);
+    if (player?.signatureAbilityId === "sure-hands") receiver.catches = Math.min(9, receiver.catches + 1);
+    // Spread passing TDs across the two primary targets without inventing TDs.
+    if (remainingPassTD > 0) {
+      const remainingReceivers = receivers.length - index;
+      const giveTD = remainingReceivers <= 1 || Math.random() < 0.5;
+      if (giveTD) {
+        receiver.receivingTouchdowns++;
+        remainingPassTD--;
+      }
     }
-    if (player?.signatureAbilityId === "box-out" && Math.random() < 0.12) receiver.receivingTouchdowns++;
     totalReceivingYards += receiver.receivingYards;
   }
+  // If only one receiver exists or random distribution left a TD unassigned,
+  // credit it to the leading receiver so QB/receiver TDs reconcile exactly.
+  if (remainingPassTD > 0 && receivers.length) receivers[0].receivingTouchdowns += remainingPassTD;
+
   if (qb) {
     const qbPlayer = roster.find(item => item.id === qb.playerId);
     applyFranchisePlayerStyle(qbPlayer);
-    qb.passingYards = totalReceivingYards + 15 + Math.floor(Math.random() * 55);
-    if (qbPlayer?.signatureAbilityId === "cannon-arm") qb.passingYards = Math.round(qb.passingYards * 1.035);
-    let simulatedInterceptions = Math.floor(Math.random() * 3);
-    // Reading the defense and staying calm under pressure each reduce mistakes
-    // slightly in season simulations, without making turnovers disappear.
+    qb.passingYards = totalReceivingYards + 20 + Math.floor(Math.random() * 46);
+    if (qbPlayer?.signatureAbilityId === "cannon-arm") qb.passingYards = Math.round(qb.passingYards * 1.025);
+    let simulatedInterceptions = Math.random() < 0.18 ? 1 : Math.random() < 0.035 ? 2 : 0;
     if (qbPlayer?.signatureAbilityId === "field-vision" && Math.random() < 0.52) simulatedInterceptions = Math.max(0, simulatedInterceptions - 1);
     if (qbPlayer?.signatureAbilityId === "pocket-poise" && Math.random() < 0.28) simulatedInterceptions = Math.max(0, simulatedInterceptions - 1);
     qb.qbInterceptions = simulatedInterceptions;
     qb.passingTouchdowns = receivers.reduce((sum, player) => sum + player.receivingTouchdowns, 0);
-    if ((qbPlayer?.signatureAbilityId === "pinpoint" || qbPlayer?.signatureAbilityId === "field-vision") && Math.random() < 0.12) qb.passingTouchdowns++;
   }
   for (const corner of corners) {
     const player = roster.find(item => item.id === corner.playerId);
@@ -8145,7 +8217,9 @@ function makeSimulatedFranchisePlayerStats(save, teamId) {
     const multiplier = Math.max(0.88, Math.min(1.04, Number(effect?.speedMultiplier) || 1));
     if (line.position === "WR" && multiplier !== 1) {
       line.receivingYards = Math.max(0, Math.round(line.receivingYards * multiplier));
-      if (multiplier < 1 && line.catches > 0 && Math.random() < 0.35) line.catches--;
+      if (multiplier < 1 && line.catches > 0 && Math.random() < 0.30) line.catches--;
+    } else if (line.position === "RB" && multiplier !== 1) {
+      line.rushingYards = Math.max(0, Math.round(line.rushingYards * multiplier));
     } else if (line.position === "CB" && multiplier < 1) {
       line.tackles = Math.max(0, Math.round(line.tackles * multiplier));
     }
@@ -8389,6 +8463,9 @@ function franchiseOffenseAwardScore(entry) {
   if (entry.player.position === "WR") {
     return (stats.receivingYards || 0) * 0.08 + (stats.receivingTouchdowns || 0) * 30 + (stats.catches || 0) * 3;
   }
+  if (entry.player.position === "RB") {
+    return (stats.rushingYards || 0) * 0.10 + (stats.rushingTouchdowns || 0) * 34 + (stats.rushingAttempts || 0) * 1.4;
+  }
   return 0;
 }
 
@@ -8421,6 +8498,7 @@ function createFranchiseSeasonAwards(save) {
   const qbs = entries.filter(entry => entry.player.position === "QB");
   const receivers = entries.filter(entry => entry.player.position === "WR");
   const corners = entries.filter(entry => entry.player.position === "CB");
+  const runningBacks = entries.filter(entry => entry.player.position === "RB");
   const best = (list, scoreFn) => {
     const entry = sortBy(list, scoreFn)[0] || entries[0];
     return entry ? franchiseEntryAwardData(entry, scoreFn(entry)) : null;
@@ -8438,24 +8516,28 @@ function createFranchiseSeasonAwards(save) {
   const mvp = best(entries, franchiseMvpScore);
   const winners = [
     { id: "mvp", title: "MOST VALUABLE PLAYER", winner: mvp, description: "The league's top overall regular-season performance." },
-    { id: "opoy", title: "OFFENSIVE PLAYER OF THE YEAR", winner: best([...qbs, ...receivers], franchiseOffenseAwardScore), description: "The strongest season by a quarterback or receiver." },
+    { id: "opoy", title: "OFFENSIVE PLAYER OF THE YEAR", winner: best([...qbs, ...receivers, ...runningBacks], franchiseOffenseAwardScore), description: "The strongest season by a quarterback, running back, or receiver." },
     { id: "dpoy", title: "DEFENSIVE PLAYER OF THE YEAR", winner: best(corners, franchiseDefenseAwardScore), description: "The most productive defensive season." },
     { id: "passing", title: "PASSING YARDS LEADER", winner: best(qbs, entry => entry.stats.passingYards || 0), description: "Most passing yards in the regular season." },
     { id: "receiving", title: "RECEIVING YARDS LEADER", winner: best(receivers, entry => entry.stats.receivingYards || 0), description: "Most receiving yards in the regular season." },
+    { id: "rushing", title: "RUSHING YARDS LEADER", winner: best(runningBacks, entry => entry.stats.rushingYards || 0), description: "Most rushing yards in the regular season." },
     { id: "interceptions", title: "INTERCEPTION LEADER", winner: best(corners, entry => entry.stats.defensiveInterceptions || 0), description: "Most defensive interceptions in the regular season." },
     { id: "tackles", title: "TACKLES LEADER", winner: best(corners, entry => entry.stats.tackles || 0), description: "Most tackles in the regular season." }
   ];
   return {
     season: save.season,
+    version: 2,
     announcedAt: new Date().toISOString(),
     winners,
     firstTeam: {
       QB: allLeague(qbs, passingScore).first,
+      RB: allLeague(runningBacks, entry => franchiseOffenseAwardScore(entry)).first,
       WR: allLeague(receivers, receivingScore).first,
       CB: allLeague(corners, defenseScore).first
     },
     secondTeam: {
       QB: allLeague(qbs, passingScore).second,
+      RB: allLeague(runningBacks, entry => franchiseOffenseAwardScore(entry)).second,
       WR: allLeague(receivers, receivingScore).second,
       CB: allLeague(corners, defenseScore).second
     }
@@ -8475,7 +8557,7 @@ function createFranchiseGameRecap(save, game, homeLines, awayLines) {
   const homeScore = Number(game.homeScore) || 0;
   const awayScore = Number(game.awayScore) || 0;
   const allLines = [ ...(homeLines || []), ...(awayLines || []) ];
-  const offensiveRank = line => (Number(line.passingYards) || 0) + (Number(line.receivingYards) || 0) + (Number(line.passingTouchdowns) || 0) * 25 + (Number(line.receivingTouchdowns) || 0) * 25;
+  const offensiveRank = line => (Number(line.passingYards) || 0) + (Number(line.receivingYards) || 0) + (Number(line.rushingYards) || 0) + ((Number(line.passingTouchdowns) || 0) + (Number(line.receivingTouchdowns) || 0) + (Number(line.rushingTouchdowns) || 0)) * 25;
   const homeTop = [...(homeLines || [])].sort((a,b) => offensiveRank(b)-offensiveRank(a))[0];
   const awayTop = [...(awayLines || [])].sort((a,b) => offensiveRank(b)-offensiveRank(a))[0];
   const winner = homeScore === awayScore ? "The teams finished tied" : `${homeScore > awayScore ? home?.city + " " + home?.name : away?.city + " " + away?.name} won`;
@@ -8486,7 +8568,7 @@ function createFranchiseGameRecap(save, game, homeLines, awayLines) {
       ? `${winner} in a close game, ${homeScore}-${awayScore}. The result came down to a one-score margin.`
       : `${winner} by ${margin} points, ${homeScore}-${awayScore}, pulling away on the scoreboard.`;
   const topPlayerText = line => line
-    ? `${line.name} (${line.position}) — ${line.passingYards ? `${line.passingYards} pass yds` : `${line.receivingYards || 0} rec yds`}${line.receivingTouchdowns ? `, ${line.receivingTouchdowns} rec TD` : ""}${line.passingTouchdowns ? `, ${line.passingTouchdowns} pass TD` : ""}`
+    ? `${line.name} (${line.position}) — ${line.position === "QB" ? `${line.passingYards || 0} pass yds` : line.position === "RB" ? `${line.rushingYards || 0} rush yds on ${line.rushingAttempts || 0} carries` : `${line.receivingYards || 0} rec yds`}${line.receivingTouchdowns ? `, ${line.receivingTouchdowns} rec TD` : ""}${line.rushingTouchdowns ? `, ${line.rushingTouchdowns} rush TD` : ""}${line.passingTouchdowns ? `, ${line.passingTouchdowns} pass TD` : ""}`
     : "No standout stats recorded";
   return {
     season: save.season,
@@ -8506,6 +8588,7 @@ function createFranchiseGameRecap(save, game, homeLines, awayLines) {
 const FRANCHISE_INJURY_CHANCE_PER_STARTER = 0.0045; // Rare: 0.45% per active starter per game.
 const FRANCHISE_INJURY_TYPES = {
   QB: ["Ankle Sprain", "Shoulder Strain", "Finger Sprain", "Hip Flexor Strain"],
+  RB: ["Ankle Sprain", "Knee Sprain", "Shoulder Strain", "Hamstring Tightness"],
   WR: ["Hamstring Strain", "Ankle Sprain", "Wrist Sprain", "Shoulder Bruise"],
   CB: ["Groin Strain", "Ankle Sprain", "Hamstring Tightness", "Shoulder Sprain"]
 };
@@ -8539,7 +8622,7 @@ function processFranchiseTeamInjuriesAfterGame(save, teamId, game, activeBeforeG
     }
   }
 
-  const requiredByPosition = { QB: 1, WR: 2, CB: 2 };
+  const requiredByPosition = { QB: 1, RB: 1, WR: 2, CB: 2 };
   for (const playerSnapshot of activeBeforeGame || []) {
     const current = roster.find(item => item.id === playerSnapshot.id);
     if (!current || current.injury) continue;
@@ -8576,8 +8659,8 @@ function processFranchiseGameInjuries(save, game) {
 }
 
 function recordFranchiseSimulatedGame(save, game, period = (Number(game.week) >= 1 && Number(game.week) <= 15 ? "regular" : "postseason")) {
-  const homeLines = makeSimulatedFranchisePlayerStats(save, game.homeTeamId);
-  const awayLines = makeSimulatedFranchisePlayerStats(save, game.awayTeamId);
+  const homeLines = makeSimulatedFranchisePlayerStats(save, game.homeTeamId, game.homeScore);
+  const awayLines = makeSimulatedFranchisePlayerStats(save, game.awayTeamId, game.awayScore);
   addFranchisePlayerStats(save, game.homeTeamId, homeLines, period);
   addFranchisePlayerStats(save, game.awayTeamId, awayLines, period);
   if (save.playerCareerMode) {
@@ -8634,6 +8717,7 @@ function renderFranchiseRecaps(team) {
   const entries = getFranchisePlayerEntries(activeFranchise, activeFranchise.playerStats || {});
   const leaders = [
     { title: "PASSING YARDS", position: "QB", key: "passingYards" },
+    { title: "RUSHING YARDS", position: "RB", key: "rushingYards" },
     { title: "RECEIVING YARDS", position: "WR", key: "receivingYards" },
     { title: "TACKLES", position: "CB", key: "tackles" },
     { title: "DEFENSIVE INTERCEPTIONS", position: "CB", key: "defensiveInterceptions" }
@@ -8648,11 +8732,11 @@ function renderFranchiseRecaps(team) {
   }).join("");
   const statRows = entries.sort((a, b) => a.team.name.localeCompare(b.team.name) || a.player.position.localeCompare(b.player.position) || a.player.name.localeCompare(b.player.name)).map(entry => {
     const stats = entry.stats;
-    return `<tr class="${entry.team.id === team.id ? "userTeam" : ""}"><td>${entry.team.city} ${entry.team.name}</td><td>${entry.player.name}</td><td>${entry.player.position}</td><td>${stats.gamesPlayed || 0}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.rushingYards || 0}</td><td>${stats.rushingTouchdowns || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
+    return `<tr class="${entry.team.id === team.id ? "userTeam" : ""}"><td>${entry.team.city} ${entry.team.name}</td><td>${entry.player.name}</td><td>${entry.player.position}</td><td>${stats.gamesPlayed || 0}</td><td>${stats.tackles || 0}</td><td>${stats.catches || 0}</td><td>${stats.receivingYards || 0}</td><td>${stats.passingYards || 0}</td><td>${stats.rushingAttempts || 0}</td><td>${stats.rushingYards || 0}</td><td>${stats.rushingTouchdowns || 0}</td><td>${stats.defensiveInterceptions || 0}</td><td>${stats.qbInterceptions || 0}</td><td>${stats.passingTouchdowns || 0}</td><td>${stats.receivingTouchdowns || 0}</td></tr>`;
   }).join("");
   statContainer.innerHTML = `<div class="franchiseStatLeaderGrid">${leaderCards}</div>
-    <p class="franchisePanelSubheading">Full league totals for all 80 players. Totals include regular-season and playoff games; awards use regular-season statistics only.</p>
-    <div class="franchiseStatTableWrap"><table class="franchiseStandingsTable franchisePlayerStatsTable"><thead><tr><th>TEAM</th><th>PLAYER</th><th>POS</th><th>GP</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>RUSH YDS</th><th>RUSH TD</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table></div>`;
+    <p class="franchisePanelSubheading">Full league totals for all 96 players. Totals include regular-season and playoff games; awards use regular-season statistics only.</p>
+    <div class="franchiseStatTableWrap"><table class="franchiseStandingsTable franchisePlayerStatsTable"><thead><tr><th>TEAM</th><th>PLAYER</th><th>POS</th><th>GP</th><th>TACK</th><th>REC</th><th>REC YDS</th><th>PASS YDS</th><th>RUSH ATT</th><th>RUSH YDS</th><th>RUSH TD</th><th>DEF INT</th><th>QB INT</th><th>PASS TD</th><th>REC TD</th></tr></thead><tbody>${statRows}</tbody></table></div>`;
 }
 
 function renderFranchiseAwards(team) {
@@ -8665,7 +8749,7 @@ function renderFranchiseAwards(team) {
     allLeagueWrap.innerHTML = "";
     return;
   }
-  if (!activeFranchise.seasonAwards || activeFranchise.seasonAwards.season !== activeFranchise.season) {
+  if (!activeFranchise.seasonAwards || activeFranchise.seasonAwards.season !== activeFranchise.season || Number(activeFranchise.seasonAwards.version) < 2) {
     activeFranchise.seasonAwards = createFranchiseSeasonAwards(activeFranchise);
     saveFranchiseSave(activeFranchise);
   }
@@ -8679,7 +8763,9 @@ function renderFranchiseAwards(team) {
       ? `${stat.passingYards || 0} pass yds • ${stat.passingTouchdowns || 0} pass TD • ${stat.qbInterceptions || 0} INT`
       : winner?.position === "WR"
         ? `${stat.receivingYards || 0} rec yds • ${stat.catches || 0} catches • ${stat.receivingTouchdowns || 0} TD`
-        : `${stat.tackles || 0} tackles • ${stat.defensiveInterceptions || 0} INT`;
+        : winner?.position === "RB"
+          ? `${stat.rushingYards || 0} rush yds • ${stat.rushingAttempts || 0} carries • ${stat.rushingTouchdowns || 0} TD`
+          : `${stat.tackles || 0} tackles • ${stat.defensiveInterceptions || 0} INT`;
     return `<article class="franchiseAwardCard"><div class="franchiseAwardTitle">${award.title}</div><strong>${winner?.playerName || "TBD"}</strong><span>${winnerTeam ? `${winnerTeam.city} ${winnerTeam.name}` : "League"}</span><small>${winner ? detail : award.description}</small></article>`;
   }).join("")}</div>`;
 
@@ -8690,11 +8776,13 @@ function renderFranchiseAwards(team) {
       ? `${stats.passingYards || 0} pass yds • ${stats.passingTouchdowns || 0} TD`
       : winner.position === "WR"
         ? `${stats.receivingYards || 0} rec yds • ${stats.receivingTouchdowns || 0} TD`
-        : `${stats.tackles || 0} tackles • ${stats.defensiveInterceptions || 0} INT`;
+        : winner.position === "RB"
+          ? `${stats.rushingYards || 0} rush yds • ${stats.rushingTouchdowns || 0} TD`
+          : `${stats.tackles || 0} tackles • ${stats.defensiveInterceptions || 0} INT`;
     return `<div class="franchiseAllLeaguePlayer"><strong>${index + 1}. ${winner.playerName}</strong><span>${winnerTeam ? `${winnerTeam.city} ${winnerTeam.name}` : ""}</span><small>${detail}</small></div>`;
   }).join("") : `<p class="franchisePanelSubheading">No selections yet.</p>`}</div>`;
-  allLeagueWrap.innerHTML = `<h3 class="franchisePanelHeading">ALL-LEAGUE FIRST TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.firstTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.firstTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.firstTeam?.CB)}</div>
-    <h3 class="franchisePanelHeading" style="margin-top:20px">ALL-LEAGUE SECOND TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.secondTeam?.QB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.secondTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.secondTeam?.CB)}</div>`;
+  allLeagueWrap.innerHTML = `<h3 class="franchisePanelHeading">ALL-LEAGUE FIRST TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.firstTeam?.QB)}${renderAllLeagueGroup("RUNNING BACKS", awards.firstTeam?.RB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.firstTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.firstTeam?.CB)}</div>
+    <h3 class="franchisePanelHeading" style="margin-top:20px">ALL-LEAGUE SECOND TEAM</h3><div class="franchiseAllLeagueGrid">${renderAllLeagueGroup("QUARTERBACK", awards.secondTeam?.QB)}${renderAllLeagueGroup("RUNNING BACKS", awards.secondTeam?.RB)}${renderAllLeagueGroup("WIDE RECEIVERS", awards.secondTeam?.WR)}${renderAllLeagueGroup("CORNERBACKS", awards.secondTeam?.CB)}</div>`;
 }
 
 function getFranchiseRetirementChance(player) {
@@ -8713,10 +8801,10 @@ function processFranchiseOffseasonAging(save, nextSeason) {
   if (!save || Number(save.agingProcessedThroughSeason) >= Number(save.season)) return [];
   if (!Array.isArray(save.retiredPlayers)) save.retiredPlayers = [];
   const retirements = [];
-  const minimumByPosition = { QB: 1, WR: 2, CB: 2 };
+  const minimumByPosition = { QB: 1, RB: 1, WR: 2, CB: 2 };
   for (const team of FRANCHISE_TEAMS) {
     const roster = save.rosters?.[team.id] || [];
-    const positionCounts = { QB: 0, WR: 0, CB: 0 };
+    const positionCounts = { QB: 0, RB: 0, WR: 0, CB: 0 };
     roster.forEach(player => { if (positionCounts[player.position] != null) positionCounts[player.position]++; });
     const kept = [];
     for (const player of roster) {
@@ -8777,6 +8865,7 @@ function seedFranchiseCareerMilestoneState(save) {
   if (!save.careerMilestones || typeof save.careerMilestones !== "object") save.careerMilestones = {};
   const rules = {
     QB: [{ key: "pass-5000", stat: "passingYards", threshold: 5000 }, { key: "pass-10000", stat: "passingYards", threshold: 10000 }, { key: "pass-50td", stat: "passingTouchdowns", threshold: 50 }],
+    RB: [{ key: "rush-1000", stat: "rushingYards", threshold: 1000 }, { key: "rush-2500", stat: "rushingYards", threshold: 2500 }, { key: "rush-20td", stat: "rushingTouchdowns", threshold: 20 }],
     WR: [{ key: "rec-2500", stat: "receivingYards", threshold: 2500 }, { key: "rec-5000", stat: "receivingYards", threshold: 5000 }, { key: "catch-250", stat: "catches", threshold: 250 }],
     CB: [{ key: "tackles-250", stat: "tackles", threshold: 250 }, { key: "tackles-500", stat: "tackles", threshold: 500 }, { key: "int-10", stat: "defensiveInterceptions", threshold: 10 }, { key: "int-20", stat: "defensiveInterceptions", threshold: 20 }]
   };
@@ -8797,6 +8886,11 @@ function checkFranchiseCareerMilestones(save) {
       { key: "pass-5000", stat: "passingYards", threshold: 5000, label: "5,000 career passing yards" },
       { key: "pass-10000", stat: "passingYards", threshold: 10000, label: "10,000 career passing yards" },
       { key: "pass-50td", stat: "passingTouchdowns", threshold: 50, label: "50 career passing touchdowns" }
+    ],
+    RB: [
+      { key: "rush-1000", stat: "rushingYards", threshold: 1000, label: "1,000 career rushing yards" },
+      { key: "rush-2500", stat: "rushingYards", threshold: 2500, label: "2,500 career rushing yards" },
+      { key: "rush-20td", stat: "rushingTouchdowns", threshold: 20, label: "20 career rushing touchdowns" }
     ],
     WR: [
       { key: "rec-2500", stat: "receivingYards", threshold: 2500, label: "2,500 career receiving yards" },
@@ -9026,7 +9120,7 @@ function getFranchiseRecordBookData(save) {
     for (const award of (archive.seasonAwards?.winners || [])) {
       if (award.winner?.playerId) addHonor(award.winner.playerId, award.id === "mvp" ? "MVP" : award.id === "opoy" ? "OPOY" : award.id === "dpoy" ? "DPOY" : "otherAwards");
     }
-    for (const position of ["QB", "WR", "CB"]) {
+    for (const position of ["QB", "RB", "WR", "CB"]) {
       for (const player of (archive.seasonAwards?.firstTeam?.[position] || [])) addHonor(player.playerId, "firstTeam");
       for (const player of (archive.seasonAwards?.secondTeam?.[position] || [])) addHonor(player.playerId, "secondTeam");
     }
@@ -9053,6 +9147,7 @@ function renderFranchiseRecordBook() {
   const careerCategories = [
     { title: "CAREER PASSING YARDS", key: "passingYards", position: "QB" },
     { title: "CAREER RECEIVING YARDS", key: "receivingYards", position: "WR" },
+    { title: "CAREER RUSHING YARDS", key: "rushingYards", position: "RB" },
     { title: "CAREER TOTAL TOUCHDOWNS", key: "totalTouchdowns", position: "all" },
     { title: "CAREER TACKLES", key: "tackles", position: "CB" },
     { title: "CAREER DEFENSIVE INTERCEPTIONS", key: "defensiveInterceptions", position: "CB" }
@@ -9060,12 +9155,13 @@ function renderFranchiseRecordBook() {
   const seasonCategories = [
     { title: "SINGLE-SEASON PASSING YARDS", key: "passingYards", position: "QB" },
     { title: "SINGLE-SEASON RECEIVING YARDS", key: "receivingYards", position: "WR" },
+    { title: "SINGLE-SEASON RUSHING YARDS", key: "rushingYards", position: "RB" },
     { title: "SINGLE-SEASON TOTAL TOUCHDOWNS", key: "totalTouchdowns", position: "all" },
     { title: "SINGLE-SEASON TACKLES", key: "tackles", position: "CB" },
     { title: "SINGLE-SEASON DEFENSIVE INTERCEPTIONS", key: "defensiveInterceptions", position: "CB" }
   ];
   const statValue = (entry, key) => key === "totalTouchdowns"
-    ? (Number(entry.stats.passingTouchdowns) || 0) + (Number(entry.stats.receivingTouchdowns) || 0)
+    ? (Number(entry.stats.passingTouchdowns) || 0) + (Number(entry.stats.receivingTouchdowns) || 0) + (Number(entry.stats.rushingTouchdowns) || 0)
     : Number(entry.stats[key]) || 0;
   const renderPlayerRecords = (entries, categories, singleSeason) => categories.map(category => {
     const eligible = entries.filter(entry =>
@@ -11742,6 +11838,7 @@ function showFranchiseHub() {
   }
 
   syncFranchiseTeamRecord(activeFranchise);
+  ensureFranchiseRunningBacks(activeFranchise);
   ensureFranchiseLineups(activeFranchise);
   if (getFranchiseCurrentWeek(activeFranchise) > 15) {
     ensureFranchisePlayoffs(activeFranchise);
@@ -11998,7 +12095,9 @@ function drawFranchiseFieldBranding(drawCtx) {
 function franchiseGameplaySpeedMultiplier(player) {
   const ratings = player?.ratings || {};
   const speed = Number(ratings.speed) || 80;
-  const secondary = player?.position === "WR" ? (Number(ratings.routeRunning) || 80) : (Number(ratings.coverage) || 80);
+  const secondary = player?.position === "WR" ? (Number(ratings.routeRunning) || 80)
+    : player?.position === "RB" ? (Number(ratings.vision) || 80)
+      : (Number(ratings.coverage) || 80);
   const releaseBonus = player?.position === "WR" ? ((Number(ratings.release) || 80) - 80) * 0.0002 : 0;
   const ratingMultiplier = franchiseClamp(1 + (speed - 80) * 0.0008 + (secondary - 80) * 0.0004 + releaseBonus, 0.96, 1.04);
   const moraleMultiplier = Number(activeFranchise?.playerEffects?.[player?.id]?.speedMultiplier) || 1;
@@ -12033,6 +12132,7 @@ function buildFranchiseRoomRosterNames(userTeamId, opponentTeamId, gameId = null
     const byId = id => roster.find(player => player.id === id);
     return {
       qb: byId(lineup.qb)?.name || "Quarterback",
+      rb: byId(lineup.rb)?.name || "Running Back",
       wr: (lineup.wr || []).map(byId).filter(Boolean).map(player => player.name).slice(0, 2),
       cb: (lineup.cb || []).map(byId).filter(Boolean).map(player => player.name).slice(0, 2)
     };
@@ -13068,7 +13168,7 @@ confirmFranchiseTeamButton.addEventListener("click", () => {
   const newRosters = generateLeagueRosters();
   const newTeamRoster = newRosters[selectedFranchiseTeam.id];
   const newSave = {
-    version: 16,
+    version: 17,
     teamId: selectedFranchiseTeam.id,
     gameplayMode: selectedFranchiseGameplayMode,
     fanbase: 65,
@@ -13587,6 +13687,9 @@ function renderGameStats(stats) {
     ["catches", "CATCHES"],
     ["receivingYards", "REC YDS"],
     ["passingYards", "PASS YDS"],
+    ["rushingAttempts", "RUSH ATT"],
+    ["rushingYards", "RUSH YDS"],
+    ["rushingTouchdowns", "RUSH TD"],
     ["defensiveInterceptions", "DEF INT"],
     ["qbInterceptions", "QB INT"],
     ["passingTouchdowns", "PASS TD"],
@@ -15092,6 +15195,9 @@ function showPlayerSpotlight(player, reason) {
   if (stats.passingYards) bits.push(stats.passingYards + " PASS YDS");
   if (stats.passingTouchdowns) bits.push(stats.passingTouchdowns + " PASS TD");
   if (stats.receivingTouchdowns) bits.push(stats.receivingTouchdowns + " REC TD");
+  if (stats.rushingAttempts) bits.push(stats.rushingAttempts + " RUSH ATT");
+  if (stats.rushingYards) bits.push(stats.rushingYards + " RUSH YDS");
+  if (stats.rushingTouchdowns) bits.push(stats.rushingTouchdowns + " RUSH TD");
   if (stats.defensiveInterceptions) bits.push(stats.defensiveInterceptions + " INT");
   if (stats.tackles) bits.push(stats.tackles + " TKL");
   spotlightStats.textContent = bits.length ? bits.join("  •  ") : "MAKING AN IMPACT";
@@ -18111,7 +18217,7 @@ function coachModeStatLine(side, player) {
       team: side, id: player.id, playerId: player.id, name: player.name, position: player.position,
       gamesPlayed: 0, tackles: 0, catches: 0, receivingYards: 0, passingYards: 0,
       defensiveInterceptions: 0, qbInterceptions: 0, passingTouchdowns: 0, receivingTouchdowns: 0,
-      rushingYards: 0, rushingTouchdowns: 0
+      rushingAttempts: 0, rushingYards: 0, rushingTouchdowns: 0
     };
   }
   return franchiseCoachState.statLines[key];
